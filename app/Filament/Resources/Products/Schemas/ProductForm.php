@@ -19,6 +19,7 @@ use App\Services\ProductIntelligence\ProductDuplicateGuard;
 use App\Services\Products\ProductResponsibilityPreviewService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -55,6 +56,22 @@ class ProductForm
                     ->required()
                     ->maxLength(255)
                     ->live(debounce: 500),
+
+                FileUpload::make('product_image')
+                    ->label('Product Picture (optional)')
+                    ->image()
+                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                    ->maxSize(5120)
+                    ->storeFiles(false)
+                    ->imagePreviewHeight('130')
+                    ->helperText('JPG, PNG or WebP, up to 5 MB. Automatically fitted to 800 × 800 without stretching or cropping. Upload a new picture to replace the existing one.')
+                    ->columnSpanFull(),
+
+                Checkbox::make('remove_product_image')
+                    ->label('Remove existing product picture')
+                    ->visible(fn (?Product $record): bool => $record !== null && app(\App\Services\Products\ProductImageService::class)->exists($record->id))
+                    ->default(false)
+                    ->columnSpanFull(),
 
                 Select::make('brand_id')
                     ->label('Brand')

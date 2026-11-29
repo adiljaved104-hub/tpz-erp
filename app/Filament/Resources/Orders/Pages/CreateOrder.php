@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\Orders\Pages;
 
-use App\Actions\Orders\SaveAndReserveOrder;
 use App\Actions\Orders\SaveAsShippedOrder;
 use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\SaveAndReserveOrderData;
@@ -25,8 +24,6 @@ class CreateOrder extends CreateRecord
     protected static bool $canCreateAnother = false;
 
     public bool $shipDirectly = false;
-
-    public bool $saveAsDraft = false;
 
     protected function handleRecordCreation(array $data): Model
     {
@@ -56,9 +53,7 @@ class CreateOrder extends CreateRecord
                 return app(SaveAsShippedOrder::class)->handle($dto, auth()->user());
             }
 
-            return $this->saveAsDraft
-                ? app(OrderService::class)->saveDraft($dto, auth()->user())
-                : app(SaveAndReserveOrder::class)->handle($dto, auth()->user());
+            return app(OrderService::class)->saveDraft($dto, auth()->user());
         } catch (ValidationException $exception) {
             $this->surfaceDomainValidation($exception);
 
@@ -68,17 +63,13 @@ class CreateOrder extends CreateRecord
 
     protected function getCreateFormAction(): Action
     {
-        return parent::getCreateFormAction()->label('Save & Reserve');
+        return parent::getCreateFormAction()->label('Save Draft');
     }
 
     protected function getFormActions(): array
     {
         return [
             $this->getCreateFormAction(),
-            Action::make('saveDraft')
-                ->label('Save Draft')
-                ->color('gray')
-                ->action(fn () => $this->createDraft()),
             Action::make('saveAsShipped')
                 ->label('Save as Shipped')
                 ->color('success')
@@ -92,22 +83,13 @@ class CreateOrder extends CreateRecord
 
     protected function createShipped(): void
     {
-        $this->saveAsDraft = false;
         $this->shipDirectly = true;
-        parent::create();
-    }
-
-    protected function createDraft(): void
-    {
-        $this->shipDirectly = false;
-        $this->saveAsDraft = true;
         parent::create();
     }
 
     public function create(bool $another = false): void
     {
         $this->shipDirectly = false;
-        $this->saveAsDraft = false;
         parent::create($another);
     }
 

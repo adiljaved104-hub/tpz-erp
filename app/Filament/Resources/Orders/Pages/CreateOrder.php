@@ -7,6 +7,7 @@ use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\Enums\OrderPermission;
 use App\Filament\Resources\Orders\OrderResource;
+use App\Filament\Resources\Orders\Schemas\OrderForm;
 use App\Models\User;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Orders\OrderService;
@@ -48,6 +49,8 @@ class CreateOrder extends CreateRecord
                 ), array_values($data['items'])),
                 idempotencyKey: (string) $data['idempotency_key'],
             );
+
+            OrderForm::validateCreationStockSources($dto, auth()->user(), $this->shipDirectly);
 
             if ($this->shipDirectly) {
                 return app(SaveAsShippedOrder::class)->handle($dto, auth()->user());

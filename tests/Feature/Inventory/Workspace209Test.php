@@ -307,8 +307,8 @@ class Workspace209Test extends TestCase
                 'order_date' => today()->toDateString(),
                 'handled_by_employee_id' => $f['owner']->employee->id,
                 'idempotency_key' => (string) Str::uuid(),
-                'items' => [['product_id' => $f['product']->id, 'quantity' => 2, 'selling_price' => '150.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000']],
             ])
+            ->set('mountedActions.0.data.items', ['order-line' => ['product_id' => $f['product']->id, 'quantity' => 2, 'selling_price' => '150.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000', 'allocation_sources' => []]])
             ->callMountedAction()
             ->assertHasNoActionErrors();
 
@@ -333,8 +333,8 @@ class Workspace209Test extends TestCase
                 'order_date' => today()->toDateString(),
                 'handled_by_employee_id' => $f['owner']->employee->id,
                 'idempotency_key' => (string) Str::uuid(),
-                'items' => [['product_id' => $f['product']->id, 'quantity' => 2, 'selling_price' => '150.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000']],
             ])
+            ->set('mountedActions.0.data.items', ['order-line' => ['product_id' => $f['product']->id, 'quantity' => 2, 'selling_price' => '150.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000', 'allocation_sources' => []]])
             ->callMountedAction(arguments: ['mode' => 'reserved'])
             ->assertForbidden();
 
@@ -361,8 +361,8 @@ class Workspace209Test extends TestCase
                 'handled_by_employee_id' => $f['owner']->employee->id,
                 'idempotency_key' => (string) Str::uuid(),
                 'confirm_physical_shipment' => true,
-                'items' => [['product_id' => $f['product']->id, 'quantity' => 2, 'selling_price' => '150.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000']],
             ])
+            ->set('mountedActions.0.data.items', ['order-line' => ['product_id' => $f['product']->id, 'quantity' => 2, 'selling_price' => '150.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000', 'allocation_sources' => []]])
             ->callMountedAction(arguments: ['mode' => 'shipped'])
             ->assertHasNoActionErrors();
 

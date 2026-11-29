@@ -33,8 +33,8 @@ use App\Models\Product;
 use App\Models\ProductInventory;
 use App\Models\Purchase;
 use App\Models\PurchaseReceiptCorrection;
-use App\Models\QcInspection;
 use App\Models\QcExceptionSetting;
+use App\Models\QcInspection;
 use App\Models\QcRecordedStockBypassReservationAllocation;
 use App\Models\QcRecordedStockIntake;
 use App\Models\QcRecordedStockIntakeAdjustment;
@@ -53,8 +53,8 @@ use App\Services\Authorization\QcAuthorization;
 use App\Services\Orders\OrderService;
 use App\Services\Purchases\PurchaseReceivingService;
 use App\Services\Qc\QcAvailableCertificateService;
-use App\Services\Qc\QcExceptionSettingsService;
 use App\Services\Qc\QcEvidenceService;
+use App\Services\Qc\QcExceptionSettingsService;
 use App\Services\Qc\QcInspectionService;
 use App\Services\Qc\QcOrderAssignmentService;
 use App\Services\Qc\QcOrderDemandService;
@@ -679,9 +679,9 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
             }
 
             $deadline = microtime(true) + 20;
-            while ((!is_file($path.'.ready.0') || !is_file($path.'.ready.1')) && microtime(true) < $deadline) {
+            while ((! is_file($path.'.ready.0') || ! is_file($path.'.ready.1')) && microtime(true) < $deadline) {
                 foreach ($workers as $slot => $worker) {
-                    if (!is_file($path.'.ready.'.$slot) && ! $worker->isRunning()) {
+                    if (! is_file($path.'.ready.'.$slot) && ! $worker->isRunning()) {
                         break 2;
                     }
                 }
@@ -1144,9 +1144,9 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
             }
 
             $deadline = microtime(true) + 20;
-            while ((!is_file($path.'.ready.0') || !is_file($path.'.ready.1')) && microtime(true) < $deadline) {
+            while ((! is_file($path.'.ready.0') || ! is_file($path.'.ready.1')) && microtime(true) < $deadline) {
                 foreach ($workers as $slot => $worker) {
-                    if (!is_file($path.'.ready.'.$slot) && ! $worker->isRunning()) {
+                    if (! is_file($path.'.ready.'.$slot) && ! $worker->isRunning()) {
                         break 2;
                     }
                 }

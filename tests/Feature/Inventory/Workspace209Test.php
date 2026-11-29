@@ -13,6 +13,8 @@ use App\DTOs\StockTransfers\CreateStockTransferData;
 use App\DTOs\StockTransfers\StockTransferItemData;
 use App\Enums\EmployeeRole;
 use App\Enums\OrderStatus;
+use App\Enums\ProductCondition;
+use App\Enums\ResponsibilityAssignmentStatus;
 use App\Exceptions\InventoryInvariantException;
 use App\Filament\Pages\SalesWorkspace;
 use App\Livewire\WorkspaceReservations;
@@ -24,7 +26,9 @@ use App\Models\InventoryReservation;
 use App\Models\MarketplacePlatform;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductCategory;
 use App\Models\ProductInventory;
+use App\Models\ResponsibilityAssignment;
 use App\Models\StockMovement;
 use App\Models\Warehouse;
 use App\Services\Inventory\InventoryAllocationService;
@@ -36,6 +40,7 @@ use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Orders\OrderService;
 use App\Services\Responsibilities\ResponsibilityAssignmentService;
 use App\Services\Responsibilities\ResponsibilityProductScopeService;
+use App\Services\Responsibilities\ResponsibilityReadService;
 use App\Services\Responsibilities\ResponsibilityStockTransitionService;
 use App\Services\StockTransfers\StockTransferReservationService;
 use Filament\Facades\Filament;
@@ -64,6 +69,73 @@ class Workspace209Test extends TestCase
             ->call('resetFilters')->assertSee($f['product']->sku)->call('details', $f['inventory']->id)->assertSee('Stock breakdown')
             ->assertSee('Scrollable product details')->assertSeeHtml('x-trap.noscroll="true"')
             ->call('closeDetails')->assertDontSee('Scrollable product details');
+    }
+
+    public function test_product_responsibility_display_matches_full_active_scope_and_groups_employees(): void
+    {
+        $f = $this->responsibilityFoundation(10, 2);
+        $f['product']->update(['condition' => ProductCondition::New]);
+        $other = $this->responsibilityUser(EmployeeRole::Staff)->employee;
+        $unrelated = $this->responsibilityUser(EmployeeRole::Staff)->employee;
+        $inactive = $this->responsibilityUser(EmployeeRole::Staff)->employee;
+        $inactive->update(['status' => false]);
+        $wrongCategory = ProductCategory::factory()->create();
+        $wrongProduct = Product::factory()->create(['brand_id' => $f['brand']->id]);
+        $wrongWarehouse = Warehouse::factory()->create();
+        $make = function ($employee, array $attributes = []) use ($f): ResponsibilityAssignment {
+            $assignment = ResponsibilityAssignment::factory()->create([
+                'employee_id' => $employee->id,
+                'assigned_by_user_id' => $f['owner']->id,
+                'effective_at' => now()->subDay(),
+                ...$attributes,
+            ]);
+            $assignment->brandScope()->create(['product_brand_id' => $f['brand']->id]);
+
+            return $assignment;
+        };
+
+        $correct = $make($f['employee']);
+        $correct->categoryScope()->create(['product_category_id' => $f['product']->category_id]);
+        $correct->conditionScope()->create(['product_condition' => ProductCondition::New]);
+        $duplicate = $make($f['employee']);
+        $duplicate->platformScope()->create(['marketplace_platform_id' => $f['platform']->id]);
+        $specific = $make($other);
+        $specific->productScope()->create(['product_id' => $f['product']->id]);
+        $specific->warehouseScope()->create(['warehouse_id' => $f['inventory']->warehouse_id]);
+
+        $make($unrelated)->categoryScope()->create(['product_category_id' => $wrongCategory->id]);
+        $make($unrelated)->conditionScope()->create(['product_condition' => ProductCondition::Renewed]);
+        $make($unrelated)->productScope()->create(['product_id' => $wrongProduct->id]);
+        $make($unrelated)->warehouseScope()->create(['warehouse_id' => $wrongWarehouse->id]);
+        $make($unrelated, ['status' => ResponsibilityAssignmentStatus::Inactive, 'ended_at' => now()->subHour(), 'active_fingerprint' => null]);
+        $make($unrelated, ['effective_at' => now()->addDay()]);
+        $make($inactive);
+
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $read = app(ResponsibilityReadService::class);
+        $assignments = $read->currentProductAssignments($f['owner'], $f['product']->fresh(), [$f['inventory']->warehouse_id]);
+        $this->assertEqualsCanonicalizing([$correct->id, $duplicate->id, $specific->id], $assignments->modelKeys());
+        $this->assertTrue($read->currentProductAssignments($unrelated->user, $f['product']->fresh(), [$f['inventory']->warehouse_id])->isEmpty());
+        Livewire::test(WorkspaceStockTable::class, ['mode' => 'unified'])
+            ->call('details', $f['inventory']->id)
+            ->assertViewHas('productResponsibilities', fn ($groups) => $groups->count() === 2 && $groups->get($f['employee']->id)->count() === 2 && $groups->get($other->id)->count() === 1)
+            ->assertSee('Product Responsibilities')
+            ->assertSee($correct->reference)
+            ->assertSee($duplicate->reference)
+            ->assertSee($specific->reference)
+            ->assertDontSee($unrelated->name)
+            ->assertDontSee($inactive->name);
+
+        foreach ([$correct, $duplicate, $specific] as $assignment) {
+            $assignment->update(['status' => ResponsibilityAssignmentStatus::Inactive, 'ended_at' => now(), 'active_fingerprint' => null]);
+        }
+        Livewire::test(WorkspaceStockTable::class, ['mode' => 'unified'])
+            ->call('details', $f['inventory']->id)
+            ->assertViewHas('productResponsibilities', fn ($groups) => $groups->isEmpty())
+            ->assertSee('No matching active assignment');
+        $this->assertSame(10, $f['inventory']->fresh()->available_quantity);
+        $this->assertSame(2, $f['inventory']->fresh()->reserved_quantity);
     }
 
     public function test_my_inventory_is_personal_and_cost_denial_hides_values_and_history(): void

@@ -348,6 +348,7 @@ class Workspace209Test extends TestCase
     {
         $f = $this->responsibilityFoundation(10, 0);
         $this->balance($f['owner']->employee->id, $f['inventory'], 10, 0);
+        $ownerAccount = app(InventoryAllocationService::class)->employeeAccount($f['owner']->employee->id);
         $this->actingAs($f['owner']);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         app(NavigationPreferenceService::class)->setWorkspaceMode($f['owner'], true);
@@ -362,7 +363,7 @@ class Workspace209Test extends TestCase
                 'idempotency_key' => (string) Str::uuid(),
                 'confirm_physical_shipment' => true,
             ])
-            ->set('mountedActions.0.data.items', ['order-line' => ['product_id' => $f['product']->id, 'quantity' => 2, 'selling_price' => '150.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000', 'allocation_sources' => []]])
+            ->set('mountedActions.0.data.items', ['order-line' => ['product_id' => $f['product']->id, 'quantity' => 2, 'selling_price' => '150.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000', 'allocation_sources' => [['account_id' => $ownerAccount->id, 'quantity' => 2]]]])
             ->callMountedAction(arguments: ['mode' => 'shipped'])
             ->assertHasNoActionErrors();
 

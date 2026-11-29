@@ -113,7 +113,7 @@ class OrderResponsibilityScopeService
             return $query->whereRaw('1 = 0');
         }
 
-        return $query->whereNotExists(function (QueryBuilder $uncovered) use ($employeeId): void {
+        return $query->whereHas('items')->whereNotExists(function (QueryBuilder $uncovered) use ($employeeId): void {
             $uncovered->selectRaw('1')
                 ->from('order_items as scoped_order_items')
                 ->join('products as scoped_order_products', 'scoped_order_products.id', '=', 'scoped_order_items.product_id')
@@ -257,6 +257,7 @@ class OrderResponsibilityScopeService
             ->where('order_ra.employee_id', $employeeId)
             ->where('order_ra.status', ResponsibilityAssignmentStatus::Active->value)
             ->whereNull('order_ra.ended_at')
+            ->where('order_ra.effective_at', '<=', now())
             ->where(function (QueryBuilder $platform) use ($platformColumn): void {
                 $platform->whereNotExists(function (QueryBuilder $scope): void {
                     $scope->selectRaw('1')->from('responsibility_assignment_platforms as order_platform_scope')
@@ -331,6 +332,7 @@ class OrderResponsibilityScopeService
             ->where('order_ra.employee_id', $employeeId)
             ->where('order_ra.status', ResponsibilityAssignmentStatus::Active->value)
             ->whereNull('order_ra.ended_at')
+            ->where('order_ra.effective_at', '<=', now())
             ->when(! $receiving, function (QueryBuilder $query) use ($platformId): void {
                 $query->where(function (QueryBuilder $platform) use ($platformId): void {
                     $platform->whereNotExists(function (QueryBuilder $scope): void {

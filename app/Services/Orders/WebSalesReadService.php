@@ -2,7 +2,6 @@
 
 namespace App\Services\Orders;
 
-use App\Enums\EmployeeRole;
 use App\Enums\WebSalesPermission;
 use App\Models\Order;
 use App\Models\OrderFulfillmentItem;
@@ -34,37 +33,17 @@ class WebSalesReadService
 
     private function applyResponsibilityScope(User $user): Builder
     {
-        $query = $this->responsibilities->applyOrders(Order::query()->webSales(), $user);
-
-        if ($this->authorization->allows($user, WebSalesPermission::ViewAll)) {
-            return $query;
-        }
-
-        $employee = $user->employee;
-        if ($employee === null) {
-            return $query->whereRaw('1 = 0');
-        }
-
-        if ($employee->role === EmployeeRole::Manager && $employee->team_id !== null) {
-            return $query->where(function (Builder $scope) use ($employee, $user): void {
-                $scope
-                    ->where('orders.created_by_user_id', $user->id)
-                    ->orWhereHas('handledBy', fn (Builder $employees): Builder => $employees->where('team_id', $employee->team_id));
-            });
-        }
-
-        return $query->where(function (Builder $scope) use ($employee, $user): void {
-            $scope
-                ->where('orders.created_by_user_id', $user->id)
-                ->orWhere('orders.handled_by_employee_id', $employee->id);
-        });
+        // Attribution is historical, not an additional operational access grant
+        // or a barrier to the employee who currently holds this responsibility.
+        // Module/action permissions remain enforced by the caller/authorization.
+        return $this->responsibilities->applyOrders(Order::query()->webSales(), $user);
     }
 
     public function orders(User $user): Builder
     {
         $fields = [
             'orders.id', 'orders.reference', 'orders.source', 'orders.web_sales_channel', 'orders.status',
-            'orders.warehouse_id', 'orders.customer_name', 'orders.customer_phone', 'orders.customer_address', 'orders.delivery_type',
+            'orders.warehouse_id', 'orders.marketplace_platform_id', 'orders.customer_name', 'orders.customer_phone', 'orders.customer_address', 'orders.delivery_type',
             'orders.courier_name', 'orders.tracking_number', 'orders.order_date', 'orders.handled_by_employee_id',
             'orders.notes', 'orders.created_by_user_id', 'orders.reserved_at', 'orders.cancelled_at',
             'orders.delivered_at', 'orders.cancellation_reason', 'orders.created_at', 'orders.updated_at',

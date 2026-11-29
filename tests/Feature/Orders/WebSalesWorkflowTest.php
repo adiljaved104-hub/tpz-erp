@@ -10,8 +10,8 @@ use App\Enums\OrderStatus;
 use App\Enums\WebSalesChannel;
 use App\Enums\WebSalesDeliveryType;
 use App\Enums\WebSalesPermission;
-use App\Filament\Pages\WebSalesDashboard;
 use App\Filament\Pages\SalesWorkspace;
+use App\Filament\Pages\WebSalesDashboard;
 use App\Filament\Resources\WebSalesOrders\Pages\CreateWebSalesOrder;
 use App\Filament\Resources\WebSalesOrders\Pages\ListWebSalesOrders;
 use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
@@ -28,12 +28,12 @@ use App\Models\StockMovement;
 use App\Models\Team;
 use App\Models\User;
 use App\Models\Warehouse;
-use App\Services\Orders\WebSalesDashboardService;
 use App\Services\Navigation\NavigationPreferenceService;
+use App\Services\Orders\WebSalesDashboardService;
 use App\Services\Orders\WebSalesReadService;
 use App\Services\Orders\WebSalesService;
-use Illuminate\Auth\Access\AuthorizationException;
 use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -110,7 +110,6 @@ class WebSalesWorkflowTest extends TestCase
         $this->assertSame('565.71', bcsub('3000.00', '2434.2856', 2));
     }
 
-
     public function test_workspace_quick_view_shows_delivered_timestamp_and_hides_empty_action_panel(): void
     {
         [$owner, , $product, $inventory] = $this->foundation(5, 0, '1217.1428');
@@ -145,6 +144,7 @@ class WebSalesWorkflowTest extends TestCase
             ->assertDontSee('Mark Shipped')
             ->assertDontSee('Confirm action');
     }
+
     public function test_cancellation_releases_reservation_without_changing_available(): void
     {
         [$owner, , $product, $inventory] = $this->foundation(6);
@@ -202,14 +202,14 @@ class WebSalesWorkflowTest extends TestCase
         app(WebSalesService::class)->createConfirmed($this->data($product), $other);
 
         $query = app(WebSalesReadService::class)->orders($staff);
-        $this->assertSame(1, $query->count());
+        $this->assertSame(2, $query->count());
         $sql = strtolower($query->toSql());
         $this->assertStringNotContainsString('cogs_total', $sql);
         $this->assertStringNotContainsString('gross_profit', $sql);
-        $this->assertSame($staff->id, $query->sole()->created_by_user_id);
+        $this->assertEqualsCanonicalizing([$staff->id, $other->id], $query->pluck('orders.created_by_user_id')->all());
     }
 
-    public function test_manager_team_scope_and_dashboard_completed_metrics_are_correct(): void
+    public function test_manager_current_responsibility_scope_and_dashboard_completed_metrics_are_correct(): void
     {
         [$owner, , $product] = $this->foundation(10, 0, '100.0000');
         $team = Team::query()->create(['name' => 'Web Team', 'status' => true]);
@@ -223,7 +223,7 @@ class WebSalesWorkflowTest extends TestCase
         app(WebSalesService::class)->ship($staffOrder, (string) Str::uuid(), $owner);
         app(WebSalesService::class)->createConfirmed($this->data($product), $outsider);
 
-        $this->assertSame(1, app(WebSalesReadService::class)->orders($manager)->count());
+        $this->assertSame(2, app(WebSalesReadService::class)->orders($manager)->count());
         [$from, $to] = app(WebSalesDashboardService::class)->range('today');
         $metrics = app(WebSalesDashboardService::class)->metrics($owner, $from, $to);
         $this->assertSame(2, $metrics['summary']['total_orders']);
@@ -252,7 +252,7 @@ class WebSalesWorkflowTest extends TestCase
 
         $this->actingAs($first);
         $this->assertTrue(WebSalesOrderResource::canView($firstOrder));
-        $this->assertFalse(WebSalesOrderResource::canView($secondOrder));
+        $this->assertTrue(WebSalesOrderResource::canView($secondOrder));
 
         $denied = $this->user(EmployeeRole::Staff);
         $this->assignProduct($denied, $product, $owner);

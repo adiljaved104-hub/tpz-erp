@@ -8,10 +8,12 @@ use App\Enums\ProductStatus;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\Authorization\ProductAuthorization;
+use App\Services\Products\ProductImageService;
 use App\Services\Products\ProductTitleService;
 use App\Services\UserTimezoneResolver;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Schema;
+use Illuminate\Support\HtmlString;
 
 class ProductInfolist
 {
@@ -19,6 +21,12 @@ class ProductInfolist
     {
         return $schema
             ->components([
+                TextEntry::make('product_picture')
+                    ->label('Product Picture')
+                    ->state(fn (Product $record): HtmlString => new HtmlString(app(ProductImageService::class)->exists($record->id)
+                        ? '<img src="'.e(route('product-images.show', $record->id)).'" alt="Product picture" width="160" height="160" style="object-fit:contain;border-radius:8px;background:white">'
+                        : 'No picture uploaded'))
+                    ->columnSpanFull(),
                 TextEntry::make('sku')
                     ->label('SKU'),
                 TextEntry::make('name'),

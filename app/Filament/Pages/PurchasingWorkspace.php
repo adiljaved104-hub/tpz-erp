@@ -121,6 +121,7 @@ class PurchasingWorkspace extends BaseOperationalWorkspace
                         duplicateOverrideReason: $data['duplicate_override_reason'] ?? null,
                         duplicateOverrideConfirmed: (bool) ($data['duplicate_override_confirmed'] ?? false),
                         responsibilityOverrideConfirmed: (bool) ($data['responsibility_override_confirmed'] ?? false),
+                        productImage: $data['product_image'] ?? null,
                     ), auth()->user());
                     $this->activeModule = 'products';
                     $this->resetPage('purchasing-products');

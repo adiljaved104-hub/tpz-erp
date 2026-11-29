@@ -34,5 +34,7 @@ final readonly class CreateProductData
         public ?string $duplicateOverrideReason = null,
         public bool $duplicateOverrideConfirmed = false,
         public bool $responsibilityOverrideConfirmed = false,
+        public mixed $productImage = null,
+        public bool $removeProductImage = false,
     ) {}
 }

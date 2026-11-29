@@ -16,6 +16,7 @@ use App\Filament\Pages\ReturnsQcWorkspace;
 use App\Filament\Pages\SalesWorkspace;
 use App\Filament\Pages\TeamHrWorkspace;
 use App\Models\Employee;
+use App\Models\InventoryAllocationBalance;
 use App\Models\Product;
 use App\Models\ProductInventory;
 use App\Models\Purchase;
@@ -28,6 +29,7 @@ use App\Services\Inventory\StockRequestService;
 use App\Services\Navigation\NavigationPreferenceService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -247,6 +249,31 @@ class NativeWorkspacesTest extends TestCase
             ->assertSee('Phase Five Unique Monitor 42 inch')
             ->assertSee('Products (2)');
         $this->assertDatabaseCount('products', 2);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_purchasing_product_modal_persists_uploaded_picture(): void
+    {
+        $owner = Employee::factory()->role(EmployeeRole::Owner)->create()->user;
+        $this->actingAs($owner);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, true);
+        $existing = Product::factory()->create();
+
+        Livewire::test(PurchasingWorkspace::class)
+            ->callAction('createPurchasingProduct', [
+                'name' => 'Purchasing Picture Test Notebook',
+                'brand_id' => $existing->brand_id,
+                'category_id' => $existing->category_id,
+                'condition' => 'new', 'warranty' => 12,
+                'selling_price' => '100.00',
+                'product_image' => [UploadedFile::fake()->image('notebook.png', 900, 400)],
+            ])
+            ->assertHasNoActionErrors();
+
+        $product = Product::query()->where('name', 'Purchasing Picture Test Notebook')->sole();
+        $this->assertDatabaseHas('product_images', ['product_id' => $product->id]);
+        $this->get(route('product-images.show', $product->id))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->assertDatabaseCount('stock_movements', 0);
     }
 
@@ -557,7 +584,8 @@ class NativeWorkspacesTest extends TestCase
             ->call('setTab', 'requests')
             ->assertDontSee('Authorized Inventory')
             ->call('setTab', 'inventory')
-            ->assertSee('Authorized Inventory')
+            ->assertSee('Stock Inventory')
+            ->assertDontSee('Select stock inventory perspective')
             ->assertSee('TPZ-PHASE2-STOCK-001');
     }
 
@@ -593,14 +621,15 @@ class NativeWorkspacesTest extends TestCase
             'sku' => 'TPZ-TITLE-VISIBLE-01',
             'name' => 'Visible Inventory Product Name',
         ]);
-        ProductInventory::factory()->create(['product_id' => $product->id]);
+        $inventory = ProductInventory::factory()->create(['product_id' => $product->id, 'available_quantity' => 2]);
+        InventoryAllocationBalance::create(['account_id' => app(InventoryAllocationService::class)->employeeAccount($owner->employee->id)->id, 'product_inventory_id' => $inventory->id, 'allocated_quantity' => 2, 'reserved_quantity' => 0]);
 
         Livewire::test(InventoryWorkspace::class)
             ->call('setTab', 'myInventory')
             ->assertSee('TPZ-TITLE-VISIBLE-01')
             ->assertSee('Visible Inventory Product Name')
-            ->assertSee('Quick View')
-            ->assertSee('Open full');
+            ->assertSee('View product')
+            ->assertDontSee('Select stock inventory perspective');
     }
 
     public function test_inventory_quick_view_loads_authorized_stock_and_can_close(): void

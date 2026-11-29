@@ -16,9 +16,11 @@ use App\Models\User;
 use App\Services\Authorization\CatalogAuthorization;
 use App\Services\Authorization\ProductAuthorization;
 use App\Services\ProductIntelligence\ProductDuplicateGuard;
+use App\Services\Products\ProductImageService;
 use App\Services\Products\ProductResponsibilityPreviewService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -39,195 +41,219 @@ class ProductForm
     {
         return [
 
-                // =========================
-                // Basic Information
-                // =========================
+            // =========================
+            // Basic Information
+            // =========================
 
-                TextInput::make('sku')
-                    ->label('SKU')
-                    ->disabled()
-                    ->dehydrated(false)
-                    ->placeholder('Auto Generated')
-                    ->maxLength(100),
+            TextInput::make('sku')
+                ->label('SKU')
+                ->disabled()
+                ->dehydrated(false)
+                ->placeholder('Auto Generated')
+                ->maxLength(100),
 
-                TextInput::make('name')
-                    ->label('Product Name')
-                    ->required()
-                    ->maxLength(255)
-                    ->live(debounce: 500),
+            TextInput::make('name')
+                ->label('Product Name')
+                ->required()
+                ->maxLength(255)
+                ->live(debounce: 500),
 
-                Select::make('brand_id')
-                    ->label('Brand')
-                    ->options(fn (?Product $record): array => self::brandOptions($record))
-                    ->searchable()
-                    ->preload()
-                    ->required()
-                    ->live()
-                    ->createOptionForm([TextInput::make('name')->required()->maxLength(255)])
-                    ->createOptionAction(fn (Action $action): Action => $action->visible(fn (): bool => self::catalogAllowed(CatalogPermission::BrandManage)))
-                    ->createOptionUsing(fn (array $data): int => app(CreateProductBrand::class)->handle(new CreateCatalogItemData($data['name']), auth()->user())->id),
+            FileUpload::make('product_image')
+                ->label('Product Picture (optional)')
+                ->image()
+                ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                ->maxSize(5120)
+                ->storeFiles(false)
+                ->imagePreviewHeight('130')
+                ->helperText('JPG, PNG or WebP, up to 5 MB. Automatically fitted to 800 × 800 without stretching or cropping. Upload a new picture to replace the existing one.')
+                ->columnSpanFull(),
 
-                Select::make('category_id')
-                    ->label('Category')
-                    ->options(fn (?Product $record): array => self::categoryOptions($record))
-                    ->searchable()
-                    ->preload()
-                    ->required()
-                    ->createOptionForm([TextInput::make('name')->required()->maxLength(255)])
-                    ->createOptionAction(fn (Action $action): Action => $action->visible(fn (): bool => self::catalogAllowed(CatalogPermission::CategoryManage)))
-                    ->createOptionUsing(fn (array $data): int => app(CreateProductCategory::class)->handle(new CreateCatalogItemData($data['name']), auth()->user())->id),
+            Placeholder::make('current_product_image')
+                ->label('Current picture')
+                ->visible(fn (?Product $record): bool => $record?->exists && app(ProductImageService::class)->exists($record->id))
+                ->content(fn (?Product $record): HtmlString => new HtmlString($record?->exists
+                    ? '<img src="'.e(route('product-images.show', $record->id)).'" alt="Current product picture" width="130" height="130" style="object-fit:contain;border-radius:8px;background:white">'
+                    : ''))
+                ->columnSpanFull(),
 
-                TextInput::make('model')
-                    ->label('Model Number')
-                    ->live(debounce: 500),
+            Checkbox::make('remove_product_image')
+                ->label('Remove existing product picture')
+                ->visible(fn (?Product $record): bool => $record?->exists && app(ProductImageService::class)->exists($record->id))
+                ->default(false)
+                ->columnSpanFull(),
 
-                Select::make('condition')
-                    ->options(self::conditionOptions())
-                    ->default(ProductCondition::New->value)
-                    ->required(),
+            Select::make('brand_id')
+                ->label('Brand')
+                ->options(fn (?Product $record): array => self::brandOptions($record))
+                ->searchable()
+                ->preload()
+                ->required()
+                ->live()
+                ->createOptionForm([TextInput::make('name')->required()->maxLength(255)])
+                ->createOptionAction(fn (Action $action): Action => $action->visible(fn (): bool => self::catalogAllowed(CatalogPermission::BrandManage)))
+                ->createOptionUsing(fn (array $data): int => app(CreateProductBrand::class)->handle(new CreateCatalogItemData($data['name']), auth()->user())->id),
 
-                // =========================
-                // Specifications
-                // =========================
+            Select::make('category_id')
+                ->label('Category')
+                ->options(fn (?Product $record): array => self::categoryOptions($record))
+                ->searchable()
+                ->preload()
+                ->required()
+                ->createOptionForm([TextInput::make('name')->required()->maxLength(255)])
+                ->createOptionAction(fn (Action $action): Action => $action->visible(fn (): bool => self::catalogAllowed(CatalogPermission::CategoryManage)))
+                ->createOptionUsing(fn (array $data): int => app(CreateProductCategory::class)->handle(new CreateCatalogItemData($data['name']), auth()->user())->id),
 
-                TextInput::make('processor')
-                    ->label('Processor (Legacy / Compatibility)')
-                    ->helperText('Existing Products may continue using this field. Prefer the structured processor fields below.')
-                    ->live(debounce: 500),
+            TextInput::make('model')
+                ->label('Model Number')
+                ->live(debounce: 500),
 
-                TextInput::make('processor_class')
-                    ->label('Processor Class')
-                    ->placeholder('Core i5')
-                    ->live(debounce: 500),
+            Select::make('condition')
+                ->options(self::conditionOptions())
+                ->default(ProductCondition::New->value)
+                ->required(),
 
-                TextInput::make('processor_model')
-                    ->label('Processor Model')
-                    ->placeholder('i5-1334U')
-                    ->live(debounce: 500),
+            // =========================
+            // Specifications
+            // =========================
 
-                TextInput::make('processor_generation')
-                    ->label('Processor Generation')
-                    ->placeholder('13th Gen')
-                    ->live(debounce: 500),
+            TextInput::make('processor')
+                ->label('Processor (Legacy / Compatibility)')
+                ->helperText('Existing Products may continue using this field. Prefer the structured processor fields below.')
+                ->live(debounce: 500),
 
-                TextInput::make('ram')
-                    ->label('RAM')
-                    ->live(debounce: 500),
+            TextInput::make('processor_class')
+                ->label('Processor Class')
+                ->placeholder('Core i5')
+                ->live(debounce: 500),
 
-                TextInput::make('storage')
-                    ->label('Storage')
-                    ->live(debounce: 500),
+            TextInput::make('processor_model')
+                ->label('Processor Model')
+                ->placeholder('i5-1334U')
+                ->live(debounce: 500),
 
-                TextInput::make('screen_size')
-                    ->label('Screen Size')
-                    ->live(debounce: 500),
+            TextInput::make('processor_generation')
+                ->label('Processor Generation')
+                ->placeholder('13th Gen')
+                ->live(debounce: 500),
 
-                TextInput::make('graphics')
-                    ->label('Graphics')
-                    ->live(debounce: 500),
+            TextInput::make('ram')
+                ->label('RAM')
+                ->live(debounce: 500),
 
-                TextInput::make('color')
-                    ->label('Color')
-                    ->live(debounce: 500),
+            TextInput::make('storage')
+                ->label('Storage')
+                ->live(debounce: 500),
 
-                Select::make('touch_screen')
-                    ->label('Touch Screen')
-                    ->options(['1' => 'Yes', '0' => 'No'])
-                    ->placeholder('Not specified')
-                    ->native(false)
-                    ->live(),
+            TextInput::make('screen_size')
+                ->label('Screen Size')
+                ->live(debounce: 500),
 
-                Select::make('is_convertible_360')
-                    ->label('360 / Convertible')
-                    ->options(['1' => 'Yes', '0' => 'No'])
-                    ->placeholder('Not specified')
-                    ->native(false)
-                    ->live(),
+            TextInput::make('graphics')
+                ->label('Graphics')
+                ->live(debounce: 500),
 
-                TextInput::make('accounting_title_override')
-                    ->label('Accounting Title Override')
-                    ->helperText('Optional. Leave blank to use the deterministic generated title.')
-                    ->maxLength(255),
+            TextInput::make('color')
+                ->label('Color')
+                ->live(debounce: 500),
 
-                TextInput::make('website_title_override')
-                    ->label('Website Title Override')
-                    ->helperText('Optional. Leave blank to use the deterministic generated title.')
-                    ->maxLength(255),
+            Select::make('touch_screen')
+                ->label('Touch Screen')
+                ->options(['1' => 'Yes', '0' => 'No'])
+                ->placeholder('Not specified')
+                ->native(false)
+                ->live(),
 
-                Placeholder::make('possible_duplicates')
-                    ->label('Possible Duplicate Products')
-                    ->content(fn (Get $get, ?Product $record): HtmlString => self::duplicateWarning($get, $record))
-                    ->visible(fn (Get $get, ?Product $record): bool => self::duplicateReviewRequired($get, $record))
-                    ->columnSpanFull(),
+            Select::make('is_convertible_360')
+                ->label('360 / Convertible')
+                ->options(['1' => 'Yes', '0' => 'No'])
+                ->placeholder('Not specified')
+                ->native(false)
+                ->live(),
 
-                Checkbox::make('duplicate_override_confirmed')
-                    ->label('Save Anyway')
-                    ->helperText('Confirm that you reviewed the matching Products and still need a separate catalog record.')
-                    ->visible(fn (Get $get, ?Product $record): bool => self::duplicateReviewRequired($get, $record))
-                    ->required(fn (Get $get, ?Product $record): bool => self::duplicateReviewRequired($get, $record))
-                    ->columnSpanFull(),
+            TextInput::make('accounting_title_override')
+                ->label('Accounting Title Override')
+                ->helperText('Optional. Leave blank to use the deterministic generated title.')
+                ->maxLength(255),
 
-                Textarea::make('duplicate_override_reason')
-                    ->label('Reason to Continue With a Separate Product')
-                    ->helperText('Required when a normalized title or likely duplicate is found. The decision is recorded in the Activity Log.')
-                    ->rows(2)
-                    ->maxLength(500)
-                    ->required(fn (Get $get, ?Product $record): bool => self::duplicateReviewRequired($get, $record))
-                    ->visible(fn (Get $get, ?Product $record): bool => self::duplicateReviewRequired($get, $record))
-                    ->columnSpanFull(),
+            TextInput::make('website_title_override')
+                ->label('Website Title Override')
+                ->helperText('Optional. Leave blank to use the deterministic generated title.')
+                ->maxLength(255),
 
-                Placeholder::make('responsibility_visibility_warning')
-                    ->label('Product Responsibility Warning')
-                    ->content('Review Product responsibilities: this product may be outside your current assignments and may not appear in your Product list.')
-                    ->visible(fn (Get $get, ?Product $record): bool => ! self::responsibilityVisible($get, $record))
-                    ->columnSpanFull(),
+            Placeholder::make('possible_duplicates')
+                ->label('Possible Duplicate Products')
+                ->content(fn (Get $get, ?Product $record): HtmlString => self::duplicateWarning($get, $record))
+                ->visible(fn (Get $get, ?Product $record): bool => self::duplicateReviewRequired($get, $record))
+                ->columnSpanFull(),
 
-                Checkbox::make('responsibility_override_confirmed')
-                    ->label('Save Anyway')
-                    ->helperText('I reviewed the Product responsibility warning and confirm that this Product should still be saved.')
-                    ->visible(fn (Get $get, ?Product $record): bool => ! self::responsibilityVisible($get, $record))
-                    ->required(fn (Get $get, ?Product $record): bool => ! self::responsibilityVisible($get, $record))
-                    ->columnSpanFull(),
+            Checkbox::make('duplicate_override_confirmed')
+                ->label('Save Anyway')
+                ->helperText('Confirm that you reviewed the matching Products and still need a separate catalog record.')
+                ->visible(fn (Get $get, ?Product $record): bool => self::duplicateReviewRequired($get, $record))
+                ->required(fn (Get $get, ?Product $record): bool => self::duplicateReviewRequired($get, $record))
+                ->columnSpanFull(),
 
-                // =========================
-                // Business Information
-                // =========================
+            Textarea::make('duplicate_override_reason')
+                ->label('Reason to Continue With a Separate Product')
+                ->helperText('Required when a normalized title or likely duplicate is found. The decision is recorded in the Activity Log.')
+                ->rows(2)
+                ->maxLength(500)
+                ->required(fn (Get $get, ?Product $record): bool => self::duplicateReviewRequired($get, $record))
+                ->visible(fn (Get $get, ?Product $record): bool => self::duplicateReviewRequired($get, $record))
+                ->columnSpanFull(),
 
-                TextInput::make('warranty')
-                    ->label('Warranty (months)')
-                    ->numeric()
-                    ->integer()
-                    ->minValue(0)
-                    ->maxValue(600)
-                    ->default(12)
-                    ->required(),
+            Placeholder::make('responsibility_visibility_warning')
+                ->label('Product Responsibility Warning')
+                ->content('Review Product responsibilities: this product may be outside your current assignments and may not appear in your Product list.')
+                ->visible(fn (Get $get, ?Product $record): bool => ! self::responsibilityVisible($get, $record))
+                ->columnSpanFull(),
 
-                TextInput::make('cost_price')
-                    ->label('Cost Price')
-                    ->numeric()
-                    ->step(0.0001)
-                    ->prefix('AED')
-                    ->nullable()
-                    ->visible(fn (?Product $record): bool => self::allowed(ProductPermission::ViewCostPrice, $record))
-                    ->disabled(fn (?Product $record): bool => ! self::allowed(ProductPermission::EditCostPrice, $record))
-                    ->dehydrated(fn (?Product $record): bool => self::allowed(ProductPermission::EditCostPrice, $record)),
+            Checkbox::make('responsibility_override_confirmed')
+                ->label('Save Anyway')
+                ->helperText('I reviewed the Product responsibility warning and confirm that this Product should still be saved.')
+                ->visible(fn (Get $get, ?Product $record): bool => ! self::responsibilityVisible($get, $record))
+                ->required(fn (Get $get, ?Product $record): bool => ! self::responsibilityVisible($get, $record))
+                ->columnSpanFull(),
 
-                TextInput::make('selling_price')
-                    ->label('Selling Price')
-                    ->numeric()
-                    ->step(0.01)
-                    ->prefix('AED')
-                    ->default(0)
-                    ->required()
-                    ->visible(fn (?Product $record): bool => self::allowed(ProductPermission::ViewSellingPrice, $record))
-                    ->disabled(fn (?Product $record): bool => ! self::allowed(ProductPermission::EditSellingPrice, $record))
-                    ->dehydrated(fn (?Product $record): bool => self::allowed(ProductPermission::EditSellingPrice, $record)),
+            // =========================
+            // Business Information
+            // =========================
 
-                Textarea::make('description')
-                    ->rows(5)
-                    ->columnSpanFull(),
+            TextInput::make('warranty')
+                ->label('Warranty (months)')
+                ->numeric()
+                ->integer()
+                ->minValue(0)
+                ->maxValue(600)
+                ->default(12)
+                ->required(),
 
-            ];
+            TextInput::make('cost_price')
+                ->label('Cost Price')
+                ->numeric()
+                ->step(0.0001)
+                ->prefix('AED')
+                ->nullable()
+                ->visible(fn (?Product $record): bool => self::allowed(ProductPermission::ViewCostPrice, $record))
+                ->disabled(fn (?Product $record): bool => ! self::allowed(ProductPermission::EditCostPrice, $record))
+                ->dehydrated(fn (?Product $record): bool => self::allowed(ProductPermission::EditCostPrice, $record)),
+
+            TextInput::make('selling_price')
+                ->label('Selling Price')
+                ->numeric()
+                ->step(0.01)
+                ->prefix('AED')
+                ->default(0)
+                ->required()
+                ->visible(fn (?Product $record): bool => self::allowed(ProductPermission::ViewSellingPrice, $record))
+                ->disabled(fn (?Product $record): bool => ! self::allowed(ProductPermission::EditSellingPrice, $record))
+                ->dehydrated(fn (?Product $record): bool => self::allowed(ProductPermission::EditSellingPrice, $record)),
+
+            Textarea::make('description')
+                ->rows(5)
+                ->columnSpanFull(),
+
+        ];
     }
 
     /** @return array<string, string> */

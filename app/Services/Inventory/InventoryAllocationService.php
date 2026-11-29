@@ -404,6 +404,51 @@ class InventoryAllocationService
         $this->event('reconciliation_transfer', $inventory, $quantity, $actor, $reason, null, $system, $target);
     }
 
+    /** Existing authorized allocation sources only; never manufacture coverage for a manual hold. */
+    public function manualAvailable(ProductInventory $inventory, User $actor): int
+    {
+        return (int) InventoryAllocationBalance::query()->where('product_inventory_id', $inventory->id)
+            ->whereColumn('allocated_quantity', '>', 'reserved_quantity')->with('account.employee', 'account.team')->get()
+            ->filter(fn (InventoryAllocationBalance $balance): bool => $balance->account !== null
+                && $this->canConsumeFromAccount($actor, $balance->account, $inventory))
+            ->sum(fn (InventoryAllocationBalance $balance): int => $balance->availableQuantity());
+    }
+
+    public function reserveManual(InventoryReservation $reservation, User $actor): void
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new InventoryInvariantException('Manual stock reservation requires an active transaction.');
+        }
+        $inventory = ProductInventory::query()->lockForUpdate()->findOrFail($reservation->product_inventory_id);
+        $balances = InventoryAllocationBalance::query()->where('product_inventory_id', $inventory->id)
+            ->orderBy('account_id')->lockForUpdate()->with('account.employee', 'account.team')->get()
+            ->filter(fn (InventoryAllocationBalance $balance): bool => $balance->account !== null
+                && $this->canConsumeFromAccount($actor, $balance->account, $inventory))
+            ->sortBy(fn (InventoryAllocationBalance $balance): int => match (true) {
+                $balance->account->employee_id === $actor->employee?->id => 0,
+                $balance->account->team_id !== null && $balance->account->team_id === $actor->employee?->team_id => 1,
+                $balance->account->is_system => 3,
+                default => 2,
+            });
+        $remaining = $reservation->quantity;
+        foreach ($balances as $balance) {
+            $quantity = min($remaining, max(0, $balance->availableQuantity()));
+            if ($quantity <= 0) {
+                continue;
+            }
+            $balance->increment('reserved_quantity', $quantity);
+            InventoryAllocationReservationLine::query()->create([
+                'inventory_reservation_id' => $reservation->id, 'account_id' => $balance->account_id,
+                'quantity' => $quantity, 'status' => 'reserved',
+            ]);
+            $this->event('reservation', $inventory, $quantity, $actor, 'Manual stock reservation', $reservation, $balance->account);
+            $remaining -= $quantity;
+        }
+        if ($remaining !== 0) {
+            throw ValidationException::withMessages(['quantity' => 'Insufficient authorized allocated stock. Review stock ownership or use Stock Request.']);
+        }
+    }
+
     public function reserve(InventoryReservation $reservation, OrderItem $item, User $actor): void
     {
         $inventory = ProductInventory::query()->lockForUpdate()->findOrFail($reservation->product_inventory_id);
@@ -477,7 +522,7 @@ class InventoryAllocationService
         }
     }
 
-    public function transferExact(ProductInventory $inventory, InventoryAllocationAccount $source, InventoryAllocationAccount $destination, int $quantity, User $actor, Model $request): InventoryAllocationEvent
+    public function transferExact(ProductInventory $inventory, InventoryAllocationAccount $source, InventoryAllocationAccount $destination, int $quantity, User $actor, Model $request, string $eventType = 'stock_request_transfer', string $reason = 'Approved permanent Stock Request transfer'): InventoryAllocationEvent
     {
         $lockedInventory = ProductInventory::query()->lockForUpdate()->findOrFail($inventory->id);
         $sourceBalance = $this->balance($source, $lockedInventory, true);
@@ -493,8 +538,8 @@ class InventoryAllocationService
         $sourceBalance->decrement('allocated_quantity', $quantity);
         $destinationBalance->increment('allocated_quantity', $quantity);
 
-        return $this->event('stock_request_transfer', $lockedInventory, $quantity, $actor,
-            'Approved permanent Stock Request transfer', $request, $source, $destination);
+        return $this->event($eventType, $lockedInventory, $quantity, $actor,
+            $reason, $request, $source, $destination);
     }
 
     public function release(InventoryReservation $reservation, User $actor, string $reason): void

@@ -5,22 +5,28 @@ use App\Http\Controllers\Api\Mobile\V1\ReturnEvidenceController;
 use App\Http\Controllers\Auth\EmailOtpAuthenticationController;
 use App\Http\Controllers\Auth\LoginBrandingAssetController;
 use App\Http\Controllers\Auth\WebSessionActivityController;
+use App\Http\Controllers\ProductImageController;
 use App\Http\Controllers\PublicTaxInvoiceVerificationController;
 use App\Http\Controllers\QcDocumentController;
 use App\Http\Controllers\QcPassportController;
 use App\Http\Controllers\QuotationPdfController;
 use App\Http\Controllers\ReportsExportController;
-use App\Http\Controllers\TaxInvoicePdfController;
 use App\Http\Controllers\TaxInvoiceAdjustmentDocumentPdfController;
 use App\Http\Controllers\TaxInvoiceAmendedSummaryPdfController;
+use App\Http\Controllers\TaxInvoicePdfController;
 use App\Http\Middleware\EnforceWebSecurityPolicy;
+use App\Models\User;
+use App\Services\Navigation\NavigationPreferenceService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\Rule;
 
 Route::get('/verify/qc', [QcPassportController::class, 'search'])->middleware('throttle:20,1,qc-search')->name('qc.search');
 Route::get('/verify/qc/{token}', [QcPassportController::class, 'show'])->middleware('throttle:60,1,qc-passport')->where('token', '[a-f0-9]{64}')->name('qc.verify');
 Route::get('/verify/qc/{token}/certificate', [QcPassportController::class, 'download'])->middleware('throttle:10,1,qc-public-pdf')->where('token', '[a-f0-9]{64}')->name('qc.certificate.public');
 Route::get('/verify/qc/{token}/evidence/{id}', [QcPassportController::class, 'evidence'])->middleware('throttle:120,1,qc-image')->where('token', '[a-f0-9]{64}')->whereUuid('id')->name('qc.evidence.public');
 Route::middleware(['auth', EnforceWebSecurityPolicy::class])->group(function (): void {
+    Route::get('/admin/product-images/{product}', ProductImageController::class)->whereNumber('product')->name('product-images.show');
     Route::get('/admin/customer-return-evidence/{evidence}/preview', [ReturnEvidenceController::class, 'preview'])->name('customer-return-evidence.preview');
     Route::get('/admin/customer-return-evidence/{evidence}/original', [ReturnEvidenceController::class, 'original'])->name('customer-return-evidence.original');
     Route::get('/admin/customer-return-evidence/{evidence}/labeled', [ReturnEvidenceController::class, 'labeled'])->name('customer-return-evidence.labeled');
@@ -74,15 +80,15 @@ Route::middleware(['guest', 'panel:admin'])->group(function (): void {
 });
 
 // Employee opt-in, CSRF-protected interface switch. No module access is granted.
-Route::post('/admin/interface-mode', function (\Illuminate\Http\Request $request) {
+Route::post('/admin/interface-mode', function (Request $request) {
     $user = $request->user();
-    abort_unless($user instanceof \App\Models\User
-        && app(\App\Services\Navigation\NavigationPreferenceService::class)->eligibleForWorkspaceMode($user), 403);
+    abort_unless($user instanceof User
+        && app(NavigationPreferenceService::class)->eligibleForWorkspaceMode($user), 403);
 
     $validated = $request->validate([
-        'mode' => ['required', \Illuminate\Validation\Rule::in(['classic', 'new'])],
+        'mode' => ['required', Rule::in(['classic', 'new'])],
     ]);
-    app(\App\Services\Navigation\NavigationPreferenceService::class)
+    app(NavigationPreferenceService::class)
         ->setWorkspaceMode($user, $validated['mode'] === 'new');
 
     // Full-page reload is required to rebuild the Filament navigation and theme.

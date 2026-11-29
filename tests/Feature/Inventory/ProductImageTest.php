@@ -95,7 +95,7 @@ class ProductImageTest extends TestCase
         $upload = UploadedFile::fake()->createWithContent('phone.jpg', $jpeg);
         $this->assertSame(6, exif_read_data($upload->getPathname())['Orientation']);
         $normalized = imagecreatefromstring(base64_decode(app(ProductImageService::class)->normalize($upload), true));
-        $this->assertSame(0xffffff, imagecolorat($normalized, 100, 400));
+        $this->assertSame(0xFFFFFF, imagecolorat($normalized, 100, 400));
         $this->assertSame(0, imagecolorat($normalized, 400, 150));
     }
 

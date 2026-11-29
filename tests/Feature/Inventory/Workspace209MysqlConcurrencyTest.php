@@ -7,6 +7,7 @@ use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\Enums\EmployeeRole;
 use App\Models\InventoryAllocationBalance;
+use App\Models\InventoryReservation;
 use App\Models\MarketplacePlatform;
 use App\Models\Order;
 use App\Models\Product;
@@ -79,6 +80,45 @@ class Workspace209MysqlConcurrencyTest extends TestCase
         $this->assertSame([0, 2], $codes, 'One request must succeed and one must be rejected without duplicate stock reservation.');
         $this->assertSame(1, Order::query()->where('external_order_number', $external)->count());
         $this->assertSame(1, $inventory->fresh()->reserved_quantity);
+    }
+
+    public function test_concurrent_manual_reservation_and_release_post_only_once(): void
+    {
+        $actor = $this->responsibilityUser(EmployeeRole::Owner);
+        $warehouse = Warehouse::factory()->create(['status' => true]);
+        $product = Product::factory()->create();
+        $inventory = ProductInventory::factory()->create(['product_id' => $product->id, 'warehouse_id' => $warehouse->id, 'available_quantity' => 10, 'reserved_quantity' => 0]);
+        $account = app(InventoryAllocationService::class)->employeeAccount($actor->employee->id);
+        $balance = InventoryAllocationBalance::query()->create(['account_id' => $account->id, 'product_inventory_id' => $inventory->id, 'allocated_quantity' => 10, 'reserved_quantity' => 0]);
+        $reserveKey = (string) Str::uuid();
+        $args = ['manual-reserve', (string) $actor->id, (string) $inventory->id, '3', $reserveKey];
+        $workers = [$this->worker($args), $this->worker($args)];
+        foreach ($workers as $worker) {
+            $worker->start();
+        }
+        foreach ($workers as $worker) {
+            $worker->wait();
+            $this->assertSame(0, $worker->getExitCode(), $worker->getErrorOutput());
+        }
+        $reservation = InventoryReservation::query()->where('idempotency_key', $reserveKey)->sole();
+        $this->assertSame(3, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(3, $balance->fresh()->reserved_quantity);
+        $this->assertNull($reservation->order_item_id);
+        $args = ['manual-release', (string) $actor->id, (string) $reservation->id, (string) Str::uuid()];
+        $workers = [$this->worker($args), $this->worker($args)];
+        foreach ($workers as $worker) {
+            $worker->start();
+        }
+        foreach ($workers as $worker) {
+            $worker->wait();
+            $this->assertSame(0, $worker->getExitCode(), $worker->getErrorOutput());
+        }
+        $this->assertSame(10, $inventory->fresh()->available_quantity);
+        $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(10, $balance->fresh()->allocated_quantity);
+        $this->assertSame(0, $balance->fresh()->reserved_quantity);
+        $this->assertSame('released', $reservation->fresh()->status->value);
+        $this->assertSame(1, StockMovement::query()->where('source_type', $reservation->getMorphClass())->where('source_id', $reservation->id)->where('reserved_delta', '<', 0)->count());
     }
 
     private function worker(array $args): Process

@@ -37,6 +37,8 @@ class WorkspaceStockTable extends Component
 
     public bool $showTransitInfo = false;
 
+    public string $metricSelection = '';
+
     #[Locked]
     public array $applied = [];
 
@@ -120,6 +122,8 @@ class WorkspaceStockTable extends Component
     {
         $this->validate(['search' => ['string', 'max:200'], 'location' => ['nullable', 'integer', 'min:1'], 'holder' => ['nullable', 'integer', 'min:1'], 'stock' => ['in:all,in_stock,zero_stock,reserved,allocated']]);
         $this->applied = $this->only(['search', 'location', 'holder', 'stock']);
+        $this->metricSelection = '';
+        $this->showTransitInfo = false;
         $this->query()->count();
         $this->resetPage('workspace-stock-page');
     }
@@ -131,6 +135,7 @@ class WorkspaceStockTable extends Component
         // Permission-scoped read only: a statistic click applies a display filter.
         $this->query(false)->count();
         $this->showTransitInfo = $metric === 'transit';
+        $this->metricSelection = $metric;
         if ($metric !== 'transit') {
             $this->stock = match ($metric) {
                 'reserved' => 'reserved',
@@ -146,7 +151,7 @@ class WorkspaceStockTable extends Component
 
     public function resetFilters(): void
     {
-        $this->reset('search', 'location', 'holder', 'stock', 'applied', 'showTransitInfo');
+        $this->reset('search', 'location', 'holder', 'stock', 'applied', 'showTransitInfo', 'metricSelection');
         $this->resetPage('workspace-stock-page');
     }
 

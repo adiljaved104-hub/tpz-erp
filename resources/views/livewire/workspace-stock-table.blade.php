@@ -89,7 +89,13 @@
                 <div class="tpz-stock-dialog-main" tabindex="0" role="region" aria-label="Scrollable product details">
                 <div class="tpz-stock-hero tpz-ref-hero">
                     <div class="tpz-ref-identity">
-                        <div class="tpz-ref-product-icon" aria-hidden="true"><x-filament::icon icon="heroicon-o-computer-desktop" class="size-14"/></div>
+                        <div class="tpz-ref-product-icon">
+                            @if(app(\App\Services\Products\ProductImageService::class)->exists($details->product_id))
+                                <img class="tpz-ref-product-picture" src="{{ route('product-images.show', $details->product_id) }}" alt="{{ $details->product?->name }}" width="130" height="130" decoding="async">
+                            @else
+                                <x-filament::icon icon="heroicon-o-computer-desktop" class="size-14" aria-hidden="true"/>
+                            @endif
+                        </div>
                         <div class="min-w-0">
                             <h3 class="tpz-stock-product-heading">{{ $details->product?->name }}</h3>
                             <div class="tpz-ref-meta"><span>SKU: <strong>{{ $details->product?->sku }}</strong></span><span>Brand: <strong>{{ $details->product?->brand ?? '—' }}</strong></span><span>Category: <strong>{{ $details->product?->category ?? '—' }}</strong></span><span class="tpz-ref-active">{{ ucfirst($details->product?->status?->value ?? 'Unknown') }}</span></div>

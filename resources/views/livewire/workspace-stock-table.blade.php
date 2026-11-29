@@ -43,13 +43,13 @@
         </div>
     @endif
     @if($unified)
-        <p class="tpz-stock-note">My Stock is included in Authorized Stock, never added to it. Location quantities use your permitted scope (own stock only where physical stock is restricted). My stock products filters whole products, not their authorized location totals. Totals follow filters. Sellable stock excludes reservations; in-transit stock is not sellable.</p>
+        <p class="tpz-stock-note" title="My stock is a subset of authorized stock. Own-only locations are marked on the badge. My stock products filters products; displayed totals still follow authorized locations.">My Stock is included in Authorized Stock. Totals follow filters. <span title="Sellable = authorized stock less reserved stock. In-transit units are not sellable.">ⓘ Stock availability</span></p>
     @else
     <p class="tpz-stock-note">{{ $personal ? 'My Inventory shows only your allocated holdings. This is a subdivision of existing stock, not extra physical stock.' : 'Inventory by Location shows physical SKU/location balances, including reservations; allocated units are already included and are not added again.' }} Totals follow filters. In Transit is not available to sell.</p>
     @endif
     <div class="tpz-stock-reservation-hint">
-        <span><strong>Reserve:</strong> Create a Sales Order and use <em>Save &amp; Reserve</em>.</span>
-        <span><strong>View / Release:</strong> Review eligible Sales reservations; transfer holds and employee allocations are never released by this action.</span>
+        <span><strong>Reserve Stock:</strong> Temporary hold, no Sales Order.</span>
+        <span><strong>View / Release:</strong> Review reservations and release authorized manual holds.</span>
     </div>
     @if($unified)
         @include('livewire.partials.workspace-stock-product-rows')
@@ -68,10 +68,10 @@
                 <td>
                     <div class="tpz-stock-row-actions">
                         <button type="button" class="tpz-stock-view" wire:click="details({{ $row->id }})" aria-label="Quick View {{ $row->product?->sku }}"><x-filament::icon icon="heroicon-o-eye" class="size-4"/> View</button>
-                        @if(\App\Filament\Resources\Orders\OrderResource::canCreate() && $held > $reserved)
-                            <a class="tpz-stock-view tpz-stock-action-reserve" href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl('create') }}" title="Reserve through Save &amp; Reserve on a new Sales Order">Reserve</a>
+                        @if($reserveOptions->get($row->id, 0) > 0)
+                            <button type="button" class="tpz-stock-view tpz-stock-action-reserve" wire:click="prepareReserve({{ $row->id }})">Reserve stock</button>
                         @endif
-                        <button type="button" class="tpz-stock-view tpz-stock-action-release" wire:click="details({{ $row->id }}, 'reservations')" title="Review eligible Sales reservations; transfer holds cannot be released here">View / Release</button>
+                        <button type="button" class="tpz-stock-view tpz-stock-action-release" wire:click="details({{ $row->id }}, 'reservations')" title="Review reservations and release authorized manual stock holds">View / Release</button>
                     </div>
                 </td>
             </tr>
@@ -114,9 +114,24 @@
                 </div>
             @else
                 <nav class="tpz-stock-detail-tabs" aria-label="Product details sections">
-                    @foreach(['allocation'=>'Inventory & Allocation','info'=>'Product Info','provenance'=>'Stock Movements & Provenance','reservations'=>'Orders & Reservations'] as $key=>$label)<button type="button" class="{{ $detailTab === $key ? 'is-active' : '' }}" wire:click="detailSection('{{ $key }}')">{{ $label }}</button>@endforeach
+                    @foreach(['allocation'=>'Inventory & Allocation','info'=>'Product Info','provenance'=>'Stock Movements & Provenance','reservations'=>'Reservations'] as $key=>$label)<button type="button" class="{{ $detailTab === $key ? 'is-active' : '' }}" wire:click="detailSection('{{ $key }}')">{{ $label }}</button>@endforeach
                     @if($costHistory)<button type="button" wire:click="purchaseHistory({{ $details->id }})">Purchase History</button>@endif
                 </nav>
+                @if($detailTab === 'reserve')
+                    <form wire:submit="confirmReserve" class="tpz-stock-reserve-form tpz-stock-detail-card">
+                        <h3>Reserve Stock</h3>
+                        <p class="tpz-stock-note">Temporarily hold existing stock. No Sales Order, invoice or stock transfer is created.</p>
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                            <label>Location<x-filament::input.wrapper><x-filament::input.select wire:model.live="reserveLocation"><option value="">Select location</option>@foreach($detailLocations as $place)@if($reserveLocations->has($place->id))<option value="{{ $place->id }}">{{ $place->warehouse?->name }} — {{ number_format($reserveLocations->get($place->id)) }} available to reserve</option>@endif @endforeach</x-filament::input.select></x-filament::input.wrapper>@error('reserveLocation')<small class="text-red-600">{{ $message }}</small>@enderror</label>
+                            <label>Available to reserve<strong class="block mt-2 text-lg">{{ number_format((int) $reserveLocations->get((int) $reserveLocation, 0)) }} units</strong></label>
+                            <label>Reserve quantity<x-filament::input.wrapper><x-filament::input type="number" min="1" wire:model="reserveQuantity"/></x-filament::input.wrapper>@error('reserveQuantity')<small class="text-red-600">{{ $message }}</small>@enderror</label>
+                            <label>Reserved by<strong class="block mt-2">{{ auth()->user()->name }}</strong></label>
+                            <label class="md:col-span-2">Reason<textarea class="w-full rounded-lg border border-gray-300 bg-transparent p-2 mt-1" rows="3" wire:model="reserveReason" required></textarea>@error('reserveReason')<small class="text-red-600">{{ $message }}</small>@enderror</label>
+                        </div>
+                        @if($reserveLocations->isEmpty())<p class="tpz-stock-note">No eligible stock is available to reserve from your authorized allocation sources.</p>@endif
+                        <div class="flex gap-2 mt-4"><x-filament::button type="submit" color="success" wire:loading.attr="disabled" :disabled="$reserveLocations->isEmpty()">Confirm Reservation</x-filament::button><x-filament::button color="gray" type="button" wire:click="detailSection('allocation')">Cancel</x-filament::button></div>
+                    </form>
+                @endif
                 @if($detailTab === 'info')
                     <dl class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div class="rounded-lg border border-gray-200 p-3 dark:border-gray-700"><dt class="text-xs text-gray-500">Brand</dt><dd class="mt-1 font-semibold">{{ $details->product?->brand ?? '—' }}</dd></div>
@@ -184,13 +199,13 @@
                         @endforeach
                     </div>
                 @endif
-                <div class="tpz-ref-reservations-info"><strong>Reserved Stock</strong><span>Authorized Sales Order reservations are distinct from transfer holds. Only eligible Sales reservations have Release. Transfer holds and employee allocations are not released here. Physical reserved stock may exceed visible Sales reservation lines.</span></div>
+                <div class="tpz-ref-reservations-info"><strong>Reserved Stock</strong><span>Manual stock holds are separate from Sales Orders and transfer holds. Transfer holds and employee allocations are not released here. Physical reserved stock may exceed visible reservation lines.</span></div>
                 <div class="mt-4 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <div><h3 class="font-semibold">Stock Reservations</h3><p class="text-xs text-gray-500">One authorized list of Sales reservations and non-releasable transfer holds.</p></div>
+                        <div><h3 class="font-semibold">Stock Reservations</h3><p class="text-xs text-gray-500">Manual holds, Sales Orders and transfer holds are identified separately.</p></div>
                         <span class="rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">{{ $details->warehouse?->name }} · Authorized reserved: {{ number_format($details->reserved_quantity) }} units</span>
                     </div>
-                    @livewire(\App\Livewire\WorkspaceReservations::class, ['inventoryId'=>$details->id], key('stock-reservations-'.$details->id))
+                    @livewire(\App\Livewire\WorkspaceReservations::class, ['inventoryId'=>$details->id, 'manualContext'=>true], key('stock-reservations-'.$details->id))
                 </div>
                 @endif
                 @if($detailTab === 'provenance')

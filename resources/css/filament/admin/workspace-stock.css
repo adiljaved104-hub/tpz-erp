@@ -288,3 +288,46 @@ html.tpz-native-workspace .tpz-stock-panel .tpz-ref-location-table thead th { ba
 .dark .tpz-stock-action-items { background: #223449; border-color: #3b4d60; }
 @media (max-width: 1100px) { .tpz-stock-unified .tpz-stock-kpis { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @media (max-width: 600px) { .tpz-stock-unified .tpz-stock-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+
+/* Product Details: viewport-sized dialog with its own scrollable content. */
+html:has(.tpz-stock-overlay), body:has(.tpz-stock-overlay) {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+}
+.tpz-stock-overlay { padding: clamp(.4rem, 1.25vw, 1.25rem); overflow: hidden; overscroll-behavior: none; }
+.tpz-stock-overlay .tpz-stock-dialog {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    max-height: 100%;
+    max-height: calc(100dvh - 2 * clamp(.4rem, 1.25vw, 1.25rem));
+    min-width: 0;
+}
+.tpz-stock-overlay .tpz-stock-dialog-header { flex: 0 0 auto; padding: .85rem 1.3rem; }
+.tpz-stock-overlay .tpz-stock-dialog-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    touch-action: pan-y;
+    padding: .85rem 1.3rem 1.2rem;
+}
+.tpz-stock-overlay .tpz-stock-dialog-main:focus-visible { outline: 2px solid #378ad6; outline-offset: -2px; }
+.tpz-stock-purchase-history { width: 100%; max-width: none; min-width: 0; }
+.tpz-stock-purchase-history table { width: 100%; }
+.tpz-stock-purchase-history .overflow-x-auto { overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+@media (min-width: 1100px) {
+    .tpz-stock-purchase-history > .space-y-6 > .grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+    .tpz-stock-purchase-history table :is(th,td) { padding: .65rem .75rem; }
+}
+@media (max-width: 640px) {
+    .tpz-stock-overlay .tpz-stock-dialog-header, .tpz-stock-overlay .tpz-stock-dialog-main { padding: .65rem; }
+    .tpz-stock-overlay .tpz-stock-dialog-main { scrollbar-gutter: auto; }
+    .tpz-stock-overlay .tpz-ref-hero { grid-template-columns: minmax(0,1fr); }
+    .tpz-stock-overlay .tpz-ref-identity { flex-wrap: wrap; }
+}

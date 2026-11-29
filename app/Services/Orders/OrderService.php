@@ -991,7 +991,7 @@ class OrderService
         return compact('reservationReferences', 'movementReferences', 'postingKeys', 'upgradePlans', 'componentReservationReferences', 'componentMovementReferences', 'componentPostingKeys');
     }
 
-    public function reserveDraft(Order $order, User $actor, ?array $exactAllocationSourcesByItemId = null, ?User $scopeActor = null, ?\Closure $afterReserved = null, ?array $preallocatedReferences = null): Order
+    public function reserveDraft(Order $order, User $actor, ?array $exactAllocationSourcesByItemId = null, ?User $scopeActor = null, ?\Closure $afterReserved = null, ?array $preallocatedReferences = null, bool $authorizeExactSources = false): Order
     {
         $this->authorization->authorize($actor, OrderPermission::Reserve, $order);
         $items = $order->items()->with('upgradeSelection')->orderBy('line_number')->get();
@@ -1004,7 +1004,7 @@ class OrderService
         $componentMovementReferences = $refs['componentMovementReferences'];
         $componentPostingKeys = $refs['componentPostingKeys'];
 
-        return DB::transaction(function () use ($order, $actor, $exactAllocationSourcesByItemId, $scopeActor, $afterReserved, $reservationReferences, $movementReferences, $postingKeys, $upgradePlans, $componentReservationReferences, $componentMovementReferences, $componentPostingKeys): Order {
+        return DB::transaction(function () use ($order, $actor, $exactAllocationSourcesByItemId, $scopeActor, $afterReserved, $reservationReferences, $movementReferences, $postingKeys, $upgradePlans, $componentReservationReferences, $componentMovementReferences, $componentPostingKeys, $authorizeExactSources): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
             $this->authorization->authorize($actor, OrderPermission::Reserve, $order);
             $scopeActor ??= $actor;
@@ -1023,6 +1023,14 @@ class OrderService
             }
 
             $items = $order->items()->with('upgradeSelection')->orderBy('line_number')->lockForUpdate()->get();
+            if ($authorizeExactSources && $exactAllocationSourcesByItemId !== null) {
+                if (! app(InventoryAllocationService::class)->canSelectOrderSources($actor)) {
+                    throw new AuthorizationException;
+                }
+                if (array_diff(array_keys($exactAllocationSourcesByItemId), $items->modelKeys()) !== []) {
+                    throw ValidationException::withMessages(['items' => 'Select stock sources only for lines of this saved Order.']);
+                }
+            }
             $manualLines = $order->manualSourcingLines()->lockForUpdate()->get()->keyBy('order_item_id');
             // Supplier-direct lines are fulfilled by the atomic manual-sourcing
             // shipment transaction and must never reserve warehouse stock.
@@ -1086,6 +1094,7 @@ class OrderService
                     $movementGroup,
                     $allocationAssignments[$item->product_id] ?? null,
                     $exactAllocationSourcesByItemId[$item->id] ?? null,
+                    $authorizeExactSources,
                 );
                 if ($item->upgradeSelection !== null) {
                     $this->upgrades->reserveComponents(

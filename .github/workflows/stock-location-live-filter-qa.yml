@@ -1,4 +1,4 @@
-name: Stock Location Live Filter QA (non-deploying)
+name: Stock Inventory Final Polish and Manual Reservation QA (non-deploying)
 on:
   push:
     branches: [chatgpt/inventory-location-live-filter-20261129]
@@ -79,7 +79,8 @@ jobs:
             tests/Feature/Orders/OrderWorkflowTest.php \
             tests/Feature/Inventory/EmployeeOwnedInventoryTest.php \
             tests/Feature/Responsibilities/ResponsibilityAssignmentTest.php \
-            tests/Feature/Upgrades/OrderUpgradeExecutionTest.php
+            tests/Feature/Upgrades/OrderUpgradeExecutionTest.php \
+            tests/Feature/StockTransfers/StockTransferWorkflowTest.php
           vendor/bin/phpunit --bootstrap tests/Support/TaxInvoiceDesignMysqlBootstrap.php --filter 'inventory_workspace_keeps_overview_stock_visible|my_inventory_rows_show_product_name' --log-junit workspace-location-live-navigation-results.xml tests/Feature/Navigation/NativeWorkspacesTest.php
       - name: Nontransactional production reference guard and concurrent MySQL requests
         run: |

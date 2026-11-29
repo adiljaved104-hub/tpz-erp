@@ -558,7 +558,8 @@ class NativeWorkspacesTest extends TestCase
             ->call('setTab', 'requests')
             ->assertDontSee('Authorized Inventory')
             ->call('setTab', 'inventory')
-            ->assertSee('Inventory by Location')
+            ->assertSee('Stock Inventory')
+            ->assertDontSee('Select stock inventory perspective')
             ->assertSee('TPZ-PHASE2-STOCK-001');
     }
 
@@ -601,7 +602,8 @@ class NativeWorkspacesTest extends TestCase
             ->call('setTab', 'myInventory')
             ->assertSee('TPZ-TITLE-VISIBLE-01')
             ->assertSee('Visible Inventory Product Name')
-            ->assertSee('Quick View');
+            ->assertSee('View product')
+            ->assertDontSee('Select stock inventory perspective');
     }
 
     public function test_inventory_quick_view_loads_authorized_stock_and_can_close(): void

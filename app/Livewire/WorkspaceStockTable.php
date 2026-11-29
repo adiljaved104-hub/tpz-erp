@@ -15,6 +15,7 @@ use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Inventory\EmployeeOwnedInventoryReadService;
 use App\Services\Inventory\InventoryAllocationBreakdownReadService;
 use App\Services\Purchases\PurchaseCostHistoryService;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -35,6 +36,8 @@ class WorkspaceStockTable extends Component
     public string $holder = '';
 
     public string $stock = 'all';
+
+    public string $scope = 'all';
 
     public bool $showTransitInfo = false;
 
@@ -62,7 +65,7 @@ class WorkspaceStockTable extends Component
     {
         $user = auth()->user();
         $authorization = app(InventoryAuthorization::class);
-        abort_unless($user && in_array($this->mode, ['mine', 'locations'], true)
+        abort_unless($user && in_array($this->mode, ['mine', 'locations', 'unified'], true)
             && $authorization->allows($user, InventoryPermission::View)
             && $authorization->allows($user, InventoryPermission::ViewLocationBalances), 403);
         $service = app(EmployeeOwnedInventoryReadService::class);
@@ -84,14 +87,14 @@ class WorkspaceStockTable extends Component
                 abort_unless(! $service->isEmployeeView($user), 403);
                 $query->whereIn('product_inventories.id', app(InventoryAllocationBreakdownReadService::class)->inventoryIdsForHolder($user, (int) $f['holder']));
             }
-            if (($f['stock'] ?? 'all') === 'in_stock') {
+            if ($this->mode !== 'unified' && ($f['stock'] ?? 'all') === 'in_stock') {
                 if ($this->mode === 'mine') {
                     $query->whereIn('product_inventories.id', $service->balances($user)->whereColumn('allocated_quantity', '>', 'reserved_quantity')->select('product_inventory_id'));
                 } else {
                     $query->whereColumn('product_inventories.available_quantity', '>', 'product_inventories.reserved_quantity');
                 }
             }
-            if (($f['stock'] ?? 'all') === 'reserved') {
+            if ($this->mode !== 'unified' && ($f['stock'] ?? 'all') === 'reserved') {
                 if ($this->mode === 'mine') {
                     $query->whereIn('product_inventories.id', $service->balances($user)
                         ->where('reserved_quantity', '>', 0)->select('product_inventory_id'));
@@ -99,7 +102,7 @@ class WorkspaceStockTable extends Component
                     $query->where('product_inventories.reserved_quantity', '>', 0);
                 }
             }
-            if (($f['stock'] ?? 'all') === 'allocated') {
+            if ($this->mode !== 'unified' && ($f['stock'] ?? 'all') === 'allocated') {
                 if ($this->mode === 'mine') {
                     $query->whereIn('product_inventories.id', $service->balances($user)
                         ->where('allocated_quantity', '>', 0)->select('product_inventory_id'));
@@ -108,7 +111,7 @@ class WorkspaceStockTable extends Component
                         ->where('allocated_quantity', '>', 0)->select('product_inventory_id'));
                 }
             }
-            if (($f['stock'] ?? 'all') === 'zero_stock') {
+            if ($this->mode !== 'unified' && ($f['stock'] ?? 'all') === 'zero_stock') {
                 if ($this->mode === 'mine') {
                     $query->whereNotIn('product_inventories.id', $service->balances($user)->whereColumn('allocated_quantity', '>', 'reserved_quantity')->select('product_inventory_id'));
                 } else {
@@ -122,8 +125,8 @@ class WorkspaceStockTable extends Component
 
     public function applyFilters(): void
     {
-        $this->validate(['search' => ['string', 'max:200'], 'location' => ['nullable', 'integer', 'min:1'], 'holder' => ['nullable', 'integer', 'min:1'], 'stock' => ['in:all,in_stock,zero_stock,reserved,allocated']]);
-        $this->applied = $this->only(['search', 'location', 'holder', 'stock']);
+        $this->validate(['search' => ['string', 'max:200'], 'location' => ['nullable', 'integer', 'min:1'], 'holder' => ['nullable', 'integer', 'min:1'], 'stock' => ['in:all,in_stock,zero_stock,reserved,allocated,on_hand'], 'scope' => ['in:all,mine']]);
+        $this->applied = $this->only(['search', 'location', 'holder', 'stock', 'scope']);
         $this->metricSelection = '';
         $this->showTransitInfo = false;
         $this->query()->count();
@@ -143,9 +146,10 @@ class WorkspaceStockTable extends Component
                 'reserved' => 'reserved',
                 'allocated' => 'allocated',
                 'sellable' => 'in_stock',
+                'held' => $this->mode === 'unified' ? 'on_hand' : 'all',
                 default => 'all',
             };
-            $this->applied = $this->only(['search', 'location', 'holder', 'stock']);
+            $this->applied = $this->only(['search', 'location', 'holder', 'stock', 'scope']);
             $this->query()->count();
             $this->resetPage('workspace-stock-page');
         }
@@ -153,7 +157,7 @@ class WorkspaceStockTable extends Component
 
     public function resetFilters(): void
     {
-        $this->reset('search', 'location', 'holder', 'stock', 'applied', 'showTransitInfo', 'metricSelection');
+        $this->reset('search', 'location', 'holder', 'stock', 'scope', 'applied', 'showTransitInfo', 'metricSelection');
         $this->resetPage('workspace-stock-page');
     }
 
@@ -192,24 +196,60 @@ class WorkspaceStockTable extends Component
         $query = $this->query();
         $user = auth()->user();
         $personal = $this->mode === 'mine';
+        $unified = $this->mode === 'unified';
         $service = app(EmployeeOwnedInventoryReadService::class);
-        $all = (clone $query)->get();
+        $all = (clone $query)->orderBy('product_inventories.product_id')->orderBy('product_inventories.warehouse_id')->get();
         $own = $service->metrics($user, $all->pluck('id'));
-        $summary = ['rows' => $all->count(), 'skus' => $all->pluck('product_id')->unique()->count(), 'held' => 0, 'reserved' => 0, 'allocated' => 0, 'sellable' => 0];
+        $groups = collect();
+        if ($unified) {
+            // Aggregate only the service's authorized projections, never raw physical stock.
+            // Scope and stock filters select whole products in the chosen locations.
+            $groups = $all->groupBy('product_id')->filter(function ($locations) use ($own) {
+                $held = $locations->sum(fn ($row) => (int) $row->available_quantity);
+                $reserved = $locations->sum(fn ($row) => (int) $row->reserved_quantity);
+                $mine = $locations->sum(fn ($row) => (int) $own->get($row->id)?->allocated_quantity);
+
+                if (($this->applied['scope'] ?? 'all') === 'mine' && $mine <= 0) {
+                    return false;
+                }
+
+                return match ($this->applied['stock'] ?? 'all') {
+                    'in_stock' => $held > $reserved,
+                    'zero_stock' => $held <= $reserved,
+                    'reserved' => $reserved > 0,
+                    'allocated' => $mine > 0,
+                    'on_hand' => $held > 0,
+                    default => true,
+                };
+            });
+            $all = $all->filter(fn ($row) => $groups->has($row->product_id))->values();
+        }
+        $summary = ['my_stock' => 0, 'rows' => $all->count(), 'skus' => $all->pluck('product_id')->unique()->count(), 'held' => 0, 'reserved' => 0, 'allocated' => 0, 'sellable' => 0];
         foreach ($all as $row) {
             $held = (int) ($personal ? $own->get($row->id)?->allocated_quantity : $row->available_quantity);
             $reserved = (int) ($personal ? $own->get($row->id)?->reserved_quantity : $row->reserved_quantity);
+            $summary['my_stock'] += (int) $own->get($row->id)?->allocated_quantity;
             $summary['held'] += $held;
             $summary['reserved'] += $reserved;
             $summary['allocated'] += $personal ? $held : (int) $row->allocated_quantity;
             $summary['sellable'] += $held - $reserved;
         }
-        $rows = (clone $query)->orderBy('product_inventories.product_id')->orderBy('product_inventories.warehouse_id')->paginate(15, pageName: 'workspace-stock-page');
+        if ($unified) {
+            $page = $this->getPage('workspace-stock-page');
+            $rows = new LengthAwarePaginator($groups->forPage($page, 15)->values(), $groups->count(), 15, $page, [
+                'path' => request()->url(),
+                'pageName' => 'workspace-stock-page',
+            ]);
+            $pageInventoryIds = $rows->getCollection()->flatMap(fn ($locations) => $locations->pluck('id'))->values();
+        } else {
+            $rows = (clone $query)->orderBy('product_inventories.product_id')->orderBy('product_inventories.warehouse_id')->paginate(15, pageName: 'workspace-stock-page');
+            $pageInventoryIds = $rows->getCollection()->modelKeys();
+        }
         $financial = app(InventoryAuthorization::class)->allows($user, InventoryPermission::ViewFinancials);
         $costHistory = PurchaseCostHistoryColumn::allowed();
         $latest = collect();
         if ($costHistory) {
-            $latestQuery = $this->query()->whereIn('product_inventories.id', $rows->getCollection()->modelKeys());
+            $latestQuery = $this->query()->whereIn('product_inventories.id', $pageInventoryIds);
             app(PurchaseCostHistoryService::class)->addLatestCostSelect($latestQuery, 'product_inventories.product_id', $user);
             $latest = $latestQuery->get()->keyBy('id');
         }
@@ -254,7 +294,7 @@ class WorkspaceStockTable extends Component
         }
 
         return view('livewire.workspace-stock-table', [
-            'rows' => $rows, 'summary' => $summary, 'own' => $own, 'personal' => $personal, 'financial' => $financial,
+            'rows' => $rows, 'summary' => $summary, 'own' => $own, 'personal' => $personal, 'unified' => $unified, 'financial' => $financial,
             'costHistory' => $costHistory, 'latest' => $latest, 'details' => $details,
             'detailLocations' => $detailLocations, 'detailTotals' => $detailTotals,
             'detailRowCosts' => $detailRowCosts, 'detailTotalValue' => $detailTotalValue,
@@ -267,7 +307,7 @@ class WorkspaceStockTable extends Component
                         ->where(fn ($q) => $q->whereHas('brandScope', fn ($q) => $q->where('product_brand_id', $details->product->brand_id))
                             ->orWhereHas('productScope', fn ($q) => $q->where('product_id', $details->product_id)))
                         ->with('employee')->get() : collect(),
-            'averageCosts' => $financial ? DB::table('product_inventories')->whereIn('id', $rows->getCollection()->modelKeys())->pluck('average_cost', 'id') : collect(),
+            'averageCosts' => $financial ? DB::table('product_inventories')->whereIn('id', $pageInventoryIds)->pluck('average_cost', 'id') : collect(),
             'breakdown' => $details ? app(InventoryAllocationBreakdownReadService::class)->forInventory($user, $details) : null,
             'reservationRows' => $reservationRows, 'events' => $events,
             'provenanceReceipts' => $receipts,

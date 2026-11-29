@@ -266,3 +266,25 @@ html.tpz-native-workspace .tpz-stock-panel .tpz-ref-location-table thead th { ba
 .dark .tpz-stock-mode-tabs button small { color: #c0cedc; }
 .dark .tpz-stock-kpis .tpz-stock-metric { background: #273c52; border-color: #4d6077; color: #f3f7fa; }
 .dark .tpz-stock-kpis .tpz-stock-metric strong, .dark .tpz-stock-kpis .tpz-stock-metric span { color: #f0f5fc; }
+
+/* Unified product-level inventory: one row per SKU, with compact location badges. */
+.tpz-stock-unified .tpz-stock-kpis { grid-template-columns: repeat(6,minmax(0,1fr)); }
+.tpz-stock-unified .tpz-stock-metric--held { background: #e8f8f5; color: #117b72; border-color: #c9e8e1; }
+.tpz-stock-unified .tpz-stock-product-table { min-width: 850px; }
+.tpz-stock-unified .tpz-stock-product-table .tpz-stock-product { width: 34%; }
+.tpz-stock-unified .tpz-stock-product-table tbody td { vertical-align: middle; padding-top: .65rem; padding-bottom: .65rem; }
+.tpz-stock-location-badges { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
+.tpz-stock-panel .tpz-stock-location-badges .tpz-stock-location-badge { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .2rem; padding: .18rem .4rem; border-radius: .3rem; border: 1px solid #cce5e0; background: #eff9f6; color: #245c52; font-size: .65rem; font-weight: 500; text-align: left; white-space: normal; }
+.tpz-stock-location-badge strong { font-weight: 750; }
+.tpz-stock-location-badge small { font-size: .62rem; color: inherit; }
+.tpz-stock-location-selected { outline: 2px solid #27816d; }
+.tpz-stock-action-menu summary { cursor: pointer; display: inline-flex; align-items: center; list-style: none; white-space: nowrap; }
+.tpz-stock-action-menu summary::-webkit-details-marker { display: none; }
+.tpz-stock-action-items { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; margin-top: .35rem; padding: .35rem; border: 1px solid #e1e7ee; border-radius: .35rem; background: #fafbfc; }
+.tpz-stock-action-items :is(button,a) { text-align: left; font-size: .68rem; line-height: 1.35; white-space: normal; }
+.tpz-stock-action-items :is(button,a):hover { text-decoration: underline; }
+.dark .tpz-stock-panel .tpz-stock-location-badges .tpz-stock-location-badge { background: #183c38; color: #c3ebe0; border-color: #376359; }
+.dark .tpz-stock-unified .tpz-stock-metric--held { background: #183c38; color: #c3ebe0; border-color: #376359; }
+.dark .tpz-stock-action-items { background: #223449; border-color: #3b4d60; }
+@media (max-width: 1100px) { .tpz-stock-unified .tpz-stock-kpis { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (max-width: 600px) { .tpz-stock-unified .tpz-stock-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); } }

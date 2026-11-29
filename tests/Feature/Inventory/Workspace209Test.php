@@ -52,7 +52,9 @@ class Workspace209Test extends TestCase
         Livewire::test(WorkspaceStockTable::class)->assertSee($f['product']->name)->assertSee('ABC-1234567890')
             ->assertViewHas('summary', fn ($s) => $s['held'] === 10 && $s['reserved'] === 2 && $s['sellable'] === 8)
             ->set('search', 'not-a-product')->call('applyFilters')->assertViewHas('summary', fn ($s) => $s['rows'] === 0)
-            ->call('resetFilters')->assertSee($f['product']->sku)->call('details', $f['inventory']->id)->assertSee('Stock breakdown');
+            ->call('resetFilters')->assertSee($f['product']->sku)->call('details', $f['inventory']->id)->assertSee('Stock breakdown')
+            ->assertSee('Scrollable product details')->assertSeeHtml('x-trap.noscroll="true"')
+            ->call('closeDetails')->assertDontSee('Scrollable product details');
     }
 
     public function test_my_inventory_is_personal_and_cost_denial_hides_values_and_history(): void

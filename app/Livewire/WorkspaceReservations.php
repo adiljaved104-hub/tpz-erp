@@ -2,12 +2,16 @@
 
 namespace App\Livewire;
 
+use App\DTOs\Inventory\ReleaseReservationData;
 use App\Enums\InventoryPermission;
 use App\Enums\InventoryReservationStatus;
 use App\Models\InventoryReservation;
 use App\Models\MarketplacePlatform;
+use App\Models\StockTransferReservation;
 use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Inventory\EmployeeOwnedInventoryReadService;
 use App\Services\Inventory\InventoryReadService;
+use App\Services\Inventory\ManualStockReservationService;
 use App\Services\Orders\OrderReservationReleaseService;
 use Filament\Notifications\Notification;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -59,27 +63,45 @@ class WorkspaceReservations extends Component
     #[Locked]
     public bool $salesOnly = false;
 
+    #[Locked]
+    public bool $manualContext = false;
+
     private function query(bool $filters = true)
     {
         $user = auth()->user();
         abort_unless($user && app(InventoryAuthorization::class)->allows($user, InventoryPermission::View), 403);
 
         return InventoryReservation::query()->whereIn('product_inventory_id', app(InventoryReadService::class)->inventories($user)->select('product_inventories.id'))
+            ->when(app(EmployeeOwnedInventoryReadService::class)->isEmployeeView($user), fn ($q) => $q->where(fn ($visible) => $visible
+                ->whereNotNull('order_item_id')->orWhere('reserved_by_user_id', $user->id)
+                ->orWhereIn('id', StockTransferReservation::query()->select('inventory_reservation_id'))))
             ->when($this->inventoryId !== null, fn ($q) => $q->where('product_inventory_id', $this->inventoryId))
             ->when($this->orderId !== null, fn ($q) => $q->whereHas('orderItem', fn ($q) => $q->where('order_id', $this->orderId)))
             ->when($this->salesOnly, fn ($q) => $q->whereHas('orderItem.order', fn ($q) => $q->whereNull('web_sales_channel')))
             ->when($filters && $this->status !== '', fn ($q) => $q->where('status', $this->status))
             ->when($filters && $this->location !== '', fn ($q) => $q->where('warehouse_id', $this->location))
             ->when($filters && $this->platform !== '', fn ($q) => $q->whereHas('orderItem.order', fn ($q) => $q->where('marketplace_platform_id', $this->platform)))
-            ->with(['product:id,sku,name', 'warehouse:id,name', 'orderItem.order', 'reservedBy:id,name'])
+            ->with(['product:id,sku,name', 'warehouse:id,name', 'orderItem.order', 'reservedBy:id,name', 'inventory'])
             ->when($filters && trim($this->search) !== '', fn ($q) => $q->where(fn ($q) => $q->where('reference', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhereHas('product', fn ($q) => $q->where('sku', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhere('name', 'like', '%'.addcslashes(trim($this->search), '%_').'%'))->orWhereHas('orderItem.order', fn ($q) => $q->where('reference', 'like', '%'.addcslashes(trim($this->search), '%_').'%'))));
+    }
+
+    public function canRelease(InventoryReservation $record): bool
+    {
+        if ($record->status !== InventoryReservationStatus::Active) {
+            return false;
+        }
+        $actor = auth()->user();
+        if ($record->orderItem?->order) {
+            return ! $this->manualContext && app(OrderReservationReleaseService::class)->allows($actor, $record->orderItem->order);
+        }
+
+        return ! $this->salesOnly && $this->orderId === null && app(ManualStockReservationService::class)->allowsRelease($actor, $record);
     }
 
     public function prepareRelease(int $reservationId): void
     {
         $record = $this->query()->findOrFail($reservationId);
-        abort_unless($record->status === InventoryReservationStatus::Active && $record->orderItem?->order
-            && app(OrderReservationReleaseService::class)->allows(auth()->user(), $record->orderItem->order), 403);
+        abort_unless($this->canRelease($record), 403);
         $this->releaseReservationId = $record->id;
         $this->reason = '';
         $this->operationKey = (string) Str::uuid();
@@ -89,9 +111,14 @@ class WorkspaceReservations extends Component
     {
         $this->validate(['reason' => ['required', 'string', 'max:2000']]);
         $record = $this->query()->findOrFail($this->releaseReservationId);
-        abort_unless($record->orderItem?->order && $this->operationKey, 403);
+        abort_unless($this->operationKey && $this->canRelease($record), 403);
+        $isOrder = $record->orderItem?->order !== null;
         try {
-            app(OrderReservationReleaseService::class)->release($record->orderItem->order, auth()->user(), $this->reason, $this->operationKey);
+            if ($isOrder) {
+                app(OrderReservationReleaseService::class)->release($record->orderItem->order, auth()->user(), $this->reason, $this->operationKey);
+            } else {
+                app(ManualStockReservationService::class)->release($record, new ReleaseReservationData($this->reason, $this->operationKey), auth()->user());
+            }
         } catch (ValidationException|AuthorizationException|HttpException $exception) {
             throw $exception;
         } catch (\Throwable $exception) {
@@ -103,7 +130,7 @@ class WorkspaceReservations extends Component
         }
         $this->releaseReservationId = null;
         $this->dispatch('workspace-stock-changed');
-        Notification::make()->success()->title('Order reservations released; order returned to Draft')->send();
+        Notification::make()->success()->title($isOrder ? 'Order reservations released; order returned to Draft' : 'Temporary stock reservation released')->send();
     }
 
     public function cancelRelease(): void
@@ -120,6 +147,7 @@ class WorkspaceReservations extends Component
             'platforms' => MarketplacePlatform::query()->whereIn('id', $this->query(false)->get()->pluck('orderItem.order.marketplace_platform_id')->filter()->unique())->pluck('name', 'id'),
             'rows' => $this->query()->latest('id')->paginate(15, pageName: 'reservation-page'),
             'pending' => $pending,
+            'manualService' => app(ManualStockReservationService::class),
             'bundle' => $pending?->orderItem?->order ? app(OrderReservationReleaseService::class)->reservations($pending->orderItem->order)->where('status', InventoryReservationStatus::Active)->with('product:id,sku,name', 'warehouse:id,name')->get() : collect(),
         ]);
     }

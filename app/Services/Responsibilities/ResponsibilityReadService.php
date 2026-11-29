@@ -4,8 +4,10 @@ namespace App\Services\Responsibilities;
 
 use App\Enums\ProductCondition;
 use App\Enums\PurchasePermission;
+use App\Enums\ResponsibilityAssignmentMode;
 use App\Enums\ResponsibilityAssignmentStatus;
 use App\Enums\ResponsibilityPermission;
+use App\Models\Product;
 use App\Models\ResponsibilityAssignment;
 use App\Models\User;
 use App\Services\Authorization\PurchaseAuthorization;
@@ -65,6 +67,40 @@ class ResponsibilityReadService
                 $scope->orWhereHas('employee', fn (Builder $employees) => $employees->where('team_id', $employee->team_id));
             }
         });
+    }
+
+    /**
+     * Product accountability for display only, not stock ownership or authorization.
+     * All populated product dimensions are conjunctive. Marketplace restrictions
+     * remain explicit context, not an inferred company-wide assignment.
+     *
+     * @param  array<int, int>  $warehouseIds
+     * @return Collection<int, ResponsibilityAssignment>
+     */
+    public function currentProductAssignments(User $user, Product $product, array $warehouseIds): Collection
+    {
+        if (! $this->authorization->allows($user, ResponsibilityPermission::ViewAll)) {
+            return collect();
+        }
+
+        return $this->assignmentsFor($user)->active()
+            ->where('assignment_mode', ResponsibilityAssignmentMode::Scope->value)
+            ->where('effective_at', '<=', now())
+            ->whereHas('employee', fn (Builder $q) => $q->where('status', true))
+            ->whereDoesntHave('quantityScope')
+            ->where(fn (Builder $q) => $q->whereHas('productScope')
+                ->orWhereHas('brandScope')->orWhereHas('categoryScope')->orWhereHas('conditionScope'))
+            ->where(fn (Builder $q) => $q->whereDoesntHave('productScope')
+                ->orWhereHas('productScope', fn (Builder $scope) => $scope->where('product_id', $product->id)))
+            ->where(fn (Builder $q) => $q->whereDoesntHave('brandScope')
+                ->orWhereHas('brandScope', fn (Builder $scope) => $scope->where('product_brand_id', $product->brand_id)))
+            ->where(fn (Builder $q) => $q->whereDoesntHave('categoryScope')
+                ->orWhereHas('categoryScope', fn (Builder $scope) => $scope->where('product_category_id', $product->category_id)))
+            ->where(fn (Builder $q) => $q->whereDoesntHave('conditionScope')
+                ->orWhereHas('conditionScope', fn (Builder $scope) => $scope->where('product_condition', $product->condition?->value)))
+            ->where(fn (Builder $q) => $q->whereDoesntHave('warehouseScope')
+                ->orWhereHas('warehouseScope', fn (Builder $scope) => $scope->whereIn('warehouse_id', $warehouseIds)))
+            ->orderBy('employee_id')->orderBy('id')->get();
     }
 
     /** @return Collection<int, object> */

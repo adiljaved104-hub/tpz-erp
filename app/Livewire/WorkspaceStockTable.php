@@ -18,6 +18,7 @@ use App\Services\Inventory\EmployeeOwnedInventoryReadService;
 use App\Services\Inventory\InventoryAllocationBreakdownReadService;
 use App\Services\Inventory\ManualStockReservationService;
 use App\Services\Purchases\PurchaseCostHistoryService;
+use App\Services\Responsibilities\ResponsibilityReadService;
 use Filament\Notifications\Notification;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -325,6 +326,7 @@ class WorkspaceStockTable extends Component
             $latest = $latestQuery->get()->keyBy('id');
         }
         $details = $this->detailsId ? $this->query(false)->findOrFail($this->detailsId) : null;
+        $details?->load('product');
         $detailLocations = $details ? $this->query(false)->where('product_inventories.product_id', $details->product_id)->get() : collect();
         // Only totals within the current user's authorized location scope. This is
         // an aggregate of physical pools, never a sum of employee allocations.
@@ -374,12 +376,10 @@ class WorkspaceStockTable extends Component
             'latestPurchaseData' => $latestPurchaseData, 'inTransit' => $inTransit,
             'detailOwn' => $details ? $service->metrics($user, collect([$details->id]))->get($details->id) : null,
             'detailCost' => $financial && $details ? DB::table('product_inventories')->where('id', $details->id)->value('average_cost') : null,
-            'brandAssignments' => $details && $user->employee?->role === EmployeeRole::Owner
-                && ResponsibilityAssignmentResource::canViewAny()
-                    ? ResponsibilityAssignmentResource::getEloquentQuery()->active()
-                        ->where(fn ($q) => $q->whereHas('brandScope', fn ($q) => $q->where('product_brand_id', $details->product->brand_id))
-                            ->orWhereHas('productScope', fn ($q) => $q->where('product_id', $details->product_id)))
-                        ->with('employee')->get() : collect(),
+            'showProductResponsibilities' => $details && $user->employee?->role === EmployeeRole::Owner && ResponsibilityAssignmentResource::canViewAny(),
+            'productResponsibilities' => $details && $user->employee?->role === EmployeeRole::Owner && ResponsibilityAssignmentResource::canViewAny()
+                ? app(ResponsibilityReadService::class)->currentProductAssignments($user, $details->product, $detailLocations->pluck('warehouse_id')->all())->groupBy('employee_id')
+                : collect(),
             'averageCosts' => $financial ? DB::table('product_inventories')->whereIn('id', $pageInventoryIds)->pluck('average_cost', 'id') : collect(),
             'breakdown' => $details ? app(InventoryAllocationBreakdownReadService::class)->forInventory($user, $details) : null,
             'reservationRows' => $reservationRows, 'events' => $events,

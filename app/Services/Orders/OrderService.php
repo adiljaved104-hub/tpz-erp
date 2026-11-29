@@ -63,7 +63,7 @@ class OrderService
         private readonly OrderLineFulfillmentService $lineFulfillments,
     ) {}
 
-    /** Save editable plain-product drafts without touching inventory. */
+    /** Save drafts without touching inventory; configured drafts retain immutable upgrade selections. */
     public function saveDraft(SaveAndReserveOrderData $data, User $actor, ?Order $existing = null): Order
     {
         $this->authorization->authorize($actor, $existing ? OrderPermission::UpdateDraft : OrderPermission::Create, $existing);
@@ -92,11 +92,14 @@ class OrderService
             $calculated = $this->totals->calculate($data->items);
             $products = Product::query()->products()->whereKey(collect($data->items)->pluck('productId'))->lockForUpdate()->get()->keyBy('id');
             foreach ($data->items as $item) {
-                if ($products->get($item->productId)?->status !== ProductStatus::Active
-                    || $item->salesConfigurationId !== null || $item->upgradeRecipeId !== null) {
-                    throw ValidationException::withMessages(['items' => 'Drafts require active plain Products.']);
+                if ($products->get($item->productId)?->status !== ProductStatus::Active) {
+                    throw ValidationException::withMessages(['items' => 'Drafts require active Products.']);
+                }
+                if ($existing !== null && ($item->salesConfigurationId !== null || $item->upgradeRecipeId !== null)) {
+                    throw ValidationException::withMessages(['items' => 'Existing editable drafts require plain Products.']);
                 }
             }
+            $upgradePlans = $this->upgradePlanning->plans($data->items);
             $order->warehouse_id = $validated['warehouse_id'];
             $order->marketplace_platform_id = $validated['marketplace_platform_id'];
             $order->external_order_number = $validated['external_order_number'];
@@ -123,8 +126,11 @@ class OrderService
             }
             foreach ($calculated['lines'] as $index => $line) {
                 $product = $products->get($line['product_id']);
-                $order->items()->create([...$line, 'line_number' => $index + 1, 'line_key' => (string) Str::uuid(),
+                $item = $order->items()->create([...$line, 'line_number' => $index + 1, 'line_key' => (string) Str::uuid(),
                     'product_name' => $product->name, 'sku' => $product->sku, 'brand_name' => $product->displayBrandName()]);
+                if ($upgradePlans[$index] instanceof OrderUpgradePlan) {
+                    $this->upgradePlanning->lockAndCreateSelection($item, $upgradePlans[$index], $actor);
+                }
             }
             $this->timeline($order, $existing ? OrderStatus::Draft : null, OrderStatus::Draft, $actor, 'Draft saved');
             $this->activity->log($existing ? 'order.draft_updated' : 'order.created', $actor, $order, ['order_reference' => $order->reference]);

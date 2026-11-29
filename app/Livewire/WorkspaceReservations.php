@@ -100,7 +100,8 @@ class WorkspaceReservations extends Component
 
     public function prepareRelease(int $reservationId): void
     {
-        $record = $this->query()->findOrFail($reservationId);
+        $record = $this->query()->find($reservationId);
+        abort_unless($record, 404);
         abort_unless($this->canRelease($record), 403);
         $this->releaseReservationId = $record->id;
         $this->reason = '';

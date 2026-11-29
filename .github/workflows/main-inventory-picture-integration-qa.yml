@@ -57,12 +57,21 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Frontend, syntax, Pint and migration delta
+        env:
+          QA_BASE: ${{ github.event.pull_request.base.sha }}
+          QA_HEAD: ${{ github.head_ref || github.ref_name }}
         run: |
           npm ci
           npm run build
-          git diff --check f10de770dc33567b8f338ad2ee2682f51afcd8aa..HEAD
-          test "$(git diff f10de770dc33567b8f338ad2ee2682f51afcd8aa..HEAD --name-only -- database/migrations composer.lock)" = "database/migrations/2026_11_29_120000_create_product_images_table.php"
-          mapfile -t paths < <(git diff f10de770dc33567b8f338ad2ee2682f51afcd8aa..HEAD --name-only -- '*.php')
+          base="$QA_BASE"
+          if [[ "$QA_HEAD" == "chatgpt/main-inventory-picture-integration-20261129" ]]; then
+            base=f10de770dc33567b8f338ad2ee2682f51afcd8aa
+            test "$(git diff "$base"..HEAD --name-only -- database/migrations composer.lock)" = "database/migrations/2026_11_29_120000_create_product_images_table.php"
+          elif [[ -z "$base" ]]; then
+            base=$(git merge-base HEAD origin/main)
+          fi
+          git diff --check "$base"..HEAD
+          mapfile -t paths < <(git diff --diff-filter=ACMR "$base"..HEAD --name-only -- '*.php')
           if (( ${#paths[@]} > 0 )); then
             for path in "${paths[@]}"; do php -l "$path"; done
             vendor/bin/pint --test "${paths[@]}"
@@ -82,7 +91,7 @@ jobs:
             tests/Feature/Responsibilities/ResponsibilityAssignmentTest.php \
             tests/Feature/Upgrades/OrderUpgradeExecutionTest.php \
             tests/Feature/StockTransfers/StockTransferWorkflowTest.php
-          vendor/bin/phpunit --bootstrap tests/Support/TaxInvoiceDesignMysqlBootstrap.php --filter 'inventory_workspace_keeps_overview_stock_visible|my_inventory_rows_show_product_name' --log-junit product-picture-navigation-results.xml tests/Feature/Navigation/NativeWorkspacesTest.php
+          vendor/bin/phpunit --bootstrap tests/Support/TaxInvoiceDesignMysqlBootstrap.php --filter 'inventory_workspace_keeps_overview_stock_visible|my_inventory_rows_show_product_name|purchasing_product_modal_persists_uploaded_picture' --log-junit product-picture-navigation-results.xml tests/Feature/Navigation/NativeWorkspacesTest.php
       - name: Nontransactional production reference guard and concurrent MySQL requests
         run: |
           vendor/bin/phpunit --bootstrap tests/Support/TaxInvoiceDesignMysqlBootstrap.php --log-junit product-picture-concurrency-results.xml tests/Feature/Inventory/Workspace209MysqlConcurrencyTest.php

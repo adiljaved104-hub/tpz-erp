@@ -29,6 +29,7 @@ use App\Services\Inventory\StockRequestService;
 use App\Services\Navigation\NavigationPreferenceService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -248,6 +249,31 @@ class NativeWorkspacesTest extends TestCase
             ->assertSee('Phase Five Unique Monitor 42 inch')
             ->assertSee('Products (2)');
         $this->assertDatabaseCount('products', 2);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_purchasing_product_modal_persists_uploaded_picture(): void
+    {
+        $owner = Employee::factory()->role(EmployeeRole::Owner)->create()->user;
+        $this->actingAs($owner);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, true);
+        $existing = Product::factory()->create();
+
+        Livewire::test(PurchasingWorkspace::class)
+            ->callAction('createPurchasingProduct', [
+                'name' => 'Purchasing Picture Test Notebook',
+                'brand_id' => $existing->brand_id,
+                'category_id' => $existing->category_id,
+                'condition' => 'new', 'warranty' => 12,
+                'selling_price' => '100.00',
+                'product_image' => [UploadedFile::fake()->image('notebook.png', 900, 400)],
+            ])
+            ->assertHasNoActionErrors();
+
+        $product = Product::query()->where('name', 'Purchasing Picture Test Notebook')->sole();
+        $this->assertDatabaseHas('product_images', ['product_id' => $product->id]);
+        $this->get(route('product-images.show', $product->id))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->assertDatabaseCount('stock_movements', 0);
     }
 

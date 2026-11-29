@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\Authorization\ProductAuthorization;
 use App\Services\ProductIntelligence\ProductDuplicateGuard;
+use App\Services\Products\ProductImageService;
 use App\Services\Products\ProductResponsibilityPreviewService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -31,6 +32,7 @@ class UpdateProduct
     {
         $this->authorization->authorize($actor, ProductPermission::Update, $product);
         $this->authorizeFinancialFields($data, $actor, $product);
+        $image = app(ProductImageService::class)->normalize($data->productImage);
         $validated = Validator::make($this->attributes($data), $this->rules($data))->validate();
         $withinResponsibility = $this->responsibilityPreview->isVisible($actor, $validated, $product->id);
         if (! $withinResponsibility && ! $data->responsibilityOverrideConfirmed) {
@@ -39,7 +41,7 @@ class UpdateProduct
             ]);
         }
 
-        return DB::transaction(function () use ($product, $data, $validated, $actor, $withinResponsibility): Product {
+        return DB::transaction(function () use ($product, $data, $validated, $actor, $withinResponsibility, $image): Product {
             // Serialize Product updates with creation validation to prevent concurrent duplicate variants.
             DB::table('reference_sequences')->where('key', 'product_sku')->lockForUpdate()->first();
 
@@ -101,6 +103,8 @@ class UpdateProduct
                     'condition' => $product->condition?->value,
                 ]);
             }
+
+            app(ProductImageService::class)->persist($product, $actor, $image, $data->removeProductImage);
 
             return $product;
         });

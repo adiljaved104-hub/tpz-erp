@@ -140,8 +140,13 @@ class WorkspaceStockTable extends Component
 
     public function updatedLocation(): void
     {
-        // A warehouse selection is immediately reflected in the same scoped filter pipeline.
-        $this->applyFilters();
+        // Apply only the live warehouse selection; other draft filters require Apply Filters.
+        $this->validateOnly('location', ['location' => ['nullable', 'integer', 'min:1']]);
+        $this->applied = array_replace($this->applied, ['location' => $this->location]);
+        $this->metricSelection = '';
+        $this->showTransitInfo = false;
+        $this->query()->count();
+        $this->resetPage('workspace-stock-page');
     }
 
     public function applyFilters(): void

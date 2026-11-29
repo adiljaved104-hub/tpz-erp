@@ -217,6 +217,27 @@ class Workspace209Test extends TestCase
         $this->assertSame(2, $f['inventory']->fresh()->reserved_quantity);
     }
 
+    public function test_inventory_kpi_filters_are_read_only_and_preserve_reserved_stock(): void
+    {
+        $fixture = $this->responsibilityFoundation(10, 2);
+        $this->actingAs($fixture['owner']);
+
+        Livewire::test(WorkspaceStockTable::class)
+            ->call('selectMetric', 'reserved')
+            ->assertSet('stock', 'reserved')
+            ->call('selectMetric', 'sellable')
+            ->assertSet('stock', 'in_stock')
+            ->call('selectMetric', 'allocated')
+            ->assertSet('stock', 'allocated')
+            ->call('selectMetric', 'transit')
+            ->assertSet('showTransitInfo', true)
+            ->call('resetFilters')
+            ->assertSet('stock', 'all')
+            ->assertSet('showTransitInfo', false);
+
+        $this->assertSame(2, (int) $fixture['inventory']->fresh()->reserved_quantity);
+    }
+
     public function test_quick_view_has_scoped_locations_and_reserved_section_without_financial_leakage(): void
     {
         $f = $this->responsibilityFoundation(10, 0);

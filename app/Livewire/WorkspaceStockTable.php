@@ -7,6 +7,7 @@ use App\Enums\InventoryPermission;
 use App\Filament\Resources\ResponsibilityAssignments\ResponsibilityAssignmentResource;
 use App\Filament\Tables\Columns\PurchaseCostHistoryColumn;
 use App\Models\InventoryAllocationAccount;
+use App\Models\InventoryAllocationBalance;
 use App\Models\InventoryAllocationEvent;
 use App\Models\InventoryAllocationTransitionLine;
 use App\Models\InventoryReservation;
@@ -34,6 +35,10 @@ class WorkspaceStockTable extends Component
     public string $holder = '';
 
     public string $stock = 'all';
+
+    public bool $showTransitInfo = false;
+
+    public string $metricSelection = '';
 
     #[Locked]
     public array $applied = [];
@@ -86,6 +91,23 @@ class WorkspaceStockTable extends Component
                     $query->whereColumn('product_inventories.available_quantity', '>', 'product_inventories.reserved_quantity');
                 }
             }
+            if (($f['stock'] ?? 'all') === 'reserved') {
+                if ($this->mode === 'mine') {
+                    $query->whereIn('product_inventories.id', $service->balances($user)
+                        ->where('reserved_quantity', '>', 0)->select('product_inventory_id'));
+                } else {
+                    $query->where('product_inventories.reserved_quantity', '>', 0);
+                }
+            }
+            if (($f['stock'] ?? 'all') === 'allocated') {
+                if ($this->mode === 'mine') {
+                    $query->whereIn('product_inventories.id', $service->balances($user)
+                        ->where('allocated_quantity', '>', 0)->select('product_inventory_id'));
+                } else {
+                    $query->whereIn('product_inventories.id', InventoryAllocationBalance::query()
+                        ->where('allocated_quantity', '>', 0)->select('product_inventory_id'));
+                }
+            }
             if (($f['stock'] ?? 'all') === 'zero_stock') {
                 if ($this->mode === 'mine') {
                     $query->whereNotIn('product_inventories.id', $service->balances($user)->whereColumn('allocated_quantity', '>', 'reserved_quantity')->select('product_inventory_id'));
@@ -100,15 +122,38 @@ class WorkspaceStockTable extends Component
 
     public function applyFilters(): void
     {
-        $this->validate(['search' => ['string', 'max:200'], 'location' => ['nullable', 'integer', 'min:1'], 'holder' => ['nullable', 'integer', 'min:1'], 'stock' => ['in:all,in_stock,zero_stock']]);
+        $this->validate(['search' => ['string', 'max:200'], 'location' => ['nullable', 'integer', 'min:1'], 'holder' => ['nullable', 'integer', 'min:1'], 'stock' => ['in:all,in_stock,zero_stock,reserved,allocated']]);
         $this->applied = $this->only(['search', 'location', 'holder', 'stock']);
+        $this->metricSelection = '';
+        $this->showTransitInfo = false;
         $this->query()->count();
         $this->resetPage('workspace-stock-page');
     }
 
+    public function selectMetric(string $metric): void
+    {
+        abort_unless(in_array($metric, ['rows', 'skus', 'held', 'reserved', 'allocated', 'sellable', 'transit'], true), 404);
+
+        // Permission-scoped read only: a statistic click applies a display filter.
+        $this->query(false)->count();
+        $this->showTransitInfo = $metric === 'transit';
+        $this->metricSelection = $metric;
+        if ($metric !== 'transit') {
+            $this->stock = match ($metric) {
+                'reserved' => 'reserved',
+                'allocated' => 'allocated',
+                'sellable' => 'in_stock',
+                default => 'all',
+            };
+            $this->applied = $this->only(['search', 'location', 'holder', 'stock']);
+            $this->query()->count();
+            $this->resetPage('workspace-stock-page');
+        }
+    }
+
     public function resetFilters(): void
     {
-        $this->reset('search', 'location', 'holder', 'stock', 'applied');
+        $this->reset('search', 'location', 'holder', 'stock', 'applied', 'showTransitInfo', 'metricSelection');
         $this->resetPage('workspace-stock-page');
     }
 

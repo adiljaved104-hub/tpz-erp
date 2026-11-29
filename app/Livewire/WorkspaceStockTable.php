@@ -2,7 +2,9 @@
 
 namespace App\Livewire;
 
+use App\DTOs\Inventory\ReserveInventoryData;
 use App\Enums\EmployeeRole;
+use App\Exceptions\InsufficientInventoryException;
 use App\Enums\InventoryPermission;
 use App\Filament\Resources\ResponsibilityAssignments\ResponsibilityAssignmentResource;
 use App\Filament\Tables\Columns\PurchaseCostHistoryColumn;
@@ -14,9 +16,13 @@ use App\Models\InventoryReservation;
 use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Inventory\EmployeeOwnedInventoryReadService;
 use App\Services\Inventory\InventoryAllocationBreakdownReadService;
+use App\Services\Inventory\ManualStockReservationService;
 use App\Services\Purchases\PurchaseCostHistoryService;
+use Filament\Notifications\Notification;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -54,6 +60,15 @@ class WorkspaceStockTable extends Component
 
     #[Locked]
     public string $detailTab = 'allocation';
+
+    public string $reserveLocation = '';
+
+    public string $reserveQuantity = '1';
+
+    public string $reserveReason = '';
+
+    #[Locked]
+    public ?string $reserveOperationKey = null;
 
     public function detailSection(string $section): void
     {
@@ -178,6 +193,47 @@ class WorkspaceStockTable extends Component
         $this->detailTab = $section;
     }
 
+    public function prepareReserve(int $inventoryId): void
+    {
+        $record = $this->query(false)->findOrFail($inventoryId);
+        abort_unless(app(InventoryAuthorization::class)->allows(auth()->user(), InventoryPermission::Reserve, $record), 403);
+        $this->details($inventoryId);
+        $this->reserveLocation = (string) $record->id;
+        $this->reserveQuantity = '1';
+        $this->reserveReason = '';
+        $this->reserveOperationKey = (string) Str::uuid();
+        $this->detailTab = 'reserve';
+    }
+
+    public function confirmReserve(): void
+    {
+        abort_unless($this->detailsId && $this->detailTab === 'reserve' && $this->reserveOperationKey, 403);
+        $this->validate([
+            'reserveLocation' => ['required', 'integer', 'min:1'],
+            'reserveQuantity' => ['required', 'integer', 'min:1', 'max:2147483647'],
+            'reserveReason' => ['required', 'string', 'max:2000'],
+        ]);
+        $product = $this->query(false)->findOrFail($this->detailsId);
+        $location = $this->query(false)->where('product_inventories.product_id', $product->product_id)->findOrFail((int) $this->reserveLocation);
+        $service = app(ManualStockReservationService::class);
+        abort_unless(app(InventoryAuthorization::class)->allows(auth()->user(), InventoryPermission::Reserve, $location), 403);
+        if ((int) $this->reserveQuantity > $service->available(auth()->user(), $location)) {
+            throw ValidationException::withMessages(['reserveQuantity' => 'Quantity exceeds your available stock at this location.']);
+        }
+        try {
+            $result = $service->reserve(new ReserveInventoryData(
+                $location->id, (int) $this->reserveQuantity, $this->reserveReason, $this->reserveOperationKey,
+            ), auth()->user());
+        } catch (InsufficientInventoryException) {
+            throw ValidationException::withMessages(['reserveQuantity' => 'Stock availability has changed. Review the available quantity and retry.']);
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages(['reserveQuantity' => collect($exception->errors())->flatten()->first()]);
+        }
+        $this->reserveOperationKey = null;
+        $this->details($location->id, 'reservations');
+        Notification::make()->success()->title('Stock reserved: '.$result->source->reference)->send();
+    }
+
     public function purchaseHistory(int $inventoryId): void
     {
         abort_unless(PurchaseCostHistoryColumn::allowed(), 403);
@@ -189,6 +245,7 @@ class WorkspaceStockTable extends Component
     {
         $this->detailsId = null;
         $this->history = false;
+        $this->reserveOperationKey = null;
     }
 
     #[On('workspace-stock-changed')]
@@ -251,6 +308,9 @@ class WorkspaceStockTable extends Component
             $rows = (clone $query)->orderBy('product_inventories.product_id')->orderBy('product_inventories.warehouse_id')->paginate(15, pageName: 'workspace-stock-page');
             $pageInventoryIds = $rows->getCollection()->modelKeys();
         }
+        $manual = app(ManualStockReservationService::class);
+        $reserveOptions = $all->whereIn('id', $pageInventoryIds)
+            ->mapWithKeys(fn ($row) => [$row->id => $manual->available($user, $row)]);
         $financial = app(InventoryAuthorization::class)->allows($user, InventoryPermission::ViewFinancials);
         $costHistory = PurchaseCostHistoryColumn::allowed();
         $latest = collect();
@@ -303,6 +363,8 @@ class WorkspaceStockTable extends Component
             'rows' => $rows, 'summary' => $summary, 'own' => $own, 'personal' => $personal, 'unified' => $unified, 'financial' => $financial,
             'costHistory' => $costHistory, 'latest' => $latest, 'details' => $details,
             'detailLocations' => $detailLocations, 'detailTotals' => $detailTotals,
+            'reserveOptions' => $reserveOptions,
+            'reserveLocations' => $this->detailTab === 'reserve' ? $detailLocations->mapWithKeys(fn ($row) => [$row->id => $manual->available($user, $row)])->filter(fn ($quantity) => $quantity > 0) : collect(),
             'detailRowCosts' => $detailRowCosts, 'detailTotalValue' => $detailTotalValue,
             'latestPurchaseData' => $latestPurchaseData, 'inTransit' => $inTransit,
             'detailOwn' => $details ? $service->metrics($user, collect([$details->id]))->get($details->id) : null,

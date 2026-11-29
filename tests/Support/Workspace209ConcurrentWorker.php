@@ -1,12 +1,16 @@
 <?php
 
 use App\Actions\Orders\SaveAndReserveOrder;
+use App\DTOs\Inventory\ReleaseReservationData;
+use App\DTOs\Inventory\ReserveInventoryData;
 use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\DTOs\Responsibilities\TransferResponsibilityAssignmentData;
+use App\Models\InventoryReservation;
 use App\Models\Order;
 use App\Models\ResponsibilityAssignment;
 use App\Models\User;
+use App\Services\Inventory\ManualStockReservationService;
 use App\Services\Orders\OrderReservationReleaseService;
 use App\Services\Responsibilities\ResponsibilityStockTransitionService;
 use Illuminate\Contracts\Console\Kernel;
@@ -29,6 +33,10 @@ try {
     } elseif ($argv[1] === 'create') {
         $data = new SaveAndReserveOrderData((int) $argv[3], (int) $argv[4], $argv[5], today()->toDateString(), $actor->employee->id, null, [new OrderItemData((int) $argv[6], 1, '150.00')], (string) Str::uuid());
         app(SaveAndReserveOrder::class)->handle($data, $actor);
+    } elseif ($argv[1] === 'manual-reserve') {
+        app(ManualStockReservationService::class)->reserve(new ReserveInventoryData((int) $argv[3], (int) $argv[4], 'Concurrent manual hold', $argv[5]), $actor);
+    } elseif ($argv[1] === 'manual-release') {
+        app(ManualStockReservationService::class)->release(InventoryReservation::findOrFail((int) $argv[3]), new ReleaseReservationData('Concurrent manual release', $argv[4]), $actor);
     } elseif ($argv[1] === 'brand') {
         app(ResponsibilityStockTransitionService::class)->transfer(
             ResponsibilityAssignment::findOrFail((int) $argv[3]),

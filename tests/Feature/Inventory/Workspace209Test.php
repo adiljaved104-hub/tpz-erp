@@ -287,6 +287,55 @@ class Workspace209Test extends TestCase
         }
     }
 
+    public function test_unified_stock_groups_locations_without_adding_personal_allocations_twice(): void
+    {
+        $f = $this->responsibilityFoundation(10, 2);
+        $other = ProductInventory::factory()->create(['product_id' => $f['product']->id, 'available_quantity' => 7, 'reserved_quantity' => 1, 'average_cost' => '200.0000']);
+        $unowned = ProductInventory::factory()->create(['available_quantity' => 4, 'reserved_quantity' => 0]);
+        $this->balance($f['owner']->employee->id, $f['inventory'], 3, 1);
+        $this->balance($f['owner']->employee->id, $other, 2, 0);
+        $this->actingAs($f['owner']);
+
+        Livewire::test(WorkspaceStockTable::class, ['mode' => 'unified'])
+            ->assertSee('Stock Inventory')
+            ->assertViewHas('rows', fn ($rows) => $rows->total() === 2)
+            ->assertViewHas('summary', fn ($s) => $s['held'] === 21 && $s['my_stock'] === 5 && $s['reserved'] === 3 && $s['sellable'] === 18)
+            ->set('scope', 'mine')->call('applyFilters')
+            ->assertViewHas('rows', fn ($rows) => $rows->total() === 1 && $rows->getCollection()->first()->count() === 2)
+            ->assertViewHas('summary', fn ($s) => $s['held'] === 17 && $s['my_stock'] === 5 && $s['sellable'] === 14)
+            ->assertSee($f['inventory']->warehouse->name)->assertSee($other->warehouse->name)
+            ->set('location', (string) $other->warehouse_id)->call('applyFilters')
+            ->assertViewHas('summary', fn ($s) => $s['held'] === 7 && $s['my_stock'] === 2)
+            ->call('details', $f['inventory']->id, 'reservations')
+            ->assertViewHas('details', fn ($row) => $row->id === $f['inventory']->id)
+            ->assertSee('Select reservation location')
+            ->call('resetFilters')->call('selectMetric', 'allocated')
+            ->assertViewHas('summary', fn ($s) => $s['held'] === 17 && $s['my_stock'] === 5);
+
+        $this->assertSame(10, (int) $f['inventory']->fresh()->available_quantity);
+        $this->assertSame(7, (int) $other->fresh()->available_quantity);
+        $this->assertSame(4, (int) $unowned->fresh()->available_quantity);
+        $this->assertSame(2, (int) $f['inventory']->fresh()->reserved_quantity);
+    }
+
+    public function test_unified_stock_preserves_own_only_projection_and_cost_privacy(): void
+    {
+        $f = $this->responsibilityFoundation(10, 2);
+        $this->balance($f['employee']->id, $f['inventory'], 4, 1);
+        $hidden = ProductInventory::factory()->create(['product_id' => $f['product']->id, 'available_quantity' => 97, 'reserved_quantity' => 0]);
+        foreach (['inventory.view' => 'allow', 'inventory.view_location_balances' => 'allow', 'inventory.view_financials' => 'deny', 'purchase.view_cost_history' => 'deny'] as $key => $effect) {
+            EmployeePermissionOverride::query()->create(['employee_id' => $f['employee']->id, 'permission_key' => $key, 'effect' => $effect, 'granted_by_user_id' => $f['owner']->id, 'reason' => 'Unified stock privacy fixture']);
+        }
+        $this->actingAs($f['employee']->user);
+
+        Livewire::test(WorkspaceStockTable::class, ['mode' => 'unified'])
+            ->assertViewHas('summary', fn ($s) => $s['held'] === 4 && $s['my_stock'] === 4 && $s['reserved'] === 1 && $s['sellable'] === 3)
+            ->assertViewHas('rows', fn ($rows) => $rows->total() === 1 && $rows->getCollection()->first()->modelKeys() === [$f['inventory']->id])
+            ->assertDontSee($hidden->warehouse->name)
+            ->assertDontSee('Avg. Cost')->assertDontSee('Latest Cost')
+            ->call('purchaseHistory', $f['inventory']->id)->assertForbidden();
+    }
+
     private function reserved(): array
     {
         $f = $this->responsibilityFoundation(10, 0);

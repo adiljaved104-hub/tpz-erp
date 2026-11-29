@@ -65,10 +65,10 @@
                     <button type="button"
                         class="tpz-workspace-tab {{ in_array($activeTab, ['myInventory', 'locations'], true) ? 'is-active' : '' }}"
                         aria-selected="{{ in_array($activeTab, ['myInventory', 'locations'], true) ? 'true' : 'false' }}"
-                        wire:click="setTab('{{ isset($links['myInventory']) ? 'myInventory' : 'locations' }}')"
-                        aria-label="Stock Inventory: My Inventory and Inventory by Location">
+                        wire:click="setTab('{{ isset($links['locations']) ? 'locations' : 'myInventory' }}')"
+                        aria-label="Stock Inventory">
                         <x-filament::icon icon="heroicon-o-archive-box" class="tpz-native-tab-icon size-4"/>
-                        <span class="tpz-native-tab-copy"><span>Stock Inventory</span><strong class="tpz-native-tab-count">{{ number_format($tabCounts['locations'] ?? $tabCounts['myInventory'] ?? 0) }} stock rows</strong></span>
+                        <span class="tpz-native-tab-copy"><span>Stock Inventory</span></span>
                     </button>
                 @endif
             @foreach (['requests' => 'Requests', 'transfers' => 'Transfers', 'adjustments' => 'Adjustments'] as $key => $label)
@@ -83,7 +83,7 @@
                     wire:click="selectExtraModule({{ $index }})"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve(\App\Support\WorkspaceVisuals::moduleIcon($module['label'], $module['icon']))" class="tpz-native-tab-icon size-4" /> {{ $module['label'] }}</button>
             @endforeach
         </nav>
-        <p class="text-xs text-gray-500 dark:text-gray-400">Tab counters show all authorized records before filters. Stock tables distinguish SKUs, location rows and units; their summaries follow applied filters.</p>
+        <p class="text-xs text-gray-500 dark:text-gray-400">Tab counters show all authorized records before filters. Stock Inventory groups authorized locations under each product; its summary follows applied filters.</p>
 
         @if($activeTab === 'overview' && $inventoryCards->isNotEmpty())
             <section class="tpz-unified-overview-panel" aria-label="Inventory operational overview">
@@ -307,23 +307,7 @@
         @endif
 
         @if(in_array($activeTab, ['myInventory', 'locations', 'inventory'], true) && $canSeeSummary)
-            <nav class="tpz-stock-mode-tabs" aria-label="Select stock inventory perspective">
-                @if(isset($links['myInventory']))
-                    <button type="button" wire:click="setTab('myInventory')" class="{{ $activeTab === 'myInventory' ? 'is-active' : '' }}"
-                        aria-current="{{ $activeTab === 'myInventory' ? 'page' : 'false' }}">
-                        <x-filament::icon icon="heroicon-o-user-circle" class="size-5"/>
-                        <span>My Inventory <small>My allocations · {{ number_format($tabCounts['myInventory'] ?? 0) }} rows</small></span>
-                    </button>
-                @endif
-                @if(isset($links['locations']))
-                    <button type="button" wire:click="setTab('locations')" class="{{ $activeTab === 'locations' ? 'is-active' : '' }}"
-                        aria-current="{{ $activeTab === 'locations' ? 'page' : 'false' }}">
-                        <x-filament::icon icon="heroicon-o-building-storefront" class="size-5"/>
-                        <span>Inventory by Location <small>Physical stock · {{ number_format($tabCounts['locations'] ?? 0) }} rows</small></span>
-                    </button>
-                @endif
-            </nav>
-            @livewire(\App\Livewire\WorkspaceStockTable::class, ['mode' => $activeTab === 'myInventory' ? 'mine' : 'locations'], key('workspace-stock-'.$activeTab))
+            @livewire(\App\Livewire\WorkspaceStockTable::class, ['mode' => 'unified'], key('workspace-stock-unified'))
         @endif
         @if(in_array($activeTab, ['products', 'requests', 'transfers'], true) && isset($links[$activeTab]))
             @php

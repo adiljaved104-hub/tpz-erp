@@ -789,6 +789,9 @@ class InventoryService
                 break;
             }
             $reservation = InventoryReservation::query()->lockForUpdate()->findOrFail($line->inventory_reservation_id);
+            if ($reservation->order_item_id === null) {
+                throw new InventoryInvariantException('Release the temporary stock hold through its authorized reservation workflow before adjusting reserved stock.');
+            }
             $take = min($remaining, $line->quantity, $reservation->quantity);
             if ($take < 1 || $inventory->reserved_quantity < $take || $movementReferences === []) {
                 throw new InventoryInvariantException('Reserved inventory cannot satisfy the adjustment release. Retry the adjustment.');

@@ -7,6 +7,7 @@ use App\Enums\InventoryPermission;
 use App\Filament\Resources\ResponsibilityAssignments\ResponsibilityAssignmentResource;
 use App\Filament\Tables\Columns\PurchaseCostHistoryColumn;
 use App\Models\InventoryAllocationAccount;
+use App\Models\InventoryAllocationBalance;
 use App\Models\InventoryAllocationEvent;
 use App\Models\InventoryAllocationTransitionLine;
 use App\Models\InventoryReservation;
@@ -103,7 +104,8 @@ class WorkspaceStockTable extends Component
                     $query->whereIn('product_inventories.id', $service->balances($user)
                         ->where('allocated_quantity', '>', 0)->select('product_inventory_id'));
                 } else {
-                    $query->where('product_inventories.allocated_quantity', '>', 0);
+                    $query->whereIn('product_inventories.id', InventoryAllocationBalance::query()
+                        ->where('allocated_quantity', '>', 0)->select('product_inventory_id'));
                 }
             }
             if (($f['stock'] ?? 'all') === 'zero_stock') {

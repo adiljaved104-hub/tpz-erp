@@ -18,10 +18,9 @@
     @error('location')<p class="px-4 text-red-600">{{ $message }}</p>@enderror
     <div class="tpz-stock-kpis" aria-label="Interactive inventory statistics">
         @foreach(($personal ? ['rows'=>'My Stock Rows','sellable'=>'My Sellable','reserved'=>'My Reserved','allocated'=>'My Allocated','transit'=>'In Transit'] : ['skus'=>'SKUs','rows'=>'Location Rows','held'=>'On Hand Pool','reserved'=>'Reserved','sellable'=>'Sellable']) as $key=>$label)
-            @php($selectedMetric = match ($key) { 'reserved' => 'reserved', 'allocated' => 'allocated', 'sellable' => 'in_stock', default => 'all' })
             <button type="button" wire:click="selectMetric('{{ $key }}')"
-                class="tpz-stock-metric tpz-stock-metric--{{ $key }} {{ ($key === 'transit' ? $showTransitInfo : ($applied['stock'] ?? 'all') === $selectedMetric) ? 'is-selected' : '' }}"
-                aria-pressed="{{ ($key === 'transit' ? $showTransitInfo : ($applied['stock'] ?? 'all') === $selectedMetric) ? 'true' : 'false' }}"
+                class="tpz-stock-metric tpz-stock-metric--{{ $key }} {{ $metricSelection === $key ? 'is-selected' : '' }}"
+                aria-pressed="{{ $metricSelection === $key ? 'true' : 'false' }}"
                 title="{{ $key === 'transit' ? 'Explain in-transit units and where to manage them' : 'Filter inventory to '.$label }}">
                 <x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve(['rows'=>'heroicon-o-squares-2x2','skus'=>'heroicon-o-cube','held'=>'heroicon-o-archive-box','reserved'=>'heroicon-o-lock-closed','sellable'=>'heroicon-o-cube','allocated'=>'heroicon-o-users','transit'=>'heroicon-o-arrows-right-left'][$key])" class="size-6"/>
                 <span>{{ $label }}<strong>{{ number_format($key === 'transit' ? $inTransit : $summary[$key]) }}</strong></span>

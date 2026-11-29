@@ -17,6 +17,7 @@ use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Inventory\EmployeeOwnedInventoryReadService;
 use App\Services\Inventory\InventoryAllocationBreakdownReadService;
 use App\Services\Inventory\ManualStockReservationService;
+use App\Services\Responsibilities\ResponsibilityReadService;
 use App\Services\Purchases\PurchaseCostHistoryService;
 use Filament\Notifications\Notification;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -374,12 +375,10 @@ class WorkspaceStockTable extends Component
             'latestPurchaseData' => $latestPurchaseData, 'inTransit' => $inTransit,
             'detailOwn' => $details ? $service->metrics($user, collect([$details->id]))->get($details->id) : null,
             'detailCost' => $financial && $details ? DB::table('product_inventories')->where('id', $details->id)->value('average_cost') : null,
-            'brandAssignments' => $details && $user->employee?->role === EmployeeRole::Owner
-                && ResponsibilityAssignmentResource::canViewAny()
-                    ? ResponsibilityAssignmentResource::getEloquentQuery()->active()
-                        ->where(fn ($q) => $q->whereHas('brandScope', fn ($q) => $q->where('product_brand_id', $details->product->brand_id))
-                            ->orWhereHas('productScope', fn ($q) => $q->where('product_id', $details->product_id)))
-                        ->with('employee')->get() : collect(),
+            'showProductResponsibilities' => $details && $user->employee?->role === EmployeeRole::Owner && ResponsibilityAssignmentResource::canViewAny(),
+            'productResponsibilities' => $details && $user->employee?->role === EmployeeRole::Owner && ResponsibilityAssignmentResource::canViewAny()
+                ? app(ResponsibilityReadService::class)->currentProductAssignments($user, $details->product, $detailLocations->pluck('warehouse_id')->all())->groupBy('employee_id')
+                : collect(),
             'averageCosts' => $financial ? DB::table('product_inventories')->whereIn('id', $pageInventoryIds)->pluck('average_cost', 'id') : collect(),
             'breakdown' => $details ? app(InventoryAllocationBreakdownReadService::class)->forInventory($user, $details) : null,
             'reservationRows' => $reservationRows, 'events' => $events,

@@ -10,12 +10,15 @@
     </div>
     <form wire:submit="applyFilters" class="tpz-stock-filters">
         <label class="min-w-48 flex-1 text-xs">Product / SKU<x-filament::input.wrapper><x-filament::input wire:model="search" placeholder="Search full title or SKU" /></x-filament::input.wrapper></label>
-        <label class="text-xs">Location<x-filament::input.wrapper><x-filament::input.select wire:model="location"><option value="">All authorized locations</option>@foreach($locations as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
-        @if($holders->isNotEmpty())<label class="text-xs">Employee<x-filament::input.wrapper><x-filament::input.select wire:model="holder"><option value="">All authorized holders</option>@foreach($holders as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>@endif
-        @if($unified)<label class="text-xs">Stock Scope<x-filament::input.wrapper><x-filament::input.select wire:model="scope"><option value="all">All authorized stock</option><option value="mine">My stock products</option></x-filament::input.select></x-filament::input.wrapper></label>@endif
+        <label class="text-xs">Location<x-filament::input.wrapper><x-filament::input.select wire:model.live="location"><option value="">All Locations</option>@foreach($locations as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
+        @if($holders->isNotEmpty())<label class="text-xs">Employee<x-filament::input.wrapper><x-filament::input.select wire:model="holder"><option value="">All Employees</option>@foreach($holders as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>@endif
+        @if($unified)<label class="text-xs">Stock Scope<x-filament::input.wrapper><x-filament::input.select wire:model="scope"><option value="all">All Stock</option><option value="mine">My stock products</option></x-filament::input.select></x-filament::input.wrapper></label>@endif
         <label class="text-xs tpz-stock-filter-stock">Stock<x-filament::input.wrapper><x-filament::input.select wire:model="stock"><option value="all">All stock</option><option value="in_stock">Sellable</option><option value="reserved">Reserved stock</option><option value="allocated">{{ $unified ? 'My allocated stock' : 'Allocated stock' }}</option>@if($unified)<option value="on_hand">On-hand stock</option>@endif<option value="zero_stock">No sellable stock</option></x-filament::input.select></x-filament::input.wrapper></label>
         <x-filament::button type="submit">Apply Filters</x-filament::button><x-filament::button color="gray" wire:click="resetFilters">Reset</x-filament::button>
     </form>
+    @if(filled($applied['location'] ?? null))
+        <p class="tpz-stock-note" role="status">Location: {{ $locations->get((int) $applied['location'], 'No authorized location') }} · {{ number_format($summary['skus']) }} matching products</p>
+    @endif
     @error('location')<p class="px-4 text-red-600">{{ $message }}</p>@enderror
     <div class="tpz-stock-kpis" aria-label="Interactive inventory statistics">
         @foreach(($unified ? ['skus'=>'Products','held'=>'Authorized Stock','allocated'=>'My Stock','reserved'=>'Reserved','sellable'=>'Sellable','transit'=>'In Transit'] : ($personal ? ['rows'=>'My Stock Rows','sellable'=>'My Sellable','reserved'=>'My Reserved','allocated'=>'My Allocated','transit'=>'In Transit'] : ['skus'=>'SKUs','rows'=>'Location Rows','held'=>'On Hand Pool','reserved'=>'Reserved','sellable'=>'Sellable'])) as $key=>$label)

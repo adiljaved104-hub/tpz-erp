@@ -12,16 +12,38 @@
         <label class="min-w-48 flex-1 text-xs">Product / SKU<x-filament::input.wrapper><x-filament::input wire:model="search" placeholder="Search full title or SKU" /></x-filament::input.wrapper></label>
         <label class="text-xs">Location<x-filament::input.wrapper><x-filament::input.select wire:model="location"><option value="">All authorized locations</option>@foreach($locations as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
         @if($holders->isNotEmpty())<label class="text-xs">Employee<x-filament::input.wrapper><x-filament::input.select wire:model="holder"><option value="">All authorized holders</option>@foreach($holders as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>@endif
-        <label class="text-xs tpz-stock-filter-stock">Stock<x-filament::input.wrapper><x-filament::input.select wire:model="stock"><option value="all">All stock</option><option value="in_stock">Sellable</option><option value="zero_stock">No sellable stock</option></x-filament::input.select></x-filament::input.wrapper></label>
+        <label class="text-xs tpz-stock-filter-stock">Stock<x-filament::input.wrapper><x-filament::input.select wire:model="stock"><option value="all">All stock</option><option value="in_stock">Sellable</option><option value="reserved">Reserved stock</option><option value="allocated">Allocated stock</option><option value="zero_stock">No sellable stock</option></x-filament::input.select></x-filament::input.wrapper></label>
         <x-filament::button type="submit">Apply Filters</x-filament::button><x-filament::button color="gray" wire:click="resetFilters">Reset</x-filament::button>
     </form>
     @error('location')<p class="px-4 text-red-600">{{ $message }}</p>@enderror
-    <div class="tpz-stock-kpis">
+    <div class="tpz-stock-kpis" aria-label="Interactive inventory statistics">
         @foreach(($personal ? ['rows'=>'My Stock Rows','sellable'=>'My Sellable','reserved'=>'My Reserved','allocated'=>'My Allocated','transit'=>'In Transit'] : ['skus'=>'SKUs','rows'=>'Location Rows','held'=>'On Hand Pool','reserved'=>'Reserved','sellable'=>'Sellable']) as $key=>$label)
-            <div><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve(['rows'=>'heroicon-o-squares-2x2','skus'=>'heroicon-o-cube','held'=>'heroicon-o-archive-box','reserved'=>'heroicon-o-lock-closed','sellable'=>'heroicon-o-cube','allocated'=>'heroicon-o-users','transit'=>'heroicon-o-arrows-right-left'][$key])" class="size-6"/><span>{{ $label }}<strong>{{ number_format($key === 'transit' ? $inTransit : $summary[$key]) }}</strong></span></div>
+            @php($selectedMetric = match ($key) { 'reserved' => 'reserved', 'allocated' => 'allocated', 'sellable' => 'in_stock', default => 'all' })
+            <button type="button" wire:click="selectMetric('{{ $key }}')"
+                class="tpz-stock-metric tpz-stock-metric--{{ $key }} {{ ($key === 'transit' ? $showTransitInfo : ($applied['stock'] ?? 'all') === $selectedMetric) ? 'is-selected' : '' }}"
+                aria-pressed="{{ ($key === 'transit' ? $showTransitInfo : ($applied['stock'] ?? 'all') === $selectedMetric) ? 'true' : 'false' }}"
+                title="{{ $key === 'transit' ? 'Explain in-transit units and where to manage them' : 'Filter inventory to '.$label }}">
+                <x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve(['rows'=>'heroicon-o-squares-2x2','skus'=>'heroicon-o-cube','held'=>'heroicon-o-archive-box','reserved'=>'heroicon-o-lock-closed','sellable'=>'heroicon-o-cube','allocated'=>'heroicon-o-users','transit'=>'heroicon-o-arrows-right-left'][$key])" class="size-6"/>
+                <span>{{ $label }}<strong>{{ number_format($key === 'transit' ? $inTransit : $summary[$key]) }}</strong></span>
+                <x-filament::icon icon="heroicon-o-chevron-right" class="tpz-stock-metric-chevron size-4"/>
+            </button>
         @endforeach
     </div>
+    @if($showTransitInfo)
+        <div class="tpz-stock-transit-info" role="status">
+            <strong>In-transit stock is not available to sell.</strong>
+            Transfer dispatch and warehouse receipt are managed using the existing authorized Stock Transfers workflow.
+            @if(\App\Filament\Resources\StockTransfers\StockTransferResource::canViewAny())
+                <a href="{{ \App\Filament\Resources\StockTransfers\StockTransferResource::getUrl() }}">Open Stock Transfers ↗</a>
+            @endif
+            <button type="button" wire:click="$set('showTransitInfo', false)" aria-label="Dismiss in-transit explanation">×</button>
+        </div>
+    @endif
     <p class="tpz-stock-note">{{ $personal ? 'My Inventory shows only your allocated holdings. This is a subdivision of existing stock, not extra physical stock.' : 'Inventory by Location shows physical SKU/location balances, including reservations; allocated units are already included and are not added again.' }} Totals follow filters. In Transit is not available to sell.</p>
+    <div class="tpz-stock-reservation-hint">
+        <span><strong>Reserve:</strong> Create a Sales Order and use <em>Save &amp; Reserve</em>.</span>
+        <span><strong>View / Release:</strong> Review eligible Sales reservations; transfer holds and employee allocations are never released by this action.</span>
+    </div>
     <div class="overflow-x-auto"><table class="tpz-workspace-table tpz-stock-table"><thead><tr><th class="tpz-stock-product">Product Name / SKU</th><th>Location</th><th>{{ $personal ? 'My Stock' : 'Physical Pool' }}</th><th>Reserved</th><th>Allocated</th><th>Available</th>@if($financial)<th>Avg. Cost</th><th>Inventory Value</th>@endif @if($costHistory)<th>Latest Purchase Cost</th>@endif<th>Actions</th></tr></thead><tbody>
         @forelse($rows as $row)
             @php($held = (int) ($personal ? $own->get($row->id)?->allocated_quantity : $row->available_quantity))
@@ -33,7 +55,15 @@
                 <td><button wire:click="details({{ $row->id }})" class="text-blue-700 dark:text-blue-300">{{ $held-$reserved }}</button></td>
                 @if($financial)<td>{{ $averageCosts->get($row->id) === null ? '—' : \App\Support\AedMoney::format($averageCosts->get($row->id)) }}</td><td title="Available-pool value; reserved units included">{{ $averageCosts->get($row->id) === null ? '—' : \App\Support\AedMoney::format(bcmul((string)$averageCosts->get($row->id),(string)$held,4)) }}</td>@endif
                 @if($costHistory)<td><button wire:click="purchaseHistory({{ $row->id }})" class="text-blue-700 dark:text-blue-300">{{ $latest->get($row->id)?->latest_purchase_cost === null ? 'History' : 'AED '.number_format((float)$latest->get($row->id)->latest_purchase_cost,2) }}</button></td>@endif
-                <td><button type="button" class="tpz-stock-view" wire:click="details({{ $row->id }})" aria-label="Quick View {{ $row->product?->sku }}"><x-filament::icon icon="heroicon-o-eye" class="size-4"/> Quick View</button></td>
+                <td>
+                    <div class="tpz-stock-row-actions">
+                        <button type="button" class="tpz-stock-view" wire:click="details({{ $row->id }})" aria-label="Quick View {{ $row->product?->sku }}"><x-filament::icon icon="heroicon-o-eye" class="size-4"/> View</button>
+                        @if(\App\Filament\Resources\Orders\OrderResource::canCreate())
+                            <a class="tpz-stock-view tpz-stock-action-reserve" href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl('create') }}" title="Reserve through Save &amp; Reserve on a new Sales Order">Reserve</a>
+                        @endif
+                        <button type="button" class="tpz-stock-view tpz-stock-action-release" wire:click="details({{ $row->id }}, 'reservations')" title="Review eligible Sales reservations; transfer holds cannot be released here">View / Release</button>
+                    </div>
+                </td>
             </tr>
         @empty<tr><td colspan="10">No stock matches your authorized scope and filters.</td></tr>@endforelse
     </tbody></table></div><div class="p-3">{{ $rows->links() }}</div>

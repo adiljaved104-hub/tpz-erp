@@ -43,6 +43,8 @@ class CreateProduct extends CreateRecord
             duplicateOverrideReason: $data['duplicate_override_reason'] ?? null,
             duplicateOverrideConfirmed: (bool) ($data['duplicate_override_confirmed'] ?? false),
             responsibilityOverrideConfirmed: (bool) ($data['responsibility_override_confirmed'] ?? false),
+            productImage: $data['product_image'] ?? null,
+            removeProductImage: (bool) ($data['remove_product_image'] ?? false),
         ), auth()->user());
     }
 }

@@ -123,6 +123,12 @@ class WorkspaceStockTable extends Component
         return $query->with(['product:id,sku,name,status,brand,brand_id,category,condition,model', 'warehouse:id,name,code']);
     }
 
+    public function updatedLocation(): void
+    {
+        // A warehouse selection is immediately reflected in the same scoped filter pipeline.
+        $this->applyFilters();
+    }
+
     public function applyFilters(): void
     {
         $this->validate(['search' => ['string', 'max:200'], 'location' => ['nullable', 'integer', 'min:1'], 'holder' => ['nullable', 'integer', 'min:1'], 'stock' => ['in:all,in_stock,zero_stock,reserved,allocated,on_hand'], 'scope' => ['in:all,mine']]);

@@ -47,6 +47,7 @@ class ProductResponsibilityPreviewService
             ->where('preview_ra.employee_id', $employeeId)
             ->where('preview_ra.status', ResponsibilityAssignmentStatus::Active->value)
             ->whereNull('preview_ra.ended_at')
+            ->where('preview_ra.effective_at', '<=', now())
             ->whereExists(fn ($query) => $query->selectRaw('1')->from('responsibility_assignment_products as preview_product')
                 ->whereColumn('preview_product.assignment_id', 'preview_ra.id')->where('preview_product.product_id', $productId));
         $this->matchingAttributeRestrictions($direct, $brandId, $categoryId, $condition);
@@ -56,6 +57,7 @@ class ProductResponsibilityPreviewService
                 ->where('preview_ra.employee_id', $employeeId)
                 ->where('preview_ra.status', ResponsibilityAssignmentStatus::Active->value)
                 ->whereNull('preview_ra.ended_at')
+                ->where('preview_ra.effective_at', '<=', now())
                 ->where(function ($scope) use ($productId): void {
                     $scope->whereExists(fn ($query) => $query->selectRaw('1')->from('inventory_responsibility_quantities as preview_quantity')
                         ->join('product_inventories as preview_quantity_inventory', 'preview_quantity_inventory.id', '=', 'preview_quantity.product_inventory_id')
@@ -81,6 +83,7 @@ class ProductResponsibilityPreviewService
             ->where('preview_ra.employee_id', $employeeId)
             ->where('preview_ra.status', ResponsibilityAssignmentStatus::Active->value)
             ->whereNull('preview_ra.ended_at')
+            ->where('preview_ra.effective_at', '<=', now())
             ->whereNotExists(fn ($scope) => $scope->selectRaw('1')->from('responsibility_assignment_warehouses as preview_no_warehouse')
                 ->whereColumn('preview_no_warehouse.assignment_id', 'preview_ra.id'))
             ->where(function ($scope): void {

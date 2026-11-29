@@ -1,29 +1,30 @@
-<section class="tpz-native-list-panel tpz-stock-panel {{ $personal ? 'tpz-stock-personal' : '' }}" aria-label="{{ $personal ? 'My Inventory' : 'Inventory by Location' }}">
+<section class="tpz-native-list-panel tpz-stock-panel {{ $personal ? 'tpz-stock-personal' : '' }} {{ $unified ? 'tpz-stock-unified' : '' }}" aria-label="{{ $unified ? 'Stock Inventory' : ($personal ? 'My Inventory' : 'Inventory by Location') }}">
     <div class="tpz-native-panel-title tpz-stock-context-header">
         <div class="tpz-stock-context-heading">
             <span class="tpz-stock-context-icon" aria-hidden="true"><x-filament::icon :icon="$personal ? 'heroicon-o-user-circle' : 'heroicon-o-building-storefront'" class="size-5"/></span>
-            <div><h2>{{ $personal ? 'My Inventory' : 'Inventory by Location' }}</h2>
-                <small>{{ $personal ? 'Stock allocated to you — not the entire warehouse balance.' : 'Physical inventory across your authorized warehouse and marketplace locations.' }}</small>
+            <div><h2>{{ $unified ? 'Stock Inventory' : ($personal ? 'My Inventory' : 'Inventory by Location') }}</h2>
+                <small>{{ $unified ? 'One product, all authorized locations, and your own allocated stock.' : ($personal ? 'Stock allocated to you — not the entire warehouse balance.' : 'Physical inventory across your authorized warehouse and marketplace locations.') }}</small>
             </div>
         </div>
-        <span class="tpz-stock-context-badge">{{ $personal ? 'MY ALLOCATIONS' : 'LOCATION STOCK POOL' }}</span>
+        <span class="tpz-stock-context-badge">{{ $unified ? 'AUTHORIZED STOCK' : ($personal ? 'MY ALLOCATIONS' : 'LOCATION STOCK POOL') }}</span>
     </div>
     <form wire:submit="applyFilters" class="tpz-stock-filters">
         <label class="min-w-48 flex-1 text-xs">Product / SKU<x-filament::input.wrapper><x-filament::input wire:model="search" placeholder="Search full title or SKU" /></x-filament::input.wrapper></label>
         <label class="text-xs">Location<x-filament::input.wrapper><x-filament::input.select wire:model="location"><option value="">All authorized locations</option>@foreach($locations as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
         @if($holders->isNotEmpty())<label class="text-xs">Employee<x-filament::input.wrapper><x-filament::input.select wire:model="holder"><option value="">All authorized holders</option>@foreach($holders as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>@endif
-        <label class="text-xs tpz-stock-filter-stock">Stock<x-filament::input.wrapper><x-filament::input.select wire:model="stock"><option value="all">All stock</option><option value="in_stock">Sellable</option><option value="reserved">Reserved stock</option><option value="allocated">Allocated stock</option><option value="zero_stock">No sellable stock</option></x-filament::input.select></x-filament::input.wrapper></label>
+        @if($unified)<label class="text-xs">Stock Scope<x-filament::input.wrapper><x-filament::input.select wire:model="scope"><option value="all">All authorized stock</option><option value="mine">My stock products</option></x-filament::input.select></x-filament::input.wrapper></label>@endif
+        <label class="text-xs tpz-stock-filter-stock">Stock<x-filament::input.wrapper><x-filament::input.select wire:model="stock"><option value="all">All stock</option><option value="in_stock">Sellable</option><option value="reserved">Reserved stock</option><option value="allocated">{{ $unified ? 'My allocated stock' : 'Allocated stock' }}</option>@if($unified)<option value="on_hand">On-hand stock</option>@endif<option value="zero_stock">No sellable stock</option></x-filament::input.select></x-filament::input.wrapper></label>
         <x-filament::button type="submit">Apply Filters</x-filament::button><x-filament::button color="gray" wire:click="resetFilters">Reset</x-filament::button>
     </form>
     @error('location')<p class="px-4 text-red-600">{{ $message }}</p>@enderror
     <div class="tpz-stock-kpis" aria-label="Interactive inventory statistics">
-        @foreach(($personal ? ['rows'=>'My Stock Rows','sellable'=>'My Sellable','reserved'=>'My Reserved','allocated'=>'My Allocated','transit'=>'In Transit'] : ['skus'=>'SKUs','rows'=>'Location Rows','held'=>'On Hand Pool','reserved'=>'Reserved','sellable'=>'Sellable']) as $key=>$label)
+        @foreach(($unified ? ['skus'=>'Products','held'=>'Authorized Stock','allocated'=>'My Stock','reserved'=>'Reserved','sellable'=>'Sellable','transit'=>'In Transit'] : ($personal ? ['rows'=>'My Stock Rows','sellable'=>'My Sellable','reserved'=>'My Reserved','allocated'=>'My Allocated','transit'=>'In Transit'] : ['skus'=>'SKUs','rows'=>'Location Rows','held'=>'On Hand Pool','reserved'=>'Reserved','sellable'=>'Sellable'])) as $key=>$label)
             <button type="button" wire:click="selectMetric('{{ $key }}')"
                 class="tpz-stock-metric tpz-stock-metric--{{ $key }} {{ $metricSelection === $key ? 'is-selected' : '' }}"
                 aria-pressed="{{ $metricSelection === $key ? 'true' : 'false' }}"
                 title="{{ $key === 'transit' ? 'Explain in-transit units and where to manage them' : 'Filter inventory to '.$label }}">
                 <x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve(['rows'=>'heroicon-o-squares-2x2','skus'=>'heroicon-o-cube','held'=>'heroicon-o-archive-box','reserved'=>'heroicon-o-lock-closed','sellable'=>'heroicon-o-cube','allocated'=>'heroicon-o-users','transit'=>'heroicon-o-arrows-right-left'][$key])" class="size-6"/>
-                <span>{{ $label }}<strong>{{ number_format($key === 'transit' ? $inTransit : $summary[$key]) }}</strong></span>
+                <span>{{ $label }}<strong>{{ number_format($key === 'transit' ? $inTransit : $summary[$unified && $key === 'allocated' ? 'my_stock' : $key]) }}</strong></span>
                 <x-filament::icon icon="heroicon-o-chevron-right" class="tpz-stock-metric-chevron size-4"/>
             </button>
         @endforeach
@@ -38,11 +39,18 @@
             <button type="button" wire:click="$set('showTransitInfo', false)" aria-label="Dismiss in-transit explanation">×</button>
         </div>
     @endif
+    @if($unified)
+        <p class="tpz-stock-note">My Stock is included in Authorized Stock, never added to it. Location quantities use your permitted scope (own stock only where physical stock is restricted). My stock products filters whole products, not their authorized location totals. Totals follow filters. Sellable stock excludes reservations; in-transit stock is not sellable.</p>
+    @else
     <p class="tpz-stock-note">{{ $personal ? 'My Inventory shows only your allocated holdings. This is a subdivision of existing stock, not extra physical stock.' : 'Inventory by Location shows physical SKU/location balances, including reservations; allocated units are already included and are not added again.' }} Totals follow filters. In Transit is not available to sell.</p>
+    @endif
     <div class="tpz-stock-reservation-hint">
         <span><strong>Reserve:</strong> Create a Sales Order and use <em>Save &amp; Reserve</em>.</span>
         <span><strong>View / Release:</strong> Review eligible Sales reservations; transfer holds and employee allocations are never released by this action.</span>
     </div>
+    @if($unified)
+        @include('livewire.partials.workspace-stock-product-rows')
+    @else
     <div class="overflow-x-auto"><table class="tpz-workspace-table tpz-stock-table"><thead><tr><th class="tpz-stock-product">Product Name / SKU</th><th>Location</th><th>{{ $personal ? 'My Stock' : 'Physical Pool' }}</th><th>Reserved</th><th>Allocated</th><th>Available</th>@if($financial)<th>Avg. Cost</th><th>Inventory Value</th>@endif @if($costHistory)<th>Latest Purchase Cost</th>@endif<th>Actions</th></tr></thead><tbody>
         @forelse($rows as $row)
             @php($held = (int) ($personal ? $own->get($row->id)?->allocated_quantity : $row->available_quantity))
@@ -65,7 +73,9 @@
                 </td>
             </tr>
         @empty<tr><td colspan="10">No stock matches your authorized scope and filters.</td></tr>@endforelse
-    </tbody></table></div><div class="p-3">{{ $rows->links() }}</div>
+    </tbody></table></div>
+    @endif
+    <div class="p-3">{{ $rows->links() }}</div>
     @if($details)
         <div role="dialog" aria-modal="true" aria-label="Stock breakdown" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><div class="tpz-stock-details tpz-stock-dialog bg-white text-gray-950 dark:bg-gray-900 dark:text-white">
             <div class="tpz-stock-dialog-main">
@@ -163,11 +173,18 @@
                     </div>
                 @endif
                 @if($detailTab === 'reservations')
+                @if($unified)
+                    <div class="tpz-stock-location-badges" aria-label="Select reservation location">
+                        @foreach($detailLocations as $place)
+                            <button type="button" class="tpz-stock-view {{ $details->id === $place->id ? 'tpz-stock-location-selected' : '' }}" wire:click="details({{ $place->id }}, 'reservations')" aria-pressed="{{ $details->id === $place->id ? 'true' : 'false' }}">{{ $place->warehouse?->name }}: {{ (int) $place->reserved_quantity }} reserved</button>
+                        @endforeach
+                    </div>
+                @endif
                 <div class="tpz-ref-reservations-info"><strong>Reserved Stock</strong><span>Authorized Sales Order reservations are distinct from transfer holds. Only eligible Sales reservations have Release. Transfer holds and employee allocations are not released here. Physical reserved stock may exceed visible Sales reservation lines.</span></div>
                 <div class="mt-4 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <div><h3 class="font-semibold">Stock Reservations</h3><p class="text-xs text-gray-500">One authorized list of Sales reservations and non-releasable transfer holds.</p></div>
-                        <span class="rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">Physical reserved: {{ number_format($details->reserved_quantity) }} units</span>
+                        <span class="rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">{{ $details->warehouse?->name }} · Authorized reserved: {{ number_format($details->reserved_quantity) }} units</span>
                     </div>
                     @livewire(\App\Livewire\WorkspaceReservations::class, ['inventoryId'=>$details->id], key('stock-reservations-'.$details->id))
                 </div>

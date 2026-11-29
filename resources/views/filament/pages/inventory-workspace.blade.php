@@ -59,7 +59,9 @@
                 @if(isset($links[$key]))
                     <button type="button" class="tpz-workspace-tab {{ $activeTab === $key ? 'is-active' : '' }}" aria-selected="{{ $activeTab === $key ? 'true' : 'false' }}" wire:click="setTab('{{ $key }}')"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve((['products' => 'heroicon-o-cube', 'inventory' => 'heroicon-o-archive-box', 'myInventory' => 'heroicon-o-user', 'requests' => 'heroicon-o-clipboard-document-list', 'transfers' => 'heroicon-o-arrows-right-left', 'adjustments' => 'heroicon-o-adjustments-horizontal'][$key] ?? 'heroicon-o-document-text'))" class="tpz-native-tab-icon size-4" /> <span class="tpz-native-tab-copy"><span>{{ $label }}</span>@if(isset($tabCounts[$key]))<strong class="tpz-native-tab-count">{{ number_format($tabCounts[$key]) }}</strong>@endif</span></button>
                 @endif
-                @if($key === 'products' && (isset($links['myInventory']) || isset($links['locations'])))
+
+            @endforeach
+                @if(isset($links['myInventory']) || isset($links['locations']))
                     <button type="button"
                         class="tpz-workspace-tab {{ in_array($activeTab, ['myInventory', 'locations'], true) ? 'is-active' : '' }}"
                         aria-selected="{{ in_array($activeTab, ['myInventory', 'locations'], true) ? 'true' : 'false' }}"
@@ -69,7 +71,6 @@
                         <span class="tpz-native-tab-copy"><span>Stock Inventory</span><strong class="tpz-native-tab-count">{{ number_format($tabCounts['locations'] ?? $tabCounts['myInventory'] ?? 0) }} location rows</strong></span>
                     </button>
                 @endif
-            @endforeach
             @foreach($extraModules as $index => $module)
                 <button type="button" wire:key="extra-module-tab-{{ $index }}"
                     class="tpz-workspace-tab {{ $activeTab === 'extra' && $activeExtraModule === $index ? 'is-active' : '' }}"

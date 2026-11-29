@@ -314,7 +314,6 @@ html:has(.tpz-stock-overlay), body:has(.tpz-stock-overlay) {
     overflow-x: hidden;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
-    touch-action: pan-y;
     padding: .85rem 1.3rem 1.2rem;
 }
 .tpz-stock-overlay .tpz-stock-dialog-main:focus-visible { outline: 2px solid #378ad6; outline-offset: -2px; }

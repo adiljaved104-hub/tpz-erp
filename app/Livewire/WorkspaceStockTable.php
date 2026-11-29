@@ -326,6 +326,7 @@ class WorkspaceStockTable extends Component
             $latest = $latestQuery->get()->keyBy('id');
         }
         $details = $this->detailsId ? $this->query(false)->findOrFail($this->detailsId) : null;
+        $details?->load('product');
         $detailLocations = $details ? $this->query(false)->where('product_inventories.product_id', $details->product_id)->get() : collect();
         // Only totals within the current user's authorized location scope. This is
         // an aggregate of physical pools, never a sum of employee allocations.

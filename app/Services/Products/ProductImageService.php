@@ -5,6 +5,7 @@ namespace App\Services\Products;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use GdImage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -43,6 +44,15 @@ class ProductImageService
         $source = @imagecreatefromstring($bytes);
         if ($source === false) {
             $this->invalid();
+        }
+
+        if ($info[2] === IMAGETYPE_JPEG) {
+            if (! function_exists('exif_read_data')) {
+                throw ValidationException::withMessages(['product_image' => 'JPEG orientation processing is unavailable. Please contact an administrator.']);
+            }
+
+            $exif = @exif_read_data($upload->getPathname(), 'IFD0');
+            $source = $this->orient($source, (int) ($exif['Orientation'] ?? 1));
         }
 
         $canvas = imagecreatetruecolor(self::SIZE, self::SIZE);
@@ -88,6 +98,33 @@ class ProductImageService
     public function exists(int $productId): bool
     {
         return DB::table('product_images')->where('product_id', $productId)->exists();
+    }
+
+    private function orient(GdImage $source, int $orientation): GdImage
+    {
+        if (in_array($orientation, [2, 5, 7], true)) {
+            imageflip($source, IMG_FLIP_HORIZONTAL);
+        } elseif ($orientation === 4) {
+            imageflip($source, IMG_FLIP_VERTICAL);
+        }
+
+        $angle = match ($orientation) {
+            3 => 180,
+            5, 8 => 90,
+            6, 7 => -90,
+            default => 0,
+        };
+
+        if ($angle === 0) {
+            return $source;
+        }
+
+        $rotated = imagerotate($source, $angle, 0);
+        if ($rotated === false) {
+            $this->invalid();
+        }
+
+        return $rotated;
     }
 
     private function invalid(): never

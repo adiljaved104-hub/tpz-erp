@@ -129,6 +129,7 @@ class WorkspaceReservations extends Component
             return;
         }
         $this->releaseReservationId = null;
+        $this->operationKey = null;
         $this->dispatch('workspace-stock-changed');
         Notification::make()->success()->title($isOrder ? 'Order reservations released; order returned to Draft' : 'Temporary stock reservation released')->send();
     }

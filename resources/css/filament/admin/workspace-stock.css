@@ -357,3 +357,7 @@ html:has(.tpz-stock-overlay), body:has(.tpz-stock-overlay) {
 .tpz-stock-reserve-form { max-width: 52rem; margin: 1rem auto; padding: 1rem; }
 .tpz-stock-reserve-form label { font-size: .82rem; font-weight: 600; }
 .tpz-stock-reserve-form label .fi-input-wrp { margin-top: .25rem; }
+
+/* Optional catalog image keeps the original popup layout stable. */
+.tpz-ref-product-icon { overflow: hidden; }
+.tpz-ref-product-icon .tpz-ref-product-picture { display: block; width: 100%; height: 100%; max-height: 130px; object-fit: contain; background: #fff; border-radius: inherit; }

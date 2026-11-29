@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\Authorization\CatalogAuthorization;
 use App\Services\Authorization\ProductAuthorization;
 use App\Services\ProductIntelligence\ProductDuplicateGuard;
+use App\Services\Products\ProductImageService;
 use App\Services\Products\ProductResponsibilityPreviewService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
@@ -67,9 +68,17 @@ class ProductForm
                     ->helperText('JPG, PNG or WebP, up to 5 MB. Automatically fitted to 800 × 800 without stretching or cropping. Upload a new picture to replace the existing one.')
                     ->columnSpanFull(),
 
+                Placeholder::make('current_product_image')
+                    ->label('Current picture')
+                    ->visible(fn (?Product $record): bool => $record?->exists && app(ProductImageService::class)->exists($record->id))
+                    ->content(fn (?Product $record): HtmlString => new HtmlString($record?->exists
+                        ? '<img src="'.e(route('product-images.show', $record->id)).'" alt="Current product picture" width="130" height="130" style="object-fit:contain;border-radius:8px;background:white">'
+                        : ''))
+                    ->columnSpanFull(),
+
                 Checkbox::make('remove_product_image')
                     ->label('Remove existing product picture')
-                    ->visible(fn (?Product $record): bool => $record !== null && app(\App\Services\Products\ProductImageService::class)->exists($record->id))
+                    ->visible(fn (?Product $record): bool => $record?->exists && app(ProductImageService::class)->exists($record->id))
                     ->default(false)
                     ->columnSpanFull(),
 

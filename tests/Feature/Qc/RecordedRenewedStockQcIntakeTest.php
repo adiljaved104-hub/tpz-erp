@@ -679,9 +679,9 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
             }
 
             $deadline = microtime(true) + 20;
-            while ((! is_file($path.'.ready.0') || ! is_file($path.'.ready.1')) && microtime(true) < $deadline) {
+            while ((!is_file($path.'.ready.0') || !is_file($path.'.ready.1')) && microtime(true) < $deadline) {
                 foreach ($workers as $slot => $worker) {
-                    if (! is_file($path.'.ready.'.$slot) && ! $worker->isRunning()) {
+                    if (!is_file($path.'.ready.'.$slot) && !$worker->isRunning()) {
                         break 2;
                     }
                 }
@@ -1144,9 +1144,9 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
             }
 
             $deadline = microtime(true) + 20;
-            while ((! is_file($path.'.ready.0') || ! is_file($path.'.ready.1')) && microtime(true) < $deadline) {
+            while ((!is_file($path.'.ready.0') || !is_file($path.'.ready.1')) && microtime(true) < $deadline) {
                 foreach ($workers as $slot => $worker) {
-                    if (! is_file($path.'.ready.'.$slot) && ! $worker->isRunning()) {
+                    if (!is_file($path.'.ready.'.$slot) && !$worker->isRunning()) {
                         break 2;
                     }
                 }

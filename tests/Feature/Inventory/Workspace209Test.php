@@ -300,9 +300,8 @@ class Workspace209Test extends TestCase
         Livewire::test(SalesWorkspace::class)
             ->mountAction('createSalesOrder')
             ->assertActionMounted('createSalesOrder')
-            ->assertSee('Save Draft')
-            ->assertSee('Save as Shipped')
-            ->assertDontSee('Save & Reserve')
+            ->assertMountedActionModalSee(['Save Draft', 'Save as Shipped', 'Cancel'])
+            ->assertMountedActionModalDontSee('Save & Reserve')
             ->fillForm([
                 'warehouse_id' => $f['inventory']->warehouse_id,
                 'order_date' => today()->toDateString(),
@@ -310,13 +309,68 @@ class Workspace209Test extends TestCase
                 'idempotency_key' => (string) Str::uuid(),
                 'items' => [['product_id' => $f['product']->id, 'quantity' => 2, 'selling_price' => '150.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000']],
             ])
-            ->callMountedAction(arguments: ['mode' => 'draft'])
+            ->callMountedAction()
             ->assertHasNoActionErrors();
 
         $this->assertSame(OrderStatus::Draft, Order::query()->sole()->status);
         $this->assertSame(0, $f['inventory']->fresh()->reserved_quantity);
         $this->assertDatabaseCount('inventory_reservations', 0);
         $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_sales_workspace_rejects_forged_removed_reserved_creation_mode(): void
+    {
+        $f = $this->responsibilityFoundation(10, 0);
+        $this->balance($f['owner']->employee->id, $f['inventory'], 10, 0);
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($f['owner'], true);
+
+        Livewire::test(SalesWorkspace::class)
+            ->mountAction('createSalesOrder')
+            ->fillForm([
+                'warehouse_id' => $f['inventory']->warehouse_id,
+                'order_date' => today()->toDateString(),
+                'handled_by_employee_id' => $f['owner']->employee->id,
+                'idempotency_key' => (string) Str::uuid(),
+                'items' => [['product_id' => $f['product']->id, 'quantity' => 2, 'selling_price' => '150.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000']],
+            ])
+            ->callMountedAction(arguments: ['mode' => 'reserved'])
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame(0, $f['inventory']->fresh()->reserved_quantity);
+        $this->assertDatabaseCount('inventory_reservations', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_sales_workspace_save_as_shipped_keeps_permission_checked_shipment_logic(): void
+    {
+        $f = $this->responsibilityFoundation(10, 0);
+        $this->balance($f['owner']->employee->id, $f['inventory'], 10, 0);
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($f['owner'], true);
+
+        Livewire::test(SalesWorkspace::class)
+            ->mountAction('createSalesOrder')
+            ->assertMountedActionModalSee(['Save Draft', 'Save as Shipped', 'Cancel'])
+            ->fillForm([
+                'warehouse_id' => $f['inventory']->warehouse_id,
+                'order_date' => today()->toDateString(),
+                'handled_by_employee_id' => $f['owner']->employee->id,
+                'idempotency_key' => (string) Str::uuid(),
+                'confirm_physical_shipment' => true,
+                'items' => [['product_id' => $f['product']->id, 'quantity' => 2, 'selling_price' => '150.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000']],
+            ])
+            ->callMountedAction(arguments: ['mode' => 'shipped'])
+            ->assertHasNoActionErrors();
+
+        $this->assertSame(OrderStatus::Fulfilled, Order::query()->sole()->status);
+        $this->assertSame(8, $f['inventory']->fresh()->available_quantity);
+        $this->assertSame(0, $f['inventory']->fresh()->reserved_quantity);
+        $this->assertDatabaseCount('order_fulfillments', 1);
+        $this->assertDatabaseCount('inventory_reservations', 0);
     }
 
     public function test_reservation_filters_match_order_reference_and_reset_without_mutations(): void

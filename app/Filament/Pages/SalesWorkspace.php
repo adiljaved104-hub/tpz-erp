@@ -322,6 +322,8 @@ class SalesWorkspace extends Page
                         idempotencyKey: (string) $data['idempotency_key'],
                     );
 
+                    OrderForm::validateCreationStockSources($dto, $user, $mode === 'shipped');
+
                     match ($mode) {
                         'draft' => app(OrderService::class)->saveDraft($dto, $user),
                         'shipped' => app(SaveAsShippedOrder::class)->handle($dto, $user),

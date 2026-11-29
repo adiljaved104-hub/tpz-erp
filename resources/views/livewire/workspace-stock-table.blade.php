@@ -1,5 +1,13 @@
 <section class="tpz-native-list-panel tpz-stock-panel {{ $personal ? 'tpz-stock-personal' : '' }}" aria-label="{{ $personal ? 'My Inventory' : 'Inventory by Location' }}">
-    <div class="tpz-native-panel-title"><div><h2>{{ $personal ? 'My Inventory' : 'Inventory by Location' }}</h2><small>{{ $personal ? 'Your allocated inventory, within your authorized responsibility.' : 'Authorized stock balances by warehouse and marketplace location.' }}</small></div></div>
+    <div class="tpz-native-panel-title tpz-stock-context-header">
+        <div class="tpz-stock-context-heading">
+            <span class="tpz-stock-context-icon" aria-hidden="true"><x-filament::icon :icon="$personal ? 'heroicon-o-user-circle' : 'heroicon-o-building-storefront'" class="size-5"/></span>
+            <div><h2>{{ $personal ? 'My Inventory' : 'Inventory by Location' }}</h2>
+                <small>{{ $personal ? 'Stock allocated to you — not the entire warehouse balance.' : 'Physical inventory across your authorized warehouse and marketplace locations.' }}</small>
+            </div>
+        </div>
+        <span class="tpz-stock-context-badge">{{ $personal ? 'MY ALLOCATIONS' : 'LOCATION STOCK POOL' }}</span>
+    </div>
     <form wire:submit="applyFilters" class="tpz-stock-filters">
         <label class="min-w-48 flex-1 text-xs">Product / SKU<x-filament::input.wrapper><x-filament::input wire:model="search" placeholder="Search full title or SKU" /></x-filament::input.wrapper></label>
         <label class="text-xs">Location<x-filament::input.wrapper><x-filament::input.select wire:model="location"><option value="">All authorized locations</option>@foreach($locations as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
@@ -9,11 +17,11 @@
     </form>
     @error('location')<p class="px-4 text-red-600">{{ $message }}</p>@enderror
     <div class="tpz-stock-kpis">
-        @foreach(($personal ? ['rows'=>'Total Records','sellable'=>'Available','reserved'=>'Reserved','allocated'=>'Allocated','transit'=>'In Transit'] : ['skus'=>'SKUs','rows'=>'Location Rows','held'=>'Physical Pool','reserved'=>'Reserved','sellable'=>'Sellable']) as $key=>$label)
+        @foreach(($personal ? ['rows'=>'My Stock Rows','sellable'=>'My Sellable','reserved'=>'My Reserved','allocated'=>'My Allocated','transit'=>'In Transit'] : ['skus'=>'SKUs','rows'=>'Location Rows','held'=>'On Hand Pool','reserved'=>'Reserved','sellable'=>'Sellable']) as $key=>$label)
             <div><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve(['rows'=>'heroicon-o-squares-2x2','skus'=>'heroicon-o-cube','held'=>'heroicon-o-archive-box','reserved'=>'heroicon-o-lock-closed','sellable'=>'heroicon-o-cube','allocated'=>'heroicon-o-users','transit'=>'heroicon-o-arrows-right-left'][$key])" class="size-6"/><span>{{ $label }}<strong>{{ number_format($key === 'transit' ? $inTransit : $summary[$key]) }}</strong></span></div>
         @endforeach
     </div>
-    <p class="tpz-stock-note">Filtered totals · Records are SKU/location rows. Reserved is included in the pool; allocations subdivide stock, never add to it. In Transit is not available to sell.</p>
+    <p class="tpz-stock-note">{{ $personal ? 'My Inventory shows only your allocated holdings. This is a subdivision of existing stock, not extra physical stock.' : 'Inventory by Location shows physical SKU/location balances, including reservations; allocated units are already included and are not added again.' }} Totals follow filters. In Transit is not available to sell.</p>
     <div class="overflow-x-auto"><table class="tpz-workspace-table tpz-stock-table"><thead><tr><th class="tpz-stock-product">Product Name / SKU</th><th>Location</th><th>{{ $personal ? 'My Stock' : 'Physical Pool' }}</th><th>Reserved</th><th>Allocated</th><th>Available</th>@if($financial)<th>Avg. Cost</th><th>Inventory Value</th>@endif @if($costHistory)<th>Latest Purchase Cost</th>@endif<th>Actions</th></tr></thead><tbody>
         @forelse($rows as $row)
             @php($held = (int) ($personal ? $own->get($row->id)?->allocated_quantity : $row->available_quantity))

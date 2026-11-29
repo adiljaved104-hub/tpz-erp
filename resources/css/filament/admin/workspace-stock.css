@@ -190,3 +190,33 @@ html.tpz-native-workspace .tpz-stock-panel .tpz-ref-location-table thead th { ba
 @media (max-width: 1280px) { .tpz-ref-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .tpz-ref-locations { grid-column: 1 / -1; } .tpz-ref-latest,.tpz-ref-ownership,.tpz-ref-personal,.tpz-ref-brand { grid-column: auto; } }
 @media (max-width: 900px) { .tpz-ref-hero { grid-template-columns: 1fr; } }
 @media (max-width: 650px) { .tpz-ref-grid { grid-template-columns: 1fr; } .tpz-ref-grid > * { grid-column: 1 / -1; } .tpz-ref-identity { flex-wrap: wrap; } .tpz-ref-product-icon { flex-basis: 5rem; min-height: 5rem; } .tpz-ref-summary { grid-template-columns: repeat(2,minmax(0,1fr)); } .tpz-ref-summary > div:nth-child(3n) { border-right: 1px solid #e0e3e8; } .tpz-ref-summary > div:nth-child(2n) { border-right: 0; } }
+
+/* Owner UAT 2026-11-29: neutral business palette and distinct personal/location views.
+   Deliberately preserve one blue primary action and blue only for actionable links. */
+.tpz-stock-panel { --tpz-stock-accent: #21846c; --tpz-stock-accent-soft: #eaf5f1; }
+.tpz-stock-personal { --tpz-stock-accent: #b07721; --tpz-stock-accent-soft: #fff6e8; }
+.tpz-stock-context-header { justify-content: space-between; gap: .75rem; }
+.tpz-stock-context-heading { display: flex; align-items: center; gap: .7rem; min-width: 0; }
+.tpz-stock-context-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 2.2rem; width: 2.2rem; height: 2.2rem; border-radius: .55rem; color: var(--tpz-stock-accent); background: var(--tpz-stock-accent-soft); }
+.tpz-stock-context-badge { flex: 0 0 auto; padding: .28rem .55rem; border: 1px solid #e5e7eb; border-radius: .4rem; color: #626b79; background: #f8f9fa; font-size: .65rem; font-weight: 750; letter-spacing: .04em; }
+.tpz-stock-panel .tpz-native-panel-title h2 { color: #1b2635; }
+.tpz-stock-panel .tpz-stock-kpis > div { background: #fafafa; border-color: #e5e7eb; color: #687688; box-shadow: none; }
+.tpz-stock-panel .tpz-stock-kpis > div:first-child { background: var(--tpz-stock-accent-soft); border-color: #e0e5e2; color: var(--tpz-stock-accent); }
+.tpz-stock-panel .tpz-stock-kpis span { color: #546071; }
+.tpz-stock-panel .tpz-stock-kpis strong { color: #202b3a; }
+.tpz-stock-panel .tpz-stock-table th { background: #f4f5f7 !important; color: #384254 !important; }
+.tpz-stock-panel .tpz-stock-table tbody tr:hover { background: #fafaf9; }
+.tpz-stock-panel .tpz-stock-table td button:not(.tpz-stock-view) { color: #273c53; }
+.tpz-stock-panel .tpz-stock-table td button:not(.tpz-stock-view):hover { color: #0b67aa; }
+.tpz-stock-panel .tpz-stock-table td:first-child button:not(.tpz-stock-view) { color: #183956; font-weight: 750; }
+.tpz-stock-panel .tpz-stock-note { color: #6b7280; font-size: .71rem; }
+.tpz-stock-panel .tpz-stock-view { border-color: #d1d5db; color: #243348; }
+.tpz-stock-panel .tpz-stock-view:hover { background: #f5f7fa; border-color: #a5b0bd; }
+.tpz-stock-panel .tpz-stock-filters .fi-input-wrp { border-color: #d7dbe0; }
+.dark .tpz-stock-panel .tpz-stock-kpis > div, .dark .tpz-stock-panel .tpz-stock-kpis > div:first-child { background: #223449; border-color: #3b4d60; color: #d5e3ef; }
+.dark .tpz-stock-panel .tpz-stock-kpis :is(span,strong) { color: #eef3f8; }
+.dark .tpz-stock-context-badge { background: #243346; color: #d2deea; border-color: #40556d; }
+.dark .tpz-stock-panel .tpz-stock-table td button:not(.tpz-stock-view) { color: #d3e4f3; }
+.dark .tpz-stock-panel .tpz-stock-table td button:not(.tpz-stock-view):hover { color: #80c9f8; }
+.dark .tpz-stock-panel .tpz-stock-table th { background: #293a4e !important; color: #d9e5f2 !important; }
+@media(max-width: 700px) { .tpz-stock-context-header { flex-wrap: wrap; } .tpz-stock-context-badge { margin-left: 2.85rem; } }

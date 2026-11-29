@@ -126,7 +126,7 @@
                     </div>
                 @endif
                 @if($detailTab === 'reservations')
-                <div class="tpz-ref-reservations-info"><strong>Reserved Stock</strong><span>Authorized Sales Order reservations are distinct from transfer holds. Only eligible Sales reservations have Release; allocations and transfer holds cannot be released here. Physical reserved stock may exceed visible Sales reservation lines.</span></div>
+                <div class="tpz-ref-reservations-info"><strong>Reserved Stock</strong><span>Authorized Sales Order reservations are distinct from transfer holds. Only eligible Sales reservations have Release. Transfer holds and employee allocations are not released here. Physical reserved stock may exceed visible Sales reservation lines.</span></div>
                 <div class="mt-4 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <div><h3 class="font-semibold">Stock Reservations</h3><p class="text-xs text-gray-500">One authorized list of Sales reservations and non-releasable transfer holds.</p></div>

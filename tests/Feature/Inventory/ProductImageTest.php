@@ -85,6 +85,20 @@ class ProductImageTest extends TestCase
         $this->actingAs($owner)->get(route('product-images.show', $product->id))->assertOk();
     }
 
+    public function test_phone_jpeg_orientation_is_applied_before_resizing(): void
+    {
+        $original = UploadedFile::fake()->image('landscape.jpg', 600, 200);
+        $jpeg = $original->get();
+        // Minimal big-endian TIFF IFD0 with Orientation=6 (rotate clockwise).
+        $exif = "Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
+        $jpeg = substr($jpeg, 0, 2)."\xff\xe1".pack('n', strlen($exif) + 2).$exif.substr($jpeg, 2);
+        $upload = UploadedFile::fake()->createWithContent('phone.jpg', $jpeg);
+        $this->assertSame(6, exif_read_data($upload->getPathname())['Orientation']);
+        $normalized = imagecreatefromstring(base64_decode(app(ProductImageService::class)->normalize($upload), true));
+        $this->assertSame(0xffffff, imagecolorat($normalized, 100, 400));
+        $this->assertSame(0, imagecolorat($normalized, 400, 150));
+    }
+
     public function test_product_create_and_edit_forms_offer_optional_picture_upload(): void
     {
         $f = $this->responsibilityFoundation();

@@ -99,7 +99,15 @@
                         <div class="min-w-0">
                             <h3 class="tpz-stock-product-heading">{{ $details->product?->name }}</h3>
                             <div class="tpz-ref-meta"><span>SKU: <strong>{{ $details->product?->sku }}</strong></span><span>Brand: <strong>{{ $details->product?->brand ?? '—' }}</strong></span><span>Category: <strong>{{ $details->product?->category ?? '—' }}</strong></span><span class="tpz-ref-active">{{ ucfirst($details->product?->status?->value ?? 'Unknown') }}</span></div>
-                            @if($brandAssignments->isNotEmpty())<p class="tpz-ref-responsible">Responsible: <strong>{{ $brandAssignments->first()?->employee?->name ?? '—' }}</strong></p>@endif
+                            @if($showProductResponsibilities)
+                                <p class="tpz-ref-responsible">Responsible:
+                                    @forelse($productResponsibilities as $assignments)
+                                        <strong>{{ $assignments->first()->employee->name }}</strong>
+                                    @empty
+                                        <span>No matching active assignment</span>
+                                    @endforelse
+                                </p>
+                            @endif
                         </div>
                     </div>
                     <div class="tpz-stock-product-summary tpz-ref-summary">
@@ -189,12 +197,34 @@
                             <div class="tpz-ref-personal-values"><div><small>Allocated</small><strong>{{ number_format((int) $detailOwn?->allocated_quantity) }}</strong></div><div><small>Reserved</small><strong>{{ number_format((int) $detailOwn?->reserved_quantity) }}</strong></div><div><small>Available</small><strong>{{ number_format(max(0, (int) $detailOwn?->allocated_quantity - (int) $detailOwn?->reserved_quantity)) }}</strong></div></div>
                             <p class="tpz-stock-note">Your personal allocation is included in the physical stock pool, not added to it.</p>
                         </section>
-                        @if($brandAssignments->isNotEmpty())<section class="tpz-stock-detail-card tpz-ref-brand">
-                            <h3><x-filament::icon icon="heroicon-o-user-group" class="size-5"/> Brand Responsibility</h3>
-                            @foreach($brandAssignments as $assignment)<p class="tpz-ref-responsibility-row">Current Responsible <strong>{{ $assignment->employee?->name ?? '—' }}</strong></p>@endforeach
-                            <p class="tpz-ref-info">Owner-reviewed reassignment of current operational scope requires a separate authorized stock handoff; historical orders, invoices and accounting records remain unchanged.</p>
-                            <a class="tpz-ref-reassign" href="{{ \App\Filament\Resources\ResponsibilityAssignments\ResponsibilityAssignmentResource::getUrl('index', ['tableSearch'=>$brandAssignments->first()->reference]) }}">Review Reassignment &amp; Current Stock ↗</a>
-                        </section>@endif
+                        @if($showProductResponsibilities)
+                            <section class="tpz-stock-detail-card tpz-ref-brand">
+                                <h3><x-filament::icon icon="heroicon-o-user-group" class="size-5"/> Product Responsibilities</h3>
+                                @forelse($productResponsibilities as $assignments)
+                                    <div class="tpz-ref-responsibility-row">
+                                        <strong>{{ $assignments->first()->employee->name }}</strong>
+                                        @foreach($assignments as $assignment)
+                                            <p class="tpz-stock-note">
+                                                <a href="{{ \App\Filament\Resources\ResponsibilityAssignments\ResponsibilityAssignmentResource::getUrl('view', ['record' => $assignment]) }}">{{ $assignment->reference }}</a>
+                                                · {{ collect([
+                                                    $assignment->productScope ? 'Specific product' : null,
+                                                    $assignment->brandScope?->brand?->name,
+                                                    $assignment->categoryScope?->category?->name,
+                                                    $assignment->conditionScope?->product_condition?->label(),
+                                                    $assignment->warehouseScope?->warehouse?->name,
+                                                    $assignment->platformScope?->platform?->name ? 'Platform: '.$assignment->platformScope->platform->name : 'All platforms',
+                                                ])->filter()->implode(' · ') }}
+                                                @if($assignment->assign_stock_by_default) · Default stock assignment @endif
+                                            </p>
+                                        @endforeach
+                                    </div>
+                                @empty
+                                    <p class="tpz-stock-note">No matching active assignment.</p>
+                                @endforelse
+                                <p class="tpz-ref-info">Operational responsibility is not stock ownership. Review current assignments before any reassignment or authorized stock handoff.</p>
+                                <a class="tpz-ref-reassign" href="{{ \App\Filament\Resources\ResponsibilityAssignments\ResponsibilityAssignmentResource::getUrl('index') }}">Review Responsibility Assignments ↗</a>
+                            </section>
+                        @endif
                     </div>
                 @endif
                 @if($detailTab === 'reservations')

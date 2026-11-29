@@ -57,7 +57,7 @@
                 <td>
                     <div class="tpz-stock-row-actions">
                         <button type="button" class="tpz-stock-view" wire:click="details({{ $row->id }})" aria-label="Quick View {{ $row->product?->sku }}"><x-filament::icon icon="heroicon-o-eye" class="size-4"/> View</button>
-                        @if(\App\Filament\Resources\Orders\OrderResource::canCreate())
+                        @if(\App\Filament\Resources\Orders\OrderResource::canCreate() && $held > $reserved)
                             <a class="tpz-stock-view tpz-stock-action-reserve" href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl('create') }}" title="Reserve through Save &amp; Reserve on a new Sales Order">Reserve</a>
                         @endif
                         <button type="button" class="tpz-stock-view tpz-stock-action-release" wire:click="details({{ $row->id }}, 'reservations')" title="Review eligible Sales reservations; transfer holds cannot be released here">View / Release</button>

@@ -87,10 +87,10 @@ class OrderFilamentTest extends TestCase
         $component->set('data.items.0.product_id', $product->id)
             ->assertSee('QC Pending: 5 — Awaiting QC');
 
-        $saveDraft = ['name' => 'saveDraft', 'context' => ['schemaComponent' => 'content.form-actions']];
+        $create = ['name' => 'create', 'context' => ['schemaComponent' => 'content.form-actions']];
         $component->assertSee('Save Draft')
             ->fillForm($this->validFormData($owner, $product, $warehouse))
-            ->mountAction($saveDraft)
+            ->mountAction($create)
             ->callMountedAction()
             ->assertHasNoFormErrors();
 

@@ -220,3 +220,49 @@ html.tpz-native-workspace .tpz-stock-panel .tpz-ref-location-table thead th { ba
 .dark .tpz-stock-panel .tpz-stock-table td button:not(.tpz-stock-view):hover { color: #80c9f8; }
 .dark .tpz-stock-panel .tpz-stock-table th { background: #293a4e !important; color: #d9e5f2 !important; }
 @media(max-width: 700px) { .tpz-stock-context-header { flex-wrap: wrap; } .tpz-stock-context-badge { margin-left: 2.85rem; } }
+
+/* Owner UAT 2026-11-29 — single stock workspace, lively theme-aligned action cards. */
+.tpz-stock-mode-tabs { display: flex; flex-wrap: wrap; gap: .55rem; padding: .35rem 0 .8rem; }
+.tpz-stock-mode-tabs button { display: inline-flex; align-items: center; gap: .65rem; min-height: 3.2rem; border: 1px solid #d7dee8; border-radius: .65rem; background: #fff; padding: .55rem 1rem; color: #29384b; text-align: left; font-size: .82rem; font-weight: 750; box-shadow: 0 1px 2px rgba(22,44,66,.03); }
+.tpz-stock-mode-tabs button small { display: block; color: #627284; font-weight: 500; font-size: .67rem; }
+.tpz-stock-mode-tabs button:first-child svg { color: #bb8420; }
+.tpz-stock-mode-tabs button:nth-child(2) svg { color: #1d977a; }
+.tpz-stock-mode-tabs button:first-child.is-active { border-color: #d8ac5c; background: #fff7e9; }
+.tpz-stock-mode-tabs button:nth-child(2).is-active { border-color: #75c4ac; background: #ebf9f3; }
+.tpz-stock-mode-tabs button:focus-visible, .tpz-stock-metric:focus-visible { outline: 3px solid #378ad6; outline-offset: 2px; }
+.tpz-stock-kpis .tpz-stock-metric { display: flex; align-items: center; gap: .6rem; min-height: 4rem; border: 1px solid transparent; border-radius: .58rem; padding: .65rem .7rem; text-align: left; position: relative; background: #f5f8fc; color: #2361a7; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+.tpz-stock-kpis .tpz-stock-metric span { min-width: 0; font-size: .7rem; color: #3b4c62; }
+.tpz-stock-kpis .tpz-stock-metric strong { color: #1a293c; font-size: 1.28rem; line-height: 1.2; }
+.tpz-stock-kpis .tpz-stock-metric--rows, .tpz-stock-kpis .tpz-stock-metric--skus { background: #eef5ff; color: #2463ab; border-color: #d5e6fa; }
+.tpz-stock-kpis .tpz-stock-metric--held, .tpz-stock-kpis .tpz-stock-metric--sellable { background: #edf9f3; color: #168155; border-color: #d3ecde; }
+.tpz-stock-kpis .tpz-stock-metric--reserved { background: #fff6e7; color: #b27317; border-color: #f2e0bc; }
+.tpz-stock-kpis .tpz-stock-metric--allocated { background: #f5f0ff; color: #7547b4; border-color: #e4d7fa; }
+.tpz-stock-kpis .tpz-stock-metric--transit { background: #eaf8fa; color: #167d93; border-color: #cfeaf0; }
+.tpz-stock-kpis .tpz-stock-metric.is-selected { box-shadow: inset 0 0 0 1.5px currentColor; }
+.tpz-stock-metric-chevron { margin-left: auto; flex: 0 0 auto; opacity: .58; }
+@media (hover:hover) { .tpz-stock-kpis .tpz-stock-metric:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(23,40,60,.12); } }
+.tpz-stock-transit-info { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; margin-top: .55rem; padding: .6rem .7rem; border: 1px solid #b8e0eb; border-radius: .5rem; background: #eef9fc; color: #234354; font-size: .75rem; }
+.tpz-stock-transit-info a { color: #1469a8; text-decoration: underline; font-weight: 700; }
+.tpz-stock-transit-info button { margin-left: auto; font-size: 1.2rem; font-weight: 700; }
+.tpz-stock-reservation-hint { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; padding: .55rem .15rem; color: #526273; font-size: .7rem; }
+.tpz-stock-reservation-hint strong { color: #2a3d52; }
+.tpz-stock-row-actions { display: flex; justify-content: flex-end; align-items: center; gap: .3rem; flex-wrap: wrap; }
+.tpz-stock-row-actions .tpz-stock-view { min-height: 1.9rem; padding: .3rem .5rem; font-size: .66rem; }
+.tpz-stock-row-actions .tpz-stock-action-reserve { background: #ecf8ef; border-color: #a6ddbb; color: #116a38; }
+.tpz-stock-row-actions .tpz-stock-action-release { background: #fff8e7; border-color: #edd49c; color: #8a5b0c; }
+.tpz-stock-row-actions .tpz-stock-action-reserve:hover { background: #dcf4e5; border-color: #61c48a; }
+.tpz-stock-row-actions .tpz-stock-action-release:hover { background: #ffefc9; border-color: #dbb767; }
+.tpz-stock-table { min-width: 1080px; }
+.tpz-stock-table .tpz-stock-product { width: 23%; }
+@media (max-width: 620px) {
+  .tpz-stock-mode-tabs button { flex: 1 1 100%; }
+  .tpz-stock-kpis .tpz-stock-metric { min-height: 4.2rem; }
+  .tpz-stock-row-actions { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) { .tpz-stock-kpis .tpz-stock-metric { transition: none; } }
+.dark .tpz-stock-mode-tabs button { background: #1d3047; border-color: #3d5671; color: #e5eff8; }
+.dark .tpz-stock-mode-tabs button:first-child.is-active { background: #594121; border-color: #c0954c; }
+.dark .tpz-stock-mode-tabs button:nth-child(2).is-active { background: #1f4b41; border-color: #57ad8c; }
+.dark .tpz-stock-mode-tabs button small { color: #c0cedc; }
+.dark .tpz-stock-kpis .tpz-stock-metric { background: #273c52; border-color: #4d6077; color: #f3f7fa; }
+.dark .tpz-stock-kpis .tpz-stock-metric strong, .dark .tpz-stock-kpis .tpz-stock-metric span { color: #f0f5fc; }

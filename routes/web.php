@@ -11,11 +11,15 @@ use App\Http\Controllers\QcDocumentController;
 use App\Http\Controllers\QcPassportController;
 use App\Http\Controllers\QuotationPdfController;
 use App\Http\Controllers\ReportsExportController;
-use App\Http\Controllers\TaxInvoicePdfController;
 use App\Http\Controllers\TaxInvoiceAdjustmentDocumentPdfController;
 use App\Http\Controllers\TaxInvoiceAmendedSummaryPdfController;
+use App\Http\Controllers\TaxInvoicePdfController;
 use App\Http\Middleware\EnforceWebSecurityPolicy;
+use App\Models\User;
+use App\Services\Navigation\NavigationPreferenceService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\Rule;
 
 Route::get('/verify/qc', [QcPassportController::class, 'search'])->middleware('throttle:20,1,qc-search')->name('qc.search');
 Route::get('/verify/qc/{token}', [QcPassportController::class, 'show'])->middleware('throttle:60,1,qc-passport')->where('token', '[a-f0-9]{64}')->name('qc.verify');
@@ -76,15 +80,15 @@ Route::middleware(['guest', 'panel:admin'])->group(function (): void {
 });
 
 // Employee opt-in, CSRF-protected interface switch. No module access is granted.
-Route::post('/admin/interface-mode', function (\Illuminate\Http\Request $request) {
+Route::post('/admin/interface-mode', function (Request $request) {
     $user = $request->user();
-    abort_unless($user instanceof \App\Models\User
-        && app(\App\Services\Navigation\NavigationPreferenceService::class)->eligibleForWorkspaceMode($user), 403);
+    abort_unless($user instanceof User
+        && app(NavigationPreferenceService::class)->eligibleForWorkspaceMode($user), 403);
 
     $validated = $request->validate([
-        'mode' => ['required', \Illuminate\Validation\Rule::in(['classic', 'new'])],
+        'mode' => ['required', Rule::in(['classic', 'new'])],
     ]);
-    app(\App\Services\Navigation\NavigationPreferenceService::class)
+    app(NavigationPreferenceService::class)
         ->setWorkspaceMode($user, $validated['mode'] === 'new');
 
     // Full-page reload is required to rebuild the Filament navigation and theme.

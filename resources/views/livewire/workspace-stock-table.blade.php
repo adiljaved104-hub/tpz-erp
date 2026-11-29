@@ -80,12 +80,13 @@
     @endif
     <div class="p-3">{{ $rows->links() }}</div>
     @if($details)
-        <div role="dialog" aria-modal="true" aria-label="Stock breakdown" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><div class="tpz-stock-details tpz-stock-dialog bg-white text-gray-950 dark:bg-gray-900 dark:text-white">
-            <div class="tpz-stock-dialog-main">
+        <div role="dialog" aria-modal="true" aria-label="Stock breakdown" class="tpz-stock-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50" x-data x-trap.noscroll="true">
+            <div class="tpz-stock-details tpz-stock-dialog bg-white text-gray-950 dark:bg-gray-900 dark:text-white">
                 <div class="tpz-stock-dialog-header flex items-center justify-between gap-4">
                     <h2 class="tpz-stock-dialog-title"><x-filament::icon icon="heroicon-o-cube" class="size-5"/> Product Details</h2>
                     <x-filament::button color="gray" wire:click="closeDetails">Close</x-filament::button>
                 </div>
+                <div class="tpz-stock-dialog-main" tabindex="0" role="region" aria-label="Scrollable product details">
                 <div class="tpz-stock-hero tpz-ref-hero">
                     <div class="tpz-ref-identity">
                         <div class="tpz-ref-product-icon" aria-hidden="true"><x-filament::icon icon="heroicon-o-computer-desktop" class="size-14"/></div>
@@ -104,7 +105,7 @@
                     </div>
                 </div>
             @if($historyData)
-                <div class="mx-auto mt-3 max-w-4xl rounded-lg border border-gray-200 p-4 dark:border-gray-700" aria-label="Purchase Cost History">
+                <div class="tpz-stock-purchase-history mt-3 w-full min-w-0 rounded-lg border border-gray-200 p-4 dark:border-gray-700" aria-label="Purchase Cost History">
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <div><h3 class="font-semibold">Purchase Cost History</h3><p class="text-xs text-gray-500">Latest received cost and posted Goods Receipts (GRNs).</p></div>
                         <button type="button" class="tpz-stock-view" wire:click="details({{ $details->id }})">Back to stock details</button>

@@ -68,7 +68,7 @@
                         wire:click="setTab('{{ isset($links['locations']) ? 'locations' : 'myInventory' }}')"
                         aria-label="Stock Inventory">
                         <x-filament::icon icon="heroicon-o-archive-box" class="tpz-native-tab-icon size-4"/>
-                        <span class="tpz-native-tab-copy"><span>Stock Inventory</span></span>
+                        <span class="tpz-native-tab-copy"><span>Stock Inventory</span>@if(isset($tabCounts['stockProducts']))<strong class="tpz-native-tab-count" title="Unique products with authorized inventory records">{{ number_format($tabCounts['stockProducts']) }}</strong>@endif</span>
                     </button>
                 @endif
             @foreach (['requests' => 'Requests', 'transfers' => 'Transfers', 'adjustments' => 'Adjustments'] as $key => $label)

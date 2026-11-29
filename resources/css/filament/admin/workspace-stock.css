@@ -288,3 +288,72 @@ html.tpz-native-workspace .tpz-stock-panel .tpz-ref-location-table thead th { ba
 .dark .tpz-stock-action-items { background: #223449; border-color: #3b4d60; }
 @media (max-width: 1100px) { .tpz-stock-unified .tpz-stock-kpis { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @media (max-width: 600px) { .tpz-stock-unified .tpz-stock-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+
+/* Product Details: viewport-sized dialog with its own scrollable content. */
+html:has(.tpz-stock-overlay), body:has(.tpz-stock-overlay) {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+}
+.tpz-stock-overlay { padding: clamp(.4rem, 1.25vw, 1.25rem); overflow: hidden; overscroll-behavior: none; }
+.tpz-stock-overlay .tpz-stock-dialog {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    max-height: 100%;
+    max-height: calc(100dvh - 2 * clamp(.4rem, 1.25vw, 1.25rem));
+    min-width: 0;
+}
+.tpz-stock-overlay .tpz-stock-dialog-header { flex: 0 0 auto; padding: .85rem 1.3rem; }
+.tpz-stock-overlay .tpz-stock-dialog-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: .85rem 1.3rem 1.2rem;
+}
+.tpz-stock-overlay .tpz-stock-dialog-main:focus-visible { outline: 2px solid #378ad6; outline-offset: -2px; }
+.tpz-stock-purchase-history { width: 100%; max-width: none; min-width: 0; }
+.tpz-stock-purchase-history table { width: 100%; }
+.tpz-stock-purchase-history .overflow-x-auto { overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+@media (min-width: 1100px) {
+    .tpz-stock-purchase-history > .space-y-6 > .grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+    .tpz-stock-purchase-history table :is(th,td) { padding: .65rem .75rem; }
+}
+@media (max-width: 640px) {
+    .tpz-stock-overlay .tpz-stock-dialog-header, .tpz-stock-overlay .tpz-stock-dialog-main { padding: .65rem; }
+    .tpz-stock-overlay .tpz-stock-dialog-main { scrollbar-gutter: auto; }
+    .tpz-stock-overlay .tpz-ref-hero { grid-template-columns: minmax(0,1fr); }
+    .tpz-stock-overlay .tpz-ref-identity { flex-wrap: wrap; }
+}
+
+/* Compact, top-layer row actions: never expand or clip inventory rows. */
+.tpz-stock-action-items.tpz-stock-floating-menu {
+    position: fixed; inset: auto; margin: 0; width: min(12.5rem, calc(100vw - 16px));
+    padding: .35rem; border: 1px solid #dce4ed; border-radius: .55rem; background: #fff;
+    box-shadow: 0 8px 24px rgba(15,35,55,.18); color: #24374d;
+}
+.tpz-stock-floating-menu:popover-open { display: flex; flex-direction: column; align-items: stretch; }
+.tpz-stock-floating-menu:not(:popover-open) { display: none; }
+.tpz-stock-floating-menu button { display: flex; gap: .5rem; align-items: center; width: 100%; padding: .48rem .55rem; border-radius: .3rem; text-align: left; font-size: .76rem; }
+.tpz-stock-floating-menu button:hover, .tpz-stock-floating-menu button:focus-visible { background: #f0f6fc; outline: none; color: #125da1; }
+.dark .tpz-stock-action-items.tpz-stock-floating-menu { background: #223449; color: #f0f5fa; border-color: #3b4d60; }
+.dark .tpz-stock-floating-menu button:hover, .dark .tpz-stock-floating-menu button:focus-visible { background: #354c64; color: #fff; }
+.tpz-stock-panel .tpz-stock-product-table td button.tpz-stock-qty { min-width: 2rem; padding: .24rem .45rem; border-radius: .35rem; border: 1px solid transparent; font-weight: 750; font-variant-numeric: tabular-nums; }
+.tpz-stock-panel .tpz-stock-product-table td button.tpz-stock-qty--mine { background: #f1eafd; color: #6b399d; border-color: #e1d2f5; }
+.tpz-stock-panel .tpz-stock-product-table td button.tpz-stock-qty--reserved { background: #fff4dc; color: #895b0c; border-color: #f4dfab; }
+.tpz-stock-panel .tpz-stock-product-table td button.tpz-stock-qty--sellable { background: #e9f7ee; color: #176d3c; border-color: #cdebd7; }
+.tpz-stock-panel .tpz-stock-location-badges .tpz-stock-location-tone-1 { background: #eef4fc; border-color: #d6e4f5; color: #2a5a8b; }
+.tpz-stock-panel .tpz-stock-location-badges .tpz-stock-location-tone-2 { background: #f4eefb; border-color: #e6d9f5; color: #69469b; }
+.tpz-stock-panel .tpz-stock-location-badges .tpz-stock-location-tone-3 { background: #fff7e8; border-color: #f3e2bb; color: #855a19; }
+.dark .tpz-stock-panel .tpz-stock-product-table td button.tpz-stock-qty--mine, .dark .tpz-stock-panel .tpz-stock-location-badges .tpz-stock-location-tone-2 { background: #392e55; color: #e0d1fb; border-color: #635180; }
+.dark .tpz-stock-panel .tpz-stock-product-table td button.tpz-stock-qty--reserved, .dark .tpz-stock-panel .tpz-stock-location-badges .tpz-stock-location-tone-3 { background: #554220; color: #ffe4ae; border-color: #796236; }
+.dark .tpz-stock-panel .tpz-stock-product-table td button.tpz-stock-qty--sellable { background: #194333; color: #c2efcf; border-color: #35674e; }
+.dark .tpz-stock-panel .tpz-stock-location-badges .tpz-stock-location-tone-1 { background: #223f5f; color: #d6e8ff; border-color: #3e5d80; }
+.tpz-stock-reserve-form { max-width: 52rem; margin: 1rem auto; padding: 1rem; }
+.tpz-stock-reserve-form label { font-size: .82rem; font-weight: 600; }
+.tpz-stock-reserve-form label .fi-input-wrp { margin-top: .25rem; }

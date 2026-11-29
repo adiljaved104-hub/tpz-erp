@@ -361,6 +361,10 @@ class InventoryWorkspace extends Page
         if (ProductInventoryResource::canViewAny()) {
             $tabCounts['myInventory'] = app(EmployeeOwnedInventoryReadService::class)->inventoryIds($user)->count();
             $tabCounts['locations'] = ProductInventoryResource::getEloquentQuery()->count();
+            if ($canInventory && $canLocationBalances) {
+                $tabCounts['stockProducts'] = app(EmployeeOwnedInventoryReadService::class)->locationInventories($user)
+                    ->distinct()->count('product_inventories.product_id');
+            }
         }
         if (ProductResource::canViewAny()) {
             $tabCounts['products'] = ProductResource::getEloquentQuery()->count();

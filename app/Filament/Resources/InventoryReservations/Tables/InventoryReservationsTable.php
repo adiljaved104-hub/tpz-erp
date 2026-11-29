@@ -4,11 +4,10 @@ namespace App\Filament\Resources\InventoryReservations\Tables;
 
 use App\Actions\Inventory\ReleaseInventoryReservation;
 use App\DTOs\Inventory\ReleaseReservationData;
-use App\Enums\InventoryPermission;
 use App\Enums\InventoryReservationStatus;
 use App\Models\InventoryReservation;
 use App\Models\User;
-use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Inventory\ManualStockReservationService;
 use App\Services\UserTimezoneResolver;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -57,10 +56,6 @@ class InventoryReservationsTable
     {
         $user = auth()->user();
 
-        return $user instanceof User && app(InventoryAuthorization::class)->allows(
-            $user,
-            InventoryPermission::ReleaseReservation,
-            $reservation->inventory,
-        );
+        return $user instanceof User && app(ManualStockReservationService::class)->allowsRelease($user, $reservation);
     }
 }

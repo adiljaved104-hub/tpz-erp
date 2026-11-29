@@ -85,7 +85,7 @@ class WorkspaceReservations extends Component
             ->when($filters && trim($this->search) !== '', fn ($q) => $q->where(fn ($q) => $q->where('reference', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhereHas('product', fn ($q) => $q->where('sku', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhere('name', 'like', '%'.addcslashes(trim($this->search), '%_').'%'))->orWhereHas('orderItem.order', fn ($q) => $q->where('reference', 'like', '%'.addcslashes(trim($this->search), '%_').'%'))));
     }
 
-    public function canRelease(InventoryReservation $record): bool
+    private function canRelease(InventoryReservation $record): bool
     {
         if ($record->status !== InventoryReservationStatus::Active) {
             return false;
@@ -141,11 +141,14 @@ class WorkspaceReservations extends Component
     public function render()
     {
         $pending = $this->releaseReservationId ? $this->query()->findOrFail($this->releaseReservationId) : null;
+        $rows = $this->query()->latest('id')->paginate(15, pageName: 'reservation-page');
+        $releaseAllowed = $rows->getCollection()->mapWithKeys(fn ($row) => [$row->id => $this->canRelease($row)]);
 
         return view('livewire.workspace-reservations', [
             'locations' => $this->query(false)->get()->pluck('warehouse')->unique('id')->pluck('name', 'id'),
             'platforms' => MarketplacePlatform::query()->whereIn('id', $this->query(false)->get()->pluck('orderItem.order.marketplace_platform_id')->filter()->unique())->pluck('name', 'id'),
-            'rows' => $this->query()->latest('id')->paginate(15, pageName: 'reservation-page'),
+            'rows' => $rows,
+            'releaseAllowed' => $releaseAllowed,
             'pending' => $pending,
             'manualService' => app(ManualStockReservationService::class),
             'bundle' => $pending?->orderItem?->order ? app(OrderReservationReleaseService::class)->reservations($pending->orderItem->order)->where('status', InventoryReservationStatus::Active)->with('product:id,sku,name', 'warehouse:id,name')->get() : collect(),

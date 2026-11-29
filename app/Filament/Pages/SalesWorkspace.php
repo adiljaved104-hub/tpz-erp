@@ -3,7 +3,6 @@
 namespace App\Filament\Pages;
 
 use App\Actions\Orders\ReserveDraftOrder;
-use App\Actions\Orders\SaveAndReserveOrder;
 use App\Actions\Orders\SaveAsShippedOrder;
 use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\SaveAndReserveOrderData;
@@ -110,7 +109,7 @@ class SalesWorkspace extends Page
 
     /**
      * Reuses the exact full Sales Order form fields, product search and
-     * existing atomic SaveAndReserveOrder action; no second reservation path.
+     * existing draft and shipped order services; stock reservation is separate.
      */
     protected function getHeaderActions(): array
     {
@@ -278,13 +277,8 @@ class SalesWorkspace extends Page
                         ->dehydrated(),
                 ])
                 ->visible(fn (): bool => OrderResource::canCreate())
-                ->modalSubmitActionLabel('Save & Reserve')
-                ->modalSubmitAction(fn (Action $action): Action => $action
-                    ->visible(fn (): bool => auth()->user() instanceof User
-                        && app(OrderAuthorization::class)->allows(auth()->user(), OrderPermission::Reserve)))
+                ->modalSubmitActionLabel('Save Draft')
                 ->extraModalFooterActions(fn (Action $action): array => [
-                    $action->makeModalSubmitAction('saveDraft', arguments: ['mode' => 'draft'])
-                        ->label('Save Draft')->color('gray'),
                     ...(auth()->user() instanceof User
                         && app(OrderAuthorization::class)->allows(auth()->user(), OrderPermission::Fulfill)
                             ? [$action->makeModalSubmitAction('saveAsShipped', arguments: ['mode' => 'shipped'])
@@ -295,13 +289,9 @@ class SalesWorkspace extends Page
                     abort_unless(OrderResource::canCreate(), 403);
                     $user = auth()->user();
                     abort_unless($user instanceof User, 403);
-                    $mode = $arguments['mode'] ?? 'reserved';
-                    abort_unless(in_array($mode, ['reserved', 'draft', 'shipped'], true), 403);
-                    $permission = match ($mode) {
-                        'draft' => OrderPermission::Create,
-                        'shipped' => OrderPermission::Fulfill,
-                        default => OrderPermission::Reserve,
-                    };
+                    $mode = $arguments['mode'] ?? 'draft';
+                    abort_unless(in_array($mode, ['draft', 'shipped'], true), 403);
+                    $permission = $mode === 'shipped' ? OrderPermission::Fulfill : OrderPermission::Create;
                     abort_unless(app(OrderAuthorization::class)->allows($user, $permission), 403);
                     if ($mode === 'shipped' && ! ($data['confirm_physical_shipment'] ?? false)) {
                         throw ValidationException::withMessages([
@@ -335,7 +325,6 @@ class SalesWorkspace extends Page
                     match ($mode) {
                         'draft' => app(OrderService::class)->saveDraft($dto, $user),
                         'shipped' => app(SaveAsShippedOrder::class)->handle($dto, $user),
-                        default => app(SaveAndReserveOrder::class)->handle($dto, $user),
                     };
 
                     // Stay in the current Sales Workspace section after saving.
@@ -347,7 +336,6 @@ class SalesWorkspace extends Page
                     Notification::make()->success()->title(match ($mode) {
                         'draft' => 'Sales Order draft saved',
                         'shipped' => 'Sales Order created and shipped',
-                        default => 'Sales Order created and reserved',
                     })->send();
                 }),
         ];

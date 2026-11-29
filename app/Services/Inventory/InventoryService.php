@@ -224,7 +224,6 @@ class InventoryService
                 return $this->resultFor($existing->product_id, $existing->warehouse_id, $existing);
             }
 
-
             if ($validated['quantity'] > $inventory->sellableQuantity()) {
                 throw new InsufficientInventoryException('The reservation exceeds Sellable inventory.');
             }
@@ -290,12 +289,12 @@ class InventoryService
         ])->validate();
         $inventoryForAuthorization = $reservation->inventory()->firstOrFail();
         $this->authorization->authorize($actor, InventoryPermission::ReleaseReservation, $inventoryForAuthorization);
+        abort_unless($manual || ($reservation->order_item_id === null && ! str_starts_with((string) $reservation->reservation_key, ManualStockReservationService::KEY_PREFIX)), 403);
         if ($manual) {
             $service = app(ManualStockReservationService::class);
             abort_unless($service->isManual($reservation) && $service->canView($actor, $reservation), 403);
             abort_unless(in_array($reservation->status, [InventoryReservationStatus::Active, InventoryReservationStatus::Released], true), 403);
         }
-
 
         if ($reservation->status === InventoryReservationStatus::Released) {
             if ($reservation->release_idempotency_key === $validated['idempotency_key']) {
@@ -315,12 +314,12 @@ class InventoryService
             $reservation = InventoryReservation::query()->lockForUpdate()->findOrFail($reservation->id);
             $inventory = $this->balances->lock($reservation->product_inventory_id);
             $this->authorization->authorize($actor, InventoryPermission::ReleaseReservation, $inventory);
+            abort_unless($manual || ($reservation->order_item_id === null && ! str_starts_with((string) $reservation->reservation_key, ManualStockReservationService::KEY_PREFIX)), 403);
             if ($manual) {
                 $service = app(ManualStockReservationService::class);
                 abort_unless($service->isManual($reservation) && $service->canView($actor, $reservation), 403);
                 abort_unless(in_array($reservation->status, [InventoryReservationStatus::Active, InventoryReservationStatus::Released], true), 403);
             }
-
 
             if ($reservation->status === InventoryReservationStatus::Released) {
                 if ($reservation->release_idempotency_key === $validated['idempotency_key']) {

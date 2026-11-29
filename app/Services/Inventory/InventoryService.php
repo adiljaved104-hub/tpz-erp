@@ -188,7 +188,7 @@ class InventoryService
         }, 5);
     }
 
-    public function reserve(ReserveInventoryData $data, User $actor): InventoryMutationResult
+    public function reserve(ReserveInventoryData $data, User $actor, bool $manual = false): InventoryMutationResult
     {
         $validated = $this->validateQuantityRequest($data->productInventoryId, $data->quantity, $data->reason, $data->idempotencyKey);
         $inventoryForAuthorization = ProductInventory::query()->findOrFail($validated['product_inventory_id']);
@@ -197,7 +197,8 @@ class InventoryService
         if ($existing = InventoryReservation::query()->where('idempotency_key', $validated['idempotency_key'])->first()) {
             if ($existing->product_inventory_id !== $validated['product_inventory_id']
                 || $existing->quantity !== $validated['quantity']
-                || $existing->reason !== $validated['reason']) {
+                || $existing->reason !== $validated['reason']
+                || ($manual && ((int) $existing->reserved_by_user_id !== (int) $actor->id || ! str_starts_with((string) $existing->reservation_key, ManualStockReservationService::KEY_PREFIX)))) {
                 throw new DuplicateInventoryPostingException('The Reservation idempotency key belongs to a different request.');
             }
 
@@ -207,11 +208,22 @@ class InventoryService
         $reservationReference = $data->reservationReference ?? $this->references->nextInventoryReservationReference();
         $movementReference = $data->movementReference ?? $this->references->nextStockMovementReference();
 
-        return DB::transaction(function () use ($validated, $actor, $reservationReference, $movementReference): InventoryMutationResult {
+        return DB::transaction(function () use ($validated, $actor, $reservationReference, $movementReference, $manual): InventoryMutationResult {
             $inventory = $this->balances->lock($validated['product_inventory_id']);
             $inventory->load(['product', 'warehouse']);
             $this->authorization->authorize($actor, InventoryPermission::Reserve, $inventory);
             $this->assertActive($inventory->product, $inventory->warehouse);
+            if ($manual && ($existing = InventoryReservation::query()->where('idempotency_key', $validated['idempotency_key'])->first())) {
+                if ((int) $existing->reserved_by_user_id !== (int) $actor->id
+                    || (int) $existing->product_inventory_id !== (int) $inventory->id
+                    || $existing->quantity !== $validated['quantity'] || $existing->reason !== $validated['reason']
+                    || ! str_starts_with((string) $existing->reservation_key, ManualStockReservationService::KEY_PREFIX)) {
+                    throw new DuplicateInventoryPostingException('The Reservation idempotency key belongs to a different request.');
+                }
+
+                return $this->resultFor($existing->product_id, $existing->warehouse_id, $existing);
+            }
+
 
             if ($validated['quantity'] > $inventory->sellableQuantity()) {
                 throw new InsufficientInventoryException('The reservation exceeds Sellable inventory.');
@@ -220,6 +232,7 @@ class InventoryService
 
             $reservation = InventoryReservation::query()->create([
                 'reference' => $reservationReference,
+                ...($manual ? ['reservation_key' => ManualStockReservationService::KEY_PREFIX.$validated['idempotency_key']] : []),
                 'product_inventory_id' => $inventory->id,
                 'product_id' => $inventory->product_id,
                 'warehouse_id' => $inventory->warehouse_id,
@@ -230,6 +243,9 @@ class InventoryService
                 'reserved_by_user_id' => $actor->id,
                 'reserved_at' => now(),
             ]);
+            if ($manual) {
+                $this->allocationLedger->reserveManual($reservation, $actor);
+            }
             if ($allocation !== null) {
                 $this->allocations->recordReservation($allocation['assignment_id'], $reservation);
             }
@@ -263,7 +279,7 @@ class InventoryService
         }, 5);
     }
 
-    public function release(InventoryReservation $reservation, ReleaseReservationData $data, User $actor): InventoryMutationResult
+    public function release(InventoryReservation $reservation, ReleaseReservationData $data, User $actor, bool $manual = false): InventoryMutationResult
     {
         $validated = Validator::make([
             'reason' => trim($data->reason),
@@ -274,6 +290,12 @@ class InventoryService
         ])->validate();
         $inventoryForAuthorization = $reservation->inventory()->firstOrFail();
         $this->authorization->authorize($actor, InventoryPermission::ReleaseReservation, $inventoryForAuthorization);
+        if ($manual) {
+            $service = app(ManualStockReservationService::class);
+            abort_unless($service->isManual($reservation) && $service->canView($actor, $reservation), 403);
+            abort_unless(in_array($reservation->status, [InventoryReservationStatus::Active, InventoryReservationStatus::Released], true), 403);
+        }
+
 
         if ($reservation->status === InventoryReservationStatus::Released) {
             if ($reservation->release_idempotency_key === $validated['idempotency_key']) {
@@ -289,10 +311,16 @@ class InventoryService
 
         $movementReference = $data->movementReference ?? $this->references->nextStockMovementReference();
 
-        return DB::transaction(function () use ($reservation, $validated, $actor, $movementReference): InventoryMutationResult {
+        return DB::transaction(function () use ($reservation, $validated, $actor, $movementReference, $manual): InventoryMutationResult {
             $reservation = InventoryReservation::query()->lockForUpdate()->findOrFail($reservation->id);
             $inventory = $this->balances->lock($reservation->product_inventory_id);
             $this->authorization->authorize($actor, InventoryPermission::ReleaseReservation, $inventory);
+            if ($manual) {
+                $service = app(ManualStockReservationService::class);
+                abort_unless($service->isManual($reservation) && $service->canView($actor, $reservation), 403);
+                abort_unless(in_array($reservation->status, [InventoryReservationStatus::Active, InventoryReservationStatus::Released], true), 403);
+            }
+
 
             if ($reservation->status === InventoryReservationStatus::Released) {
                 if ($reservation->release_idempotency_key === $validated['idempotency_key']) {
@@ -304,6 +332,18 @@ class InventoryService
 
             if ($inventory->reserved_quantity < $reservation->quantity) {
                 throw new InventoryInvariantException('Reserved inventory is lower than the reservation being released.');
+            }
+
+            if ($manual) {
+                $lines = $reservation->allocationLines()->lockForUpdate()->get();
+                $reserved = (int) $lines->where('status', 'reserved')->sum('quantity');
+                // New holds require full allocation attribution; legacy audited
+                // physical-only holds may have no lines and must not invent them.
+                if (($lines->isNotEmpty() || str_starts_with((string) $reservation->reservation_key, ManualStockReservationService::KEY_PREFIX))
+                    && $reserved !== $reservation->quantity) {
+                    throw new InventoryInvariantException('Manual reservation allocation lines do not reconcile.');
+                }
+                $this->allocationLedger->release($reservation, $actor, $validated['reason']);
             }
 
             $before = $this->snapshot($inventory);

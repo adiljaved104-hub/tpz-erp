@@ -291,6 +291,7 @@ class Workspace209Test extends TestCase
     {
         $f = $this->responsibilityFoundation(10, 2);
         $other = ProductInventory::factory()->create(['product_id' => $f['product']->id, 'available_quantity' => 7, 'reserved_quantity' => 1, 'average_cost' => '200.0000']);
+        $other->warehouse->update(['name' => 'Amazon UAE']);
         $unowned = ProductInventory::factory()->create(['available_quantity' => 4, 'reserved_quantity' => 0]);
         $this->balance($f['owner']->employee->id, $f['inventory'], 3, 1);
         $this->balance($f['owner']->employee->id, $other, 2, 0);
@@ -304,8 +305,14 @@ class Workspace209Test extends TestCase
             ->assertViewHas('rows', fn ($rows) => $rows->total() === 1 && $rows->getCollection()->first()->count() === 2)
             ->assertViewHas('summary', fn ($s) => $s['held'] === 17 && $s['my_stock'] === 5 && $s['sellable'] === 14)
             ->assertSee($f['inventory']->warehouse->name)->assertSee($other->warehouse->name)
-            ->set('location', (string) $other->warehouse_id)->call('applyFilters')
-            ->assertViewHas('summary', fn ($s) => $s['held'] === 7 && $s['my_stock'] === 2)
+            ->set('location', (string) $other->warehouse_id)
+            ->assertSet('applied.location', (string) $other->warehouse_id)
+            ->assertSee('Location: Amazon UAE')
+            ->assertViewHas('rows', fn ($rows) => $rows->total() === 1 && $rows->getCollection()->first()->modelKeys() === [$other->id])
+            ->assertViewHas('summary', fn ($s) => $s['held'] === 7 && $s['my_stock'] === 2 && $s['reserved'] === 1 && $s['sellable'] === 6)
+            ->set('location', '')
+            ->assertViewHas('summary', fn ($s) => $s['held'] === 17 && $s['my_stock'] === 5)
+            ->set('location', (string) $other->warehouse_id)
             ->call('details', $f['inventory']->id, 'reservations')
             ->assertViewHas('details', fn ($row) => $row->id === $f['inventory']->id)
             ->assertSee('Select reservation location')
@@ -333,6 +340,11 @@ class Workspace209Test extends TestCase
             ->assertViewHas('rows', fn ($rows) => $rows->total() === 1 && $rows->getCollection()->first()->modelKeys() === [$f['inventory']->id])
             ->assertDontSee($hidden->warehouse->name)
             ->assertDontSee('Avg. Cost')->assertDontSee('Latest Cost')
+            ->set('location', (string) $hidden->warehouse_id)
+            ->assertViewHas('rows', fn ($rows) => $rows->total() === 0)
+            ->assertViewHas('summary', fn ($s) => $s['held'] === 0 && $s['my_stock'] === 0)
+            ->set('location', '')
+            ->assertViewHas('summary', fn ($s) => $s['held'] === 4)
             ->call('purchaseHistory', $f['inventory']->id)->assertForbidden();
     }
 

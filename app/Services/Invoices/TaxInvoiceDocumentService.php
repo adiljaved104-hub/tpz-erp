@@ -45,12 +45,19 @@ class TaxInvoiceDocumentService
     private function viewData(TaxInvoice $invoice): array
     {
         $invoice->loadMissing(['items', 'createdBy', 'latestPaymentEvent']);
+        $seller = $invoice->seller_snapshot;
+        $stampSnapshot = $seller['invoice_stamp_snapshot'] ?? null;
+        $stampDataUri = is_array($stampSnapshot)
+            ? (! empty($stampSnapshot['included'])
+                ? $this->imageDataUri(['stamp_path' => $stampSnapshot['stamp_path'] ?? null], 'stamp_path')
+                : null)
+            : $this->imageDataUri($seller, 'stamp_path');
 
         return [
             'invoice' => $invoice,
             'arabic' => $this->arabic,
             'logoDataUri' => $this->imageDataUri($invoice->seller_snapshot, 'logo_path'),
-            'stampDataUri' => $this->imageDataUri($invoice->seller_snapshot, 'stamp_path'),
+            'stampDataUri' => $stampDataUri,
             'verificationUrl' => $this->verification->url($invoice),
             'qrCodeDataUri' => $this->verification->qrCodeDataUri($invoice),
             'orderContext' => $this->orderContext($invoice),

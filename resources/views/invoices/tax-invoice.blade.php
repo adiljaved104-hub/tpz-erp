@@ -4,104 +4,124 @@
     <meta charset="utf-8">
     <title>{{ $invoice->invoice_number }}</title>
     <style>
-        @page { size: A4 portrait; margin: 9mm 10.3mm; }
+        @page { size: A4 portrait; margin: 5.5mm 5.5mm 6mm; }
         * { box-sizing: border-box; }
-        body { margin: 0; background: #fff; color: #282723; font-family: "DejaVu Sans", sans-serif; font-size: 8pt; line-height: 1.35; }
+        body { margin: 0; background: #fff; color: #171715; font-family: "DejaVu Sans", sans-serif; font-size: 10.5pt; line-height: 1.3; }
         table { border-collapse: collapse; width: 100%; }
         td, th { vertical-align: top; }
         .arabic, .arabic-pdf { font-family: "DejaVu Sans", sans-serif; text-align: right; white-space: pre-line; }
         .arabic { direction: rtl; unicode-bidi: embed; }
         .arabic-pdf { direction: ltr; unicode-bidi: bidi-override; }
-        .document-header td { vertical-align: middle; padding-bottom: 5px; }
-        .logo { max-height: 65pt; max-width: 100pt; }
-        .company-name { font-size: 15pt; font-weight: bold; line-height: 1.2; }
-        .company-name-ar { font-size: 9pt; margin-top: 5px; }
-        .title { color: #ad915d; font-size: 22pt; font-weight: bold; text-align: right; line-height: 1.1; white-space: nowrap; }
-        .title-ar { color: #ad915d; font-size: 17pt; font-weight: bold; margin-top: 7px; }
-        .seller-details { margin-top: 7px; }
-        .seller-details td { width: 50%; padding: 2px 0; }
-        .seller-details .right { text-align: right; padding-left: 12px; }
+        .document-header { table-layout: fixed; }
+        .document-header td { vertical-align: middle; padding: 0 1mm 1mm; }
+        .logo { height: auto; max-height: 25mm; max-width: 44mm; width: auto; }
+        .company-name { color: #171715; font-size: 13.5pt; font-weight: bold; line-height: 1.12; text-transform: uppercase; }
+        .company-name-ar { color: #171715; font-size: 10.5pt; font-weight: normal; margin-top: 1mm; }
+        .copy-label { font-size: 8.5pt; font-weight: bold; margin: 0 0 2mm; text-align: right; }
+        .title { color: #171715; font-size: 28pt; font-weight: bold; text-align: right; line-height: 1; white-space: nowrap; }
+        .title-ar { color: #171715; font-size: 20pt; font-weight: bold; margin-top: 1.5mm; }
+        .seller-details { font-size: 10pt; line-height: 1.18; margin-top: .5mm; table-layout: fixed; }
+        .seller-details td { width: 50%; padding: .5mm 1mm; }
+        .seller-details .right { text-align: right; padding-left: 2mm; }
         .address { white-space: pre-line; }
-        .registration td { padding-top: 3px; }
+        .registration { font-size: 9.5pt; line-height: 1.12; table-layout: fixed; }
+        .registration td { padding-top: .4mm; }
+        .registration .label-en { width: 40%; }
+        .registration .label-ar { text-align: right; width: 27%; }
+        .registration .value { padding-left: 1mm; width: 33%; }
         .registration .value { font-weight: bold; text-align: right; }
-        .contact-label { color: #58554f; display: inline-block; width: 46px; }
-        .rule { border-top: 1.2px solid #ad915d; margin: 7px 0 12px; }
-        .details-shell { table-layout: fixed; margin-bottom: 10px; }
+        .contact-label { color: #3e3b35; display: inline-block; width: 19mm; }
+        .rule { border-top: 1px solid #ad915d; margin: 2mm 0; }
+        .details-shell { table-layout: fixed; margin-bottom: 1mm; }
         .details-shell > tbody > tr > td { width: 50%; }
-        .details-shell > tbody > tr > td:first-child { padding-right: 8px; }
-        .details-shell > tbody > tr > td:last-child { padding-left: 8px; }
-        .section-label { color: #ad915d; font-size: 9pt; font-weight: bold; margin-bottom: 7px; }
+        .details-shell > tbody > tr > td:first-child { padding-right: 3mm; }
+        .details-shell > tbody > tr > td:last-child { padding-left: 3mm; }
+        .section-label { color: #90733d; font-size: 10pt; font-weight: bold; margin-bottom: 1mm; }
         .fields { table-layout: fixed; }
-        .fields td { padding: 4px 1px; }
-        .fields .label { color: #58554f; width: 30%; }
-        .fields .value { border-bottom: .5px solid #ded5c3; width: 70%; overflow-wrap: break-word; }
-        .items-heading { margin: 4px 0 3px; }
+        .fields td { padding: .25mm .5mm; }
+        .fields .label { color: #34312b; width: 40%; }
+        .fields .value { border-bottom: .5px solid #d6c9aa; width: 60%; overflow-wrap: break-word; }
+        .items-heading { border-top: 1px solid #c5ae79; margin: 0; padding: 1mm 0; }
         .items { margin-bottom: 0; table-layout: fixed; }
         .items thead { display: table-header-group; }
         .items tr { page-break-inside: avoid; }
-        .items th { background: #f8f5ee; border-top: .6px solid #ad915d; border-bottom: .6px solid #cbb992; padding: 5px 3px; font-size: 7pt; text-align: right; }
-        .items th:first-child { text-align: left; color: #ad915d; }
-        .items th .sub { color: #58554f; font-weight: normal; font-size: 6.5pt; margin-top: 2px; }
-        .items td { padding: 6px 3px; border-bottom: .5px solid #ded5c3; overflow-wrap: break-word; }
+        .items th { background: #f1e4c2; border-top: 1px solid #ad915d; border-bottom: 1px solid #bca36c; color: #201f1b; padding: 1.5mm .8mm; font-size: 9.5pt; text-align: right; }
+        .items th:first-child { text-align: left; color: #201f1b; }
+        .items th .sub { color: #34312b; font-weight: normal; font-size: 8.5pt; margin-top: 1mm; }
+        .items td { padding: 2mm 1mm; border-bottom: .5px solid #d6c9aa; font-size: 10.5pt; overflow-wrap: break-word; }
         .items .num { text-align: right; }
-        .items .description { white-space: pre-line; }
-        .items .empty td { height: 12px; padding: 0; font-size: 1pt; line-height: 1; }
-        .line-note { font-size: 6.5pt; color: #58554f; margin: 0; }
-        .summary-layout { page-break-inside: avoid; }
-        .summary-layout > tbody > tr > td:first-child { width: 47%; padding-right: 12px; }
-        .summary-layout > tbody > tr > td:last-child { width: 53%; }
-        .totals td { padding: 3px 2px; }
-        .totals td:last-child { text-align: right; white-space: nowrap; font-weight: bold; }
-        .totals .grand td { border-top: 1px solid #ad915d; border-bottom: 1px solid #ad915d; font-weight: bold; color: #ad915d; }
-        .totals .balance td { font-weight: bold; }
-        .summary-ar { text-align: right; color: #58554f; font-size: 7pt; }
-        .payment-note { font-size: 6.5pt; color: #58554f; margin-top: 4px; }
-        .verification { display: inline-block; vertical-align: top; text-align: left; margin-right: 16px; }
-        .verification img { height: 76px; width: 76px; }
-        .verification-caption { font-size: 6.5pt; margin-bottom: 3px; }
-        .stamp-area { display: inline-block; vertical-align: middle; text-align: right; padding-top: 10px; }
-        .stamp { height: auto; max-height: 82px; max-width: 110px; width: auto; }
-        .document-page { position: relative; }
-        .document-page.bottom-footer .footer:not(.has-branding) { page-break-inside: avoid; }
+        .items .description { color: #171715; font-size: 11pt; font-weight: 600; line-height: 1.28; white-space: pre-line; }
+        .line-note { font-size: 9pt; color: #34312b; margin: 0; }
+        .closing-section { margin-top: 1mm; }
+        .closing-layout { table-layout: fixed; }
+        .closing-layout > tbody > tr > td:first-child { width: 53%; padding-right: 5mm; }
+        .closing-layout > tbody > tr > td:last-child { width: 47%; padding-left: 1mm; }
         .closing-section.long-layout { page-break-inside: avoid; }
-        .footer { margin-top: 7px; font-size: 7pt; color: #58554f; }
-        .terms { border-top: 1px solid #ad915d; padding-top: 3px; page-break-inside: auto; }
-        .terms-title { font-size: 8.5pt; color: #ad915d; font-weight: bold; }
+        .totals td { padding: 1.5mm 1mm; font-size: 10.5pt; }
+        .totals td:last-child { text-align: right; white-space: nowrap; font-weight: bold; }
+        .totals td.invoice-total-amount { font-size: 15pt; padding-left: 2mm; width: 50%; }
+        .totals .detail td { border-bottom: .5px solid #d6c9aa; }
+        .summary-ar { color: #34312b; font-size: 9.5pt; text-align: right; }
+        .invoice-total-box { background: #f1e4c2; border: 1px solid #b59d6a; margin: 1.5mm 0; padding: 2mm; }
+        .invoice-total-box table { table-layout: fixed; }
+        .invoice-total-box table td:first-child { width: 50%; }
+        .invoice-total-label { font-size: 11.5pt; font-weight: bold; line-height: 1.2; }
+        .invoice-total-label .arabic-pdf { font-size: 11pt; margin-top: 1mm; }
+        .invoice-total-amount { color: #171715; font-size: 16pt; font-weight: bold; text-align: right; white-space: nowrap; }
+        .totals .payment td { border-bottom: .5px solid #d6c9aa; padding: 1.5mm 1mm; }
+        .totals .balance td { font-weight: bold; padding-top: 1.5mm; }
+        .stamp-slot { min-height: 13mm; margin-top: 2mm; padding-top: .5mm; text-align: left; }
+        .stamp { height: auto; max-height: 12mm; max-width: 55mm; object-fit: contain; width: auto; }
+        .verification { margin-top: 3mm; text-align: left; }
+        .verification img { height: 14mm; width: 14mm; }
+        .verification-caption { font-size: 8.5pt; margin-bottom: 1mm; }
+        .document-page { position: relative; }
+        .document-page.bottom-footer { min-height: 285mm; }
+        .document-page.bottom-footer .closing-section.bottom-layout { margin-top: 4mm; }
+        .document-page.bottom-footer[data-with-balance="true"] .closing-section.bottom-layout { margin-top: 1mm; }
+        .document-page.bottom-footer .footer { bottom: 0; margin-top: 0; position: absolute; width: 100%; }
+        .footer { color: #25241f; font-size: 8.5pt; margin-top: .5mm; page-break-inside: avoid; }
+        .footer.has-branding { page-break-inside: auto; }
+        .footer .multi-page-footer { margin-top: 74mm; }
+        .terms { border-top: 1px solid #ad915d; padding-top: 1mm; page-break-inside: auto; }
+        .terms-title { color: #201f1b; font-size: 10pt; font-weight: bold; }
         .terms-table { table-layout: fixed; page-break-inside: auto; }
         .terms-table tr { page-break-inside: avoid; }
-        .terms-table td { width: 50%; padding: 1px 8px 1px 0; }
-        .terms-table td:last-child { padding: 1px 0 1px 8px; }
-        .term-en { white-space: normal; line-height: 1.18; }
+        .terms-table td { padding: .5mm 1.5mm .5mm 0; }
+        .terms-table td:last-child { padding: .5mm 0 .5mm 1.5mm; }
+        .term-en { color: #201f1b; font-size: 9.75pt; line-height: 1.1; white-space: normal; }
         .terms-independent-row > td { vertical-align: top; }
-        .term-paragraph { margin: 0 0 2pt; line-height: 1.18; }
-        .invoice-trn { direction: ltr; unicode-bidi: embed; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 7pt; letter-spacing: 0; }
+        .term-paragraph { line-height: 1.1; margin: 0 0 .5mm; }
+        .invoice-trn { direction: ltr; font-size: 9pt; font-variant-numeric: tabular-nums; letter-spacing: 0; unicode-bidi: embed; white-space: nowrap; }
         .term-paragraph:last-child { margin-bottom: 0; }
-        .term-ar { font-size: 6.8pt; line-height: 1.18; }
-        .extended-terms .terms-table td { padding-top: 1px; padding-bottom: 1px; }
-        .extended-terms .term-en, .extended-terms .term-ar { font-size: 6.5pt; line-height: 1.17; }
-        .company-footer { border-top: .6px solid #cbb992; margin-top: 6px; padding-top: 5px; font-size: 6.5pt; }
+        .term-ar { color: #201f1b; font-size: 9.75pt; line-height: 1.1; }
+        .company-footer { border-top: .6px solid #cbb992; font-size: 8.5pt; margin-top: 1mm; padding-top: 1mm; }
         .company-footer td { width: 50%; }
-        .verification-footer { margin-top: 4px; font-size: 6pt; overflow-wrap: anywhere; word-break: break-all; text-align: center; }
-        .verification-footer a { color: #58554f; text-decoration: none; }
-        .customer-copy { text-align: right; font-size: 7pt; margin-top: 4px; font-weight: bold; }
-        .branding-strip { border-top: .6px solid #ad915d; margin-top: 4px; page-break-inside: avoid; }
+        .verification-footer { font-size: 7pt; line-height: 1; margin-top: 0; overflow-wrap: anywhere; text-align: center; word-break: break-all; }
+        .verification-footer a { color: #34312b; text-decoration: none; }
+        .branding-strip { border-top: .6px solid #ad915d; margin-top: 0; page-break-inside: avoid; }
+        .authenticity-only { border-top: .6px solid #ad915d; margin-top: .5mm; page-break-inside: avoid; }
         .branding-logos { table-layout: fixed; }
-        .branding-logos td { text-align: center; padding: 3px 2px 2px; vertical-align: top; }
-        .brand-art { height: 22pt; line-height: 22pt; }
-        .brand-art img { max-width: 55pt; max-height: 21pt; vertical-align: middle; }
-        .brand-caption { font-size: 6pt; line-height: 1.18; overflow-wrap: break-word; margin-top: 2px; }
-        .branding-statement { border-top: .6px solid #cbb992; margin-top: 4px; font-size: 6pt; table-layout: fixed; }
-        .branding-statement td { width: 50%; padding: 4px 4px 0 0; overflow-wrap: break-word; }
-        .branding-statement td:last-child { padding-left: 4px; padding-right: 0; }
-        .footer.has-branding { page-break-inside: auto; }
-        .document-page.compact .seller-details { margin-top: 4px; }
-        .document-page.compact .seller-details td { padding: 1px 0; }
-        .document-page.compact .rule { margin: 5px 0 8px; }
-        .document-page.compact .details-shell { margin-bottom: 6px; }
-        .document-page.compact .fields td { padding: 3px 1px; }
-        .document-page.compact .items td { padding: 4px 3px; }
-        .has-branding .terms-table td { padding-top: 0; padding-bottom: 1px; }
-        .has-branding .term-en, .has-branding .term-ar { font-size: 6.5pt; line-height: 1.16; }
+        .branding-logos td { padding: .5mm .75mm 0; text-align: center; vertical-align: top; }
+        .branding-logos .authenticity-footer-cell { padding-left: 0; padding-right: 2mm; width: 16mm; }
+        .authenticity-footer-art { height: 10mm; line-height: 10mm; }
+        .authenticity-footer-art img { height: 10mm; width: 10mm; }
+        .authenticity-footer-caption { font-size: 6.5pt; line-height: 1; margin-top: .5mm; }
+        .brand-art { height: 8mm; line-height: 8mm; }
+        .brand-art img { max-height: 8mm; max-width: 15mm; vertical-align: middle; }
+        .brand-caption { color: #25241f; font-size: 7pt; line-height: 1; margin-top: .5mm; overflow-wrap: break-word; }
+        .branding-statement { border-top: .6px solid #cbb992; font-size: 8pt; line-height: 1.1; margin-top: .5mm; table-layout: fixed; }
+        .branding-statement td { overflow-wrap: break-word; padding: .75mm 1mm 0 0; width: 50%; }
+        .branding-statement td:last-child { padding-left: 1.5mm; padding-right: 0; }
+        .footer .multi-page-footer .authenticity-footer-art { height: 7mm; line-height: 7mm; }
+        .footer .multi-page-footer .authenticity-footer-art img { height: 7mm; width: 7mm; }
+        .footer .multi-page-footer .authenticity-footer-caption { font-size: 6pt; margin-top: .25mm; }
+        .footer .multi-page-footer .branding-logos td { padding: .2mm .5mm 0; }
+        .footer .multi-page-footer .brand-art { height: 6mm; line-height: 6mm; }
+        .footer .multi-page-footer .brand-art img { max-height: 6mm; }
+        .footer .multi-page-footer .brand-caption { font-size: 6.5pt; margin-top: .25mm; }
+        .footer .multi-page-footer .branding-statement { font-size: 7.5pt; line-height: 1; margin-top: .25mm; }
+        .footer .multi-page-footer .branding-statement td { padding-top: .4mm; }
         .void { color: #b91c1c; font-size: 70pt; font-weight: bold; left: 20%; opacity: .14; position: fixed; top: 42%; transform: rotate(-25deg); z-index: 10; }
         @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
     </style>
@@ -124,6 +144,7 @@
         return $arabic->forDompdf(implode("\n", $lines));
     };
     $arClass = $isPdf ? 'arabic-pdf' : 'arabic';
+    $companyNameParts = preg_split('/\s+(?=ELECTRONICS\b)/i', trim((string) ($seller['company_name_en'] ?? '')), 2) ?: [];
     // Render only: a single newline is a soft line break (often copied from
     // email/PDF text), not a new paragraph. Preserve true blank lines and
     // numbered terms as paragraphs. Issued invoice snapshots are untouched.
@@ -194,12 +215,11 @@
     $termsEnglishWidth = $usesExtendedTerms && $englishTermsLength > max(1, $arabicTermsLength) * 3 ? 75
         : ($usesExtendedTerms && $arabicTermsLength > max(1, $englishTermsLength) * 3 ? 25 : 50);
     $itemLayoutUnits = $invoice->items->sum(fn ($item): int => max(1, (int) ceil(mb_strlen((string) $item->description) / 60)));
-    $usesBottomFooter = $invoice->items->count() <= 3 && $itemLayoutUnits <= 5 && ! $usesExtendedTerms;
+    $usesBottomFooter = $invoice->items->count() <= 3 && $itemLayoutUnits <= 5 && ! $usesExtendedTerms && $termsLayoutUnits <= 24
+        && mb_strlen((string) $invoice->customer_name) <= 45 && mb_strlen((string) $invoice->customer_address) <= 110;
     $usesLongLayout = ! $usesBottomFooter && ! $usesExtendedTerms;
-    $usesCompactLayout = $invoice->items->count() <= 3 && $itemLayoutUnits <= 9
-        && count($footerBranding['entries'] ?? []) > 0;
+    $usesMultiPageFooter = $invoice->items->count() >= 4 && $itemLayoutUnits >= 12;
     $context = $orderContext ?? ['heading' => 'ORDER ID', 'reference' => $invoice->order_reference];
-    $blankRowTarget = count($footerBranding['entries'] ?? []) > 0 ? 0 : 8;
     // Only a previously confirmed, immutable issuance snapshot may show paid.
     $paymentEvent = $paymentEvent ?? null;
     $paymentSnapshot = $seller['payment_receipt_snapshot'] ?? [];
@@ -208,21 +228,28 @@
         && (string) ($paymentSnapshot['amount_received_aed'] ?? '') === (string) $invoice->grand_total
         && (string) ($paymentSnapshot['balance_due_aed'] ?? '') === '0.00';
     $currentPaymentStatus = $paymentEvent?->status ?? ($paymentConfirmed ? 'paid' : 'unverified');
+    $paymentRecorded = $paymentEvent !== null || $paymentConfirmed;
+    $paymentReceivedAmount = $paymentEvent !== null
+        ? (string) $paymentEvent->payment_received_aed
+        : ($paymentConfirmed ? (string) $invoice->grand_total : null);
+    $balanceDueAmount = $paymentEvent !== null
+        ? (string) $paymentEvent->balance_due_aed
+        : ($paymentConfirmed ? '0.00' : null);
     $paidInFull = $currentPaymentStatus === 'paid'
-        && ($paymentEvent === null || (string) $paymentEvent->payment_received_aed === (string) $invoice->grand_total);
-    $confirmedUnpaid = $currentPaymentStatus === 'unpaid'
-        && $paymentEvent !== null && (string) $paymentEvent->balance_due_aed === (string) $invoice->grand_total;
+        && $paymentReceivedAmount !== null
+        && bccomp($paymentReceivedAmount, (string) $invoice->grand_total, 2) === 0
+        && $balanceDueAmount !== null && bccomp($balanceDueAmount, '0.00', 2) === 0;
 @endphp
-<div class="document-page{{ $usesBottomFooter ? ' bottom-footer' : '' }}{{ $usesCompactLayout ? ' compact' : '' }}">
+<div class="document-page{{ $usesBottomFooter ? ' bottom-footer' : '' }}"{{ $usesBottomFooter && ! $paidInFull ? ' data-with-balance="true"' : '' }}>
 @if($invoice->status === 'void')<div class="void">VOID</div>@endif
 <table class="document-header">
     <tr>
         <td style="width: 22%">@if($logoDataUri)<img class="logo" src="{{ $logoDataUri }}" alt="Company logo">@endif</td>
         <td style="width: 46%">
-            <div class="company-name">{{ $seller['company_name_en'] ?? '' }}</div>
-            @if(filled($seller['company_name_ar'] ?? null))<div class="company-name-ar {{ $arClass }}">{{ $ar($seller['company_name_ar'], 54) }}</div>@endif
+            <div class="company-name">@if(count($companyNameParts) === 2){{ $companyNameParts[0] }}<br>{{ $companyNameParts[1] }}@else{{ $seller['company_name_en'] ?? '' }}@endif</div>
+            @if(filled($seller['company_name_ar'] ?? null))<div class="company-name-ar {{ $arClass }}">{{ $ar($seller['company_name_ar'], 38) }}</div>@endif
         </td>
-        <td style="width: 32%"><div class="title">TAX INVOICE</div><div class="title-ar {{ $arClass }}">{{ $ar('فاتورة ضريبية') }}</div></td>
+        <td style="width: 32%"><div class="copy-label">CUSTOMER COPY &nbsp; <span class="{{ $arClass }}">{{ $ar('نسخة العميل') }}</span></div><div class="title">TAX INVOICE</div><div class="title-ar {{ $arClass }}">{{ $ar('فاتورة ضريبية') }}</div></td>
     </tr>
 </table>
 <table class="seller-details">
@@ -237,8 +264,8 @@
         <td class="right">
             @if(filled($seller['address_ar'] ?? null))<div class="address {{ $arClass }}">{{ $ar($seller['address_ar']) }}</div>@endif
             <table class="registration">
-                @foreach(['trn' => ['VAT TRN:', 'رقم التسجيل الضريبي'], 'trade_license_number' => ['Trade License No:', 'الرخصة التجارية'], 'ded_registration_number' => ['DED Reg No:', 'السجل التجاري']] as $field => [$label, $arabicLabel])
-                    @if(filled($seller[$field] ?? null))<tr><td>{{ $label }} <span class="{{ $arClass }}">{{ $ar($arabicLabel) }}</span></td><td class="value">{{ $seller[$field] }}</td></tr>@endif
+                @foreach(['trn' => ['VAT TRN:', 'الرقم الضريبي'], 'trade_license_number' => ['Trade License No:', 'رخصة تجارية'], 'ded_registration_number' => ['DED Reg No:', 'السجل التجاري']] as $field => [$label, $arabicLabel])
+                    @if(filled($seller[$field] ?? null))<tr><td class="label-en">{{ $label }}</td><td class="label-ar {{ $arClass }}">{{ $ar($arabicLabel, 24) }}</td><td class="value">{{ $seller[$field] }}</td></tr>@endif
                 @endforeach
             </table>
         </td>
@@ -257,12 +284,12 @@
             </table>
         </td>
         <td>
-            <div class="section-label">{{ $context['heading'] }} <span class="{{ $arClass }}">{{ $ar($context['headingAr'] ?? 'رقم الطلب') }}</span></div>
+            <div class="section-label">{{ $context['heading'] ?? 'ORDER ID' }} <span class="{{ $arClass }}">{{ $ar('رقم الطلب') }}</span></div>
             <table class="fields">
                 <tr><td class="label">Invoice #:</td><td class="value"><strong>{{ $invoice->invoice_number }}</strong></td></tr>
-                <tr><td class="label">{{ $context['referenceLabel'] ?? 'Order ID' }}</td><td class="value">{{ $context['reference'] }}</td></tr>
                 <tr><td class="label">Invoice date</td><td class="value">{{ $invoice->invoice_date->format('d M Y') }}</td></tr>
                 <tr><td class="label">Supply date</td><td class="value">@if(filled($seller['supply_date_snapshot'] ?? null)){{ \Illuminate\Support\Carbon::parse($seller['supply_date_snapshot'])->format('d M Y') }}@else Not recorded @endif</td></tr>
+                <tr><td class="label">VAT included (AED)</td><td class="value">{{ number_format((float) $invoice->vat_amount, 2) }}</td></tr>
             </table>
         </td>
     </tr>
@@ -270,7 +297,7 @@
 <div class="items-heading section-label">ITEMS <span class="{{ $arClass }}">{{ $ar('الأصناف') }}</span></div>
 <table class="items">
     <thead><tr>
-        <th style="width: 42%">Description / Serial Number<div class="sub {{ $arClass }}">{{ $ar('الوصف / الرقم التسلسلي') }}</div></th>
+        <th style="width: 42%">Description / Serial no.<div class="sub {{ $arClass }}">{{ $ar('الوصف / الرقم التسلسلي') }}</div></th>
         <th style="width: 6%">Qty<div class="sub {{ $arClass }}">{{ $ar('الكمية') }}</div></th>
         <th style="width: 14%">Unit incl. VAT<div class="sub {{ $arClass }}">{{ $ar('سعر الوحدة') }}</div></th>
         <th style="width: 10%">VAT rate (%)<div class="sub {{ $arClass }}">{{ $ar('نسبة الضريبة') }}</div></th>
@@ -288,25 +315,26 @@
             <td class="num">{{ number_format((float) $item->total_including_vat, 2) }}</td>
         </tr>
     @endforeach
-    @if($usesBottomFooter)
-        @for($empty = $invoice->items->count(); $empty < $blankRowTarget; $empty++)<tr class="empty"><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>@endfor
-    @endif
     </tbody>
 </table>
-<div class="closing-section{{ $usesLongLayout ? ' long-layout' : '' }}">
-<table class="summary-layout">
+<div class="closing-section{{ $usesLongLayout ? ' long-layout' : '' }}{{ $usesBottomFooter ? ' bottom-layout' : '' }}">
+<table class="closing-layout">
     <tr>
-        <td>
-            @if($qrCodeDataUri ?? null)<div class="verification"><div class="verification-caption">Verify Invoice Authenticity</div><img src="{{ $qrCodeDataUri }}" alt="Invoice verification QR code"></div>@endif
-            @if($stampDataUri ?? null)<div class="stamp-area"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif
+        <td class="terms-column">
+            @if($usesExtendedTerms)<div class="extended-terms">@include('invoices.partials.tax-invoice-terms')</div>@else
+                @include('invoices.partials.tax-invoice-terms')
+            @endif
+            <div class="stamp-slot">@if($stampDataUri ?? null)<img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp">@endif</div>
         </td>
-        <td>
+        <td class="totals-column">
             <table class="totals">
-                <tr><td>Subtotal (excl. VAT)</td><td class="summary-ar {{ $arClass }}">{{ $ar('المجموع الفرعي') }}</td><td>{{ number_format((float) $invoice->subtotal_excluding_vat, 2) }}</td></tr>
-                <tr><td>Total VAT</td><td class="summary-ar {{ $arClass }}">{{ $ar('إجمالي الضريبة') }}</td><td>{{ number_format((float) $invoice->vat_amount, 2) }}</td></tr>
-                <tr class="grand"><td>Invoice total (AED)</td><td class="summary-ar {{ $arClass }}">{{ $ar('إجمالي الفاتورة') }}</td><td>{{ number_format((float) $invoice->grand_total, 2) }}</td></tr>
-                <tr><td>Payment received</td><td class="summary-ar {{ $arClass }}">{{ $ar('المبلغ المدفوع') }}</td><td>{{ $paidInFull ? number_format((float) $invoice->grand_total, 2) : ($confirmedUnpaid ? '0.00' : 'Not recorded') }}</td></tr>
-                <tr class="balance"><td>Balance due</td><td class="summary-ar {{ $arClass }}">{{ $ar('الرصيد المستحق') }}</td><td>{{ $paidInFull ? '0.00' : ($confirmedUnpaid ? number_format((float) $invoice->grand_total, 2) : 'Not verified') }}</td></tr>
+                <tr class="detail"><td>Subtotal (excl. VAT)</td><td class="summary-ar {{ $arClass }}">{{ $ar('المجموع الفرعي') }}</td><td>{{ number_format((float) $invoice->subtotal_excluding_vat, 2) }}</td></tr>
+                <tr class="detail"><td>Total VAT</td><td class="summary-ar {{ $arClass }}">{{ $ar('إجمالي الضريبة') }}</td><td>{{ number_format((float) $invoice->vat_amount, 2) }}</td></tr>
+                <tr class="invoice-total-row"><td colspan="3"><div class="invoice-total-box"><table><tr><td><div class="invoice-total-label" role="group" aria-label="Invoice total (AED)">INVOICE TOTAL<div class="arabic-pdf">{{ $ar('إجمالي الفاتورة') }}</div></div></td><td class="invoice-total-amount">AED {{ number_format((float) $invoice->grand_total, 2) }}</td></tr></table></div></td></tr>
+                <tr class="payment"><td>Payment received</td><td class="summary-ar {{ $arClass }}">{{ $ar('المبلغ المستلم') }}</td><td>AED {{ $paymentRecorded ? number_format((float) $paymentReceivedAmount, 2) : 'Not recorded' }}</td></tr>
+                @unless($paidInFull)
+                    <tr class="balance"><td>Balance due</td><td class="summary-ar {{ $arClass }}">{{ $ar('الرصيد المستحق') }}</td><td>AED {{ $paymentRecorded ? number_format((float) $balanceDueAmount, 2) : 'Not verified' }}</td></tr>
+                @endunless
             </table>
             {{-- Payment records and reasons remain in ERP audit history;
                  the customer-facing PDF shows only amounts and balances. --}}
@@ -314,17 +342,17 @@
     </tr>
 </table>
 </div>
-<div class="footer{{ count($footerBranding['entries'] ?? []) > 0 ? ' has-branding' : '' }}">
-    @if($usesExtendedTerms)<div class="extended-terms">@include('invoices.partials.tax-invoice-terms')</div>@else
-        @include('invoices.partials.tax-invoice-terms')
-    @endif
+<div class="footer">
+    @if($usesMultiPageFooter)<div class="multi-page-footer">@endif
     @include('invoices.partials.tax-invoice-branding')
-    <div class="company-footer"><table><tr>
-        <td>@if(filled($seller['legal_statement_en'] ?? null))<div class="legal">{{ $seller['legal_statement_en'] }}</div>@endif</td>
-        <td>@if(filled($seller['legal_statement_ar'] ?? null))<div class="legal {{ $arClass }}">{{ $ar($seller['legal_statement_ar']) }}</div>@endif</td>
-    </tr></table></div>
+    @if((filled($seller['legal_statement_en'] ?? null) && trim((string) ($seller['legal_statement_en'] ?? '')) !== trim((string) ($footerBranding['statement_en'] ?? ''))) || (filled($seller['legal_statement_ar'] ?? null) && trim((string) ($seller['legal_statement_ar'] ?? '')) !== trim((string) ($footerBranding['statement_ar'] ?? ''))))
+        <div class="company-footer"><table><tr>
+            <td>@if(filled($seller['legal_statement_en'] ?? null) && trim((string) ($seller['legal_statement_en'] ?? '')) !== trim((string) ($footerBranding['statement_en'] ?? '')))<div class="legal">{{ $seller['legal_statement_en'] }}</div>@endif</td>
+            <td>@if(filled($seller['legal_statement_ar'] ?? null) && trim((string) ($seller['legal_statement_ar'] ?? '')) !== trim((string) ($footerBranding['statement_ar'] ?? '')))<div class="legal {{ $arClass }}">{{ $ar($seller['legal_statement_ar']) }}</div>@endif</td>
+        </tr></table></div>
+    @endif
     <div class="verification-footer">Verify this invoice: <a href="{{ $verificationUrl }}">{{ $verificationUrl }}</a></div>
-    <div class="customer-copy">Customer copy &nbsp; <span class="{{ $arClass }}">{{ $ar('نسخة العميل') }}</span></div>
+    @if($usesMultiPageFooter)</div>@endif
 </div>
 </div>
 @if(($documentMode ?? null) === 'print')<script>window.addEventListener('load', () => window.print())</script>@endif

@@ -5,12 +5,17 @@ namespace App\Livewire;
 use App\DTOs\Inventory\ReleaseReservationData;
 use App\Enums\InventoryPermission;
 use App\Enums\InventoryReservationStatus;
+use App\Enums\OrderPermission;
+use App\Filament\Resources\Orders\OrderResource;
 use App\Models\InventoryReservation;
 use App\Models\MarketplacePlatform;
 use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Authorization\OrderAuthorization;
 use App\Services\Inventory\InventoryReadService;
+use App\Services\Inventory\ManualReservationOrderConversion;
 use App\Services\Inventory\ManualStockReservationService;
 use App\Services\Orders\OrderReservationReleaseService;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
@@ -33,6 +38,54 @@ class WorkspaceReservations extends Component
     public string $location = '';
 
     public string $platform = '';
+
+    #[Locked]
+    public ?int $convertReservationId = null;
+
+    public string $convertExternalId = '';
+
+    public string $convertSellingPrice = '';
+
+    public bool $confirmShipment = false;
+
+    public function prepareConvert(int $id): void
+    {
+        $record = $this->query(false)->findOrFail($id);
+        abort_unless(app(ManualReservationOrderConversion::class)->eligible(auth()->user(), $record), 403);
+        $this->releaseReservationId = null;
+        $this->convertReservationId = $id;
+        $this->convertExternalId = $record->external_order_number ?? '';
+        $this->convertSellingPrice = '';
+        $this->confirmShipment = false;
+    }
+
+    public function confirmConvert(): void
+    {
+        $this->performConversion(false);
+    }
+
+    public function confirmConvertAndShip(): void
+    {
+        app(OrderAuthorization::class)->authorize(auth()->user(), OrderPermission::Fulfill);
+        $this->validate(['confirmShipment' => ['accepted']]);
+        $this->performConversion(true);
+    }
+
+    private function performConversion(bool $ship): void
+    {
+        $record = $this->query(false)->findOrFail($this->convertReservationId);
+        $order = app(ManualReservationOrderConversion::class)->convert($record->id, auth()->user(),
+            $this->convertExternalId, $this->convertSellingPrice === '' ? null : $this->convertSellingPrice, ship: $ship);
+        $this->convertReservationId = null;
+        $this->dispatch('workspace-stock-changed');
+        Notification::make()->success()->title(($ship ? 'Converted and shipped: ' : 'Converted to ').$order->reference)
+            ->actions([Action::make('openSalesOrder')->label('Open Sales Order')->url(OrderResource::getUrl('view', ['record' => $order]))])->send();
+    }
+
+    public function cancelConvert(): void
+    {
+        $this->convertReservationId = null;
+    }
 
     public function applyFilters(): void
     {
@@ -75,9 +128,9 @@ class WorkspaceReservations extends Component
             ->when($this->salesOnly, fn ($q) => $q->whereHas('orderItem.order', fn ($q) => $q->whereNull('web_sales_channel')))
             ->when($filters && $this->status !== '', fn ($q) => $q->where('status', $this->status))
             ->when($filters && $this->location !== '', fn ($q) => $q->where('warehouse_id', $this->location))
-            ->when($filters && $this->platform !== '', fn ($q) => $q->whereHas('orderItem.order', fn ($q) => $q->where('marketplace_platform_id', $this->platform)))
+            ->when($filters && $this->platform !== '', fn ($q) => $q->where(fn ($q) => $q->where('marketplace_platform_id', $this->platform)->orWhereHas('orderItem.order', fn ($q) => $q->where('marketplace_platform_id', $this->platform))))
             ->with(['product:id,sku,name', 'warehouse:id,name', 'orderItem.order', 'reservedBy:id,name', 'inventory'])
-            ->when($filters && trim($this->search) !== '', fn ($q) => $q->where(fn ($q) => $q->where('reference', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhereHas('product', fn ($q) => $q->where('sku', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhere('name', 'like', '%'.addcslashes(trim($this->search), '%_').'%'))->orWhereHas('orderItem.order', fn ($q) => $q->where('reference', 'like', '%'.addcslashes(trim($this->search), '%_').'%'))));
+            ->when($filters && trim($this->search) !== '', fn ($q) => $q->where(fn ($q) => $q->where('reference', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhere('external_order_number', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhereHas('product', fn ($q) => $q->where('sku', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhere('name', 'like', '%'.addcslashes(trim($this->search), '%_').'%'))->orWhereHas('orderItem.order', fn ($q) => $q->where('reference', 'like', '%'.addcslashes(trim($this->search), '%_').'%'))));
     }
 
     private function canRelease(InventoryReservation $record): bool
@@ -95,6 +148,7 @@ class WorkspaceReservations extends Component
 
     public function prepareRelease(int $reservationId): void
     {
+        $this->convertReservationId = null;
         $record = $this->query()->find($reservationId);
         abort_unless($record, 404);
         abort_unless($this->canRelease($record), 403);
@@ -142,8 +196,10 @@ class WorkspaceReservations extends Component
         $releaseAllowed = $rows->getCollection()->mapWithKeys(fn ($row) => [$row->id => $this->canRelease($row)]);
 
         return view('livewire.workspace-reservations', [
+            'convertPending' => $this->convertReservationId ? $this->query(false)->findOrFail($this->convertReservationId) : null,
+            'conversion' => app(ManualReservationOrderConversion::class),
             'locations' => $this->query(false)->get()->pluck('warehouse')->unique('id')->pluck('name', 'id'),
-            'platforms' => MarketplacePlatform::query()->whereIn('id', $this->query(false)->get()->pluck('orderItem.order.marketplace_platform_id')->filter()->unique())->pluck('name', 'id'),
+            'platforms' => MarketplacePlatform::query()->whereIn('id', $this->query(false)->get()->flatMap(fn ($reservation) => [$reservation->marketplace_platform_id, $reservation->orderItem?->order?->marketplace_platform_id])->filter()->unique())->pluck('name', 'id'),
             'rows' => $rows,
             'releaseAllowed' => $releaseAllowed,
             'pending' => $pending,

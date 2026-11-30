@@ -14,6 +14,7 @@ use App\Models\InventoryAllocationEvent;
 use App\Models\InventoryAllocationTransitionLine;
 use App\Models\InventoryReservation;
 use App\Services\Authorization\InventoryAuthorization;
+use App\Services\BusinessTimezone;
 use App\Services\Inventory\EmployeeOwnedInventoryReadService;
 use App\Services\Inventory\InventoryAllocationBreakdownReadService;
 use App\Services\Inventory\ManualStockReservationService;
@@ -67,6 +68,21 @@ class WorkspaceStockTable extends Component
     public string $reserveQuantity = '1';
 
     public string $reserveReason = '';
+
+    public string $reservePlatform = '';
+
+    public string $reserveExternalOrderNumber = '';
+
+    public function updatedReservePlatform(): void
+    {
+        if ($this->reservePlatform === '') {
+            $this->reserveExternalOrderNumber = '';
+        }
+    }
+
+    public string $reserveDate = '';
+
+    public string $reserveSellingPrice = '';
 
     #[Locked]
     public ?string $reserveOperationKey = null;
@@ -207,6 +223,10 @@ class WorkspaceStockTable extends Component
         $this->reserveLocation = (string) $record->id;
         $this->reserveQuantity = '1';
         $this->reserveReason = '';
+        $this->reservePlatform = '';
+        $this->reserveExternalOrderNumber = '';
+        $this->reserveDate = app(BusinessTimezone::class)->date(now())->toDateString();
+        $this->reserveSellingPrice = '';
         $this->reserveOperationKey = (string) Str::uuid();
         $this->detailTab = 'reserve';
     }
@@ -218,6 +238,10 @@ class WorkspaceStockTable extends Component
             'reserveLocation' => ['required', 'integer', 'min:1'],
             'reserveQuantity' => ['required', 'integer', 'min:1', 'max:2147483647'],
             'reserveReason' => ['required', 'string', 'max:2000'],
+            'reservePlatform' => ['nullable', 'integer', 'exists:marketplace_platforms,id'],
+            'reserveExternalOrderNumber' => ['nullable', 'string', 'max:255'],
+            'reserveDate' => ['required', 'date_format:Y-m-d'],
+            'reserveSellingPrice' => ['nullable', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/'],
         ]);
         $product = $this->query(false)->findOrFail($this->detailsId);
         $location = $this->query(false)->where('product_inventories.product_id', $product->product_id)->findOrFail((int) $this->reserveLocation);
@@ -229,11 +253,16 @@ class WorkspaceStockTable extends Component
         try {
             $result = $service->reserve(new ReserveInventoryData(
                 $location->id, (int) $this->reserveQuantity, $this->reserveReason, $this->reserveOperationKey,
+                platformId: $this->reservePlatform === '' ? null : (int) $this->reservePlatform,
+                reservationDate: $this->reserveDate,
+                sellingPrice: $this->reserveSellingPrice === '' ? null : $this->reserveSellingPrice,
+                externalOrderNumber: $this->reserveExternalOrderNumber === '' ? null : $this->reserveExternalOrderNumber,
             ), auth()->user());
         } catch (InsufficientInventoryException) {
             throw ValidationException::withMessages(['reserveQuantity' => 'Stock availability has changed. Review the available quantity and retry.']);
         } catch (ValidationException $exception) {
-            throw ValidationException::withMessages(['reserveQuantity' => collect($exception->errors())->flatten()->first()]);
+            $fields = ['marketplace_platform_id' => 'reservePlatform', 'reservation_date' => 'reserveDate', 'selling_price' => 'reserveSellingPrice', 'external_order_number' => 'reserveExternalOrderNumber'];
+            throw ValidationException::withMessages(collect($exception->errors())->mapWithKeys(fn ($messages, $field) => [$fields[$field] ?? 'reserveQuantity' => $messages])->all());
         }
         $this->reserveOperationKey = null;
         $this->details($location->id, 'reservations');

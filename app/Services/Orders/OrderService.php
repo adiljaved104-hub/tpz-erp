@@ -64,11 +64,11 @@ class OrderService
     ) {}
 
     /** Save drafts without touching inventory; configured drafts retain immutable upgrade selections. */
-    public function saveDraft(SaveAndReserveOrderData $data, User $actor, ?Order $existing = null): Order
+    public function saveDraft(SaveAndReserveOrderData $data, User $actor, ?Order $existing = null, ?string $preallocatedReference = null): Order
     {
         $this->authorization->authorize($actor, $existing ? OrderPermission::UpdateDraft : OrderPermission::Create, $existing);
         $this->authorization->authorize($actor, OrderPermission::EditSellingPrice, $existing);
-        $reference = $existing?->reference ?? $this->references->nextSalesOrderReference((int) substr($data->orderDate, 0, 4));
+        $reference = $existing?->reference ?? $preallocatedReference ?? $this->references->nextSalesOrderReference((int) substr($data->orderDate, 0, 4));
 
         return DB::transaction(function () use ($data, $actor, $existing, $reference): Order {
             User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
@@ -659,6 +659,16 @@ class OrderService
         $items = $order->items()->with('upgradeSelection')->orderBy('line_number')->get();
 
         return $this->allocateFulfillmentReferences($order, $items);
+    }
+
+    /** Allocate through the canonical allocator before a single plain order line exists. */
+    public function preallocatePlainItemFulfillmentReferences(string $orderDate): array
+    {
+        // Zero is a temporary reference-bundle key, never a persisted record ID.
+        // The caller binds it to the created item inside its atomic transaction.
+        $item = (new OrderItem)->forceFill(['id' => 0])->setRelation('upgradeSelection', null);
+
+        return $this->allocateFulfillmentReferences(new Order(['order_date' => $orderDate]), new Collection([$item]));
     }
 
     public function fulfill(Order $order, string $idempotencyKey, User $actor, ?array $preallocatedReferences = null): Order

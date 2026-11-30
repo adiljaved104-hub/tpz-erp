@@ -172,6 +172,8 @@ class OrderForm
                             ->getSearchResultsUsing(fn (string $search, Get $get): array => self::configurationOptions($search, $get))
                             ->getOptionLabelUsing(fn ($value): ?string => SalesConfiguration::query()->whereKey((int) $value)->value('display_name'))
                             ->required(fn (Get $get): bool => (bool) $get('upgraded_configuration'))
+                            ->dehydrated(fn (Get $get): bool => (bool) $get('upgraded_configuration'))
+                            ->dehydratedWhenHidden()
                             ->visible(fn (Get $get): bool => (bool) $get('upgraded_configuration') && count(self::matchingConfigurationOptions($get)) !== 1)
                             ->afterStateUpdated(fn ($state, Get $get, Set $set): mixed => self::configurationChanged($state, $get, $set))
                             ->columnSpanFull(),

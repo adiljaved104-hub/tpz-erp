@@ -56,7 +56,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, gd
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, pdo_sqlite, gd
           coverage: none
       - name: Locked dependencies and disposable key
         run: |
@@ -95,8 +95,16 @@ jobs:
         run: |
           vendor/bin/phpunit --bootstrap tests/Support/ResponsibilityB1MysqlBootstrap.php --log-junit responsibility-b1-sales-results.xml \
             tests/Feature/Orders/OrderFilamentTest.php \
-            tests/Feature/Qc/RecordedRenewedStockQcIntakeTest.php \
             tests/Feature/Inventory/Workspace209Test.php
+          vendor/bin/phpunit --bootstrap tests/Support/ResponsibilityB1MysqlBootstrap.php \
+            --filter 'test_draft_order_demand_is_aggregate_only_and_does_not_reserve_or_double_count_qc_pending|test_sales_order_create_draft_adds_qc_pending_demand_to_the_technician_queue' \
+            --log-junit responsibility-b1-sales-qc-results.xml tests/Feature/Qc/RecordedRenewedStockQcIntakeTest.php
+      - name: Full QC suite on its native disposable SQLite test harness
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+        run: |
+          vendor/bin/phpunit --log-junit responsibility-b1-full-qc-sqlite-results.xml tests/Feature/Qc/RecordedRenewedStockQcIntakeTest.php
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -500,7 +500,7 @@
                     <div class="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/30">
                         @if($confirmQuickViewReserve)
                             <p class="font-semibold">Confirm reservation of this Draft Sales Order?</p>
-                            <p class="mt-1">This reserves inventory using existing allocation rules. Eligible complete reservations can be released through the authorized Release control.</p>
+                            <p class="mt-1">This reserves inventory using existing allocation rules. To choose exact stock allocation sources, open the full order first. Eligible complete reservations can be released through the authorized Release control.</p>
                             <div class="mt-3 flex flex-wrap gap-2">
                                 <x-filament::button color="success" size="sm" wire:click="reserveQuickViewDraft" wire:loading.attr="disabled" wire:target="reserveQuickViewDraft">Confirm &amp; Reserve</x-filament::button>
                                 <x-filament::button color="gray" size="sm" wire:click="$set('confirmQuickViewReserve', false)">Cancel</x-filament::button>

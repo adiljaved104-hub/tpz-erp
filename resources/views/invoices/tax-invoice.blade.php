@@ -13,86 +13,92 @@
         .arabic { direction: rtl; unicode-bidi: embed; }
         .arabic-pdf { direction: ltr; unicode-bidi: bidi-override; }
         .document-header { table-layout: fixed; }
-        .document-header td { vertical-align: middle; padding: 0 1mm 1mm; }
+        .document-header td { vertical-align: middle; padding: 0 1mm .5mm; }
         .logo { height: auto; max-height: 25mm; max-width: 44mm; width: auto; }
         .company-name { color: #171715; font-size: 13.5pt; font-weight: bold; line-height: 1.12; text-transform: uppercase; }
         .company-name-ar { color: #171715; font-size: 10.5pt; font-weight: normal; margin-top: 1mm; }
-        .copy-label { font-size: 8.5pt; font-weight: bold; margin: 0 0 2mm; text-align: right; }
+        .copy-label { font-size: 8.5pt; font-weight: bold; margin: 0 0 1mm; text-align: right; }
         .title { color: #171715; font-size: 28pt; font-weight: bold; text-align: right; line-height: 1; white-space: nowrap; }
         .title-ar { color: #171715; font-size: 20pt; font-weight: bold; margin-top: 1.5mm; }
-        .seller-details { font-size: 10pt; line-height: 1.18; margin-top: .5mm; table-layout: fixed; }
-        .seller-details td { width: 50%; padding: .5mm 1mm; }
+        .seller-details { font-size: 10.5pt; line-height: 1.05; margin-top: 0; table-layout: fixed; }
+        .seller-details td { width: 50%; padding: .25mm 1mm; }
         .seller-details .right { text-align: right; padding-left: 2mm; }
         .address { white-space: pre-line; }
-        .registration { font-size: 9.5pt; line-height: 1.12; table-layout: fixed; }
+        .registration { font-size: 10pt; line-height: 1.08; table-layout: fixed; }
         .registration td { padding-top: .4mm; }
-        .registration .label-en { width: 32%; text-align: left; }
-        .registration .label-ar { text-align: right; width: 25%; padding-right: 1mm; }
-        .registration .value { padding-left: 1mm; width: 43%; white-space: nowrap; }
+        .registration .label-en { width: 39%; text-align: left; }
+        .registration .label-ar { text-align: right; width: 22%; padding-right: 1mm; }
+        .registration .value { padding-left: 1mm; width: 39%; white-space: nowrap; }
         .registration .value { font-weight: bold; text-align: right; }
         .contact-label { color: #3e3b35; display: inline-block; width: 19mm; }
-        .rule { border-top: 1px solid #ad915d; margin: 2mm 0; }
-        .details-shell { table-layout: fixed; margin-bottom: 1mm; }
-        .details-shell > tbody > tr > td { width: 50%; }
-        .details-shell > tbody > tr > td:first-child { padding-right: 3mm; }
-        .details-shell > tbody > tr > td:last-child { padding-left: 3mm; }
-        .section-label { color: #90733d; font-size: 10pt; font-weight: bold; margin-bottom: 1mm; }
+        .rule { border-top: 1px solid #ad915d; margin: 1.5mm 0; }
+        .details-shell { table-layout: fixed; margin-bottom: .5mm; }
+        .details-shell > tbody > tr > td:first-child { padding-right: 2mm; width: 56%; }
+        .details-shell > tbody > tr > td:last-child { padding-left: 2mm; width: 44%; }
+        .section-label { color: #90733d; font-size: 10.5pt; font-weight: bold; margin-bottom: 1mm; }
         .fields { table-layout: fixed; }
-        .fields td { padding: .25mm .5mm; }
-        .fields .label { color: #34312b; width: 40%; }
-        .fields .value { border-bottom: .5px solid #d6c9aa; width: 60%; overflow-wrap: break-word; }
-        .items-heading { border-top: 1px solid #c5ae79; margin: 0; padding: 1mm 0; }
+        .fields { line-height: 1; }
+        .fields td { padding: .1mm .5mm; }
+        .fields .label { color: #34312b; width: 27%; }
+        .fields .value { border-bottom: .5px solid #d6c9aa; width: 73%; overflow-wrap: break-word; }
+        .details-shell > tbody > tr > td:last-child .fields .label { width: 41%; }
+        .details-shell > tbody > tr > td:last-child .fields .value { width: 59%; }
+        .items-heading { border-top: 1px solid #c5ae79; margin: 0; padding: .3mm 0; }
         .items { margin-bottom: 0; table-layout: fixed; }
         .items thead { display: table-header-group; }
         .items tr { page-break-inside: avoid; }
-        .items th { background: #f1e4c2; border-top: 1px solid #ad915d; border-bottom: 1px solid #bca36c; color: #201f1b; padding: 1.5mm .8mm; font-size: 9.5pt; text-align: right; }
+        .items th { background: #f1e4c2; border-top: 1px solid #ad915d; border-bottom: 1px solid #bca36c; color: #201f1b; padding: .7mm .8mm; font-size: 10pt; line-height: 1.05; text-align: right; }
         .items th:first-child { text-align: left; color: #201f1b; }
-        .items th .sub { color: #34312b; font-weight: normal; font-size: 8.5pt; margin-top: 1mm; }
-        .items td { padding: 2mm 1mm; border-bottom: .5px solid #d6c9aa; font-size: 10.5pt; overflow-wrap: break-word; }
+        .items th .sub { color: #34312b; font-weight: normal; font-size: 9pt; margin-top: .6mm; }
+        .items td { padding: .6mm 1mm; border-bottom: .5px solid #d6c9aa; font-size: 10.5pt; line-height: 1.08; overflow-wrap: break-word; }
         .items .num { text-align: right; }
-        .items .description { color: #171715; font-family: "DejaVu Sans", sans-serif; font-size: 11pt; font-weight: normal; line-height: 1.28; white-space: pre-line; }
+        .items .description { color: #171715; font-family: "DejaVu Sans", sans-serif; font-size: 11pt; font-weight: 600; line-height: 1.05; white-space: pre-line; }
         .line-note { font-size: 9pt; color: #34312b; margin: 0; }
         .closing-section { margin-top: 1mm; }
+        .closing-section.lower-on-short-final-page { margin-top: 45mm; }
         .closing-layout { table-layout: fixed; }
         .closing-layout > tbody > tr > td:first-child { width: 53%; padding-right: 5mm; }
         .closing-layout > tbody > tr > td:last-child { width: 47%; padding-left: 1mm; }
-        .closing-section.long-layout { page-break-inside: avoid; }
+        /* Let the legal column and totals flow naturally. Keeping this complete
+           table row together caused short one-item invoices to strand all
+           payment details, the stamp and footer on a second page. */
+        .closing-section.long-layout, .closing-layout, .closing-layout > tbody > tr { page-break-inside: auto; }
         .totals { table-layout: fixed; }
-        .totals td { padding: 1mm .6mm; font-size: 10pt; }
+        .totals td { padding: .6mm .6mm; font-size: 10.5pt; }
         .totals .detail td:first-child, .totals .payment td:first-child, .totals .balance td:first-child { width: 38%; }
-        .totals .detail .summary-ar, .totals .payment .summary-ar, .totals .balance .summary-ar { width: 25%; padding-right: 1mm; }
-        .totals .detail td:last-child, .totals .payment td:last-child, .totals .balance td:last-child { width: 37%; }
+        .totals .detail .summary-ar, .totals .payment .summary-ar, .totals .balance .summary-ar { width: 25%; padding-right: 2.5mm; }
+        .totals .detail td:last-child, .totals .payment td:last-child, .totals .balance td:last-child { width: 37%; padding-left: 2.5mm; }
         .totals .payment td:first-child, .totals .balance td:first-child { white-space: nowrap; }
         .totals .vat-note td { font-size: 9pt; color: #34312b; font-weight: normal; text-align: left; white-space: normal; padding: .5mm .6mm; }
         .items .continuation-reference { font-size: 7pt; font-weight: normal; margin-bottom: .5mm; }
         .totals td:last-child { text-align: right; white-space: nowrap; font-weight: bold; }
         .totals td.invoice-total-amount { font-size: 15pt; padding-left: 2mm; width: 50%; }
         .totals .detail td { border-bottom: .5px solid #d6c9aa; }
-        .summary-ar { color: #34312b; font-size: 9.5pt; text-align: right; }
+        .summary-ar { color: #34312b; font-size: 10pt; text-align: right; }
         .invoice-total-box { background: #f1e4c2; border: 1px solid #b59d6a; margin: 1.5mm 0; padding: 2mm; }
         .invoice-total-box table { table-layout: fixed; }
         .invoice-total-box table td:first-child { width: 50%; }
         .invoice-total-label { font-size: 11.5pt; font-weight: bold; line-height: 1.2; }
         .invoice-total-label .arabic-pdf { font-size: 11pt; margin-top: 1mm; }
         .invoice-total-amount { color: #171715; font-size: 16pt; font-weight: bold; text-align: right; white-space: nowrap; }
-        .totals .payment td { border-bottom: .5px solid #d6c9aa; padding: 1mm .6mm; }
-        .totals .balance td { font-weight: bold; padding-top: 1mm; }
-        .stamp-slot { min-height: 13mm; margin-top: 2mm; padding-top: .5mm; text-align: left; }
+        .totals .payment td { border-bottom: .5px solid #d6c9aa; padding: .6mm .6mm; }
+        .totals .balance td { font-weight: bold; padding-top: .7mm; }
+        .stamp-slot { margin-top: .5mm; padding-top: 0; text-align: left; page-break-inside: avoid; }
         .compact-layout .document-header td { padding-bottom: .5mm; }
-        .compact-layout .seller-details td { padding-top: .2mm; padding-bottom: .2mm; }
+        .compact-layout .seller-details td { padding-top: .1mm; padding-bottom: .1mm; }
         .compact-layout .rule { margin: 1mm 0; }
-        .compact-layout .items td { padding-top: 1mm; padding-bottom: 1mm; }
+        .compact-layout .items td { padding-top: .6mm; padding-bottom: .6mm; }
         .compact-layout .closing-layout > tbody > tr > td:first-child { padding-right: 2mm; width: 56%; }
         .compact-layout .closing-layout > tbody > tr > td:last-child { width: 44%; }
         .compact-layout .terms-table td { padding-top: .2mm; padding-bottom: .2mm; }
-        .compact-layout .term-en, .compact-layout .term-ar { font-size: 9pt; line-height: 1.02; }
+        .compact-layout .term-en, .compact-layout .term-ar { font-size: 9.5pt; line-height: 1.02; }
         .compact-layout .term-paragraph { line-height: 1.02; margin-bottom: .25mm; }
         .extended-terms { margin-top: 1mm; }
         .extended-terms .terms-table td { padding-top: .25mm; padding-bottom: .25mm; }
-        .extended-terms .term-en, .extended-terms .term-ar { font-size: 9pt; line-height: 1.08; }
+        .extended-terms .term-en, .extended-terms .term-ar { font-size: 9.5pt; line-height: 1.08; }
         /* Only unusually long terms on short invoices use a denser legal section.
            Normal invoices retain the approved font sizes and page margins. */
-        .compact-extended .extended-terms .term-en, .compact-extended .extended-terms .term-ar { font-size: 7.5pt; line-height: 1.04; margin: 0 0 .15mm; }
+        .compact-extended .extended-terms .term-en, .compact-extended .extended-terms .term-ar { font-size: 9.5pt; line-height: 1.08; margin: 0 0 .25mm; }
         .compact-extended .extended-terms .terms-table td { padding-top: .1mm; padding-bottom: .1mm; }
         .compact-extended .totals .detail td, .compact-extended .totals .payment td, .compact-extended .totals .balance td { padding-top: .5mm; padding-bottom: .5mm; }
         .compact-extended .invoice-total-box { margin: 1mm 0; padding: 1mm; }
@@ -122,47 +128,47 @@
         .compact-layout .brand-art, .compact-layout .brand-art img { max-height: 6mm; }
         .compact-layout .brand-caption { font-size: 6.5pt; }
         .compact-layout .branding-statement { font-size: 7.5pt; }
-        .stamp { height: auto; max-height: 12mm; max-width: 55mm; object-fit: contain; width: auto; }
+        .stamp { height: auto; max-height: 26mm; max-width: 40mm; object-fit: contain; width: auto; }
         .verification { margin-top: 3mm; text-align: left; }
         .verification img { height: 14mm; width: 14mm; }
         .verification-caption { font-size: 8.5pt; margin-bottom: 1mm; }
         .document-page { position: relative; }
-        .document-page.bottom-footer { min-height: 285mm; }
+        .document-page.bottom-footer { min-height: 0; }
         .document-page.bottom-footer .closing-section.bottom-layout { margin-top: 4mm; }
         .document-page.bottom-footer[data-with-balance="true"] .closing-section.bottom-layout { margin-top: 1mm; }
-        .document-page.bottom-footer .footer { bottom: 0; margin-top: 0; position: absolute; width: 100%; }
+        .document-page.bottom-footer .footer { margin-top: 3mm; position: static; width: 100%; }
         .footer { color: #25241f; font-size: 8.5pt; margin-top: .5mm; page-break-inside: avoid; }
         .footer.has-branding { page-break-inside: auto; }
         .footer .multi-page-footer { margin-top: 2mm; }
-        .terms { border-top: 1px solid #ad915d; padding-top: 1mm; page-break-inside: auto; }
+        .terms { border-top: 1px solid #ad915d; padding-top: .5mm; page-break-inside: auto; }
         .terms-title { color: #201f1b; font-size: 10pt; font-weight: bold; }
         .terms-table { table-layout: fixed; page-break-inside: auto; }
         .terms-table tr { page-break-inside: avoid; }
         .terms-table td { padding: .5mm 1.5mm .5mm 0; }
         .terms-table td:last-child { padding: .5mm 0 .5mm 1.5mm; }
-        .term-en { color: #201f1b; font-size: 9.75pt; line-height: 1.1; white-space: normal; }
+        .term-en { color: #201f1b; font-size: 9.75pt; line-height: 1; white-space: normal; }
         .terms-independent-row > td { vertical-align: top; }
         .term-paragraph { line-height: 1.1; margin: 0 0 .5mm; }
         .invoice-trn { direction: ltr; font-size: 9pt; font-variant-numeric: tabular-nums; letter-spacing: 0; unicode-bidi: embed; white-space: nowrap; }
         .term-paragraph:last-child { margin-bottom: 0; }
-        .term-ar { color: #201f1b; font-size: 9.75pt; line-height: 1.1; }
+        .term-ar { color: #201f1b; font-size: 9.75pt; line-height: 1; }
         .company-footer { border-top: .6px solid #cbb992; font-size: 8.5pt; margin-top: 1mm; padding-top: 1mm; }
         .company-footer td { width: 50%; }
-        .verification-footer { font-size: 7pt; line-height: 1; margin-top: 0; overflow-wrap: anywhere; text-align: center; word-break: break-all; }
+        .verification-footer { font-size: 7pt; line-height: 1.05; margin-top: .5mm; overflow-wrap: anywhere; text-align: center; word-break: break-all; }
         .verification-footer a { color: #34312b; text-decoration: none; }
         .branding-strip { border-top: .6px solid #ad915d; margin-top: 0; page-break-inside: avoid; }
         .authenticity-only { border-top: .6px solid #ad915d; margin-top: .5mm; page-break-inside: avoid; }
         .branding-logos { table-layout: fixed; }
-        .branding-logos td { padding: .5mm .75mm 0; text-align: center; vertical-align: top; }
+        .branding-logos td { padding: .2mm .5mm 0; text-align: center; vertical-align: top; }
         .branding-logos .authenticity-footer-cell { padding-left: 0; padding-right: 2mm; width: 16mm; }
         .authenticity-footer-art { height: 10mm; line-height: 10mm; }
         .authenticity-footer-art img { height: 10mm; width: 10mm; }
-        .authenticity-footer-caption { font-size: 6.5pt; line-height: 1; margin-top: .5mm; }
-        .brand-art { height: 8mm; line-height: 8mm; }
-        .brand-art img { max-height: 8mm; max-width: 15mm; vertical-align: middle; }
-        .brand-caption { color: #25241f; font-size: 7pt; line-height: 1; margin-top: .5mm; overflow-wrap: break-word; }
-        .branding-statement { border-top: .6px solid #cbb992; font-size: 8pt; line-height: 1.1; margin-top: .5mm; table-layout: fixed; }
-        .branding-statement td { overflow-wrap: break-word; padding: .75mm 1mm 0 0; width: 50%; }
+        .authenticity-footer-caption { font-size: 6.5pt; line-height: 1; margin-top: .25mm; }
+        .brand-art { height: 5.5mm; line-height: 5.5mm; }
+        .brand-art img { max-height: 5.5mm; max-width: 15mm; vertical-align: middle; }
+        .brand-caption { color: #25241f; font-size: 6.5pt; line-height: 1; margin-top: 0; overflow-wrap: break-word; }
+        .branding-statement { border-top: .6px solid #cbb992; font-size: 7.5pt; line-height: 1; margin-top: .25mm; table-layout: fixed; }
+        .branding-statement td { overflow-wrap: break-word; padding: .4mm .5mm 0 0; width: 50%; }
         .branding-statement td:last-child { padding-left: 1.5mm; padding-right: 0; }
         .footer .multi-page-footer .authenticity-footer-art { height: 7mm; line-height: 7mm; }
         .footer .multi-page-footer .authenticity-footer-art img { height: 7mm; width: 7mm; }
@@ -210,6 +216,17 @@
             static fn (string $block): string => trim(preg_replace('/[ \t]*\n[ \t]*/u', ' ', $block) ?? $block),
             $blocks
         ), static fn (string $paragraph): bool => $paragraph !== ''));
+    };
+    // Product names imported from email/PDF text often carry visual wraps as
+    // single newlines. Join those for print while retaining explicit blank
+    // paragraphs, bullets, numbered specifications and serial identifiers.
+    $descriptionForPrint = static function (?string $source) use ($isPdf): string {
+        $text = trim(str_replace(["\r\n", "\r"], "\n", (string) $source));
+        if (! $isPdf || $text === '') {
+            return $text;
+        }
+
+        return preg_replace('/\n(?!\s*\n)(?!\s*(?:[•*–-]|\d+[.)]|(?:serial(?:\s*(?:no\.?|number))?|s\/n|sn|sku|model)\s*:))/iu', ' ', $text) ?? $text;
     };
     // Dompdf cannot reliably split one oversized table cell across pages.
     // Long legal text, including a single extremely long paragraph, must be
@@ -271,6 +288,8 @@
     $usesLongLayout = ! $usesBottomFooter && ! $usesExtendedTerms;
     $compactLayout = ! $usesBottomFooter && $invoice->items->count() <= 3;
     $usesMultiPageFooter = $invoice->items->count() >= 4 && $itemLayoutUnits >= 12;
+    $lowerClosingSection = $usesMultiPageFooter && $invoice->items->count() <= 5
+        && $itemLayoutUnits >= 20 && ! $usesExtendedTerms && $termsLayoutUnits <= 24;
     $context = $orderContext ?? ['heading' => 'ORDER ID', 'reference' => $invoice->order_reference];
     // Only a previously confirmed, immutable issuance snapshot may show paid.
     $paymentEvent = $paymentEvent ?? null;
@@ -361,7 +380,7 @@
     <tbody>
     @foreach($invoice->items as $item)
         <tr>
-            <td class="description{{ preg_match('/\p{Arabic}/u', $item->description) ? ' '.$arClass : '' }}">{{ preg_match('/\p{Arabic}/u', $item->description) ? $ar($item->description, 55) : $item->description }}</td>
+            <td class="description{{ preg_match('/\p{Arabic}/u', $item->description) ? ' '.$arClass : '' }}">{{ preg_match('/\p{Arabic}/u', $item->description) ? $ar($descriptionForPrint($item->description), 55) : $descriptionForPrint($item->description) }}</td>
             <td class="num">{{ $item->quantity }}</td>
             <td class="num">{{ number_format((float) $item->unit_price_including_vat, 2) }}</td>
             <td class="num">{{ number_format((float) $invoice->vat_rate, 2) }}</td>
@@ -371,7 +390,7 @@
     @endforeach
     </tbody>
 </table>
-<div class="closing-section{{ $usesLongLayout ? ' long-layout' : '' }}{{ $usesBottomFooter ? ' bottom-layout' : '' }}">
+<div class="closing-section{{ $usesLongLayout ? ' long-layout' : '' }}{{ $usesBottomFooter ? ' bottom-layout' : '' }}{{ $lowerClosingSection ? ' lower-on-short-final-page' : '' }}">
 <table class="closing-layout">
     <tr>
         <td class="terms-column">

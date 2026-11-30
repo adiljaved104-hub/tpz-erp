@@ -11,8 +11,11 @@ use App\Models\CompanyProfile;
 use App\Models\Employee;
 use App\Models\EmployeePermissionOverride;
 use App\Models\InvoiceSetting;
+use App\Models\MarketplacePlatform;
+use App\Models\Order;
 use App\Models\TaxInvoice;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\Invoices\InvoiceFooterBrandingService;
 use App\Services\Invoices\InvoiceSettingsService;
 use App\Services\Invoices\TaxInvoiceDocumentService;
@@ -461,6 +464,150 @@ class InvoiceFooterBrandingTest extends TestCase
             File::ensureDirectoryExists($previewDirectory);
             file_put_contents($previewDirectory.'/SAMPLE_04_paid_trn_softwrapped_terms.pdf', $pdf->output());
         }
+    }
+
+    public function test_owner_uat_one_item_paid_and_unpaid_invoices_keep_full_branding_and_stamp_on_one_page(): void
+    {
+        $owner = $this->user();
+        $this->enable($owner);
+        Storage::fake('public');
+        $sampleAssetDirectory = base_path('docs/issue-224/sample-assets');
+        $logoPath = 'company-profile/sample-golden-logo.png';
+        Storage::disk('public')->put($logoPath, file_get_contents($sampleAssetDirectory.'/golden-company-logo.png'));
+        $footer = app(InvoiceFooterBrandingService::class)->defaults(InvoiceSetting::query()->sole()->footer_branding);
+        $footerUploads = [];
+        foreach (InvoiceFooterBrandingService::BRANDS as $key => $label) {
+            $footer['entries'][$key]['approve'] = true;
+            $footerUploads[$key] = UploadedFile::fake()->createWithContent($key.'.png', file_get_contents($sampleAssetDirectory.'/'.$key.'.png'));
+        }
+        app(InvoiceSettingsService::class)->saveFooterBranding($footer, $footerUploads, $owner);
+        InvoiceSetting::query()->sole()->forceFill([
+            'terms_en' => "Brand-new devices carry a one-year manufacturer's warranty from delivery. Any longer manufacturer warranty applies. For claims under the brand's warranty policy, contact TPZ or the brand's service centre with your invoice and serial number. The policy may exclude damage from spills, drops, external fire, power surges or external short circuits. Your rights under UAE consumer law apply.",
+            'terms_ar' => 'للأجهزة الجديدة ضمان من المصنع لمدة سنة من تاريخ التسليم، ويسري أي ضمان أطول يقدمه المصنع. للمطالبة بالضمان يرجى التواصل مع مركز خدمة العلامة التجارية وإبراز الفاتورة والرقم التسلسلي. قد تستثني السياسة الضرر الناتج عن السوائل أو السقوط أو الحريق الخارجي أو ارتفاع الجهد أو التماس الكهربائي. وتسري حقوق المستهلك في الإمارات.',
+        ])->save();
+
+        $stamp = imagecreatetruecolor(200, 140);
+        imagefilledrectangle($stamp, 0, 0, 199, 139, imagecolorallocate($stamp, 255, 255, 255));
+        $ink = imagecolorallocate($stamp, 140, 35, 35);
+        imageellipse($stamp, 100, 70, 190, 130, $ink);
+        imagestring($stamp, 5, 14, 48, 'SAMPLE - NOT ISSUED', $ink);
+        imagestring($stamp, 5, 32, 78, 'TEST STAMP ONLY', $ink);
+        ob_start();
+        imagepng($stamp);
+        $stampBytes = ob_get_clean();
+        imagedestroy($stamp);
+        app(InvoiceSettingsService::class)->saveInvoiceStamp(UploadedFile::fake()->createWithContent('sample-stamp.png', $stampBytes), true, $owner);
+
+        CompanyProfile::query()->firstOrCreate(['id' => 1], ['company_name_en' => 'Tech Point Zone Electronics Trading L.L.C', 'trn' => '100517085500003']);
+        CompanyProfile::query()->whereKey(1)->update([
+            'company_name_en' => 'Tech Point Zone Electronics Trading L.L.C',
+            'company_name_ar' => 'تك بوينت زون لتجارة الإلكترونيات ذ.م.م',
+            'logo_path' => $logoPath,
+            'address_en' => 'Shop 08, Hana & Maryam Obaid Al Helo Building, Al Nahdha Street, Al Souq Al Kabeer, Bur Dubai, Dubai, UAE',
+            'address_ar' => 'محل 08، بناية هنا ومريم عبيد الحلو، شارع النهضة، السوق الكبير، بر دبي، دبي، الإمارات العربية المتحدة',
+            'email' => 'sales@example.test', 'mobile' => '+971 55 000 1234', 'phone' => '04 000 1234', 'website' => 'www.example.test',
+            'country' => 'UAE', 'emirate' => 'Dubai', 'trade_license_number' => '897263', 'ded_registration_number' => '1504493',
+        ]);
+
+        $documents = app(TaxInvoiceDocumentService::class);
+        $description = "SAMPLE — NOT ISSUED: MSI Vector 16 HX AI laptop with Intel Core Ultra 9, RTX graphics, QHD+ 240 Hz, 32 GB DDR5, 1 TB SSD, Wi-Fi 7, Windows 11 Pro and 2-year warranty.\nIncludes original power adapter and bilingual keyboard.\nSerial no.: SAMPLE-SN-224-001";
+        $address = 'Unit 1204, Example Tower, Al Nahdha Street, Al Souq Al Kabeer, Bur Dubai, Dubai, United Arab Emirates. Call recipient on arrival.';
+        foreach ([
+            ['9339-equivalent-paid-with-stamp', 'paid', true],
+            ['9340-equivalent-unpaid-without-stamp', 'unpaid', false],
+            ['9341-equivalent-unpaid-with-stamp', 'unpaid', true],
+        ] as [$label, $status, $includeStamp]) {
+            $invoice = app(TaxInvoiceService::class)->create([
+                'customer_name' => 'SAMPLE — NOT ISSUED',
+                'customer_address' => $address,
+                'customer_phone' => '+971 50 000 2240',
+                'customer_trn' => '100000000000001',
+                'order_reference' => 'SAMPLE-UAT-224',
+                'invoice_date' => today()->toDateString(),
+                'payment_status' => $status,
+                'include_stamp' => $includeStamp,
+                'idempotency_key' => (string) Str::uuid(),
+                'items' => [['description' => $description, 'quantity' => 1, 'unit_price_including_vat' => '9150.00']],
+            ], $owner);
+            $data = $documents->printViewData($invoice);
+            $html = view('invoices.tax-invoice', [...$data, 'documentMode' => 'pdf'])->render();
+            $this->assertSame($includeStamp, $data['stampDataUri'] !== null, $label);
+            $this->assertSame($status === 'unpaid', str_contains($html, '>Balance due<'), $label);
+            $this->assertStringContainsString('Serial no.: SAMPLE-SN-224-001', $html, $label);
+            $this->assertStringContainsString('warranty. Includes original power adapter', $html, $label);
+            $this->assertStringContainsString('Verify this invoice:', $html, $label);
+            $pdf = $documents->pdf($invoice);
+            $pdf->render();
+            if (getenv('CI') === 'true') {
+                $directory = storage_path('app/ci-invoice-pdf-previews');
+                File::ensureDirectoryExists($directory);
+                file_put_contents($directory.'/ISSUE224_UAT_'.$label.'.pdf', $pdf->output());
+            }
+            $this->assertSame(1, $pdf->getDomPDF()->getCanvas()->get_page_count(), $label.' must fit on one A4 page with full bilingual terms and branding.');
+        }
+
+        $sampleDirectory = storage_path('app/ci-invoice-pdf-previews');
+        $saveSample = function (string $name, array $overrides = []) use ($owner, $description, $address, $documents, $sampleDirectory): TaxInvoice {
+            $invoice = app(TaxInvoiceService::class)->create(array_replace([
+                'customer_name' => 'SAMPLE — NOT ISSUED',
+                'customer_address' => $address,
+                'customer_phone' => '+971 50 000 2240',
+                'customer_trn' => '100000000000001',
+                'order_reference' => 'SAMPLE-224',
+                'invoice_date' => today()->toDateString(),
+                'payment_status' => 'paid',
+                'include_stamp' => false,
+                'idempotency_key' => (string) Str::uuid(),
+                'items' => [['description' => $description, 'quantity' => 1, 'unit_price_including_vat' => '9150.00']],
+            ], $overrides), $owner);
+            $pdf = $documents->pdf($invoice);
+            $pdf->render();
+            if ($name === 'SAMPLE_06_extended_renewed_warranty') {
+                $this->assertGreaterThanOrEqual(2, $pdf->getDomPDF()->getCanvas()->get_page_count(), 'Extended renewed terms sample must demonstrate natural continuation.');
+                $this->assertLessThanOrEqual(4, $pdf->getDomPDF()->getCanvas()->get_page_count(), 'Extended terms must use bounded natural pagination.');
+            }
+            if (getenv('CI') === 'true') {
+                File::ensureDirectoryExists($sampleDirectory);
+                file_put_contents($sampleDirectory.'/'.$name.'.pdf', $pdf->output());
+            }
+
+            return $invoice;
+        };
+
+        $saveSample('SAMPLE_04_paid_without_stamp');
+        $saveSample('SAMPLE_05_multiple_products', [
+            'payment_status' => 'unpaid',
+            'include_stamp' => true,
+            'items' => array_map(fn (int $line): array => [
+                'description' => $description.' SAMPLE product '.$line.'.',
+                'quantity' => 1,
+                'unit_price_including_vat' => '915.00',
+            ], range(1, 5)),
+        ]);
+        InvoiceSetting::query()->sole()->forceFill([
+            'renewed_terms_en' => implode("\n", array_map(fn (int $line): string => "{$line}. Renewed product condition and seller coverage are recorded at purchase. Keep the invoice and contact the authorized service centre for a claim.", range(1, 16))),
+            'renewed_terms_ar' => implode("\n", array_map(fn (int $line): string => "{$line}. يتم تسجيل حالة المنتج المجدد وضمان البائع عند الشراء. يرجى الاحتفاظ بالفاتورة والتواصل مع مركز الخدمة المعتمد للمطالبة.", range(1, 16))),
+        ])->save();
+        $saveSample('SAMPLE_06_extended_renewed_warranty', ['terms_profile' => 'renewed']);
+
+        $marketplace = MarketplacePlatform::factory()->create(['name' => 'Amazon UAE']);
+        $order = Order::query()->create([
+            'reference' => 'SAMPLE-MKT-224',
+            'external_order_number' => 'AMZ-SAMPLE-224-000123',
+            'marketplace_platform_id' => $marketplace->id,
+            'source' => 'marketplace',
+            'status' => 'reserved',
+            'warehouse_id' => Warehouse::factory()->create()->id,
+            'order_date' => today()->toDateString(),
+            'created_by_user_id' => $owner->id,
+            'idempotency_key' => (string) Str::uuid(),
+        ]);
+        $saveSample('SAMPLE_07_marketplace_order_id', [
+            'source_order_id' => $order->id,
+            'order_reference' => $order->reference,
+            'payment_status' => 'paid',
+            'include_stamp' => true,
+        ]);
     }
 
     public function test_long_soft_wrapped_legal_terms_still_have_page_break_points(): void

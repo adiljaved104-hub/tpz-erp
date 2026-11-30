@@ -2,7 +2,7 @@ name: Responsibility B1 Issue 223 focused QA
 
 on:
   push:
-    branches: [codex/responsibility-b1-223-20261129]
+    branches: [codex/responsibility-b1-223-20261129, chatgpt/sales-create-separate-reservations-20261129]
   workflow_dispatch:
 
 permissions:

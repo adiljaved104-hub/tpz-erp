@@ -398,6 +398,7 @@
         <td class="terms-column">
             @unless($usesExtendedTerms)
                 @include('invoices.partials.tax-invoice-terms')
+                @if(($stampDataUri ?? null) && ! $paidInFull)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif
             @endunless
         </td>
         <td class="totals-column">
@@ -411,13 +412,13 @@
                     <tr class="balance"><td>Balance due</td><td class="summary-ar {{ $arClass }}">{{ $ar('الرصيد المستحق') }}</td><td>AED {{ $paymentRecorded ? number_format((float) $balanceDueAmount, 2) : 'Not verified' }}</td></tr>
                 @endunless
             </table>
-            @if($stampDataUri ?? null)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif
+            @if(($stampDataUri ?? null) && $paidInFull)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif
             {{-- Payment records and reasons remain in ERP audit history;
                  the customer-facing PDF shows only amounts and balances. --}}
         </td>
     </tr>
 </table>
-@if($usesExtendedTerms)<div class="extended-terms">@include('invoices.partials.tax-invoice-terms')</div>@endif
+@if($usesExtendedTerms)<div class="extended-terms">@include('invoices.partials.tax-invoice-terms')@if(($stampDataUri ?? null) && ! $paidInFull)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif</div>@endif
 </div>
 <div class="footer{{ ! empty($footerBranding['entries']) ? ' has-branding' : '' }}">
     @if($usesMultiPageFooter)<div class="multi-page-footer">@endif

@@ -436,7 +436,7 @@ class TaxInvoiceDocumentParityTest extends TestCase
 
         $print = $this->actingAs($owner)->get(route('tax-invoices.pdf', ['invoice' => $invoice, 'print' => 1]));
         $print->assertOk()
-            ->assertSeeInOrder(['Invoice total (AED)', 'class="stamp"', 'class="footer"'], false)
+            ->assertSeeInOrder(['class="stamp"', 'Invoice total (AED)', 'class="footer"'], false)
             ->assertSee('class="document-page bottom-footer"', false)
             ->assertDontSee('class="footer-spacer"', false)
             ->assertSee(base64_encode($firstStamp), false)

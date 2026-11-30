@@ -55,7 +55,6 @@
         .items .description { color: #171715; font-family: "DejaVu Sans", sans-serif; font-size: 11pt; font-weight: 600; line-height: 1.05; white-space: pre-line; }
         .line-note { font-size: 9pt; color: #34312b; margin: 0; }
         .closing-section { margin-top: 1mm; }
-        .closing-section.lower-on-short-final-page { margin-top: 45mm; }
         .closing-layout { table-layout: fixed; }
         .closing-layout > tbody > tr > td:first-child { width: 53%; padding-right: 5mm; }
         .closing-layout > tbody > tr > td:last-child { width: 47%; padding-left: 1mm; }
@@ -98,7 +97,7 @@
         .extended-terms .term-en, .extended-terms .term-ar { font-size: 9.5pt; line-height: 1.08; }
         /* Only unusually long terms on short invoices use a denser legal section.
            Normal invoices retain the approved font sizes and page margins. */
-        .compact-extended .extended-terms .term-en, .compact-extended .extended-terms .term-ar { font-size: 9.5pt; line-height: 1.08; margin: 0 0 .25mm; }
+        .compact-extended .extended-terms .term-en, .compact-extended .extended-terms .term-ar { font-size: 9.5pt; line-height: 1; margin: 0; }
         .compact-extended .extended-terms .terms-table td { padding-top: .1mm; padding-bottom: .1mm; }
         .compact-extended .totals .detail td, .compact-extended .totals .payment td, .compact-extended .totals .balance td { padding-top: .5mm; padding-bottom: .5mm; }
         .compact-extended .invoice-total-box { margin: 1mm 0; padding: 1mm; }
@@ -280,6 +279,7 @@
     $usesExtendedTerms = $termsLayoutUnits > 24;
     $englishTermsLength = mb_strlen(implode('', [...$termsEn, ...$renewedTermsEn]));
     $arabicTermsLength = mb_strlen(implode('', [...$termsAr, ...$renewedTermsAr]));
+    $englishTermsHeavy = $usesExtendedTerms && $englishTermsLength > max(1, $arabicTermsLength) * 3;
     $termsEnglishWidth = $usesExtendedTerms && $englishTermsLength > max(1, $arabicTermsLength) * 3 ? 75
         : ($usesExtendedTerms && $arabicTermsLength > max(1, $englishTermsLength) * 3 ? 25 : 50);
     $itemLayoutUnits = $invoice->items->sum(fn ($item): int => max(1, (int) ceil(mb_strlen((string) $item->description) / 60)));
@@ -288,8 +288,6 @@
     $usesLongLayout = ! $usesBottomFooter && ! $usesExtendedTerms;
     $compactLayout = ! $usesBottomFooter && $invoice->items->count() <= 3;
     $usesMultiPageFooter = $invoice->items->count() >= 4 && $itemLayoutUnits >= 12;
-    $lowerClosingSection = $usesMultiPageFooter && $invoice->items->count() <= 5
-        && $itemLayoutUnits >= 20 && ! $usesExtendedTerms && $termsLayoutUnits <= 24;
     $context = $orderContext ?? ['heading' => 'ORDER ID', 'reference' => $invoice->order_reference];
     // Only a previously confirmed, immutable issuance snapshot may show paid.
     $paymentEvent = $paymentEvent ?? null;
@@ -390,7 +388,7 @@
     @endforeach
     </tbody>
 </table>
-<div class="closing-section{{ $usesLongLayout ? ' long-layout' : '' }}{{ $usesBottomFooter ? ' bottom-layout' : '' }}{{ $lowerClosingSection ? ' lower-on-short-final-page' : '' }}">
+<div class="closing-section{{ $usesLongLayout ? ' long-layout' : '' }}{{ $usesBottomFooter ? ' bottom-layout' : '' }}">
 <table class="closing-layout">
     <tr>
         <td class="terms-column">

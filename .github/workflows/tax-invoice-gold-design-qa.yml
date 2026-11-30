@@ -2,7 +2,7 @@ name: Tax invoice gold design focused QA
 
 on:
   push:
-    branches: [codex/tax-invoice-gold-reference-197-20261127, codex/invoice-footer-settings-ui-polish-20261127, codex/invoice-footer-clear-stale-validation-20261127, codex/tax-invoice-confirmed-paid-full-20261127, codex/tax-invoice-independent-terms-columns-20261127, codex/invoice-terms-soft-breaks-trn-layout-20261127, codex/tax-invoice-final-summary-ux-20261127, codex/tax-invoice-224-staging-candidate]
+    branches: [codex/tax-invoice-gold-reference-197-20261127, codex/invoice-footer-settings-ui-polish-20261127, codex/invoice-footer-clear-stale-validation-20261127, codex/tax-invoice-confirmed-paid-full-20261127, codex/tax-invoice-independent-terms-columns-20261127, codex/invoice-terms-soft-breaks-trn-layout-20261127, codex/tax-invoice-final-summary-ux-20261127, codex/tax-invoice-224-staging-candidate, codex/tax-invoice-224-uat-final-corrections]
   workflow_dispatch:
 
 permissions:
@@ -94,10 +94,31 @@ jobs:
             tests/Feature/Invoices/TaxInvoiceFoundationTest.php \
             tests/Feature/Invoices/TaxInvoicePriceCorrectionTest.php
       - name: Validate synthetic invoice PDF text and continuation page
-        if: github.ref_name == 'codex/tax-invoice-224-staging-candidate'
+        if: github.ref_name == 'codex/tax-invoice-224-staging-candidate' || github.ref_name == 'codex/tax-invoice-224-uat-final-corrections'
         run: |
           if ! command -v pdftotext >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y poppler-utils; fi
           dir=storage/app/ci-invoice-pdf-previews
+          if [ "$GITHUB_REF_NAME" = 'codex/tax-invoice-224-uat-final-corrections' ]; then
+            for name in \
+              ISSUE224_UAT_9339-equivalent-paid-with-stamp \
+              ISSUE224_UAT_9340-equivalent-unpaid-without-stamp \
+              ISSUE224_UAT_9341-equivalent-unpaid-with-stamp \
+              SAMPLE_04_paid_without_stamp SAMPLE_05_multiple_products \
+              SAMPLE_06_extended_renewed_warranty SAMPLE_07_marketplace_order_id \
+              ISSUE224_extended_renewed_terms ISSUE224_extended_renewed_terms_long; do
+              test -s "$dir/$name.pdf"
+              pdftotext -layout "$dir/$name.pdf" "$RUNNER_TEMP/$name.txt"
+              grep -Fq 'SAMPLE' "$RUNNER_TEMP/$name.txt"
+              grep -Fq 'Verify this invoice:' "$RUNNER_TEMP/$name.txt"
+            done
+            for name in ISSUE224_UAT_9339-equivalent-paid-with-stamp ISSUE224_UAT_9340-equivalent-unpaid-without-stamp ISSUE224_UAT_9341-equivalent-unpaid-with-stamp; do
+              test "$(pdfinfo "$dir/$name.pdf" | awk '/^Pages:/ {print $2}')" = 1
+            done
+            pdftotext -f 2 -l 2 -layout "$dir/SAMPLE_05_multiple_products.pdf" "$RUNNER_TEMP/ISSUE224_page2.txt"
+            grep -Fq 'Page 2 of 2' "$RUNNER_TEMP/ISSUE224_page2.txt"
+            grep -Fq 'AMZ-SAMPLE-224-000123' "$RUNNER_TEMP/SAMPLE_07_marketplace_order_id.txt"
+            grep -Fq 'Sample renewed condition 15.' "$RUNNER_TEMP/ISSUE224_extended_renewed_terms.txt"
+          else
           for name in paid_with_stamp paid_without_stamp unpaid_with_stamp unpaid_without_stamp multiple_products marketplace_order_id; do
             pdftotext -layout "$dir/ISSUE224_$name.pdf" "$RUNNER_TEMP/ISSUE224_$name.txt"
             grep -Fq 'SAMPLE - NOT ISSUED' "$RUNNER_TEMP/ISSUE224_$name.txt"
@@ -109,6 +130,7 @@ jobs:
           pdftotext -f 1 -l 1 -layout "$dir/ISSUE224_extended_renewed_terms.pdf" "$RUNNER_TEMP/ISSUE224_extended_renewed_terms.txt"
           grep -Fq 'Sample renewed condition 15.' "$RUNNER_TEMP/ISSUE224_extended_renewed_terms.txt"
           grep -Fq 'Verify this invoice:' "$RUNNER_TEMP/ISSUE224_extended_renewed_terms.txt"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

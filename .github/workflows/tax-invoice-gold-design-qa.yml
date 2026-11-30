@@ -107,7 +107,7 @@ jobs:
           grep -Fq 'Page 2 of 2' "$RUNNER_TEMP/ISSUE224_page2.txt"
           grep -Fq 'AMZ-SAMPLE-224-000123' "$RUNNER_TEMP/ISSUE224_marketplace_order_id.txt"
       - uses: actions/upload-artifact@v4
-        if: success()
+        if: always()
         with:
           name: tax-invoice-pr201-visual-pdf-samples
           path: storage/app/ci-invoice-pdf-previews/*.pdf

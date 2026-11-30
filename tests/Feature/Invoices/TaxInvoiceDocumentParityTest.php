@@ -554,12 +554,12 @@ class TaxInvoiceDocumentParityTest extends TestCase
             }
             $pdf = $documents->pdf($invoice);
             $pdf->render();
-            $this->assertSame($count === 1 ? 1 : 2, $pdf->getDomPDF()->getCanvas()->get_page_count(), $name);
             if (getenv('CI') === 'true') {
                 $directory = storage_path('app/ci-invoice-pdf-previews');
                 File::ensureDirectoryExists($directory);
                 file_put_contents($directory.'/ISSUE224_'.$name.'.pdf', $pdf->output());
             }
+            $this->assertSame($count === 1 ? 1 : 2, $pdf->getDomPDF()->getCanvas()->get_page_count(), $name);
         }
     }
 

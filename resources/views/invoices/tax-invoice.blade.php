@@ -64,7 +64,7 @@
         .totals .detail td:last-child, .totals .payment td:last-child, .totals .balance td:last-child { width: 37%; }
         .totals .payment td:first-child, .totals .balance td:first-child { white-space: nowrap; }
         .totals .vat-note td { font-size: 9pt; color: #34312b; font-weight: normal; text-align: left; white-space: normal; padding: .5mm .6mm; }
-        .items .continuation-reference { font-size: 8pt; text-align: left; background: #fff; padding: .5mm 1mm; }
+        .items .continuation-reference { font-size: 7pt; font-weight: normal; margin-bottom: .5mm; }
         .totals td:last-child { text-align: right; white-space: nowrap; font-weight: bold; }
         .totals td.invoice-total-amount { font-size: 15pt; padding-left: 2mm; width: 50%; }
         .totals .detail td { border-bottom: .5px solid #d6c9aa; }
@@ -87,6 +87,9 @@
         .compact-layout .terms-table td { padding-top: .2mm; padding-bottom: .2mm; }
         .compact-layout .term-en, .compact-layout .term-ar { font-size: 9pt; line-height: 1.02; }
         .compact-layout .term-paragraph { line-height: 1.02; margin-bottom: .25mm; }
+        .extended-terms { margin-top: 1mm; }
+        .extended-terms .terms-table td { padding-top: .25mm; padding-bottom: .25mm; }
+        .extended-terms .term-en, .extended-terms .term-ar { font-size: 9pt; line-height: 1.08; }
         .compact-layout .footer { margin-top: 0; }
         .compact-layout .brand-art, .compact-layout .brand-art img { max-height: 6mm; }
         .compact-layout .brand-caption { font-size: 6.5pt; }
@@ -102,7 +105,7 @@
         .document-page.bottom-footer .footer { bottom: 0; margin-top: 0; position: absolute; width: 100%; }
         .footer { color: #25241f; font-size: 8.5pt; margin-top: .5mm; page-break-inside: avoid; }
         .footer.has-branding { page-break-inside: auto; }
-        .footer .multi-page-footer { margin-top: 74mm; }
+        .footer .multi-page-footer { margin-top: 2mm; }
         .terms { border-top: 1px solid #ad915d; padding-top: 1mm; page-break-inside: auto; }
         .terms-title { color: #201f1b; font-size: 10pt; font-weight: bold; }
         .terms-table { table-layout: fixed; page-break-inside: auto; }
@@ -319,9 +322,8 @@
 <div class="items-heading section-label">ITEMS <span class="{{ $arClass }}">{{ $ar('الأصناف') }}</span></div>
 <table class="items">
     <thead>
-    @if($invoice->items->count() > 3)<tr><th colspan="6" class="continuation-reference">Invoice #: {{ $invoice->invoice_number }}</th></tr>@endif
     <tr>
-        <th style="width: 42%">Description / Serial no.<div class="sub {{ $arClass }}">{{ $ar('الوصف / الرقم التسلسلي') }}</div></th>
+        <th style="width: 42%">@if($invoice->items->count() > 3)<div class="continuation-reference">Invoice #: {{ $invoice->invoice_number }}</div>@endif Description / Serial no.<div class="sub {{ $arClass }}">{{ $ar('الوصف / الرقم التسلسلي') }}</div></th>
         <th style="width: 6%">Qty<div class="sub {{ $arClass }}">{{ $ar('الكمية') }}</div></th>
         <th style="width: 14%">Unit incl. VAT<div class="sub {{ $arClass }}">{{ $ar('سعر الوحدة') }}</div></th>
         <th style="width: 10%">VAT rate (%)<div class="sub {{ $arClass }}">{{ $ar('نسبة الضريبة') }}</div></th>
@@ -345,9 +347,9 @@
 <table class="closing-layout">
     <tr>
         <td class="terms-column">
-            @if($usesExtendedTerms)<div class="extended-terms">@include('invoices.partials.tax-invoice-terms')</div>@else
+            @unless($usesExtendedTerms)
                 @include('invoices.partials.tax-invoice-terms')
-            @endif
+            @endunless
             @if($stampDataUri ?? null)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif
         </td>
         <td class="totals-column">
@@ -366,6 +368,7 @@
         </td>
     </tr>
 </table>
+@if($usesExtendedTerms)<div class="extended-terms">@include('invoices.partials.tax-invoice-terms')</div>@endif
 </div>
 <div class="footer">
     @if($usesMultiPageFooter)<div class="multi-page-footer">@endif

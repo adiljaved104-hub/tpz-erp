@@ -29,6 +29,9 @@ class InventoryReservation extends Model
             'reserved_at' => 'immutable_datetime',
             'released_at' => 'immutable_datetime',
             'fulfilled_at' => 'immutable_datetime',
+            'reservation_date' => 'immutable_date',
+            'selling_price' => 'decimal:2',
+            'converted_at' => 'immutable_datetime',
         ];
     }
 
@@ -46,6 +49,16 @@ class InventoryReservation extends Model
     public function inventory(): BelongsTo
     {
         return $this->belongsTo(ProductInventory::class, 'product_inventory_id');
+    }
+
+    public function platform(): BelongsTo
+    {
+        return $this->belongsTo(MarketplacePlatform::class, 'marketplace_platform_id');
+    }
+
+    public function convertedOrder(): BelongsTo
+    {
+        return $this->belongsTo(Order::class, 'converted_order_id');
     }
 
     public function orderItem(): BelongsTo

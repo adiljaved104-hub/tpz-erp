@@ -38,9 +38,23 @@
                 <td>
                 @if(\App\Filament\Resources\InventoryReservations\InventoryReservationResource::canView($row))<a class="tpz-stock-view" href="{{ \App\Filament\Resources\InventoryReservations\InventoryReservationResource::getUrl('view', ['record'=>$row]) }}">View</a>@endif
                 @if($releaseAllowed->get($row->id, false))<button type="button" class="tpz-stock-view tpz-stock-release" wire:click="prepareRelease({{ $row->id }})">Release</button>@endif
+                @if($conversion->eligible(auth()->user(), $row))<button type="button" class="tpz-stock-view" wire:click="prepareConvert({{ $row->id }})">Convert to Order</button>@endif
+                @if($row->converted_order_id && $canViewOrder)<a class="tpz-stock-view" href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl('view', ['record'=>$linkedOrder]) }}">Open Sales Order</a>@endif
             </td></tr>
         @empty<tr><td colspan="8" class="py-6 text-center text-gray-500">No reservations in your authorized scope.</td></tr>@endforelse
     </tbody></table></div><div class="p-3">{{ $rows->links() }}</div>
+    @if($convertPending)
+        <div role="dialog" aria-modal="true" aria-label="Convert reservation to Sales Order" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" x-data x-trap.noscroll="true" x-on:keydown.escape.window="$wire.cancelConvert()">
+            <form wire:submit="confirmConvert" class="w-full max-w-2xl rounded-xl bg-white p-6 text-gray-950 shadow-xl dark:bg-gray-900 dark:text-white">
+                <h2 class="text-lg font-bold">Convert {{ $convertPending->reference }} to Order</h2>
+                <p class="my-3 text-sm">{{ $convertPending->product?->name }} · {{ $convertPending->quantity }} units · {{ $convertPending->warehouse?->name }}. Adopt the existing hold without another reservation, movement or allocation transfer.</p>
+                <label class="block text-sm">External / Marketplace Order ID<x-filament::input.wrapper><x-filament::input wire:model="convertExternalId" maxlength="255"/></x-filament::input.wrapper></label>
+                @if($convertPending->selling_price === null)<label class="mt-3 block text-sm">Selling price per unit (AED)<x-filament::input.wrapper><x-filament::input wire:model="convertSellingPrice" inputmode="decimal" required/></x-filament::input.wrapper></label>@endif
+                @foreach(['reservation','selling_price','external_order_number','marketplace_platform_id','warehouse_id','items.0.product_id'] as $field)@error($field)<p class="text-sm text-red-600">{{ $message }}</p>@enderror @endforeach
+                <div class="mt-4 flex gap-3"><x-filament::button type="submit" wire:loading.attr="disabled">Convert to Order</x-filament::button><x-filament::button color="gray" type="button" wire:click="cancelConvert">Cancel</x-filament::button></div>
+            </form>
+        </div>
+    @endif
     @if($pending)
         <div role="dialog" aria-modal="true" aria-label="Confirm reservation release" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><div class="w-full max-w-2xl rounded-xl bg-white p-6 text-gray-950 shadow-xl dark:bg-gray-900 dark:text-white">
             @if($pending->orderItem?->order)

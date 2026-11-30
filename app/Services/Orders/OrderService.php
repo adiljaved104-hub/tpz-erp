@@ -146,6 +146,7 @@ class OrderService
         $this->authorization->authorize($actor, OrderPermission::EditSellingPrice);
 
         if ($existing = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
+            $this->authorization->authorize($actor, OrderPermission::View, $existing);
             abort_unless($existing->created_by_user_id === $actor->id, 403);
 
             return $existing->load(['items.reservations', 'items.upgradeSelection', 'statusEvents']);
@@ -155,6 +156,7 @@ class OrderService
             return DB::transaction(fn () => $this->postPreparedReservation($prepared, $actor), 5);
         } catch (UniqueConstraintViolationException $exception) {
             if ($existing = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
+                $this->authorization->authorize($actor, OrderPermission::View, $existing);
                 abort_unless($existing->created_by_user_id === $actor->id, 403);
 
                 return $existing->load(['items.reservations', 'items.upgradeSelection', 'statusEvents']);
@@ -437,6 +439,7 @@ class OrderService
         $this->authorization->authorize($actor, OrderPermission::EditSellingPrice);
 
         if ($existing = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
+            $this->authorization->authorize($actor, OrderPermission::View, $existing);
             abort_unless($existing->created_by_user_id === $actor->id, 403);
 
             if ($existing->status === OrderStatus::Fulfilled) {
@@ -634,6 +637,7 @@ class OrderService
             }, 5);
         } catch (UniqueConstraintViolationException $exception) {
             if ($existing = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
+                $this->authorization->authorize($actor, OrderPermission::View, $existing);
                 abort_unless($existing->created_by_user_id === $actor->id, 403);
 
                 return $existing->load(['items.fulfillmentItem', 'fulfillment.items', 'statusEvents']);
@@ -891,6 +895,8 @@ class OrderService
     public function cancel(Order $order, CancelOrderData $data, User $actor): Order
     {
         if ($order->status === OrderStatus::Cancelled && $order->cancellation_idempotency_key === $data->idempotencyKey) {
+            $this->authorization->authorize($actor, OrderPermission::View, $order);
+
             return $order->load(['items.reservations', 'items.upgradeSelection', 'statusEvents']);
         }
 
@@ -910,6 +916,8 @@ class OrderService
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             if ($order->status === OrderStatus::Cancelled && $order->cancellation_idempotency_key === $data->idempotencyKey) {
+                $this->authorization->authorize($actor, OrderPermission::View, $order);
+
                 return $order->load(['items.reservations', 'items.upgradeSelection', 'statusEvents']);
             }
 

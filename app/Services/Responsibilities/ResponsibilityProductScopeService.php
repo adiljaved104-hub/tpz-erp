@@ -35,6 +35,7 @@ class ResponsibilityProductScopeService
                     ->where('direct_ra.employee_id', $employeeId)
                     ->where('direct_ra.status', ResponsibilityAssignmentStatus::Active->value)
                     ->whereNull('direct_ra.ended_at')
+                    ->where('direct_ra.effective_at', '<=', now())
                     ->whereColumn('direct_rap.product_id', $qualifiedProductColumn);
                 $this->matchingRequiredProductScopes($direct, $qualifiedProductColumn, 'direct_ra');
                 $this->matchingRequiredWarehouseScope($direct, $qualifiedProductColumn, 'direct_ra');
@@ -46,7 +47,10 @@ class ResponsibilityProductScopeService
                     ->where('quantity_ra.employee_id', $employeeId)
                     ->where('quantity_ra.status', ResponsibilityAssignmentStatus::Active->value)
                     ->whereNull('quantity_ra.ended_at')
+                    ->where('quantity_ra.effective_at', '<=', now())
                     ->whereColumn('quantity_pi.product_id', $qualifiedProductColumn);
+                $this->matchingRequiredProductScopes($quantity, $qualifiedProductColumn, 'quantity_ra');
+                $this->matchingRequiredWarehouseScope($quantity, $qualifiedProductColumn, 'quantity_ra', 'quantity_pi.warehouse_id');
             })->orWhereExists(function (Builder $warehouse) use ($employeeId, $qualifiedProductColumn): void {
                 $warehouse->selectRaw('1')
                     ->from('responsibility_assignments as warehouse_ra')
@@ -55,6 +59,7 @@ class ResponsibilityProductScopeService
                     ->where('warehouse_ra.employee_id', $employeeId)
                     ->where('warehouse_ra.status', ResponsibilityAssignmentStatus::Active->value)
                     ->whereNull('warehouse_ra.ended_at')
+                    ->where('warehouse_ra.effective_at', '<=', now())
                     ->whereColumn('warehouse_pi.product_id', $qualifiedProductColumn)
                     ->where(function (Builder $condition) use ($qualifiedProductColumn): void {
                         $condition->whereNotExists(fn (Builder $scope) => $scope->selectRaw('1')->from('responsibility_assignment_conditions as warehouse_condition_none')->whereColumn('warehouse_condition_none.assignment_id', 'warehouse_ra.id'))
@@ -66,7 +71,8 @@ class ResponsibilityProductScopeService
                     ->from('responsibility_assignments as dimension_ra')
                     ->where('dimension_ra.employee_id', $employeeId)
                     ->where('dimension_ra.status', ResponsibilityAssignmentStatus::Active->value)
-                    ->whereNull('dimension_ra.ended_at');
+                    ->whereNull('dimension_ra.ended_at')
+                    ->where('dimension_ra.effective_at', '<=', now());
                 $this->matchingProductDimensions($dimensions, $qualifiedProductColumn, 'dimension_ra');
                 $this->matchingRequiredProductScopes($dimensions, $qualifiedProductColumn, 'dimension_ra');
             });

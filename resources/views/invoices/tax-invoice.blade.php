@@ -139,6 +139,7 @@
         .document-page.bottom-footer .closing-section.bottom-layout { margin-top: 4mm; }
         .document-page.bottom-footer[data-with-balance="true"] .closing-section.bottom-layout { margin-top: 1mm; }
         .document-page.bottom-footer .footer { margin-top: 3mm; position: static; width: 100%; }
+        .document-page.bottom-footer[data-with-balance="true"] .footer { margin-top: 0; }
         .footer { color: #25241f; font-size: 8.5pt; margin-top: .5mm; page-break-inside: avoid; }
         .footer.has-branding { page-break-inside: auto; }
         .footer .multi-page-footer { margin-top: 2mm; }

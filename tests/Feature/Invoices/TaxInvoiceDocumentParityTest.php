@@ -318,9 +318,9 @@ class TaxInvoiceDocumentParityTest extends TestCase
 
         $response->assertOk()
             ->assertSeeInOrder([
-                'Tech Point Zone',
+                'Sample Tech Zone',
                 'Electronics Trading L.L.C',
-                'تك بوينت زون لتجارة الالكترونيات ذ.م.م',
+                'منطقة التقنية النموذجية',
                 'TAX INVOICE',
                 'فاتورة ضريبية',
                 'Trade License No:',
@@ -436,7 +436,7 @@ class TaxInvoiceDocumentParityTest extends TestCase
 
         $print = $this->actingAs($owner)->get(route('tax-invoices.pdf', ['invoice' => $invoice, 'print' => 1]));
         $print->assertOk()
-            ->assertSeeInOrder(['class="stamp"', 'Invoice total (AED)', 'class="footer"'], false)
+            ->assertSeeInOrder(['Invoice total (AED)', 'class="stamp"', 'class="footer"'], false)
             ->assertSee('class="document-page bottom-footer"', false)
             ->assertDontSee('class="footer-spacer"', false)
             ->assertSee(base64_encode($firstStamp), false)
@@ -607,17 +607,17 @@ class TaxInvoiceDocumentParityTest extends TestCase
     private function profileData(?string $logoPath = 'company-profile/logo.png'): array
     {
         return [
-            'company_name_en' => 'Tech Point Zone Electronics Trading L.L.C',
-            'company_name_ar' => 'تك بوينت زون لتجارة الالكترونيات ذ.م.م',
+            'company_name_en' => 'Sample Tech Zone Electronics Trading L.L.C',
+            'company_name_ar' => 'منطقة التقنية النموذجية للتجارة الإلكترونية ذ.م.م',
             'logo_path' => $logoPath,
-            'trn' => '100517085500003',
-            'trade_license_number' => '897263',
-            'ded_registration_number' => '1504493',
-            'address_en' => 'Hana & Maryam Obaid Al Helo Building - Shop 8, Dubai, UAE',
-            'address_ar' => 'بناية هنا ومريم عبيد الحلو - محل رقم 8، دبي، الإمارات العربية المتحدة',
-            'phone' => '+971-52-5696022',
-            'mobile' => '+971-55-4949129',
-            'email' => 'sales@techpointzone.com',
+            'trn' => '000000000000000',
+            'trade_license_number' => 'SAMPLE-LICENSE-001',
+            'ded_registration_number' => 'SAMPLE-REG-001',
+            'address_en' => 'Sample Business Building - Shop 8, Dubai, UAE',
+            'address_ar' => 'مبنى تجاري نموذجي - محل رقم 8، دبي، الإمارات العربية المتحدة',
+            'phone' => '+971-50-000-0000',
+            'mobile' => '+971-55-000-0000',
+            'email' => 'billing@example.test',
             'legal_statement_en' => 'Legal company statement.',
             'legal_statement_ar' => 'بيان الشركة القانوني.',
         ];

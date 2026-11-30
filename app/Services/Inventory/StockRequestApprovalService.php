@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Notifications\StockRequestNotificationDispatcher;
+use App\Services\Responsibilities\ResponsibilityProductScopeService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,12 @@ class StockRequestApprovalService
 
     public function canDecide(User $actor, StockRequestSourceLine $line): bool
     {
+        if (app(StockRequestService::class)->isClosed($line->request)
+            || ! app(StockRequestService::class)->requesterStillEligible($line->request)
+            || ! app(StockRequestService::class)->canView($actor, $line->request)
+            || ! app(ResponsibilityProductScopeService::class)->canAccessInventory($actor, $line->item->product_inventory_id)) {
+            return false;
+        }
         if ($this->authorization->allows($actor, InventoryPermission::DecideAllStockRequestSources)) {
             return true;
         }
@@ -102,6 +109,9 @@ class StockRequestApprovalService
                 ->lockForUpdate()
                 ->firstOrFail();
             $request = StockRequest::query()->whereKey($locked->stock_request_id)->lockForUpdate()->firstOrFail();
+            if (! $this->canDecide($actor, $locked)) {
+                throw new AuthorizationException('Current responsibility and original source-holder authorization are required.');
+            }
 
             if ($locked->status !== StockRequestSourceStatus::Pending && $locked->decision_idempotency_key === $validated['idempotency_key']) {
                 return $locked;

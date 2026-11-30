@@ -1,0 +1,99 @@
+name: Responsibility B2 Issue 223 Main focused QA
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '**'
+  push:
+    branches: [integration/main-responsibility-b2-223-20261130]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mysql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: tpz_responsibility_b1_223_test
+          MYSQL_USER: tpz_test
+          MYSQL_PASSWORD: disposable_ci_only
+          MYSQL_ROOT_PASSWORD: disposable_root_only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdisposable_root_only"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: tpz_responsibility_b1_223_test
+      DB_USERNAME: tpz_test
+      DB_PASSWORD: disposable_ci_only
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      ERP_BACKUP_SCHEDULE_ENABLED: 'false'
+      HIKVISION_ENABLED: 'false'
+      MARKETPLACE_BROWSER_WORKER_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, gd
+          coverage: none
+      - name: Locked dependencies and disposable key
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts
+          echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Assets, changed-file syntax, Pint and no migration or dependency delta
+        run: |
+          npm ci
+          npm run build
+          base=aac7661e6dfe609ccac7bce981144c5f1e490daf
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --check "$base"..HEAD
+          test -z "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json)"
+          mapfile -t paths < <(git diff --name-only "$base"..HEAD -- '*.php')
+          for path in "${paths[@]}"; do php -l "$path"; done
+          vendor/bin/pint --test "${paths[@]}"
+      - name: Disposable schema and Blade compilation
+        run: |
+          php artisan migrate --force --no-interaction
+          php artisan view:cache
+      - name: Focused MySQL B2, approved B1 and stock workflow regressions
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/ResponsibilityB1MysqlBootstrap.php --log-junit responsibility-b2-results.xml \
+            tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php \
+            tests/Feature/Responsibilities/StockRequestExecutionAuthorizationB2Test.php \
+            tests/Feature/Responsibilities/ResponsibilityOperationalAccessB1Test.php \
+            tests/Feature/Inventory/StockRequestFoundationTest.php \
+            tests/Feature/Inventory/StockRequestApprovalTest.php \
+            tests/Feature/Inventory/StockRequestExecutionTest.php \
+            tests/Feature/Inventory/EmployeeOwnedInventoryTest.php \
+            tests/Feature/StockTransfers/StockTransferAuthorizationTest.php \
+            tests/Feature/Orders/OrderFilamentTest.php \
+            tests/Feature/Inventory/Workspace209Test.php
+          vendor/bin/phpunit --bootstrap tests/Support/ResponsibilityB1MysqlBootstrap.php \
+            --filter 'test_draft_order_demand_is_aggregate_only_and_does_not_reserve_or_double_count_qc_pending|test_sales_order_create_draft_adds_qc_pending_demand_to_the_technician_queue' \
+            --log-junit responsibility-b2-pr222-qc-results.xml tests/Feature/Qc/RecordedRenewedStockQcIntakeTest.php
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: responsibility-b2-results
+          path: responsibility-b2*-results.xml

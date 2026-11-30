@@ -198,7 +198,7 @@ class EmployeeOwnedInventoryTest extends TestCase
     }
 
     #[DataProvider('scopedRoles')]
-    public function test_owned_record_remains_viewable_after_responsibility_ends_without_granting_operational_authority(EmployeeRole $role): void
+    public function test_retained_custody_does_not_keep_operational_record_access_after_responsibility_ends(EmployeeRole $role): void
     {
         $f = $this->foundation($role, 8);
         $user = $f['employee']->user;
@@ -210,19 +210,24 @@ class EmployeeOwnedInventoryTest extends TestCase
         app(DeactivateResponsibilityAssignment::class)->handle($assignment, new DeactivateResponsibilityAssignmentData('Responsibility changed; ownership remains'), $f['owner']);
 
         $this->assertSame(0, ResponsibilityAssignment::query()->active()->where('employee_id', $f['employee']->id)->count());
-        $this->assertTrue($user->can('view', $f['inventory']));
+        $this->assertFalse($user->can('view', $f['inventory']));
         $this->assertFalse($user->can('view', $unowned));
-        Livewire::actingAs($user)->test(ListProductInventories::class)->assertCountTableRecords(1)
-            ->assertCanSeeTableRecords([$f['inventory']])->assertCanNotSeeTableRecords([$unowned]);
-        Livewire::test(ViewProductInventory::class, ['record' => $f['inventory']->id])->assertOk()
-            ->assertSee($f['product']->sku)->assertDontSee('Inventory Balance')->assertDontSee('Location Balances');
+        Livewire::actingAs($user)->test(ListProductInventories::class)->assertCountTableRecords(0)
+            ->assertCanNotSeeTableRecords([$f['inventory'], $unowned]);
+        try {
+            Livewire::test(ViewProductInventory::class, ['record' => $f['inventory']->id]);
+            $this->fail('Retained custody must not resolve an ended operational record.');
+        } catch (ModelNotFoundException $exception) {
+            $this->assertSame(ProductInventory::class, $exception->getModel());
+        }
         try {
             Livewire::test(ViewProductInventory::class, ['record' => $unowned->id]);
             $this->fail('A non-owned record must not resolve through the view page.');
         } catch (ModelNotFoundException $exception) {
             $this->assertSame(ProductInventory::class, $exception->getModel());
         }
-        $this->assertOwnedQuantity($user, $f['inventory'], 2);
+        $this->assertSame(2, (int) InventoryAllocationBalance::query()->where('account_id', $allocation->employeeAccount($f['employee']->id)->id)->where('product_inventory_id', $f['inventory']->id)->value('allocated_quantity'));
+        $this->assertFalse(app(EmployeeOwnedInventoryReadService::class)->inventoryIds($user)->exists());
         $authorization = app(InventoryAuthorization::class);
         $this->assertTrue($authorization->allows($user, InventoryPermission::Reserve));
         $this->assertFalse($authorization->allows($user, InventoryPermission::Reserve, $f['inventory']));

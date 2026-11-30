@@ -826,8 +826,8 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
             ->first(fn ($field): bool => $field->getName() === 'product_id');
         $this->assertArrayHasKey($product->id, $productField->getSearchResults($product->sku));
 
-        $component->mountAction(['name' => 'create', 'context' => ['schemaComponent' => 'content.form-actions']])
-            ->callMountedAction()
+        $component->assertSeeHtml('wire:submit="create"')
+            ->call('create')
             ->assertHasNoFormErrors();
 
         $order = Order::query()->sole();

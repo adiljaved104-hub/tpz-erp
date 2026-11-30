@@ -257,6 +257,27 @@ class TaxInvoiceDocumentParityTest extends TestCase
             ->assertSee('28 Nov 2026');
     }
 
+    public function test_recorded_supply_date_before_invoice_date_remains_in_the_issued_snapshot(): void
+    {
+        $owner = $this->owner();
+        app(CompanyProfileService::class)->save($this->profileData(logoPath: null), $owner);
+        $invoice = app(TaxInvoiceService::class)->create([
+            'customer_name' => 'SAMPLE CUSTOMER - NOT ISSUED', 'customer_address' => 'Sample billing address, Dubai, UAE',
+            'order_reference' => 'SAMPLE-DELIVERY-BEFORE-INVOICE', 'invoice_date' => '2026-11-30',
+            'supply_date' => '2026-11-25',
+            'idempotency_key' => (string) Str::uuid(),
+            'items' => [['description' => 'Sample laptop', 'quantity' => 1, 'unit_price_including_vat' => '105.00']],
+        ], $owner);
+
+        $this->assertSame('2026-11-25', $invoice->seller_snapshot['supply_date_snapshot']);
+        $this->assertSame('2026-11-30', $invoice->invoice_date->toDateString());
+        $this->assertSame('2026-11-25', $invoice->fresh()->seller_snapshot['supply_date_snapshot']);
+        $this->actingAs($owner)->get(route('tax-invoices.pdf', ['invoice' => $invoice, 'print' => 1]))
+            ->assertOk()
+            ->assertSee('30 Nov 2026')
+            ->assertSee('25 Nov 2026');
+    }
+
     public function test_staff_cannot_mark_an_invoice_paid_even_when_able_to_issue_it(): void
     {
         $owner = $this->owner();

@@ -68,6 +68,9 @@
         .totals .detail .summary-ar, .totals .payment .summary-ar, .totals .balance .summary-ar { width: 25%; padding-right: 2.5mm; }
         .totals .detail td:last-child, .totals .payment td:last-child, .totals .balance td:last-child { width: 37%; padding-left: 2.5mm; }
         .totals .payment td:first-child, .totals .balance td:first-child { white-space: nowrap; }
+        .totals .payment td:first-child, .totals .balance td:first-child { width: 42%; padding-right: 3mm; }
+        .totals .payment td.summary-ar, .totals .balance td.summary-ar { width: 27%; padding-left: 3mm; padding-right: 3mm; }
+        .totals .payment td:last-child, .totals .balance td:last-child { width: 31%; padding-left: 3mm; }
         .totals .vat-note td { font-size: 9pt; color: #34312b; font-weight: normal; text-align: left; white-space: normal; padding: .5mm .6mm; }
         .items .continuation-reference { font-size: 7pt; font-weight: normal; margin-bottom: .5mm; }
         .totals td:last-child { text-align: right; white-space: nowrap; font-weight: bold; }
@@ -395,7 +398,6 @@
             @unless($usesExtendedTerms)
                 @include('invoices.partials.tax-invoice-terms')
             @endunless
-            @if($stampDataUri ?? null)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif
         </td>
         <td class="totals-column">
             <table class="totals">
@@ -408,6 +410,7 @@
                     <tr class="balance"><td>Balance due</td><td class="summary-ar {{ $arClass }}">{{ $ar('الرصيد المستحق') }}</td><td>AED {{ $paymentRecorded ? number_format((float) $balanceDueAmount, 2) : 'Not verified' }}</td></tr>
                 @endunless
             </table>
+            @if($stampDataUri ?? null)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif
             {{-- Payment records and reasons remain in ERP audit history;
                  the customer-facing PDF shows only amounts and balances. --}}
         </td>
@@ -415,7 +418,7 @@
 </table>
 @if($usesExtendedTerms)<div class="extended-terms">@include('invoices.partials.tax-invoice-terms')</div>@endif
 </div>
-<div class="footer">
+<div class="footer{{ ! empty($footerBranding['entries']) ? ' has-branding' : '' }}">
     @if($usesMultiPageFooter)<div class="multi-page-footer">@endif
     @include('invoices.partials.tax-invoice-branding')
     @if((filled($seller['legal_statement_en'] ?? null) && trim((string) ($seller['legal_statement_en'] ?? '')) !== trim((string) ($footerBranding['statement_en'] ?? ''))) || (filled($seller['legal_statement_ar'] ?? null) && trim((string) ($seller['legal_statement_ar'] ?? '')) !== trim((string) ($footerBranding['statement_ar'] ?? ''))))

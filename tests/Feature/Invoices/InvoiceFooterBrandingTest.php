@@ -566,6 +566,10 @@ class InvoiceFooterBrandingTest extends TestCase
             }
             $pdf = $documents->pdf($invoice);
             $pdf->render();
+            if ($name === 'SAMPLE_08_owner_9342_single_product') {
+                $this->assertSame(1, $pdf->getDomPDF()->getCanvas()->get_page_count(), 'The sanitized long-address single-product regression must fit on one A4 page.');
+                $this->assertNotNull($documents->printViewData($invoice)['stampDataUri'], 'The one-page regression must retain its included company stamp.');
+            }
             if ($name === 'SAMPLE_06_extended_renewed_warranty') {
                 $this->assertGreaterThanOrEqual(2, $pdf->getDomPDF()->getCanvas()->get_page_count(), 'Extended renewed terms sample must demonstrate natural continuation.');
                 $this->assertLessThanOrEqual(4, $pdf->getDomPDF()->getCanvas()->get_page_count(), 'Extended terms must use bounded natural pagination.');
@@ -579,6 +583,17 @@ class InvoiceFooterBrandingTest extends TestCase
         };
 
         $saveSample('SAMPLE_04_paid_without_stamp');
+        $saveSample('SAMPLE_08_owner_9342_single_product', [
+            'customer_name' => 'SAMPLE CUSTOMER - NOT ISSUED',
+            'customer_address' => 'SAMPLE BILLING ADDRESS, Unit 1204, Example Tower, Al Nahdha Street, Al Souq Al Kabeer, Bur Dubai, Dubai, United Arab Emirates.',
+            'payment_status' => 'unpaid',
+            'include_stamp' => true,
+            'items' => [[
+                'description' => 'Lenovo IdeaCentre AIO 24IRH9 all-in-one desktop computer, 23.8-inch FHD IPS 100 Hz display, Intel Core i3-1315U, 8GB DDR5 RAM, 512GB SSD, Intel UHD Graphics, English keyboard and mouse, Windows 11 Home, Cloud Grey.',
+                'quantity' => 1,
+                'unit_price_including_vat' => '4000.00',
+            ]],
+        ]);
         $saveSample('SAMPLE_05_multiple_products', [
             'payment_status' => 'unpaid',
             'include_stamp' => true,

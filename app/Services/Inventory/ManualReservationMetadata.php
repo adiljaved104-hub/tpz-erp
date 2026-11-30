@@ -23,10 +23,12 @@ class ManualReservationMetadata
             'marketplace_platform_id' => $data->platformId,
             'reservation_date' => $data->reservationDate ?? app(BusinessTimezone::class)->date(now())->toDateString(),
             'selling_price' => $data->sellingPrice,
+            'external_order_number' => filled($data->externalOrderNumber) ? trim($data->externalOrderNumber) : null,
         ], [
             'marketplace_platform_id' => ['nullable', 'integer', Rule::exists('marketplace_platforms', 'id')->where('status', true)],
             'reservation_date' => ['required', 'date_format:Y-m-d'],
             'selling_price' => ['nullable', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/'],
+            'external_order_number' => ['nullable', 'string', 'max:255', Rule::prohibitedIf($data->platformId === null)],
         ])->validate();
         if ($data->sellingPrice !== null) {
             app(OrderAuthorization::class)->authorize($actor, OrderPermission::ViewSellingPrice);

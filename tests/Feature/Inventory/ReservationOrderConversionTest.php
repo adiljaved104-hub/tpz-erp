@@ -193,17 +193,18 @@ class ReservationOrderConversionTest extends TestCase
     public function test_duplicate_external_order_identity_rolls_back_the_second_conversion(): void
     {
         $f = $this->fixture();
-        $first = $this->hold($f, $f['platform']->id);
-        $second = $this->hold($f, $f['platform']->id);
-        app(ManualReservationOrderConversion::class)->convert($first->id, $f['owner'], 'CASE-123');
+        $first = $this->hold($f, $f['platform']->id, external: 'CASE-123');
+        $second = $this->hold($f, $f['platform']->id, external: ' case-123 ');
+        app(ManualReservationOrderConversion::class)->convert($first->id, $f['owner']);
         try {
-            app(ManualReservationOrderConversion::class)->convert($second->id, $f['owner'], ' case-123 ');
+            app(ManualReservationOrderConversion::class)->convert($second->id, $f['owner']);
             $this->fail('Existing Sales Order duplicate-identity validation must apply.');
         } catch (ValidationException $exception) {
             $this->assertArrayHasKey('external_order_number', $exception->errors());
         }
         $this->assertDatabaseCount('orders', 1);
         $this->assertNull($second->fresh()->order_item_id);
+        $this->assertSame('case-123', $second->fresh()->external_order_number);
         $this->assertSame(4, $f['inventory']->fresh()->reserved_quantity);
     }
 
@@ -226,10 +227,81 @@ class ReservationOrderConversionTest extends TestCase
         return $f;
     }
 
-    private function hold(array $f, ?int $platform = null, ?string $price = '3350.00'): InventoryReservation
+    private function hold(array $f, ?int $platform = null, ?string $price = '3350.00', ?string $external = null): InventoryReservation
     {
         return app(ManualStockReservationService::class)->reserve(new ReserveInventoryData($f['inventory']->id, 2,
-            'Synthetic customer hold', (string) Str::uuid(), platformId: $platform, reservationDate: '2026-11-29', sellingPrice: $price), $f['owner'])->source;
+            'Synthetic customer hold', (string) Str::uuid(), platformId: $platform, reservationDate: '2026-11-29', sellingPrice: $price, externalOrderNumber: $external), $f['owner'])->source;
+    }
+
+    public function test_marketplace_filter_includes_unconverted_manual_and_linked_order_platforms_and_external_search(): void
+    {
+        $f = $this->fixture();
+        $manual = $this->hold($f, $f['platform']->id, external: 'QA-MANUAL-ORDER');
+        $otherPlatform = MarketplacePlatform::factory()->create();
+        $linked = $this->hold($f, $otherPlatform->id);
+        app(ManualReservationOrderConversion::class)->convert($linked->id, $f['owner']);
+        // Exercise legacy linked Orders whose reservation has no platform metadata.
+        $linked->forceFill(['marketplace_platform_id' => null])->save();
+        $this->actingAs($f['owner']);
+        Livewire::test(WorkspaceReservations::class)
+            ->assertViewHas('platforms', fn ($options) => $options->has($f['platform']->id) && $options->has($otherPlatform->id))
+            ->set('platform', (string) $f['platform']->id)->call('applyFilters')->assertSee($manual->reference)->assertDontSee($linked->reference)
+            ->set('search', 'MANUAL-ORDER')->call('applyFilters')->assertSee('QA-MANUAL-ORDER');
+        $token = $f['owner']->createToken('Synthetic external search')->plainTextToken;
+        $this->withToken($token)->getJson('/api/mobile/v1/workspace/reservations?q=MANUAL-ORDER')
+            ->assertOk()->assertJsonPath('data.0.id', $manual->id)->assertJsonPath('data.0.external_order_number', 'QA-MANUAL-ORDER');
+    }
+
+    public function test_external_id_is_carried_forward_or_corrected_atomically_before_conversion(): void
+    {
+        $f = $this->fixture();
+        $first = $this->hold($f, $f['platform']->id, external: 'RESERVED-100');
+        $order = app(ManualReservationOrderConversion::class)->convert($first->id, $f['owner']);
+        $this->assertSame('RESERVED-100', $order->external_order_number);
+        $this->assertSame($order->id, app(ManualReservationOrderConversion::class)->convert($first->id, $f['owner'], 'RETRY-CANNOT-REWRITE')->id);
+        $this->assertSame('RESERVED-100', $first->fresh()->external_order_number);
+        $second = $this->hold($f, $f['platform']->id, external: 'RESERVED-TYPO');
+        $balances = InventoryAllocationBalance::query()->get()->map->getRawOriginal()->all();
+        $stock = $f['inventory']->fresh()->getRawOriginal();
+        $movements = StockMovement::count();
+        $this->actingAs($f['owner']);
+        Livewire::test(WorkspaceReservations::class)->call('prepareConvert', $second->id)
+            ->assertSet('convertExternalId', 'RESERVED-TYPO')->set('convertExternalId', 'CORRECTED-200')
+            ->call('confirmConvert')->assertHasNoErrors()->assertSee('CORRECTED-200');
+        $this->assertSame('CORRECTED-200', $second->fresh()->convertedOrder->external_order_number);
+        $this->assertSame('CORRECTED-200', $second->fresh()->external_order_number);
+        $this->assertDatabaseHas('activity_logs', ['event' => 'inventory.reservation_converted_to_order', 'subject_id' => $second->id, 'properties->reserved_external_order_number' => 'RESERVED-TYPO']);
+        $this->assertSame($stock, $f['inventory']->fresh()->getRawOriginal());
+        $this->assertSame($balances, InventoryAllocationBalance::query()->get()->map->getRawOriginal()->all());
+        $this->assertSame($movements, StockMovement::count());
+    }
+
+    public function test_mobile_external_id_prefill_carry_forward_and_correction_use_shared_authorization(): void
+    {
+        $f = $this->fixture();
+        $first = $this->hold($f, $f['platform']->id, external: 'MOBILE-RESERVED');
+        $token = $f['owner']->createToken('Synthetic external conversion')->plainTextToken;
+        $this->withToken($token)->getJson('/api/mobile/v1/workspace/reservations/'.$first->id)
+            ->assertOk()->assertJsonPath('data.fields.external_order_number', 'MOBILE-RESERVED');
+        $this->withToken($token)->postJson('/api/mobile/v1/workspace/reservations/'.$first->id.'/convert-to-order')->assertOk();
+        $this->assertSame('MOBILE-RESERVED', $first->fresh()->convertedOrder->external_order_number);
+        $second = $this->hold($f, $f['platform']->id, external: 'MOBILE-TYPO');
+        $this->withToken($token)->postJson('/api/mobile/v1/workspace/reservations/'.$second->id.'/convert-to-order', ['external_order_number' => 'MOBILE-CORRECTED'])->assertOk();
+        $this->assertSame('MOBILE-CORRECTED', $second->fresh()->convertedOrder->external_order_number);
+    }
+
+    public function test_external_id_is_optional_conditional_and_cleared_when_platform_is_removed(): void
+    {
+        $f = $this->fixture();
+        $this->actingAs($f['owner']);
+        Livewire::test(WorkspaceStockTable::class)->call('prepareReserve', $f['inventory']->id)
+            ->assertDontSee('External Order ID (optional)')->set('reservePlatform', (string) $f['platform']->id)
+            ->assertSee('External Order ID (optional)')->set('reserveExternalOrderNumber', 'DISCARDED')
+            ->set('reservePlatform', '')->assertSet('reserveExternalOrderNumber', '')->assertDontSee('External Order ID (optional)')
+            ->set('reservePlatform', (string) $f['platform']->id)->set('reserveReason', 'Optional external ID')
+            ->call('confirmReserve')->assertHasNoErrors();
+        $this->assertNull(InventoryReservation::query()->sole()->external_order_number);
+        $this->assertDatabaseCount('orders', 0);
     }
 
     public static function platforms(): array
@@ -372,7 +444,10 @@ class ReservationOrderConversionTest extends TestCase
         $this->actingAs($f['owner']);
         $component = Livewire::test(WorkspaceStockTable::class)->call('prepareReserve', $f['inventory']->id)
             ->assertSeeHtml('width:94vw')->assertSeeHtml('width:100%;max-width:none')->assertSeeHtml('x-trap.noscroll="true"')->assertSee('Reservation / Order date')
+            ->assertSee($f['product']->name)->assertSeeHtml('aria-label="Product summary title"')
+            ->set('reservePlatform', (string) $f['platform']->id)->set('reserveExternalOrderNumber', 'QA-RESERVED-123')
             ->set('reserveQuantity', '2')->set('reserveDate', '2026-11-29')->set('reserveSellingPrice', '3350.00')->set('reserveReason', 'Synthetic UI hold');
+        $this->assertStringContainsString('aria-label="Product summary title">'.e($f['product']->name), $component->html());
         $this->captureComponent('reserve-stock', $component->html());
         $component->call('confirmReserve')->assertHasNoErrors()->assertSee('Convert to Order');
         $hold = InventoryReservation::query()->where('product_inventory_id', $f['inventory']->id)->sole();

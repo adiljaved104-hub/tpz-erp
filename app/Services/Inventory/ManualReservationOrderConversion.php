@@ -77,7 +77,9 @@ class ManualReservationOrderConversion
                     throw ValidationException::withMessages(['reservation' => 'Only an active, unconverted manual stock hold can be converted.']);
                 }
                 $price = $locked->selling_price ?? $sellingPrice;
-                Validator::make(['selling_price' => $price, 'external_order_number' => $externalOrderNumber], [
+                $reservedExternalNumber = $locked->external_order_number;
+                $externalNumber = $externalOrderNumber ?? $reservedExternalNumber;
+                Validator::make(['selling_price' => $price, 'external_order_number' => $externalNumber], [
                     'selling_price' => ['required', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/'],
                     'external_order_number' => ['nullable', 'string', 'max:255'],
                 ])->validate();
@@ -85,7 +87,7 @@ class ManualReservationOrderConversion
                 if ($lines->sum('quantity') !== $locked->quantity || $lines->contains(fn ($line) => ! app(InventoryAllocationService::class)->canConsumeFromAccount($actor, $line->account, $locked->inventory))) {
                     throw ValidationException::withMessages(['reservation' => 'The held allocation sources are not eligible for your Sales Order. Ask an authorized stock holder to review.']);
                 }
-                $data = new SaveAndReserveOrderData($locked->warehouse_id, $locked->marketplace_platform_id, $externalOrderNumber,
+                $data = new SaveAndReserveOrderData($locked->warehouse_id, $locked->marketplace_platform_id, $externalNumber,
                     $date, $actor->employee->id, 'Converted from reservation '.$locked->reference,
                     [new OrderItemData($locked->product_id, $locked->quantity, $price)], $key);
                 // Reuse the exact Sales draft validation, numbering, snapshots and VAT
@@ -94,12 +96,14 @@ class ManualReservationOrderConversion
                 app(OrderAuthorization::class)->authorize($actor, OrderPermission::Reserve, $order);
                 $item = $order->items()->sole();
                 $locked->forceFill(['order_item_id' => $item->id, 'converted_order_id' => $order->id,
-                    'converted_by_user_id' => $actor->id, 'converted_at' => now(), 'selling_price' => $price])->save();
+                    'converted_by_user_id' => $actor->id, 'converted_at' => now(), 'selling_price' => $price,
+                    'external_order_number' => $order->external_order_number])->save();
                 $order->forceFill(['status' => OrderStatus::Reserved, 'reserved_by_user_id' => $actor->id, 'reserved_at' => $locked->reserved_at])->save();
                 OrderStatusEvent::query()->create(['order_id' => $order->id, 'from_status' => OrderStatus::Draft, 'to_status' => OrderStatus::Reserved,
                     'actor_user_id' => $actor->id, 'reason' => 'Existing manual hold adopted', 'context' => ['reservation_id' => $locked->id], 'created_at' => now()]);
                 app(ActivityLogger::class)->log('inventory.reservation_converted_to_order', $actor, $locked,
-                    ['reservation_reference' => $locked->reference, 'order_id' => $order->id, 'order_reference' => $order->reference, 'quantity' => $locked->quantity]);
+                    ['reservation_reference' => $locked->reference, 'order_id' => $order->id, 'order_reference' => $order->reference, 'quantity' => $locked->quantity,
+                        'reserved_external_order_number' => $reservedExternalNumber, 'external_order_number' => $order->external_order_number]);
 
                 return $order->load('items.reservations');
             }, 5);

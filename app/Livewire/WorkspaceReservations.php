@@ -48,7 +48,7 @@ class WorkspaceReservations extends Component
         abort_unless(app(ManualReservationOrderConversion::class)->eligible(auth()->user(), $record), 403);
         $this->releaseReservationId = null;
         $this->convertReservationId = $id;
-        $this->convertExternalId = '';
+        $this->convertExternalId = $record->external_order_number ?? '';
         $this->convertSellingPrice = '';
     }
 
@@ -56,7 +56,7 @@ class WorkspaceReservations extends Component
     {
         $record = $this->query(false)->findOrFail($this->convertReservationId);
         $order = app(ManualReservationOrderConversion::class)->convert($record->id, auth()->user(),
-            $this->convertExternalId === '' ? null : $this->convertExternalId, $this->convertSellingPrice === '' ? null : $this->convertSellingPrice);
+            $this->convertExternalId, $this->convertSellingPrice === '' ? null : $this->convertSellingPrice);
         $this->convertReservationId = null;
         $this->dispatch('workspace-stock-changed');
         Notification::make()->success()->title('Converted to '.$order->reference)->send();
@@ -110,7 +110,7 @@ class WorkspaceReservations extends Component
             ->when($filters && $this->location !== '', fn ($q) => $q->where('warehouse_id', $this->location))
             ->when($filters && $this->platform !== '', fn ($q) => $q->where(fn ($q) => $q->where('marketplace_platform_id', $this->platform)->orWhereHas('orderItem.order', fn ($q) => $q->where('marketplace_platform_id', $this->platform))))
             ->with(['product:id,sku,name', 'warehouse:id,name', 'orderItem.order', 'reservedBy:id,name', 'inventory'])
-            ->when($filters && trim($this->search) !== '', fn ($q) => $q->where(fn ($q) => $q->where('reference', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhereHas('product', fn ($q) => $q->where('sku', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhere('name', 'like', '%'.addcslashes(trim($this->search), '%_').'%'))->orWhereHas('orderItem.order', fn ($q) => $q->where('reference', 'like', '%'.addcslashes(trim($this->search), '%_').'%'))));
+            ->when($filters && trim($this->search) !== '', fn ($q) => $q->where(fn ($q) => $q->where('reference', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhere('external_order_number', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhereHas('product', fn ($q) => $q->where('sku', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhere('name', 'like', '%'.addcslashes(trim($this->search), '%_').'%'))->orWhereHas('orderItem.order', fn ($q) => $q->where('reference', 'like', '%'.addcslashes(trim($this->search), '%_').'%'))));
     }
 
     private function canRelease(InventoryReservation $record): bool
@@ -179,7 +179,7 @@ class WorkspaceReservations extends Component
             'convertPending' => $this->convertReservationId ? $this->query(false)->findOrFail($this->convertReservationId) : null,
             'conversion' => app(ManualReservationOrderConversion::class),
             'locations' => $this->query(false)->get()->pluck('warehouse')->unique('id')->pluck('name', 'id'),
-            'platforms' => MarketplacePlatform::query()->whereIn('id', $this->query(false)->get()->pluck('orderItem.order.marketplace_platform_id')->filter()->unique())->pluck('name', 'id'),
+            'platforms' => MarketplacePlatform::query()->whereIn('id', $this->query(false)->get()->flatMap(fn ($reservation) => [$reservation->marketplace_platform_id, $reservation->orderItem?->order?->marketplace_platform_id])->filter()->unique())->pluck('name', 'id'),
             'rows' => $rows,
             'releaseAllowed' => $releaseAllowed,
             'pending' => $pending,

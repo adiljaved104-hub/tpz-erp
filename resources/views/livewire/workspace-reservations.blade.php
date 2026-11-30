@@ -19,6 +19,7 @@
                     <strong class="block text-blue-800 dark:text-blue-300">{{ $row->reference }}</strong>
                     <span class="mt-1 block whitespace-normal font-semibold">{{ $row->product?->name }}</span>
                     <small class="block text-gray-500">{{ $row->product?->sku }}</small>
+                    @if($row->external_order_number)<small class="block break-words text-gray-500">External Order ID: {{ $row->external_order_number }}</small>@endif
                     @if($manualHold)<small class="block text-gray-500 break-words" title="{{ $row->reason }}">{{ $row->reason }}</small>@endif
                 </td>
                 <td><span class="{{ $linkedOrder ? 'tpz-reservation-source-sales' : 'tpz-reservation-source-hold' }}">{{ $linkedOrder ? 'Sales Order' : ($manualHold ? 'Manual Stock' : (\App\Models\StockTransferReservation::query()->where('inventory_reservation_id', $row->id)->exists() ? 'Transfer Hold' : 'Unclassified Hold')) }}</span></td>

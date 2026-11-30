@@ -202,6 +202,7 @@ class InventoryService
                 || ($manual && ((int) $existing->marketplace_platform_id !== (int) $data->platformId
                     || ($data->reservationDate !== null && $existing->reservation_date?->toDateString() !== $data->reservationDate)
                     || $existing->selling_price !== ($metadata['selling_price'] ?? null)))
+                || ($manual && $existing->external_order_number !== ($metadata['external_order_number'] ?? null))
                 || ($manual && ((int) $existing->reserved_by_user_id !== (int) $actor->id || ! str_starts_with((string) $existing->reservation_key, ManualStockReservationService::KEY_PREFIX)))) {
                 throw new DuplicateInventoryPostingException('The Reservation idempotency key belongs to a different request.');
             }
@@ -225,6 +226,7 @@ class InventoryService
                     || (int) $existing->marketplace_platform_id !== (int) $data->platformId
                     || ($data->reservationDate !== null && $existing->reservation_date?->toDateString() !== $data->reservationDate)
                     || $existing->selling_price !== ($metadata['selling_price'] ?? null)
+                    || $existing->external_order_number !== ($metadata['external_order_number'] ?? null)
                     || ! str_starts_with((string) $existing->reservation_key, ManualStockReservationService::KEY_PREFIX)) {
                     throw new DuplicateInventoryPostingException('The Reservation idempotency key belongs to a different request.');
                 }

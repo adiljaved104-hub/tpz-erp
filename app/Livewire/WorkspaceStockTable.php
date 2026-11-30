@@ -71,6 +71,15 @@ class WorkspaceStockTable extends Component
 
     public string $reservePlatform = '';
 
+    public string $reserveExternalOrderNumber = '';
+
+    public function updatedReservePlatform(): void
+    {
+        if ($this->reservePlatform === '') {
+            $this->reserveExternalOrderNumber = '';
+        }
+    }
+
     public string $reserveDate = '';
 
     public string $reserveSellingPrice = '';
@@ -215,6 +224,7 @@ class WorkspaceStockTable extends Component
         $this->reserveQuantity = '1';
         $this->reserveReason = '';
         $this->reservePlatform = '';
+        $this->reserveExternalOrderNumber = '';
         $this->reserveDate = app(BusinessTimezone::class)->date(now())->toDateString();
         $this->reserveSellingPrice = '';
         $this->reserveOperationKey = (string) Str::uuid();
@@ -229,6 +239,7 @@ class WorkspaceStockTable extends Component
             'reserveQuantity' => ['required', 'integer', 'min:1', 'max:2147483647'],
             'reserveReason' => ['required', 'string', 'max:2000'],
             'reservePlatform' => ['nullable', 'integer', 'exists:marketplace_platforms,id'],
+            'reserveExternalOrderNumber' => ['nullable', 'string', 'max:255'],
             'reserveDate' => ['required', 'date_format:Y-m-d'],
             'reserveSellingPrice' => ['nullable', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/'],
         ]);
@@ -245,11 +256,12 @@ class WorkspaceStockTable extends Component
                 platformId: $this->reservePlatform === '' ? null : (int) $this->reservePlatform,
                 reservationDate: $this->reserveDate,
                 sellingPrice: $this->reserveSellingPrice === '' ? null : $this->reserveSellingPrice,
+                externalOrderNumber: $this->reserveExternalOrderNumber === '' ? null : $this->reserveExternalOrderNumber,
             ), auth()->user());
         } catch (InsufficientInventoryException) {
             throw ValidationException::withMessages(['reserveQuantity' => 'Stock availability has changed. Review the available quantity and retry.']);
         } catch (ValidationException $exception) {
-            $fields = ['marketplace_platform_id' => 'reservePlatform', 'reservation_date' => 'reserveDate', 'selling_price' => 'reserveSellingPrice'];
+            $fields = ['marketplace_platform_id' => 'reservePlatform', 'reservation_date' => 'reserveDate', 'selling_price' => 'reserveSellingPrice', 'external_order_number' => 'reserveExternalOrderNumber'];
             throw ValidationException::withMessages(collect($exception->errors())->mapWithKeys(fn ($messages, $field) => [$fields[$field] ?? 'reserveQuantity' => $messages])->all());
         }
         $this->reserveOperationKey = null;

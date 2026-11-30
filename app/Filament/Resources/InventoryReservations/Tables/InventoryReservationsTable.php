@@ -27,6 +27,7 @@ class InventoryReservationsTable
     {
         return $table->columns([
             TextColumn::make('reference')->searchable()->sortable(),
+            TextColumn::make('external_order_number')->label('External Order ID')->searchable()->wrap()->placeholder('—'),
             TextColumn::make('product.sku')->label('SKU')->searchable()->copyable(),
             TextColumn::make('product.name')->label('Product')->searchable()->limit(48)
                 ->wrap()->tooltip(fn (InventoryReservation $record): ?string => $record->product?->name),

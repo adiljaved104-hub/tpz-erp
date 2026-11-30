@@ -47,7 +47,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, gd
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, pdo_sqlite, gd
           coverage: none
       - name: Locked dependencies and temporary application key
         run: |
@@ -78,6 +78,13 @@ jobs:
           vendor/bin/phpunit --bootstrap tests/Support/ReservationConversionMysqlBootstrap.php --log-junit reservation-conversion-results.xml tests/Feature/Inventory/ReservationOrderConversionTest.php
           vendor/bin/phpunit --bootstrap tests/Support/ReservationConversionMysqlBootstrap.php --filter 'reservation|manual|transfer_hold|staff_cannot_consume' --log-junit reservation-existing-results.xml tests/Feature/Inventory/Workspace209Test.php
           vendor/bin/phpunit --bootstrap tests/Support/ReservationConversionMysqlBootstrap.php --log-junit reservation-concurrency-results.xml tests/Feature/Inventory/ReservationConversionMysqlConcurrencyTest.php
+      - name: Complete SQLite migration chain and AI Assistant compatibility
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+          DB_URL: ''
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/ReservationSqliteBootstrap.php --log-junit reservation-sqlite-results.xml tests/Feature/Inventory/ReservationMetadataSqliteMigrationTest.php tests/Feature/AiAssistant tests/Unit/AiAssistant
       - uses: actions/upload-artifact@v4
         if: always()
         with:

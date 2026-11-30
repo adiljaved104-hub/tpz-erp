@@ -14,5 +14,6 @@ final readonly class ReserveInventoryData
         public ?int $platformId = null,
         public ?string $reservationDate = null,
         public ?string $sellingPrice = null,
+        public ?string $externalOrderNumber = null,
     ) {}
 }

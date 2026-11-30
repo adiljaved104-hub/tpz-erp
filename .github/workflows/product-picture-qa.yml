@@ -63,7 +63,8 @@ jobs:
           git diff --check 9a2a150bb8c1523f9607d131bcda6c950a1dca1f..HEAD
           migration_delta="$(git diff 9a2a150bb8c1523f9607d131bcda6c950a1dca1f..HEAD --name-only -- database/migrations composer.lock)"
           grep -Fxq "database/migrations/2026_11_29_120000_create_product_images_table.php" <<< "$migration_delta"
-          unexpected="$(printf '%s\n' "$migration_delta" | grep -vFx -e "database/migrations/2026_11_29_120000_create_product_images_table.php" -e "database/migrations/2026_11_29_180000_add_tax_invoice_stamp_settings.php" || true)"
+          # PR #233: exact approved additive reservation metadata exception; no wildcard or dependency exception.
+          unexpected="$(printf '%s\n' "$migration_delta" | grep -vFx -e "database/migrations/2026_11_29_120000_create_product_images_table.php" -e "database/migrations/2026_11_29_180000_add_tax_invoice_stamp_settings.php" -e "database/migrations/2026_11_30_180000_add_manual_reservation_order_metadata.php" || true)"
           test -z "$unexpected"
           mapfile -t paths < <(git diff 9a2a150bb8c1523f9607d131bcda6c950a1dca1f..HEAD --name-only -- '*.php')
           if (( ${#paths[@]} > 0 )); then

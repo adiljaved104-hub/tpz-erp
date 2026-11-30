@@ -21,6 +21,7 @@ class InventoryReservationInfolist
                 TextEntry::make('warehouse.name')->label('Warehouse'),
                 TextEntry::make('quantity'),
                 TextEntry::make('platform.name')->label('Marketplace / Platform')->placeholder('Manual hold'),
+                TextEntry::make('external_order_number')->label('External Order ID')->placeholder('—'),
                 TextEntry::make('reservation_date')->date()->placeholder('—'),
                 TextEntry::make('selling_price')->money('AED')->visible(fn () => app(OrderAuthorization::class)->allows(auth()->user(), OrderPermission::ViewSellingPrice)),
                 TextEntry::make('convertedOrder.reference')->label('Sales Order')->visible(fn ($record) => $record->convertedOrder !== null && app(OrderAuthorization::class)->allows(auth()->user(), OrderPermission::View, $record->convertedOrder)),

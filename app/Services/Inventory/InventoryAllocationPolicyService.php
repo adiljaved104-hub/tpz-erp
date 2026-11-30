@@ -56,6 +56,7 @@ class InventoryAllocationPolicyService
         $product = $inventory->product;
 
         $matches = ResponsibilityAssignment::query()->active()->where('assign_stock_by_default', true)
+            ->where('effective_at', '<=', now())
             ->where('assignment_mode', ResponsibilityAssignmentMode::Scope->value)
             ->whereHas('employee', fn ($query) => $query->where('status', true)->whereNotNull('user_id'))
             ->where(function ($query) use ($product): void {

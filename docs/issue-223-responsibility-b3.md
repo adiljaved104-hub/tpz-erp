@@ -36,15 +36,26 @@ Use synthetic disposable MySQL fixtures; test predecessor/successor, future/inac
 - QC list/detail/mutation coverage follows current assignments for ordinary employees. Technician assignments retain their independent QC contract. Recorded-renewed-stock intake lists and direct start checks use the same current coverage, preserving exhausted-slot validation and transaction/quantity protections.
 - Marketplace incident lists, Mobile details/search/deep links, summaries, acknowledgement and reminders no longer use old recipients as operational grants. Module View is required. An explicit successor acknowledgement creates one new recipient acknowledgement row under the incident lock; original incident ownership and recipient audit rows remain untouched. Warehouse and quantity dimensions match one actual product location because listings themselves have no warehouse field. Account condition overrides are retained.
 
-## Compatibility observations requiring separate tracking
+## Final integration and pinned-baseline compatibility comparison
 
-The expanded, exploratory local runs exposed compatibility assumptions in existing tests beyond the dedicated B3 security cases. A pinned-baseline-only execution has not been performed, so these are not claimed as independently proven pre-existing failures. They are not silently treated as passes:
+Staging was fetched and rechecked immediately before integration: `8f813906a5771f02f15bfe11a943c700e292c994`. Main was `d953df70599aa7c516362ed8a4eb8ff15e25a059` (GitHub reference only, not a new server verification). The clean B3 candidate merged Staging without conflicts. PR 229 invoice files and PR 231 Access Control registry are retained unchanged from Staging. No separate invoice pagination/stamp-size development was imported.
 
-1. `QuickStockPurchaseResponsibilityPrivacyTest`, the two "different platform warehouse" datasets, expects own-allocation visibility for a physical warehouse carrying another marketplace ID. The unchanged B2 owned-inventory scope returns zero for that combination. B3 retains physical receiving eligibility but does not rewrite B2 stock visibility or balances to make the assertion pass. Confirm warehouse metadata/expected visibility before release clearance.
-2. `ServiceCaseResponsibilityOwnershipTest::test_multiple_matches_leave_cases_unassigned_and_inactive_employees_never_match` creates overlapping assignments through the public service. The approved B1 overlap safeguard rejects that fixture. Do not disable the safeguard to create the legacy test setup.
-3. Running the entire recorded-renewed-QC test file under MySQL also exposes two SQLite-specific `sqlite_master` concurrency harnesses and legacy temporary-exception tests without current Owner posting/activation approval. B3 does not enable exceptions, alter posting settings, or weaken database protections. The relevant ordinary intake start, technician Mobile contract and scoped queue summary tests are validated separately.
+The exact same 12 compatibility cases ran against pinned pre-B3 `1f232578352a589aa3148615d1bd5dcd77dfbe95` and integrated B3 before corrections. **Both produced 2 passes, 3 assertion failures and 7 errors, with 63 assertions.** Evidence: `storage/logs/b3-pinned-baseline-compat.xml` and `storage/logs/b3-integrated-before-compat.xml`. All documented compatibility findings are therefore confirmed baseline failures, not B3 regressions.
 
-These observations must remain visible alongside the focused B3 CI result. B3 is not an authorization to deploy B2 or B3, enable financial/QC exception features, or perform a stock handoff. Broader B4 report/notification/API work still needs its separately approved batch; only B3 module read paths are covered here.
+| Finding | Confirmed cause | Correction |
+| --- | --- | --- |
+| Two physical receiving visibility cases | Receiving accepts the current bounded product assignment, but the general B2 own-inventory projection rejects a mismatched warehouse marketplace tag. | A receiving-only projection requires current receiving scope and Receive/QuickReceive permission, then uses the unchanged own-balance projection. Normal Sales/Inventory scope is untouched; no company/other-holder quantities are exposed. |
+| Legacy overlapping-assignment fixture | The test attempted to create overlapping scope through the public service, correctly rejected by approved B1 protection. | Assert that public rejection still occurs, then seed the second legacy assignment explicitly as synthetic historical state. |
+| Five positive QC exception cases | MySQL auto-increment does not reset after rollback; raw create no longer guaranteed the singleton ID 1 read by the settings service. | Test-only activation through the real Owner-controlled singleton service; transaction rollback restores disabled state. No production activation or environment fallback. |
+| Two concurrency tests | The fixture-copy harness queried `sqlite_master` on MySQL. | Real MySQL 8.4 snapshot schemas and two independent workers synchronized by a barrier. All FKs are restored/validated before racing; triggers are copied; reference transaction guard is enabled in workers. No lock errors are silently converted to business rejection. |
+
+Once the singleton fixture was corrected, three later QC assertions exposed MySQL's string return type for integer `SUM(quantity)`. Those test assertions now compare integer quantities explicitly; no business calculations were changed.
+
+`DisposableMysqlQcRace` accepts only the exact pre-migrated synthetic test schema and randomized `tpz_b3_race_<hex>` destinations. Snapshot DDL uses a separate connection so it cannot commit the parent fixture. It never disables MySQL FK checks, drops schemas, truncates tables or commits the parent transaction. New schemas remain disposable diagnostic fixtures locally; CI destroys its isolated MySQL service afterward. CI grants its test user rights only to the disposable race-schema prefix.
+
+Current-effective default receipt assignments are checked before selecting a holder for *new* receipts; no existing allocation is rewritten. Regression coverage verifies future-effective assignments are ineligible and that responsibility handover does not hand the former holder's balance to the successor.
+
+No B3 migration/dependency delta exists relative to Staging. The existing Staging invoice stamp-settings migration was applied only to the disposable test schema for integration QA; it is not a new B3 migration. B4 remains a separate batch.
 
 ## Local validation evidence (30 November 2026)
 
@@ -55,4 +66,15 @@ These observations must remain visible alongside the focused B3 CI result. B3 is
 - Changed-file PHP syntax, Pint `--test` and `git diff --check`: PASS. No database migration or dependency-lock changes.
 - Branch-specific non-deploying PHP 8.3 / MySQL 8.4 CI includes locked Composer/npm dependencies, frontend build, schema migration on a new disposable database, Blade compilation, ancestry/schema-delta guards, B3/B1/B2 and focused domain workflows.
 
-An independent second-reviewer sign-off and B2 deployment/approval are still release gates. No claim of independent security review, Staging approval or operational UAT is made.
+The original candidate's consolidated GitHub QA passed **125 tests / 1,249 assertions**: https://github.com/adiljaved104-hub/tpz-erp/actions/runs/46398207633. This suite is retained, with necessary compatibility cases added separately.
+
+Manual security review covers conjunctive current scope, complete-document guards, direct/retry/Mobile paths, independent Technician access, own-balance-only receiving projection and fail-closed disposable race guards. Independent second-reviewer sign-off remains pending; no claim of independent security approval is made.
+
+B2 was deployed per Owner confirmation, but B2 functional verification and B3 release approval are still mandatory gates. The Staging PR must stay draft. Do not merge/deploy, hand off live stock, change live assignments, activate accounting or enable temporary QC exceptions.
+
+### Compatibility correction local checks
+
+- Both actual MySQL races passed: one adjustment succeeds and the other is rejected (remaining intake/QC pending quantity 2); one technician starts and the other is rejected (one device/job/claimed slot). Parent test stock remains unchanged. FK/trigger counts and enabled FK checks are verified before workers execute.
+- Receiving Staff/Manager cases and legacy-overlap test passed after correction. The three subsequent MySQL quantity-type assertions were corrected and retested, including complete exception-reservation/fulfillment behavior.
+- New regressions cover receiving handover without allocation transfer and future-effective default-holder denial. General B2 Inventory/Sales scopes are unchanged; receiving uses only current scope and the actor's own ledger balance, including for any non-Owner/Admin receiving actor.
+- Final CI retains the original 125-test selection, adds the two receiving/default-holder regressions and the 12 pinned-baseline compatibility cases. No broad unrelated suite or invoice redesign is added.

@@ -38,9 +38,10 @@ class TaxInvoiceGoldDesignTest extends TestCase
         $this->assertSame($before, $invoice->fresh()->getRawOriginal());
         $this->assertSame($items, $invoice->fresh()->items->map->getRawOriginal()->all());
         $html = view('invoices.tax-invoice', $data)->render();
-        $this->assertStringContainsString('Description / Serial Number', $html);
+        $this->assertStringContainsString('Description / Serial no.', $html);
         $this->assertStringContainsString('#ad915d', $html);
         $this->assertStringContainsString($heading, $html);
+        $this->assertStringContainsString($data['orderContext']['reference'], $html);
     }
 
     public static function marketplaces(): array
@@ -151,7 +152,7 @@ class TaxInvoiceGoldDesignTest extends TestCase
         Storage::fake('public');
         $old = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII=');
         Storage::disk('public')->put('old.png', $old);
-        $invoice = $this->invoice('Amazon');
+        $invoice = $this->invoice('Amazon', paymentStatus: 'unpaid');
         $invoice->sourceOrder->update(['status' => 'fulfilled']);
         CompanyProfile::query()->whereKey(1)->update(['company_name_en' => 'Later company name', 'logo_path' => 'new-golden.png', 'stamp_path' => 'new-stamp.png']);
         $data = app(TaxInvoiceDocumentService::class)->printViewData($invoice->fresh());
@@ -175,7 +176,7 @@ class TaxInvoiceGoldDesignTest extends TestCase
         $this->assertSame('old.png', $invoice->fresh()->seller_snapshot['logo_path']);
     }
 
-    private function invoice(?string $platform, ?string $reference = null, ?string $externalReference = 'CUSTOMER-EXTERNAL-123'): TaxInvoice
+    private function invoice(?string $platform, ?string $reference = null, ?string $externalReference = 'CUSTOMER-EXTERNAL-123', ?string $paymentStatus = null): TaxInvoice
     {
         $owner = User::factory()->create();
         Employee::factory()->for($owner)->role(EmployeeRole::Owner)->create(['status' => true]);
@@ -195,6 +196,7 @@ class TaxInvoiceGoldDesignTest extends TestCase
             'source_order_id' => $order?->id, 'order_reference' => $reference ?? $order?->reference ?? 'MANUAL-REFERENCE',
             'customer_name' => 'Invoice customer', 'customer_address' => 'Dubai',
             'invoice_date' => today()->toDateString(), 'idempotency_key' => (string) Str::uuid(),
+            ...($paymentStatus === null ? [] : ['payment_status' => $paymentStatus]),
             'items' => [['description' => 'HP Series 5 Monitor, 27-inch FHD Display', 'quantity' => 2, 'unit_price_including_vat' => '525.00']],
         ], $owner->refresh());
     }

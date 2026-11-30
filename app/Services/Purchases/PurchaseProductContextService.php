@@ -74,8 +74,8 @@ class PurchaseProductContextService
         }
 
         $ownership = app(EmployeeOwnedInventoryReadService::class);
-        $inventoryQuery = $ownedStockOnly && $ownership->isEmployeeView($actor)
-            ? $ownership->inventories($actor)
+        $inventoryQuery = $ownedStockOnly && app(OrderResponsibilityScopeService::class)->requiresOperationalScope($actor)
+            ? $ownership->receivingInventories($actor, $warehouseId)
             : DB::table('product_inventories')->select($inventoryFields);
         $inventories = $inventoryQuery
             ->where('warehouse_id', $warehouseId)->whereIn('product_id', $productIds)->get()->keyBy('product_id');

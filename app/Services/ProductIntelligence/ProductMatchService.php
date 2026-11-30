@@ -307,8 +307,8 @@ class ProductMatchService
             ->pluck('installComponent.product_id');
 
         $ownership = app(EmployeeOwnedInventoryReadService::class);
-        $inventoryQuery = $request->context === ProductMatchContext::Receiving && $ownership->isEmployeeView($request->user)
-            ? $ownership->inventories($request->user)
+        $inventoryQuery = $request->context === ProductMatchContext::Receiving && $this->responsibilities->requiresOperationalScope($request->user)
+            ? $ownership->receivingInventories($request->user, $request->warehouseId)
             : ProductInventory::query();
         $stock = $inventoryQuery->where('warehouse_id', $request->warehouseId)
             ->whereIn('product_id', $products->pluck('id')->merge($componentProductIds)->unique())

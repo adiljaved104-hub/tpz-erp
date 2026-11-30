@@ -6,6 +6,7 @@ use App\Enums\EmployeeRole;
 use App\Filament\Pages\Administration\InvoiceSettings;
 use App\Models\ActivityLog;
 use App\Models\Employee;
+use App\Models\InvoiceSetting;
 use App\Models\ReferenceSequence;
 use App\Models\TaxInvoice;
 use App\Models\User;
@@ -14,7 +15,9 @@ use App\Services\Invoices\InvoiceSettingsService;
 use App\Services\Invoices\TaxInvoiceService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -80,6 +83,26 @@ class InvoiceSettingsSequenceTest extends TestCase
 
         $this->assertDatabaseHas('reference_sequences', ['key' => 'tax_invoice', 'next_value' => 9623]);
         $this->assertDatabaseCount('invoice_settings', 0);
+    }
+
+    public function test_invoice_stamp_upload_and_default_are_managed_in_invoice_settings(): void
+    {
+        Storage::fake('public');
+        $owner = $this->user(EmployeeRole::Owner);
+
+        Livewire::actingAs($owner)->test(InvoiceSettings::class)
+            ->assertSee('Show Stamp by Default')
+            ->set('showStampByDefault', false)
+            ->set('companyStamp', UploadedFile::fake()->image('stamp.png', 600, 200))
+            ->call('saveInvoiceStamp')
+            ->assertHasNoErrors()
+            ->assertSee('Tax Invoice Company Stamp');
+
+        $settings = InvoiceSetting::query()->sole();
+        $this->assertFalse($settings->show_stamp_by_default);
+        $this->assertStringStartsWith('invoice-stamps/', $settings->company_stamp_path);
+        Storage::disk('public')->assertExists($settings->company_stamp_path);
+        $this->assertDatabaseHas('activity_logs', ['event' => 'invoice_settings.stamp_updated', 'actor_user_id' => $owner->id]);
     }
 
     public function test_an_issued_invoice_number_cannot_be_selected_again(): void

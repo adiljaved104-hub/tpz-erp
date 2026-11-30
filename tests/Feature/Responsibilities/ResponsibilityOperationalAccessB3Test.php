@@ -20,6 +20,8 @@ use App\Enums\SafetClaimPermission;
 use App\Enums\WarrantyRepairPermission;
 use App\Filament\Resources\PurchaseReceipts\PurchaseReceiptResource;
 use App\Models\DamagedStockEvent;
+use App\Models\InventoryAllocationBalance;
+use App\Models\InventoryAllocationEvent;
 use App\Models\MarketplacePlatform;
 use App\Models\Product;
 use App\Models\ProductBrand;
@@ -44,11 +46,13 @@ use App\Services\Authorization\SafetClaimAuthorization;
 use App\Services\Authorization\WarrantyRepairAuthorization;
 use App\Services\Claims\SafetClaimService;
 use App\Services\Inventory\DamagedItemsQueueService;
+use App\Services\Inventory\InventoryAllocationPolicyService;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Marketplace\MarketplaceIncidentAcknowledgementService;
 use App\Services\Marketplace\MarketplaceIncidentService;
 use App\Services\Mobile\NotificationTarget;
 use App\Services\Orders\OrderResponsibilityScopeService;
+use App\Services\Purchases\PurchaseProductContextService;
 use App\Services\Purchases\PurchaseReadService;
 use App\Services\Qc\QcInspectionService;
 use App\Services\Qc\QcRecordedRenewedStockIntakeService;
@@ -60,6 +64,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\Support\ResponsibilityTestFoundation;
 use Tests\TestCase;
 
@@ -67,6 +72,45 @@ class ResponsibilityOperationalAccessB3Test extends TestCase
 {
     use RefreshDatabase;
     use ResponsibilityTestFoundation;
+
+    public function test_default_receipt_holder_must_have_an_effective_assignment(): void
+    {
+        $f = $this->fixture(['assignStockByDefault' => true]);
+        $policy = app(InventoryAllocationPolicyService::class);
+        $this->assertSame($f['employee']->id, $policy->receiptAccount($f['inventory'], null)[0]->employee_id);
+        $stock = $f['inventory']->fresh()->getRawOriginal();
+        $this->travel(-2)->minutes();
+        try {
+            $policy->receiptAccount($f['inventory']->fresh(), null);
+            $this->fail('A future-effective assignment cannot receive new stock ownership.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('items', $exception->errors());
+        }
+        $this->assertSame($stock, $f['inventory']->fresh()->getRawOriginal());
+        $this->assertDatabaseCount('inventory_allocation_events', 0);
+    }
+
+    public function test_receiving_preview_requires_current_scope_and_never_hands_successor_the_former_holders_balance(): void
+    {
+        $f = $this->fixture(completeScope: true);
+        $this->grant($f, PurchasePermission::QuickReceive->value);
+        $f['inventory']->warehouse->update(['marketplace_platform_id' => MarketplacePlatform::factory()->create()->id]);
+        $allocations = app(InventoryAllocationService::class);
+        $allocations->ensureShadowCoverage($f['inventory'], $f['owner']);
+        $account = $allocations->employeeAccount($f['employee']->id);
+        $allocations->reconcile($f['inventory'], $account, 5, $f['owner'], 'Synthetic receiving custody');
+        $context = app(PurchaseProductContextService::class);
+        $this->assertSame(5, $context->forQuickStockPurchase($f['employee']->user, $f['inventory']->warehouse_id, [$f['product']->id])[$f['product']->id]->sellableQuantity());
+        $stock = $f['inventory']->fresh()->getRawOriginal();
+        $balances = InventoryAllocationBalance::query()->orderBy('id')->get()->map->getRawOriginal()->all();
+        $events = InventoryAllocationEvent::query()->count();
+        $this->handover($f);
+        $this->assertSame([], $context->forQuickStockPurchase($f['employee']->user, $f['inventory']->warehouse_id, [$f['product']->id]));
+        $this->assertSame(0, $context->forQuickStockPurchase($f['successor'], $f['inventory']->warehouse_id, [$f['product']->id])[$f['product']->id]->sellableQuantity());
+        $this->assertSame($stock, $f['inventory']->fresh()->getRawOriginal());
+        $this->assertSame($balances, InventoryAllocationBalance::query()->orderBy('id')->get()->map->getRawOriginal()->all());
+        $this->assertDatabaseCount('inventory_allocation_events', $events);
+    }
 
     private function fixture(array $assignmentOverrides = [], bool $completeScope = false): array
     {

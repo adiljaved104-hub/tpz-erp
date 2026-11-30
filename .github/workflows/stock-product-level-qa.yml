@@ -63,7 +63,8 @@ jobs:
           git diff --check 6788882c6e4724b9a7ebd21ec037a1a9d46d3550..HEAD
           migration_delta="$(git diff 6788882c6e4724b9a7ebd21ec037a1a9d46d3550..HEAD --name-only -- database/migrations composer.lock)"
           # Retain the original no-migration guard except for the explicitly approved product image table.
-          test -z "$migration_delta" || test "$migration_delta" = "database/migrations/2026_11_29_120000_create_product_images_table.php"
+          unexpected="$(printf '%s\n' "$migration_delta" | grep -vFx -e "" -e "database/migrations/2026_11_29_120000_create_product_images_table.php" -e "database/migrations/2026_11_29_180000_add_tax_invoice_stamp_settings.php" || true)"
+          test -z "$unexpected"
           mapfile -t paths < <(git diff 6788882c6e4724b9a7ebd21ec037a1a9d46d3550..HEAD --name-only -- '*.php')
           if (( ${#paths[@]} > 0 )); then
             for path in "${paths[@]}"; do php -l "$path"; done

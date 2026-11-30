@@ -3,10 +3,12 @@
 namespace App\Services\Inventory;
 
 use App\DTOs\StockRequests\CreateStockRequestData;
+use App\Enums\EmployeeRole;
 use App\Enums\InventoryPermission;
 use App\Enums\OrderPermission;
 use App\Enums\StockRequestPurpose;
 use App\Enums\StockRequestStatus;
+use App\Models\ActivityLog;
 use App\Models\InventoryAllocationAccount;
 use App\Models\InventoryAllocationBalance;
 use App\Models\Order;
@@ -20,6 +22,7 @@ use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Notifications\StockRequestNotificationDispatcher;
 use App\Services\Orders\OrderReadService;
+use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\ReferenceSequenceService;
 use App\Services\Responsibilities\ResponsibilityProductScopeService;
 use App\Services\Search\SearchQuery;
@@ -82,6 +85,8 @@ class StockRequestService
         ])->validate();
 
         if ($existing = StockRequest::query()->where('idempotency_key', $validated['idempotency_key'])->first()) {
+            abort_unless($existing->created_by_user_id === $actor->id && $this->canView($actor, $existing), 403);
+
             return $existing;
         }
 
@@ -202,16 +207,15 @@ class StockRequestService
             return $query;
         }
 
-        $employeeId = $actor->employee?->id;
+        $ids = $this->responsibilities->stockRequestInventoryIds($actor);
 
-        // Seeing a product through brand/warehouse responsibility does not
-        // authorize seeing every other employee's request for that product.
-        // Only the requester and the explicitly proposed stock-source
-        // employee may open a scoped request. Broad roles keep broad access.
-        return $query->where(function (Builder $scope) use ($employeeId): void {
-            $scope->where('requested_by_employee_id', $employeeId)
-                ->orWhereHas('sourceLines.account', fn (Builder $accounts): Builder => $accounts->where('employee_id', $employeeId));
-        });
+        return $query->whereHas('items')->where(function (Builder $scope) use ($actor, $ids): void {
+            $scope->whereDoesntHave('items', fn (Builder $items) => $items->whereNotIn('product_inventory_id', $ids))
+                ->orWhereHas('sourceLines', fn (Builder $lines) => $lines
+                    ->whereHas('account', fn (Builder $accounts) => $accounts->where('employee_id', $actor->employee?->id))
+                    ->whereHas('item', fn (Builder $items) => $items->whereIn('product_inventory_id', $ids)));
+        })->where(fn (Builder $context) => $context->whereNull('order_id')->orWhereIn('order_id',
+            app(OrderResponsibilityScopeService::class)->applyOrders(Order::query(), $actor)->select('orders.id')));
     }
 
     public function canView(User $actor, StockRequest $request): bool
@@ -219,15 +223,8 @@ class StockRequestService
         if (! $this->inventoryAuthorization->allows($actor, InventoryPermission::ViewStockRequests)) {
             return false;
         }
-        if (! $this->responsibilities->requiresScope($actor) || $request->requested_by_employee_id === $actor->employee?->id) {
-            return true;
-        }
 
-        if ($request->sourceLines()->whereHas('account', fn (Builder $accounts): Builder => $accounts->where('employee_id', $actor->employee?->id))->exists()) {
-            return true;
-        }
-
-        return false;
+        return $this->visibleQuery($actor)->whereKey($request->id)->exists();
     }
 
     /**
@@ -244,25 +241,34 @@ class StockRequestService
         }
 
         $request->loadMissing('items.sourceLines.account');
-        if (! $this->responsibilities->requiresScope($actor)
-            || $request->requested_by_employee_id === $actor->employee?->id) {
+        if (! $this->responsibilities->requiresScope($actor)) {
             return $request->items;
         }
 
         $employeeId = $actor->employee?->id;
+        $allowed = $this->responsibilities->stockRequestInventoryIds($actor)->pluck('product_inventories.id');
+        if ($request->requested_by_employee_id === $employeeId && $request->items->every(fn ($item) => $allowed->contains($item->product_inventory_id))) {
+            return $request->items;
+        }
+        $ownsSource = $request->sourceLines()->whereHas('account', fn (Builder $accounts) => $accounts->where('employee_id', $employeeId))->exists();
 
-        return $request->items->map(function ($item) use ($employeeId) {
+        return $request->items->filter(fn ($item) => $allowed->contains($item->product_inventory_id))->map(function ($item) use ($employeeId, $ownsSource) {
             $allowedLines = $item->sourceLines->filter(
                 fn (StockRequestSourceLine $line): bool => $line->account?->employee_id === $employeeId
             )->values();
-            if ($allowedLines->isEmpty()) {
+            if ($allowedLines->isEmpty() && $ownsSource) {
                 return null;
             }
 
             $scoped = clone $item;
+            $scoped->setAttribute('visible_approved_quantity', (int) ($ownsSource ? $allowedLines : $item->sourceLines)->sum('approved_quantity'));
+            $scoped->setAttribute('visible_transferred_quantity', (int) ($ownsSource ? $allowedLines : $item->sourceLines)->sum('transferred_quantity'));
+            $scoped->setAttribute('proposed_sources', []);
             // The displayed requested quantity is this employee's source
             // quantity, not the combined amount sought from other holders.
-            $scoped->setAttribute('quantity', (int) $allowedLines->sum('proposed_quantity'));
+            if ($ownsSource) {
+                $scoped->setAttribute('quantity', (int) $allowedLines->sum('proposed_quantity'));
+            }
             $scoped->setRelation('sourceLines', $allowedLines);
 
             return $scoped;
@@ -288,6 +294,67 @@ class StockRequestService
         }
 
         return $query->orderBy('id')->limit(20)->get();
+    }
+
+    public function isClosed(StockRequest $request): bool
+    {
+        return ActivityLog::query()->where('subject_type', $request->getMorphClass())
+            ->where('subject_id', $request->id)->where('event', 'stock_request.outstanding_closed')->exists();
+    }
+
+    public function canCloseOutstanding(User $actor, StockRequest $request): bool
+    {
+        return $actor->employee?->status === true && $actor->employee?->role === EmployeeRole::Owner
+            && $this->inventoryAuthorization->allows($actor, InventoryPermission::ExecuteStockRequests)
+            && $request->status !== StockRequestStatus::Completed && ! $this->isClosed($request);
+    }
+
+    /** Close only outstanding work; approvals, executions and stock remain immutable. */
+    public function closeOutstanding(StockRequest $request, string $reason, string $operationKey, User $actor): StockRequest
+    {
+        abort_unless($actor->employee?->status === true && $actor->employee?->role === EmployeeRole::Owner, 403);
+        $this->inventoryAuthorization->authorize($actor, InventoryPermission::ExecuteStockRequests);
+        Validator::make(['reason' => trim($reason), 'operation_key' => $operationKey], [
+            'reason' => ['required', 'string', 'min:5', 'max:2000'], 'operation_key' => ['required', 'uuid'],
+        ])->validate();
+
+        return DB::transaction(function () use ($request, $reason, $operationKey, $actor): StockRequest {
+            $locked = StockRequest::query()->lockForUpdate()->findOrFail($request->id);
+            if ($this->isClosed($locked)) {
+                return $locked;
+            }
+            abort_unless($this->canCloseOutstanding($actor, $locked), 403);
+            $lines = $locked->sourceLines()->orderBy('id')->lockForUpdate()->get();
+            $locked->forceFill(['status' => StockRequestStatus::Rejected])->save();
+            $this->activity->log('stock_request.outstanding_closed', $actor, $locked, [
+                'operation_key' => $operationKey, 'reason' => trim($reason),
+                'transferred_quantity_preserved' => (int) $lines->sum('transferred_quantity'),
+                'approved_quantity_preserved' => (int) $lines->sum('approved_quantity'),
+                'resolution' => 'Successor must submit a new scoped request with fresh source-holder approvals.',
+            ]);
+
+            return $locked;
+        }, 5);
+    }
+
+    public function requesterStillEligible(StockRequest $request): bool
+    {
+        $request->load('requester.user.employee');
+        $user = $request->requester?->user;
+        if (! $user instanceof User || $user->employee?->status !== true || $this->isClosed($request)) {
+            return false;
+        }
+        $ids = $this->responsibilities->stockRequestInventoryIds($user);
+
+        return $request->items()->exists() && ! $request->items()->whereNotIn('product_inventory_id', $ids)->exists()
+            && ($request->order_id === null || app(OrderResponsibilityScopeService::class)->canAccessOrder($user, $request->order));
+    }
+
+    public function assertRequesterStillEligible(StockRequest $request): void
+    {
+        if (! $this->requesterStillEligible($request)) {
+            throw ValidationException::withMessages(['request' => 'The requester no longer has current scope for every requested item. Owner must close/reissue; stock was not moved.']);
+        }
     }
 
     public function requestableInventory(User $actor, int $inventoryId): ?ProductInventory

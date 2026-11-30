@@ -43,6 +43,8 @@ class StockRequestExecutionService
     public function canExecute(User $actor, StockRequest $request): bool
     {
         return $request->status === StockRequestStatus::Approved
+            && $this->requests->canView($actor, $request) && ! $this->requests->isClosed($request)
+            && $this->requests->requesterStillEligible($request)
             && $this->authorization->allows($actor, InventoryPermission::ExecuteStockRequests);
     }
 
@@ -51,6 +53,9 @@ class StockRequestExecutionService
         $this->authorization->authorize($actor, InventoryPermission::ExecuteStockRequests);
         if (! $this->requests->canView($actor, $request)) {
             throw new AuthorizationException('You are not authorized to execute this Stock Request.');
+        }
+        if ($this->requests->isClosed($request)) {
+            throw ValidationException::withMessages(['request' => 'Outstanding work is closed. Submit a new scoped request with fresh approvals.']);
         }
         Validator::make(['idempotency_key' => $idempotencyKey], ['idempotency_key' => ['required', 'uuid']])->validate();
 
@@ -76,6 +81,8 @@ class StockRequestExecutionService
     public function canApproveAndTransfer(User $actor, StockRequest $request): bool
     {
         return $actor->employee?->role === EmployeeRole::Owner
+            && ! $this->requests->isClosed($request)
+            && $this->requests->requesterStillEligible($request)
             && $this->authorization->allows($actor, InventoryPermission::ExecuteStockRequests)
             && $request->purpose === StockRequestPurpose::PermanentTransfer
             && ! in_array($request->status, [StockRequestStatus::Completed, StockRequestStatus::Rejected], true);
@@ -93,6 +100,7 @@ class StockRequestExecutionService
 
         return DB::transaction(function () use ($request, $idempotencyKey, $actor, $approvedQuantities): StockRequestExecution {
             $locked = StockRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
+            $this->requests->assertRequesterStillEligible($locked);
             if ($existing = $locked->execution()->with('lines')->first()) {
                 if ($existing->lines()->where('idempotency_key', $idempotencyKey)->exists()) {
                     return $existing;
@@ -147,6 +155,7 @@ class StockRequestExecutionService
 
     private function executeForOrder(StockRequest $request, string $idempotencyKey, User $actor): StockRequestExecution
     {
+        $this->requests->assertRequesterStillEligible($request);
         $request->load(['requester.user', 'order.items', 'items.sourceLines.account']);
         $order = $request->order;
         $requester = $request->requester?->user;
@@ -204,6 +213,8 @@ class StockRequestExecutionService
     {
         return DB::transaction(function () use ($request, $idempotencyKey, $actor): StockRequestExecution {
             $locked = StockRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
+            $this->requests->assertRequesterStillEligible($locked);
+            abort_unless($this->requests->canView($actor, $locked), 403);
             if ($locked->status !== StockRequestStatus::Approved && $locked->status !== StockRequestStatus::PartiallyApproved) {
                 throw ValidationException::withMessages(['execution' => 'This Stock Request has no approved stock available for transfer.']);
             }

@@ -5,7 +5,6 @@ namespace App\Services\Inventory;
 use App\DTOs\Inventory\InventoryMutationResult;
 use App\DTOs\Inventory\ReleaseReservationData;
 use App\DTOs\Inventory\ReserveInventoryData;
-use App\Enums\EmployeeRole;
 use App\Enums\InventoryPermission;
 use App\Enums\InventoryReservationStatus;
 use App\Models\ActivityLog;
@@ -61,8 +60,9 @@ class ManualStockReservationService
             return false;
         }
 
-        return in_array($actor->employee?->role, [EmployeeRole::Owner, EmployeeRole::Admin], true)
-            || (int) $record->reserved_by_user_id === (int) $actor->id;
+        // Current responsibility and the separate Release permission govern
+        // access; releasing returns the original allocation, never to actor.
+        return true;
     }
 
     public function allowsRelease(User $actor, InventoryReservation $record): bool

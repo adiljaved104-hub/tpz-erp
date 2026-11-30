@@ -578,23 +578,15 @@ class InventoryWorkspace extends Page
                 ->where('product_inventory_id', $inventory->id)->first()
             : null;
 
-        $reservationQuery = InventoryReservation::query()
+        $reservationQuery = app(InventoryReadService::class)->reservations($user)
             ->where('product_inventory_id', $inventory->id)
             ->where('status', InventoryReservationStatus::Active);
 
-        // Staff only see reservation details backed by their own
-        // allocation account; do not disclose another employee's order.
-        if (app(EmployeeOwnedInventoryReadService::class)->isEmployeeView($user)) {
-            $reservationQuery->whereHas('allocationLines.account', fn ($account) => $account
-                ->where('type', 'employee')->where('employee_id', $user->employee?->id ?? 0));
-        }
+        // Contextual responsibility is checked before exposing a reservation;
+        // original allocation ownership is not an operational access grant.
         $activeReservations = $reservationQuery->with('orderItem.order')->orderByDesc('id')->limit(5)->get();
-        $reservationRows = $activeReservations->map(function (InventoryReservation $reservation) use ($user): array {
-            $ownLines = $reservation->allocationLines()->whereHas('account', fn ($account) => $account
-                ->where('type', 'employee')->where('employee_id', $user->employee?->id ?? 0));
-            $quantity = app(EmployeeOwnedInventoryReadService::class)->isEmployeeView($user)
-                ? (int) $ownLines->sum('quantity')
-                : (int) $reservation->quantity;
+        $reservationRows = $activeReservations->map(function (InventoryReservation $reservation): array {
+            $quantity = (int) $reservation->quantity;
 
             return [
                 'reference' => 'Reservation #'.$reservation->id,

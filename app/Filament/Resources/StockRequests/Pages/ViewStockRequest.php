@@ -9,6 +9,7 @@ use App\Models\StockRequestExecution;
 use App\Models\StockRequestSourceLine;
 use App\Services\Inventory\StockRequestApprovalService;
 use App\Services\Inventory\StockRequestExecutionService;
+use App\Services\Inventory\StockRequestService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -16,6 +17,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Illuminate\Support\Str;
 
 class ViewStockRequest extends ViewRecord
 {
@@ -26,6 +28,16 @@ class ViewStockRequest extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('closeOutstanding')
+                ->label('Close Outstanding Request')->color('warning')
+                ->modalDescription('Closes only outstanding work. Existing approvals, transferred stock, execution history and original attribution stay unchanged. The successor must create a new request with fresh source-holder approvals.')
+                ->schema([Textarea::make('reason')->required()->minLength(5)->maxLength(2000)])
+                ->visible(fn (): bool => app(StockRequestService::class)->canCloseOutstanding(auth()->user(), $this->record))
+                ->action(function (array $data): void {
+                    app(StockRequestService::class)->closeOutstanding($this->record, $data['reason'], (string) Str::uuid(), auth()->user());
+                    $this->record->refresh();
+                    Notification::make()->success()->title('Outstanding work closed; previous transfers preserved')->send();
+                }),
             Action::make('executeRequest')
                 ->label('Execute Request')
                 ->color('primary')

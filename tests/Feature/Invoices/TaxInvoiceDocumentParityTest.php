@@ -20,6 +20,7 @@ use App\Support\ArabicPdfText;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -556,7 +557,7 @@ class TaxInvoiceDocumentParityTest extends TestCase
             $this->assertSame($count === 1 ? 1 : 2, $pdf->getDomPDF()->getCanvas()->get_page_count(), $name);
             if (getenv('CI') === 'true') {
                 $directory = storage_path('app/ci-invoice-pdf-previews');
-                \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+                File::ensureDirectoryExists($directory);
                 file_put_contents($directory.'/ISSUE224_'.$name.'.pdf', $pdf->output());
             }
         }

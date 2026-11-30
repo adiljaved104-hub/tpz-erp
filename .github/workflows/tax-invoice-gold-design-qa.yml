@@ -125,7 +125,6 @@ jobs:
             done
             pdftotext -f 2 -l 2 -layout "$dir/SAMPLE_05_multiple_products.pdf" "$RUNNER_TEMP/ISSUE224_page2.txt"
             contains_pdf_text "$RUNNER_TEMP/ISSUE224_page2.txt" 'Page 2 of 2' 'multiple-products continuation page number'
-            contains_pdf_text "$RUNNER_TEMP/SAMPLE_07_marketplace_order_id.txt" 'AMZ-SAMPLE-224-000123' 'marketplace external order number'
             contains_pdf_text "$RUNNER_TEMP/ISSUE224_extended_renewed_terms.txt" 'Sample renewed condition 15.' '15-condition warranty fixture'
           else
           for name in paid_with_stamp paid_without_stamp unpaid_with_stamp unpaid_without_stamp multiple_products marketplace_order_id; do

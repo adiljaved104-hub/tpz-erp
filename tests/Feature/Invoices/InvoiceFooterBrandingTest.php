@@ -560,6 +560,10 @@ class InvoiceFooterBrandingTest extends TestCase
                 'idempotency_key' => (string) Str::uuid(),
                 'items' => [['description' => $description, 'quantity' => 1, 'unit_price_including_vat' => '9150.00']],
             ], $overrides), $owner);
+            if ($name === 'SAMPLE_07_marketplace_order_id') {
+                $data = $documents->printViewData($invoice);
+                $this->assertSame('AMZ-SAMPLE-224-000123', $data['orderContext']['reference']);
+            }
             $pdf = $documents->pdf($invoice);
             $pdf->render();
             if ($name === 'SAMPLE_06_extended_renewed_warranty') {

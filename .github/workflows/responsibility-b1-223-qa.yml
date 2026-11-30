@@ -3,6 +3,15 @@ name: Responsibility B1 Issue 223 focused QA
 on:
   push:
     branches: [codex/responsibility-b1-223-20261129, chatgpt/sales-create-separate-reservations-20261129]
+  pull_request:
+    branches: [staging]
+    paths:
+      - '.github/workflows/responsibility-b1-223-qa.yml'
+      - 'app/Services/Orders/**'
+      - 'app/Services/Responsibilities/**'
+      - 'app/Services/Products/ProductResponsibilityPreviewService.php'
+      - 'tests/Feature/Responsibilities/ResponsibilityOperationalAccessB1Test.php'
+      - 'tests/Support/ResponsibilityB1MysqlBootstrap.php'
   workflow_dispatch:
 
 permissions:

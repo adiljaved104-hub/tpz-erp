@@ -14,6 +14,7 @@ use App\Enums\InventoryPermission;
 use App\Enums\InventoryReservationStatus;
 use App\Enums\OrderPermission;
 use App\Enums\OrderStatus;
+use App\Enums\ProductCondition;
 use App\Exceptions\DuplicateInventoryPostingException;
 use App\Filament\Resources\InventoryReservations\Pages\ViewInventoryReservation;
 use App\Livewire\WorkspaceReservations;
@@ -23,6 +24,7 @@ use App\Models\InventoryAllocationEvent;
 use App\Models\InventoryReservation;
 use App\Models\MarketplacePlatform;
 use App\Models\Order;
+use App\Models\OrderFulfillmentItem;
 use App\Models\Product;
 use App\Models\ProductBrand;
 use App\Models\ProductInventory;
@@ -50,6 +52,185 @@ class ReservationOrderConversionTest extends TestCase
 {
     use RefreshDatabase;
     use ResponsibilityTestFoundation;
+
+    public function test_convert_and_ship_preserves_metadata_and_posts_one_canonical_fulfillment_with_costs(): void
+    {
+        $f = $this->fixture();
+        $hold = $this->hold($f, $f['platform']->id, external: 'SHIP-RESERVED-123');
+        $balance = InventoryAllocationBalance::query()->where('product_inventory_id', $f['inventory']->id)->where('allocated_quantity', 10)->sole();
+        $account = $balance->account_id;
+        $movements = StockMovement::count();
+        $service = app(ManualReservationOrderConversion::class);
+        $order = $service->convert($hold->id, $f['owner'], ship: true);
+        $this->assertSame(OrderStatus::Fulfilled, $order->status);
+        $this->assertSame($f['platform']->id, $order->marketplace_platform_id);
+        $this->assertSame('SHIP-RESERVED-123', $order->external_order_number);
+        $this->assertSame('2026-11-29', $order->order_date->toDateString());
+        $this->assertSame($hold->warehouse_id, $order->warehouse_id);
+        $this->assertSame(2, $order->items->sole()->ordered_quantity);
+        $this->assertSame('3350.00', $order->items->sole()->selling_price);
+        $this->assertSame($hold->id, $order->items->sole()->reservations->sole()->id);
+        $this->assertSame(InventoryReservationStatus::Fulfilled, $hold->fresh()->status);
+        $this->assertSame(8, $f['inventory']->fresh()->available_quantity);
+        $this->assertSame(0, $f['inventory']->fresh()->reserved_quantity);
+        $this->assertSame($account, $balance->fresh()->account_id);
+        $this->assertSame(8, $balance->fresh()->allocated_quantity);
+        $this->assertSame(0, $balance->fresh()->reserved_quantity);
+        $this->assertSame('125.0000', OrderFulfillmentItem::query()->sole()->inventory_unit_cost);
+        $this->assertSame('250.0000', OrderFulfillmentItem::query()->sole()->cogs_total);
+        $this->assertSame($order->id, $service->convert($hold->id, $f['owner'], ship: true)->id);
+        $this->assertSame($order->id, $service->convert($hold->id, $f['owner'])->id);
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('order_fulfillments', 1);
+        $this->assertDatabaseCount('inventory_reservations', 1);
+        $this->assertSame($movements + 1, StockMovement::count());
+        $this->assertDatabaseCount('tax_invoices', 0);
+        $this->assertDatabaseCount('tax_invoice_payment_events', 0);
+        $this->assertDatabaseHas('activity_logs', ['event' => 'inventory.reservation_converted_and_shipped', 'subject_id' => $hold->id]);
+    }
+
+    public function test_convert_and_ship_late_failure_rolls_back_deductions_order_and_reservation_adoption(): void
+    {
+        $f = $this->fixture();
+        $hold = $this->hold($f);
+        $stock = $f['inventory']->fresh()->getRawOriginal();
+        $reservation = $hold->fresh()->getRawOriginal();
+        $balances = InventoryAllocationBalance::query()->get()->map->getRawOriginal()->all();
+        $movements = StockMovement::count();
+        $logger = app(ActivityLogger::class);
+        $this->partialMock(ActivityLogger::class, function ($mock) use ($logger): void {
+            $mock->shouldReceive('log')->andReturnUsing(function (...$args) use ($logger) {
+                if ($args[0] === 'inventory.reservation_converted_and_shipped') {
+                    throw new \RuntimeException('Synthetic post-shipment failure');
+                }
+
+                return $logger->log(...$args);
+            });
+        });
+        try {
+            app(ManualReservationOrderConversion::class)->convert($hold->id, $f['owner'], ship: true);
+            $this->fail('The entire conversion and shipment must roll back.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Synthetic post-shipment failure', $exception->getMessage());
+        }
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('order_items', 0);
+        $this->assertDatabaseCount('order_fulfillments', 0);
+        $this->assertDatabaseCount('order_fulfillment_items', 0);
+        $this->assertSame($stock, $f['inventory']->fresh()->getRawOriginal());
+        $this->assertSame($reservation, $hold->fresh()->getRawOriginal());
+        $this->assertSame($balances, InventoryAllocationBalance::query()->get()->map->getRawOriginal()->all());
+        $this->assertSame($movements, StockMovement::count());
+    }
+
+    public function test_convert_and_ship_cannot_skip_renewed_qc_but_normal_conversion_still_works(): void
+    {
+        $f = $this->fixture();
+        $f['product']->forceFill(['condition' => ProductCondition::Renewed])->save();
+        $hold = $this->hold($f);
+        $stock = $f['inventory']->fresh()->getRawOriginal();
+        try {
+            app(ManualReservationOrderConversion::class)->convert($hold->id, $f['owner'], ship: true);
+            $this->fail('Renewed QC must not be bypassed.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('qc', $exception->errors());
+        }
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('order_fulfillments', 0);
+        $this->assertNull($hold->fresh()->converted_order_id);
+        $this->assertSame($stock, $f['inventory']->fresh()->getRawOriginal());
+        $this->assertSame(OrderStatus::Reserved, app(ManualReservationOrderConversion::class)->convert($hold->id, $f['owner'])->status);
+    }
+
+    public function test_convert_and_ship_does_not_promote_an_already_converted_reserved_order(): void
+    {
+        $f = $this->fixture();
+        $hold = $this->hold($f);
+        $service = app(ManualReservationOrderConversion::class);
+        $order = $service->convert($hold->id, $f['owner']);
+        try {
+            $service->convert($hold->id, $f['owner'], ship: true);
+            $this->fail('A stale alternate button must not ship an already converted order.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('reservation', $exception->errors());
+        }
+        $this->assertSame(OrderStatus::Reserved, $order->fresh()->status);
+        $this->assertDatabaseCount('order_fulfillments', 0);
+        $this->assertSame(10, $f['inventory']->fresh()->available_quantity);
+        $this->assertSame(2, $f['inventory']->fresh()->reserved_quantity);
+    }
+
+    public function test_convert_and_ship_requires_fulfill_permission_independent_of_conversion_permission(): void
+    {
+        $f = $this->fixture(6);
+        app(ResponsibilityAssignmentService::class)->create($this->assignmentData($f), $f['owner']);
+        foreach ([InventoryPermission::View, InventoryPermission::Reserve, OrderPermission::View, OrderPermission::Create, OrderPermission::Reserve, OrderPermission::ViewSellingPrice, OrderPermission::EditSellingPrice] as $permission) {
+            app(EmployeePermissionOverrideService::class)->change($f['employee'], $permission->value, EmployeePermissionEffect::Allow, 'Synthetic conversion rights', $f['owner']);
+        }
+        app(EmployeePermissionOverrideService::class)->change($f['employee'], OrderPermission::Fulfill->value, EmployeePermissionEffect::Deny, 'No shipment permission', $f['owner']);
+        $ledger = app(InventoryAllocationService::class);
+        $ledger->reconcile($f['inventory'], $ledger->employeeAccount($f['employee']->id), 4, $f['owner'], 'Synthetic own stock');
+        $actor = $f['employee']->user;
+        $hold = app(ManualStockReservationService::class)->reserve(new ReserveInventoryData($f['inventory']->id, 1, 'No fulfillment grant', (string) Str::uuid(), sellingPrice: '100.00'), $actor)->source;
+        $this->assertTrue(app(ManualReservationOrderConversion::class)->eligible($actor, $hold));
+        $this->assertFalse(app(ManualReservationOrderConversion::class)->eligibleForShipment($actor, $hold));
+        $this->actingAs($actor);
+        Livewire::test(WorkspaceReservations::class)->call('prepareConvert', $hold->id)->assertDontSee('Convert to Order & Mark Shipped');
+        $token = $actor->createToken('Synthetic denied ship')->plainTextToken;
+        $this->withToken($token)->postJson('/api/mobile/v1/workspace/reservations/'.$hold->id.'/convert-and-ship', ['confirm_shipment' => true])->assertForbidden();
+        try {
+            app(ManualReservationOrderConversion::class)->convert($hold->id, $actor, ship: true);
+            $this->fail('Backend fulfillment authorization is mandatory.');
+        } catch (AuthorizationException) {
+        }
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame(10, $f['inventory']->fresh()->available_quantity);
+        $this->assertSame(OrderStatus::Reserved, app(ManualReservationOrderConversion::class)->convert($hold->id, $actor)->status);
+    }
+
+    public function test_convert_and_ship_workspace_requires_confirmation_and_shows_open_order(): void
+    {
+        $f = $this->fixture();
+        $hold = $this->hold($f);
+        $this->actingAs($f['owner']);
+        Livewire::test(WorkspaceReservations::class)->call('prepareConvert', $hold->id)
+            ->assertSee('Convert to Order & Mark Shipped')->assertSee('physical units')
+            ->call('confirmConvertAndShip')->assertHasErrors('confirmShipment')
+            ->set('confirmShipment', true)->call('confirmConvertAndShip')->assertHasNoErrors()->assertSee('Open Sales Order');
+        $this->assertSame(OrderStatus::Fulfilled, $hold->fresh()->convertedOrder->status);
+    }
+
+    public function test_convert_and_ship_resource_action_and_mobile_retry_share_the_same_fulfillment(): void
+    {
+        $f = $this->fixture();
+        $hold = $this->hold($f, $f['platform']->id, external: 'RESOURCE-SHIP');
+        $this->actingAs($f['owner']);
+        Livewire::test(ViewInventoryReservation::class, ['record' => $hold->id])
+            ->callAction('convertToOrder', data: ['confirm_shipment' => true], arguments: ['ship' => true])->assertHasNoActionErrors();
+        $this->assertSame(OrderStatus::Fulfilled, $hold->fresh()->convertedOrder->status);
+        $token = $f['owner']->createToken('Synthetic shipment retry')->plainTextToken;
+        $url = '/api/mobile/v1/workspace/reservations/'.$hold->id.'/convert-and-ship';
+        $this->withToken($token)->postJson($url, ['confirm_shipment' => true])->assertOk()->assertJsonPath('data.order_id', $hold->fresh()->converted_order_id)->assertJsonPath('data.status', 'fulfilled');
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('order_fulfillments', 1);
+        $this->assertSame(8, $f['inventory']->fresh()->available_quantity);
+    }
+
+    public function test_mobile_convert_and_ship_requires_confirmation_and_deducts_only_once(): void
+    {
+        $f = $this->fixture();
+        $hold = $this->hold($f, $f['platform']->id, external: 'MOBILE-SHIP');
+        $token = $f['owner']->createToken('Synthetic mobile shipment')->plainTextToken;
+        $url = '/api/mobile/v1/workspace/reservations/'.$hold->id.'/convert-and-ship';
+        $this->withToken($token)->postJson($url)->assertUnprocessable();
+        $this->assertDatabaseCount('orders', 0);
+        $orderId = $this->withToken($token)->postJson($url, ['confirm_shipment' => true])->assertOk()->assertJsonPath('data.status', 'fulfilled')->json('data.order_id');
+        $this->withToken($token)->postJson($url, ['confirm_shipment' => true])->assertOk()->assertJsonPath('data.order_id', $orderId);
+        $this->assertSame('MOBILE-SHIP', $hold->fresh()->convertedOrder->external_order_number);
+        $this->assertDatabaseCount('orders', 1);
+        $this->assertDatabaseCount('order_fulfillments', 1);
+        $this->assertSame(8, $f['inventory']->fresh()->available_quantity);
+    }
 
     public function test_inactive_platform_and_changed_retry_metadata_are_rejected(): void
     {

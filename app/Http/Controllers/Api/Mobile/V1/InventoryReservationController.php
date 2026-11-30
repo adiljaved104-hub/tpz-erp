@@ -69,11 +69,24 @@ class InventoryReservationController extends MobileController
 
     public function convert(Request $request, int $reservation): JsonResponse
     {
+        return $this->convertReservation($request, $reservation, false);
+    }
+
+    public function convertAndShip(Request $request, int $reservation): JsonResponse
+    {
+        app(OrderAuthorization::class)->authorize($request->user(), OrderPermission::Fulfill);
+        $request->validate(['confirm_shipment' => ['required', 'accepted']]);
+
+        return $this->convertReservation($request, $reservation, true);
+    }
+
+    private function convertReservation(Request $request, int $reservation, bool $ship): JsonResponse
+    {
         $record = $this->readable($request, $reservation);
         $data = $request->validate(['external_order_number' => ['nullable', 'string', 'max:255'], 'selling_price' => ['nullable', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/']]);
-        $order = app(ManualReservationOrderConversion::class)->convert($record->id, $request->user(), array_key_exists('external_order_number', $data) ? ($data['external_order_number'] ?? '') : null, $data['selling_price'] ?? null);
+        $order = app(ManualReservationOrderConversion::class)->convert($record->id, $request->user(), array_key_exists('external_order_number', $data) ? ($data['external_order_number'] ?? '') : null, $data['selling_price'] ?? null, ship: $ship);
 
-        return response()->json(['data' => ['order_id' => $order->id, 'order_reference' => $order->reference, 'target' => ['module' => 'orders', 'id' => $order->id]]]);
+        return response()->json(['data' => ['order_id' => $order->id, 'order_reference' => $order->reference, 'status' => $order->status->value, 'target' => ['module' => 'orders', 'id' => $order->id]]]);
     }
 
     private function readable(Request $request, int $id): InventoryReservation
@@ -112,6 +125,13 @@ class InventoryReservationController extends MobileController
                 $this->field('external_order_number', 'External / Marketplace Order ID', 'text', false, $reservation->external_order_number),
                 ...($reservation->selling_price === null ? [$this->field('selling_price', 'Selling price per unit (AED)', 'number', true)] : []),
             ]);
+        }
+        if (app(ManualReservationOrderConversion::class)->eligibleForShipment($request->user(), $reservation)) {
+            $actions[] = $this->action('convert-and-ship', 'Convert to Order & Mark Shipped', [
+                $this->field('external_order_number', 'External / Marketplace Order ID', 'text', false, $reservation->external_order_number),
+                ...($reservation->selling_price === null ? [$this->field('selling_price', 'Selling price per unit (AED)', 'number', true)] : []),
+                $this->field('confirm_shipment', 'I confirm immediate physical stock deduction; mandatory QC still applies.', 'boolean', true, false),
+            ], destructive: true, confirmationMessage: 'This will convert the existing hold and immediately deduct '.$reservation->quantity.' physical units through normal fulfillment. No invoice or payment is created.');
         }
         if (app(ManualStockReservationService::class)->allowsRelease($request->user(), $reservation)) {
             $actions[] = $this->action('release', 'Release reservation', [

@@ -661,6 +661,16 @@ class OrderService
         return $this->allocateFulfillmentReferences($order, $items);
     }
 
+    /** Allocate through the canonical allocator before a single plain order line exists. */
+    public function preallocatePlainItemFulfillmentReferences(string $orderDate): array
+    {
+        // Zero is a temporary reference-bundle key, never a persisted record ID.
+        // The caller binds it to the created item inside its atomic transaction.
+        $item = (new OrderItem)->forceFill(['id' => 0])->setRelation('upgradeSelection', null);
+
+        return $this->allocateFulfillmentReferences(new Order(['order_date' => $orderDate]), new Collection([$item]));
+    }
+
     public function fulfill(Order $order, string $idempotencyKey, User $actor, ?array $preallocatedReferences = null): Order
     {
         return $this->fulfillCore($order, $idempotencyKey, $actor,

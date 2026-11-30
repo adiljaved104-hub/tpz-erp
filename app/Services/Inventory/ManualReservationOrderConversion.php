@@ -35,6 +35,12 @@ class ManualReservationOrderConversion
             && $this->sourcesEligible($actor, $reservation);
     }
 
+    public function eligibleForShipment(User $actor, InventoryReservation $reservation): bool
+    {
+        return $this->eligible($actor, $reservation)
+            && app(OrderAuthorization::class)->allows($actor, OrderPermission::Fulfill);
+    }
+
     private function sourcesEligible(User $actor, InventoryReservation $reservation): bool
     {
         $lines = $reservation->allocationLines()->where('status', 'reserved')->with('account')->get();
@@ -53,23 +59,35 @@ class ManualReservationOrderConversion
                 ->every(fn ($permission) => $orders->allows($actor, $permission));
     }
 
-    public function convert(int $id, User $actor, ?string $externalOrderNumber = null, ?string $sellingPrice = null): Order
+    public function convert(int $id, User $actor, ?string $externalOrderNumber = null, ?string $sellingPrice = null, bool $ship = false): Order
     {
         $reservation = InventoryReservation::query()->findOrFail($id);
         throw_unless($this->authorized($actor, $reservation), AuthorizationException::class);
+        if ($ship) {
+            app(OrderAuthorization::class)->authorize($actor, OrderPermission::Fulfill);
+        }
         $date = $reservation->reservation_date?->toDateString() ?? $reservation->reserved_at->toDateString();
         // Durable reference allocation stays outside the business transaction.
         $reference = $reservation->converted_order_id === null
             ? app(ReferenceSequenceService::class)->nextSalesOrderReference((int) substr($date, 0, 4)) : null;
         $key = (string) Str::uuid();
+        $shipmentKey = (string) Str::uuid();
+        $shipmentReferences = $ship && $reservation->converted_order_id === null
+            ? app(OrderService::class)->preallocatePlainItemFulfillmentReferences($date) : null;
 
         try {
-            return DB::transaction(function () use ($id, $actor, $externalOrderNumber, $sellingPrice, $reference, $key, $date): Order {
+            return DB::transaction(function () use ($id, $actor, $externalOrderNumber, $sellingPrice, $reference, $key, $date, $ship, $shipmentKey, $shipmentReferences): Order {
                 $locked = InventoryReservation::query()->lockForUpdate()->findOrFail($id);
                 throw_unless($this->authorized($actor, $locked), AuthorizationException::class);
                 if ($locked->converted_order_id !== null) {
                     $order = Order::query()->findOrFail($locked->converted_order_id);
                     app(OrderAuthorization::class)->authorize($actor, OrderPermission::View, $order);
+                    if ($ship) {
+                        app(OrderAuthorization::class)->authorize($actor, OrderPermission::Fulfill, $order);
+                        if ($order->status !== OrderStatus::Fulfilled || $order->fulfillment === null) {
+                            throw ValidationException::withMessages(['reservation' => 'This hold was already converted without shipment. Open the Sales Order and use its authorized shipping workflow.']);
+                        }
+                    }
 
                     return $order;
                 }
@@ -104,6 +122,16 @@ class ManualReservationOrderConversion
                 app(ActivityLogger::class)->log('inventory.reservation_converted_to_order', $actor, $locked,
                     ['reservation_reference' => $locked->reference, 'order_id' => $order->id, 'order_reference' => $order->reference, 'quantity' => $locked->quantity,
                         'reserved_external_order_number' => $reservedExternalNumber, 'external_order_number' => $order->external_order_number]);
+
+                if ($ship) {
+                    // Only this original plain item is adopted. No reservation is
+                    // released/recreated, and all deductions/QC/costing stay in fulfill().
+                    $shipmentReferences['movement_references'] = [$item->id => $shipmentReferences['movement_references'][0]];
+                    $shipmentReferences['posting_keys'] = [$item->id => $shipmentReferences['posting_keys'][0]];
+                    $order = app(OrderService::class)->fulfill($order, $shipmentKey, $actor, $shipmentReferences);
+                    app(ActivityLogger::class)->log('inventory.reservation_converted_and_shipped', $actor, $locked,
+                        ['order_id' => $order->id, 'order_reference' => $order->reference, 'fulfillment_reference' => $order->fulfillment->reference, 'quantity' => $locked->quantity]);
+                }
 
                 return $order->load('items.reservations');
             }, 5);

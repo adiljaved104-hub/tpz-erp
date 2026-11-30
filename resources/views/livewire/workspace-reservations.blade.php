@@ -51,8 +51,11 @@
                 <p class="my-3 text-sm">{{ $convertPending->product?->name }} · {{ $convertPending->quantity }} units · {{ $convertPending->warehouse?->name }}. Adopt the existing hold without another reservation, movement or allocation transfer.</p>
                 <label class="block text-sm">External / Marketplace Order ID<x-filament::input.wrapper><x-filament::input wire:model="convertExternalId" maxlength="255"/></x-filament::input.wrapper></label>
                 @if($convertPending->selling_price === null)<label class="mt-3 block text-sm">Selling price per unit (AED)<x-filament::input.wrapper><x-filament::input wire:model="convertSellingPrice" inputmode="decimal" required/></x-filament::input.wrapper></label>@endif
-                @foreach(['reservation','selling_price','external_order_number','marketplace_platform_id','warehouse_id','items.0.product_id'] as $field)@error($field)<p class="text-sm text-red-600">{{ $message }}</p>@enderror @endforeach
-                <div class="mt-4 flex gap-3"><x-filament::button type="submit" wire:loading.attr="disabled">Convert to Order</x-filament::button><x-filament::button color="gray" type="button" wire:click="cancelConvert">Cancel</x-filament::button></div>
+                @if($conversion->eligibleForShipment(auth()->user(), $convertPending))
+                    <label class="mt-4 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100"><input type="checkbox" wire:model="confirmShipment" class="mt-1"/><span>I confirm that Mark Shipped will immediately deduct {{ $convertPending->quantity }} physical units through the existing fulfillment workflow. Mandatory QC still applies. To retain stock or complete QC first, choose Convert to Order only.</span></label>
+                @endif
+                @foreach(['reservation','selling_price','external_order_number','marketplace_platform_id','warehouse_id','items.0.product_id','qc','confirmShipment'] as $field)@error($field)<p class="text-sm text-red-600">{{ $message }}</p>@enderror @endforeach
+                <div class="mt-4 flex flex-wrap gap-3"><x-filament::button type="submit" wire:loading.attr="disabled">Convert to Order</x-filament::button>@if($conversion->eligibleForShipment(auth()->user(), $convertPending))<x-filament::button color="warning" icon="heroicon-o-truck" type="button" wire:click="confirmConvertAndShip" wire:loading.attr="disabled">Convert to Order &amp; Mark Shipped</x-filament::button>@endif<x-filament::button color="gray" type="button" wire:click="cancelConvert">Cancel</x-filament::button></div>
             </form>
         </div>
     @endif

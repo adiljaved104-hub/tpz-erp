@@ -227,6 +227,18 @@ class StockRequestService
         return $this->visibleQuery($actor)->whereKey($request->id)->exists();
     }
 
+    /** Partial source-holder/read-grant visibility is never whole-request mutation authority. */
+    public function hasCompleteOperationalScope(User $actor, StockRequest $request): bool
+    {
+        if ($actor->employee?->status !== true || ! $this->canView($actor, $request)) {
+            return false;
+        }
+
+        return $request->items()->exists()
+            && ! $request->items()->whereNotIn('product_inventory_id', $this->responsibilities->inventoryIds($actor))->exists()
+            && ($request->order_id === null || app(OrderResponsibilityScopeService::class)->canAccessOrder($actor, $request->order));
+    }
+
     /**
      * Scope item/source details inside a request that involves several staff
      * members. A source holder may see only their proposed source lines, not
@@ -350,9 +362,15 @@ class StockRequestService
             && ($request->order_id === null || app(OrderResponsibilityScopeService::class)->canAccessOrder($user, $request->order));
     }
 
+    public function requesterStillEligibleForExecution(StockRequest $request): bool
+    {
+        return $this->requesterStillEligible($request)
+            && $this->hasCompleteOperationalScope($request->requester->user, $request);
+    }
+
     public function assertRequesterStillEligible(StockRequest $request): void
     {
-        if (! $this->requesterStillEligible($request)) {
+        if (! $this->requesterStillEligibleForExecution($request)) {
             throw ValidationException::withMessages(['request' => 'The requester no longer has current scope for every requested item. Owner must close/reissue; stock was not moved.']);
         }
     }

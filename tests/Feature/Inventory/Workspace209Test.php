@@ -25,6 +25,7 @@ use App\Models\InventoryAllocationBalance;
 use App\Models\InventoryAllocationEvent;
 use App\Models\InventoryReservation;
 use App\Models\MarketplacePlatform;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductInventory;
@@ -290,6 +291,91 @@ class Workspace209Test extends TestCase
         $this->assertSame(2, $f['inventory']->fresh()->reserved_quantity);
     }
 
+    public function test_sales_workspace_creates_inventory_neutral_drafts_with_only_draft_and_shipped_actions(): void
+    {
+        $f = $this->responsibilityFoundation(10, 0);
+        $this->balance($f['owner']->employee->id, $f['inventory'], 10, 0);
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($f['owner'], true);
+
+        Livewire::test(SalesWorkspace::class)
+            ->mountAction('createSalesOrder')
+            ->assertActionMounted('createSalesOrder')
+            ->assertMountedActionModalSee(['Save Draft', 'Save as Shipped', 'Cancel'])
+            ->assertMountedActionModalDontSee('Save & Reserve')
+            ->fillForm([
+                'warehouse_id' => $f['inventory']->warehouse_id,
+                'order_date' => today()->toDateString(),
+                'handled_by_employee_id' => $f['owner']->employee->id,
+                'idempotency_key' => (string) Str::uuid(),
+            ])
+            ->set('mountedActions.0.data.items', ['order-line' => ['product_id' => $f['product']->id, 'quantity' => 2, 'selling_price' => '150.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000', 'allocation_sources' => []]])
+            ->callMountedAction()
+            ->assertHasNoActionErrors();
+
+        $this->assertSame(OrderStatus::Draft, Order::query()->sole()->status);
+        $this->assertSame(0, $f['inventory']->fresh()->reserved_quantity);
+        $this->assertDatabaseCount('inventory_reservations', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_sales_workspace_rejects_forged_removed_reserved_creation_mode(): void
+    {
+        $f = $this->responsibilityFoundation(10, 0);
+        $this->balance($f['owner']->employee->id, $f['inventory'], 10, 0);
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($f['owner'], true);
+
+        Livewire::test(SalesWorkspace::class)
+            ->mountAction('createSalesOrder')
+            ->fillForm([
+                'warehouse_id' => $f['inventory']->warehouse_id,
+                'order_date' => today()->toDateString(),
+                'handled_by_employee_id' => $f['owner']->employee->id,
+                'idempotency_key' => (string) Str::uuid(),
+            ])
+            ->set('mountedActions.0.data.items', ['order-line' => ['product_id' => $f['product']->id, 'quantity' => 2, 'selling_price' => '150.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000', 'allocation_sources' => []]])
+            ->callMountedAction(arguments: ['mode' => 'reserved'])
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame(0, $f['inventory']->fresh()->reserved_quantity);
+        $this->assertDatabaseCount('inventory_reservations', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_sales_workspace_save_as_shipped_keeps_permission_checked_shipment_logic(): void
+    {
+        $f = $this->responsibilityFoundation(10, 0);
+        $this->balance($f['owner']->employee->id, $f['inventory'], 10, 0);
+        $ownerAccount = app(InventoryAllocationService::class)->employeeAccount($f['owner']->employee->id);
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($f['owner'], true);
+
+        Livewire::test(SalesWorkspace::class)
+            ->mountAction('createSalesOrder')
+            ->assertMountedActionModalSee(['Save Draft', 'Save as Shipped', 'Cancel'])
+            ->fillForm([
+                'warehouse_id' => $f['inventory']->warehouse_id,
+                'order_date' => today()->toDateString(),
+                'handled_by_employee_id' => $f['owner']->employee->id,
+                'idempotency_key' => (string) Str::uuid(),
+                'confirm_physical_shipment' => true,
+            ])
+            ->set('mountedActions.0.data.items', ['order-line' => ['product_id' => $f['product']->id, 'quantity' => 2, 'selling_price' => '150.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000', 'allocation_sources' => [['account_id' => $ownerAccount->id, 'quantity' => 2]]]])
+            ->callMountedAction(arguments: ['mode' => 'shipped'])
+            ->assertHasNoActionErrors();
+
+        $this->assertSame(OrderStatus::Fulfilled, Order::query()->sole()->status);
+        $this->assertSame(8, $f['inventory']->fresh()->available_quantity);
+        $this->assertSame(0, $f['inventory']->fresh()->reserved_quantity);
+        $this->assertDatabaseCount('order_fulfillments', 1);
+        $this->assertDatabaseCount('inventory_reservations', 0);
+    }
+
     public function test_reservation_filters_match_order_reference_and_reset_without_mutations(): void
     {
         [$f, $order] = $this->reserved();
@@ -486,6 +572,45 @@ class Workspace209Test extends TestCase
         $this->assertSame(0, $f['inventory']->fresh()->reserved_quantity);
         $this->assertSame(4, InventoryAllocationBalance::query()->where('product_inventory_id', $f['inventory']->id)->sole()->allocated_quantity);
         $this->assertSame(1, StockMovement::query()->where('source_id', $first->id)->where('reserved_delta', '<', 0)->count());
+    }
+
+    public function test_order_reservation_counts_existing_independent_hold_once_and_rejects_overallocation(): void
+    {
+        $f = $this->responsibilityFoundation(10, 0);
+        $this->balance($f['owner']->employee->id, $f['inventory'], 10, 0);
+        $this->actingAs($f['owner']);
+
+        $draft = app(OrderService::class)->saveDraft(new SaveAndReserveOrderData(
+            $f['inventory']->warehouse_id, null, null, now()->toDateString(), $f['owner']->employee->id, null,
+            [new OrderItemData($f['product']->id, 8, '100.00')], (string) Str::uuid(),
+        ), $f['owner']);
+        $manualHold = app(ManualStockReservationService::class)->reserve(
+            new ReserveInventoryData($f['inventory']->id, 3, 'Temporary customer hold', (string) Str::uuid()),
+            $f['owner'],
+        )->source;
+
+        try {
+            app(OrderService::class)->reserveDraft($draft, $f['owner']);
+            $this->fail('Order reservation must include the existing independent hold in sellable stock.');
+        } catch (ValidationException $exception) {
+            $this->assertNotEmpty($exception->errors());
+        }
+
+        $this->assertSame(OrderStatus::Draft, $draft->fresh()->status);
+        $this->assertSame(3, $f['inventory']->fresh()->reserved_quantity);
+        $this->assertSame(1, InventoryReservation::query()->whereKey($manualHold->id)->whereNull('order_item_id')->count());
+        $this->assertSame(1, InventoryReservation::query()->where('product_inventory_id', $f['inventory']->id)->count());
+
+        $validDraft = app(OrderService::class)->saveDraft(new SaveAndReserveOrderData(
+            $f['inventory']->warehouse_id, null, null, now()->toDateString(), $f['owner']->employee->id, null,
+            [new OrderItemData($f['product']->id, 7, '100.00')], (string) Str::uuid(),
+        ), $f['owner']);
+        app(OrderService::class)->reserveDraft($validDraft, $f['owner']);
+
+        $this->assertSame(10, $f['inventory']->fresh()->reserved_quantity);
+        $this->assertSame(2, InventoryReservation::query()->where('product_inventory_id', $f['inventory']->id)->where('status', 'active')->count());
+        $this->assertSame(1, $validDraft->items()->sole()->reservations()->where('status', 'active')->count());
+        $this->assertSame(OrderStatus::Reserved, $validDraft->fresh()->status);
     }
 
     public function test_stock_inventory_cannot_release_an_order_reservation(): void

@@ -61,7 +61,9 @@ jobs:
         run: |
           npm ci
           npm run build
-          base=588dc0179f5f1af8ce26308316ec410537cb70a4
+          base=5a6019cd5a66f0fb44a6a3a08c9add39f966aecf
+          git merge-base --is-ancestor "$base" HEAD
+          git merge-base --is-ancestor 588dc0179f5f1af8ce26308316ec410537cb70a4 HEAD
           git diff --check "$base"..HEAD
           test -z "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json)"
           mapfile -t paths < <(git diff --name-only "$base"..HEAD -- '*.php')
@@ -75,15 +77,18 @@ jobs:
         run: |
           vendor/bin/phpunit --bootstrap tests/Support/ResponsibilityB1MysqlBootstrap.php --log-junit responsibility-b2-results.xml \
             tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php \
+            tests/Feature/Responsibilities/StockRequestExecutionAuthorizationB2Test.php \
             tests/Feature/Responsibilities/ResponsibilityOperationalAccessB1Test.php \
             tests/Feature/Inventory/StockRequestFoundationTest.php \
             tests/Feature/Inventory/StockRequestApprovalTest.php \
             tests/Feature/Inventory/StockRequestExecutionTest.php \
             tests/Feature/Inventory/EmployeeOwnedInventoryTest.php \
-            tests/Feature/StockTransfers/StockTransferAuthorizationTest.php
+            tests/Feature/StockTransfers/StockTransferAuthorizationTest.php \
+            tests/Feature/Orders/OrderFilamentTest.php \
+            tests/Feature/Inventory/Workspace209Test.php
           vendor/bin/phpunit --bootstrap tests/Support/ResponsibilityB1MysqlBootstrap.php \
-            --filter 'test_product_responsibility_display_matches_full_active_scope_and_groups_employees|test_unified_stock_hides_out_of_scope_custody_and_preserves_cost_privacy|test_staff_cannot_consume_other_allocations_and_manual_release_requires_current_scope_and_permission' \
-            --log-junit responsibility-b2-pr221-results.xml tests/Feature/Inventory/Workspace209Test.php
+            --filter 'test_draft_order_demand_is_aggregate_only_and_does_not_reserve_or_double_count_qc_pending|test_sales_order_create_draft_adds_qc_pending_demand_to_the_technician_queue' \
+            --log-junit responsibility-b2-pr222-qc-results.xml tests/Feature/Qc/RecordedRenewedStockQcIntakeTest.php
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -2,20 +2,28 @@
 
 namespace App\Services\Inventory;
 
+use App\Contracts\EmployeePermissionOverrideResolver;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryPermission;
 use App\Enums\StockRequestPurpose;
 use App\Enums\StockRequestSourceStatus;
 use App\Enums\StockRequestStatus;
-use App\Exceptions\InvalidOrderTransitionException;
+use App\Models\Employee;
+use App\Models\InventoryAllocationAccount;
 use App\Models\InventoryReservation;
 use App\Models\Order;
+use App\Models\Product;
+use App\Models\ProductInventory;
+use App\Models\ResponsibilityAssignment;
 use App\Models\StockRequest;
 use App\Models\StockRequestExecution;
 use App\Models\StockRequestExecutionLine;
 use App\Models\StockRequestItem;
+use App\Models\StockRequestSourceApprovalEvent;
 use App\Models\StockRequestSourceLine;
 use App\Models\User;
+use App\Models\Warehouse;
+use App\Models\WarehouseStockVisibilityGrant;
 use App\Services\ActivityLogger;
 use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Notifications\StockRequestNotificationDispatcher;
@@ -43,32 +51,22 @@ class StockRequestExecutionService
     public function canExecute(User $actor, StockRequest $request): bool
     {
         return $request->status === StockRequestStatus::Approved
-            && $this->requests->canView($actor, $request) && ! $this->requests->isClosed($request)
-            && $this->requests->requesterStillEligible($request)
+            && $this->requests->hasCompleteOperationalScope($actor, $request) && ! $this->requests->isClosed($request)
+            && $this->requests->requesterStillEligibleForExecution($request)
             && $this->authorization->allows($actor, InventoryPermission::ExecuteStockRequests);
     }
 
     public function execute(StockRequest $request, string $idempotencyKey, User $actor): StockRequestExecution
     {
+        $request = StockRequest::query()->findOrFail($request->id);
         $this->authorization->authorize($actor, InventoryPermission::ExecuteStockRequests);
-        if (! $this->requests->canView($actor, $request)) {
+        if (! $this->requests->hasCompleteOperationalScope($actor, $request)) {
             throw new AuthorizationException('You are not authorized to execute this Stock Request.');
         }
         if ($this->requests->isClosed($request)) {
             throw ValidationException::withMessages(['request' => 'Outstanding work is closed. Submit a new scoped request with fresh approvals.']);
         }
         Validator::make(['idempotency_key' => $idempotencyKey], ['idempotency_key' => ['required', 'uuid']])->validate();
-
-        if ($existing = StockRequestExecution::query()->where('idempotency_key', $idempotencyKey)->first()) {
-            if ($existing->stock_request_id !== $request->id) {
-                throw ValidationException::withMessages(['execution' => 'This execution key belongs to another Stock Request.']);
-            }
-
-            return $existing->load('lines');
-        }
-        if ($existing = $request->execution()->first()) {
-            return $existing->load('lines');
-        }
 
         $execution = $request->purpose === StockRequestPurpose::ForOrder
             ? $this->executeForOrder($request, $idempotencyKey, $actor)
@@ -82,8 +80,9 @@ class StockRequestExecutionService
     {
         return $actor->employee?->role === EmployeeRole::Owner
             && ! $this->requests->isClosed($request)
-            && $this->requests->requesterStillEligible($request)
+            && $this->requests->requesterStillEligibleForExecution($request)
             && $this->authorization->allows($actor, InventoryPermission::ExecuteStockRequests)
+            && $this->authorization->allows($actor, InventoryPermission::DecideAllStockRequestSources)
             && $request->purpose === StockRequestPurpose::PermanentTransfer
             && ! in_array($request->status, [StockRequestStatus::Completed, StockRequestStatus::Rejected], true);
     }
@@ -93,19 +92,22 @@ class StockRequestExecutionService
     {
         if ($actor->employee?->role !== EmployeeRole::Owner
             || ! $this->authorization->allows($actor, InventoryPermission::ExecuteStockRequests)
+            || ! $this->authorization->allows($actor, InventoryPermission::DecideAllStockRequestSources)
             || $request->purpose !== StockRequestPurpose::PermanentTransfer) {
             throw new AuthorizationException('Only an authorized Owner can approve and transfer this Stock Request.');
         }
         Validator::make(['idempotency_key' => $idempotencyKey], ['idempotency_key' => ['required', 'uuid']])->validate();
 
         return DB::transaction(function () use ($request, $idempotencyKey, $actor, $approvedQuantities): StockRequestExecution {
-            $locked = StockRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
-            $this->requests->assertRequesterStillEligible($locked);
-            if ($existing = $locked->execution()->with('lines')->first()) {
-                if ($existing->lines()->where('idempotency_key', $idempotencyKey)->exists()) {
-                    return $existing;
-                }
+            $locked = $this->lockContext($request, $actor);
+            $actor = User::with('employee')->findOrFail($actor->id);
+            $this->authorizeWholeRequest($actor, $locked);
+            abort_unless($actor->employee?->role === EmployeeRole::Owner
+                && $this->authorization->allows($actor, InventoryPermission::DecideAllStockRequestSources), 403);
+            if ($existing = $this->existingExecution($locked, $idempotencyKey, $actor, exactOnly: true)) {
+                return $existing;
             }
+            $this->requests->assertRequesterStillEligible($locked);
             if ($locked->status === StockRequestStatus::Rejected || $locked->status === StockRequestStatus::Completed) {
                 throw ValidationException::withMessages(['request' => 'This Stock Request is no longer available for transfer.']);
             }
@@ -139,13 +141,19 @@ class StockRequestExecutionService
                 throw ValidationException::withMessages(['request' => 'At least one approved stock source is required before transfer.']);
             }
 
-            return $this->executePermanentTransfer($locked, $idempotencyKey, $actor);
+            return $this->executePermanentTransfer($locked, $idempotencyKey, $actor, ownerOverride: true);
         }, 5);
     }
 
     /** @return array<int, string> */
     public function summary(StockRequest $request): array
     {
+        $actor = auth()->user();
+        if (! $actor instanceof User) {
+            throw new AuthorizationException;
+        }
+        $this->authorizeWholeRequest($actor, $request);
+
         return $request->sourceLines()->with(['item', 'account'])->orderBy('id')->get()
             ->map(fn (StockRequestSourceLine $line): string => $request->purpose === StockRequestPurpose::ForOrder
                 ? "Reserve {$line->proposed_quantity} × {$line->item->sku} from {$line->source_label} for Order {$request->order?->reference}"
@@ -155,25 +163,33 @@ class StockRequestExecutionService
 
     private function executeForOrder(StockRequest $request, string $idempotencyKey, User $actor): StockRequestExecution
     {
-        $this->requests->assertRequesterStillEligible($request);
-        $request->load(['requester.user', 'order.items', 'items.sourceLines.account']);
-        $order = $request->order;
-        $requester = $request->requester?->user;
-        if (! $order instanceof Order || ! $requester instanceof User || ! $request->requester->status) {
+        $order = $request->order()->first();
+        if (! $order instanceof Order) {
             throw ValidationException::withMessages(['execution' => 'The linked Order or active requester is no longer available.']);
         }
-        if (! $this->orderScope->canAccessOrder($requester, $order)) {
-            throw ValidationException::withMessages(['execution' => 'The requester no longer has Responsibility access to every Order product.']);
-        }
+        // Keep durable reference allocation outside every business transaction.
+        $refs = $this->orders->preallocateReservationReferences($order);
 
-        [$sourcesByItemId, $sourceDistribution] = $this->orderSourceMaps($request, $order);
-        $execution = null;
-        try {
+        return DB::transaction(function () use ($request, $order, $actor, $idempotencyKey, $refs): StockRequestExecution {
+            $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+            $request = $this->lockContext($request, $actor);
+            abort_unless($request->purpose === StockRequestPurpose::ForOrder, 403);
+            $actor = User::with('employee')->findOrFail($actor->id);
+            $this->authorizeWholeRequest($actor, $request);
+            if ($existing = $this->existingExecution($request, $idempotencyKey, $actor)) {
+                return $existing;
+            }
+            $this->requests->assertRequesterStillEligible($request);
+            $this->assertApproved($request);
+            $this->assertOutstandingApprovals($request, $actor, false, $idempotencyKey);
+            $request->load(['requester.user.employee', 'items.sourceLines.account']);
+            [$sourcesByItemId, $sourceDistribution] = $this->orderSourceMaps($request, $order);
+            $execution = null;
             $this->orders->reserveDraft(
                 $order,
                 $actor,
                 $sourcesByItemId,
-                $requester,
+                $request->requester->user,
                 function (Order $lockedOrder, Collection $items) use ($request, $actor, $idempotencyKey, $sourceDistribution, &$execution): void {
                     $lockedRequest = StockRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
                     $this->assertApproved($lockedRequest);
@@ -197,29 +213,30 @@ class StockRequestExecutionService
                     $lockedRequest->forceFill(['status' => StockRequestStatus::Completed])->save();
                     $this->activity->log('stock_request.completed', $actor, $lockedRequest, ['execution_id' => $execution->id, 'execution_type' => 'order_reservation', 'order_id' => $lockedOrder->id]);
                 },
+                $refs,
             );
-        } catch (InvalidOrderTransitionException $exception) {
-            if ($existing = StockRequestExecution::query()->where('stock_request_id', $request->id)->first()) {
-                return $existing->load('lines');
-            }
 
-            throw $exception;
-        }
-
-        return $execution->load('lines');
+            return $this->executionDetails($execution, $request, $actor);
+        }, 5);
     }
 
-    private function executePermanentTransfer(StockRequest $request, string $idempotencyKey, User $actor): StockRequestExecution
+    private function executePermanentTransfer(StockRequest $request, string $idempotencyKey, User $actor, bool $ownerOverride = false): StockRequestExecution
     {
-        return DB::transaction(function () use ($request, $idempotencyKey, $actor): StockRequestExecution {
-            $locked = StockRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($request, $idempotencyKey, $actor, $ownerOverride): StockRequestExecution {
+            $locked = $this->lockContext($request, $actor);
+            abort_unless($locked->purpose === StockRequestPurpose::PermanentTransfer, 403);
+            $actor = User::with('employee')->findOrFail($actor->id);
+            $this->authorizeWholeRequest($actor, $locked);
+            if ($existing = $this->existingExecution($locked, $idempotencyKey, $actor, exactOnly: $ownerOverride)) {
+                return $existing;
+            }
             $this->requests->assertRequesterStillEligible($locked);
-            abort_unless($this->requests->canView($actor, $locked), 403);
             if ($locked->status !== StockRequestStatus::Approved && $locked->status !== StockRequestStatus::PartiallyApproved) {
                 throw ValidationException::withMessages(['execution' => 'This Stock Request has no approved stock available for transfer.']);
             }
             $execution = $locked->execution()->first();
             $locked->load(['requester.user', 'items.inventory', 'items.sourceLines.account']);
+            $this->assertOutstandingApprovals($locked, $actor, $ownerOverride, $idempotencyKey);
             if (! $locked->requester?->status || ! $locked->requester->user instanceof User) {
                 throw ValidationException::withMessages(['execution' => 'The requester is no longer an active employee with a login account.']);
             }
@@ -250,8 +267,128 @@ class StockRequestExecutionService
             $locked->forceFill(['status' => $allTransferred ? StockRequestStatus::Completed : StockRequestStatus::PartiallyApproved])->save();
             $this->activity->log('stock_request.completed', $actor, $locked, ['execution_id' => $execution->id, 'execution_type' => 'permanent_transfer']);
 
-            return $execution->load('lines');
+            return $this->executionDetails($execution, $locked, $actor);
         }, 5);
+    }
+
+    private function authorizeWholeRequest(User $actor, StockRequest $request): void
+    {
+        $this->authorization->authorize($actor, InventoryPermission::ExecuteStockRequests);
+        if (! $this->requests->hasCompleteOperationalScope($actor, $request)) {
+            throw new AuthorizationException('Current responsibility for every request item is required. Partial visibility does not authorize execution.');
+        }
+        if ($this->requests->isClosed($request)) {
+            throw ValidationException::withMessages(['request' => 'Outstanding work is closed. Submit a new scoped request with fresh approvals.']);
+        }
+    }
+
+    /** Lock current authorization and approval inputs before any consistent reads/mutations. */
+    private function lockContext(StockRequest $request, User $actor): StockRequest
+    {
+        $request = StockRequest::query()->lockForUpdate()->findOrFail($request->id);
+        $items = $request->items()->orderBy('id')->lockForUpdate()->get();
+        $lines = $request->sourceLines()->orderBy('id')->lockForUpdate()->get();
+        $accounts = InventoryAllocationAccount::query()->whereKey($lines->pluck('inventory_allocation_account_id'))->orderBy('id')->lockForUpdate()->get();
+        $events = StockRequestSourceApprovalEvent::query()->whereIn('stock_request_source_line_id', $lines->modelKeys())->orderBy('id')->lockForUpdate()->get();
+        $userIds = $events->pluck('actor_user_id')->merge($lines->pluck('decided_by_user_id'))->push($actor->id)->filter()->unique();
+        $employees = Employee::query()->where(fn ($q) => $q->whereIn('user_id', $userIds)
+            ->orWhereIn('id', $accounts->pluck('employee_id')->push($request->requested_by_employee_id)->filter()))->orderBy('id')->lockForUpdate()->get();
+        $userIds = $userIds->merge($employees->pluck('user_id'))->filter()->unique();
+        User::query()->whereKey($userIds)->orderBy('id')->lockForUpdate()->get();
+        ResponsibilityAssignment::query()->whereIn('employee_id', $employees->modelKeys())->orderBy('id')->lockForUpdate()->get();
+        WarehouseStockVisibilityGrant::query()->whereIn('employee_id', $employees->modelKeys())->orderBy('id')->lockForUpdate()->get();
+        DB::table('employee_permission_overrides')->whereIn('employee_id', $employees->modelKeys())->orderBy('id')->lockForUpdate()->get();
+        DB::table('teams')->whereIn('id', $accounts->pluck('team_id')->filter())->orderBy('id')->lockForUpdate()->get();
+        $inventories = ProductInventory::query()->whereKey($items->pluck('product_inventory_id'))->orderBy('id')->lockForUpdate()->get();
+        Product::query()->whereKey($inventories->pluck('product_id'))->orderBy('id')->lockForUpdate()->get();
+        Warehouse::query()->whereKey($inventories->pluck('warehouse_id'))->orderBy('id')->lockForUpdate()->get();
+        foreach ($employees as $employee) {
+            app(EmployeePermissionOverrideResolver::class)->forgetEmployee($employee->id);
+        }
+        $request->setRelation('items', $items);
+        $request->setRelation('sourceLines', $lines);
+
+        return $request;
+    }
+
+    private function existingExecution(StockRequest $request, string $key, User $actor, bool $exactOnly = false): ?StockRequestExecution
+    {
+        $execution = StockRequestExecution::query()->where('idempotency_key', $key)->first();
+        $line = StockRequestExecutionLine::query()->where('idempotency_key', $key)->first();
+        if (($execution !== null && $execution->stock_request_id !== $request->id)
+            || ($line !== null && ! $request->execution()->whereKey($line->stock_request_execution_id)->exists())) {
+            throw ValidationException::withMessages(['execution' => 'This execution key belongs to another Stock Request.']);
+        }
+        if ($execution === null && $line !== null) {
+            $execution = StockRequestExecution::query()->findOrFail($line->stock_request_execution_id);
+        }
+        if (! $exactOnly) {
+            $execution ??= $request->execution()->first();
+        }
+
+        return $execution === null ? null : $this->executionDetails($execution, $request, $actor);
+    }
+
+    private function executionDetails(StockRequestExecution $execution, StockRequest $request, User $actor): StockRequestExecution
+    {
+        $this->authorizeWholeRequest($actor, $request);
+        if ($execution->stock_request_id !== $request->id
+            || $execution->lines()->whereNotIn('stock_request_item_id', $request->items()->select('id'))->exists()
+            || $execution->lines()->whereNotIn('product_inventory_id', $request->items()->select('product_inventory_id'))->exists()) {
+            throw ValidationException::withMessages(['execution' => 'Execution details do not match this request. Owner review is required.']);
+        }
+
+        return $execution->load('lines');
+    }
+
+    /** Validate only untransferred approvals; completed history is never reclassified. */
+    private function assertOutstandingApprovals(StockRequest $request, User $actor, bool $ownerOverride, string $operationKey): void
+    {
+        $overridden = [];
+        foreach ($request->sourceLines()->with(['account.employee', 'account.team', 'approvalEvents.actor.employee', 'decidedBy.employee'])->orderBy('id')->get() as $line) {
+            $outstanding = max(0, (int) $line->approved_quantity - (int) $line->transferred_quantity);
+            if ($outstanding === 0) {
+                continue;
+            }
+            if (! $line->account?->status || ($line->account->team_id !== null && ! $line->account->team?->status)
+                || $line->status === StockRequestSourceStatus::Rejected) {
+                throw ValidationException::withMessages(['execution' => 'An outstanding source is no longer eligible. Owner review and fresh authorization are required.']);
+            }
+            $events = $line->approvalEvents->where('decision', StockRequestSourceStatus::Approved->value)->sortBy('id');
+            if ($events->isNotEmpty() && (int) $events->sum('quantity') !== (int) $line->approved_quantity) {
+                throw ValidationException::withMessages(['execution' => 'Approval quantities do not reconcile. Owner review is required.']);
+            }
+            $skip = (int) $line->transferred_quantity;
+            $authorities = [];
+            if ($events->isEmpty()) {
+                $authorities[] = $line->decidedBy;
+            } else {
+                foreach ($events as $event) {
+                    $consumed = min($skip, $event->quantity);
+                    $skip -= $consumed;
+                    if ($event->quantity > $consumed) {
+                        $authorities[] = $event->actor;
+                    }
+                }
+            }
+            foreach ($authorities as $approver) {
+                // canDecide revalidates active source-holder scope/permission,
+                // or a still-authorized explicit Decide All approval.
+                if (! $approver instanceof User || ! $this->approvals->canDecide($approver, $line)) {
+                    if (! $ownerOverride || $actor->employee?->role !== EmployeeRole::Owner
+                        || ! $this->authorization->allows($actor, InventoryPermission::DecideAllStockRequestSources)) {
+                        throw ValidationException::withMessages(['execution' => 'Outstanding approval authority is no longer current. Owner must review and explicitly approve the transfer; stock was not moved.']);
+                    }
+                    $overridden[] = $line->id;
+                }
+            }
+        }
+        if ($overridden !== []) {
+            $this->activity->log('stock_request.execution_owner_override', $actor, $request, [
+                'operation_key' => $operationKey, 'source_line_ids' => array_values(array_unique($overridden)),
+                'reason' => 'Owner explicitly confirmed Approve & Transfer after reviewing stale outstanding approval authority. Historical approvals unchanged.',
+            ]);
+        }
     }
 
     /** @return array{0: array<int, array<int, int>>, 1: array<int, array<int, array{item: StockRequestItem, source: StockRequestSourceLine, quantity: int}>>} */

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Orders;
 
-use App\Actions\Orders\SaveAndReserveOrder;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
 use App\Enums\OrderPermission;
@@ -21,6 +20,7 @@ use App\Models\UpgradeRecipe;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Authorization\EmployeePermissionOverrideService;
+use App\Services\Orders\OrderService;
 use App\Services\Qc\QcOrderDemandService;
 use Filament\Forms\Components\Select;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -59,7 +59,7 @@ class OrderFilamentTest extends TestCase
         $this->assertStringStartsWith("{$product->sku} · A deliberately long laptop product title", $results[$product->id]);
         $this->assertStringContainsString($product->name, $results[$product->id]);
         $this->assertStringContainsString('Available: 10 | Reserved: 3 | Sellable: 7 | QC Pending: 0', $results[$product->id]);
-        $component->assertSee('Active Products in your authorized scope can be drafted; Save & Reserve still requires sellable stock.');
+        $component->assertSee('Save Draft does not reserve stock. Shipment or separate order reservation requires sellable stock.');
     }
 
     public function test_save_draft_is_inventory_neutral_and_includes_qc_pending_products(): void
@@ -87,11 +87,10 @@ class OrderFilamentTest extends TestCase
         $component->set('data.items.0.product_id', $product->id)
             ->assertSee('QC Pending: 5 — Awaiting QC');
 
-        $saveDraft = ['name' => 'saveDraft', 'context' => ['schemaComponent' => 'content.form-actions']];
         $component->assertSee('Save Draft')
+            ->assertSeeHtml('wire:submit="create"')
             ->fillForm($this->validFormData($owner, $product, $warehouse))
-            ->mountAction($saveDraft)
-            ->callMountedAction()
+            ->call('create')
             ->assertHasNoFormErrors();
 
         $order = Order::query()->sole();
@@ -105,7 +104,7 @@ class OrderFilamentTest extends TestCase
         $this->assertSame(['units_needed' => 1, 'orders_affected' => 1], app(QcOrderDemandService::class)->calculate($owner));
     }
 
-    public function test_save_and_reserve_still_rejects_zero_sellable_qc_pending_product(): void
+    public function test_save_draft_succeeds_with_zero_sellable_qc_pending_product_without_reserving_stock(): void
     {
         [$owner, $product, $warehouse] = $this->foundation();
         ProductInventory::query()->where('product_id', $product->id)->where('warehouse_id', $warehouse->id)->update([
@@ -118,9 +117,9 @@ class OrderFilamentTest extends TestCase
         Livewire::test(CreateOrder::class)
             ->fillForm($this->validFormData($owner, $product, $warehouse))
             ->call('create')
-            ->assertNotified('Order could not be saved');
+            ->assertHasNoFormErrors();
 
-        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame('draft', Order::query()->sole()->status->value);
         $this->assertDatabaseCount('inventory_reservations', 0);
         $this->assertDatabaseCount('stock_movements', 0);
         $this->assertDatabaseHas('product_inventories', [
@@ -140,8 +139,7 @@ class OrderFilamentTest extends TestCase
 
         Livewire::test(CreateOrder::class)
             ->fillForm($this->validFormData($owner, $product, $warehouse))
-            ->mountAction(['name' => 'saveDraft', 'context' => ['schemaComponent' => 'content.form-actions']])
-            ->callMountedAction()
+            ->call('create')
             ->assertHasNoFormErrors();
 
         $this->assertSame('draft', Order::query()->sole()->status->value);
@@ -149,13 +147,11 @@ class OrderFilamentTest extends TestCase
         $this->assertDatabaseCount('stock_movements', 0);
     }
 
-    public function test_save_draft_rejects_upgrade_lines_without_creating_an_order(): void
+    public function test_save_draft_preserves_upgraded_configuration_without_reserving_inventory(): void
     {
         [$owner, $product, $warehouse] = $this->foundation();
         [$configuration, $recipe] = $this->validConfiguration($owner, $product, '16GB / 512GB');
         $this->actingAs($owner);
-        $saveDraft = ['name' => 'saveDraft', 'context' => ['schemaComponent' => 'content.form-actions']];
-
         $component = Livewire::test(CreateOrder::class)
             ->fillForm($this->validFormData($owner, $product, $warehouse))
             ->set('data.items.0.upgraded_configuration', true);
@@ -163,11 +159,11 @@ class OrderFilamentTest extends TestCase
         $this->assertSame($configuration->id, (int) $state['sales_configuration_id']);
         $this->assertSame($recipe->id, (int) $state['upgrade_recipe_id']);
 
-        $component->mountAction($saveDraft)
-            ->callMountedAction()
-            ->assertNotified('Order could not be saved');
+        $component->call('create')
+            ->assertHasNoFormErrors();
 
-        $this->assertDatabaseCount('orders', 0);
+        $order = Order::query()->sole();
+        $this->assertSame($configuration->id, $order->items()->sole()->upgradeSelection->sales_configuration_id);
         $this->assertDatabaseCount('inventory_reservations', 0);
         $this->assertDatabaseCount('stock_movements', 0);
     }
@@ -223,7 +219,7 @@ class OrderFilamentTest extends TestCase
         $this->assertDatabaseHas('sales_configurations', ['id' => $first->id]);
     }
 
-    public function test_create_page_uses_the_simple_save_and_reserve_workflow(): void
+    public function test_create_page_offers_only_draft_shipped_and_cancel_creation_actions(): void
     {
         [$owner, $product, $warehouse] = $this->foundation();
         $this->actingAs($owner);
@@ -233,9 +229,10 @@ class OrderFilamentTest extends TestCase
             ->assertSee('External / Marketplace Order Number')
             ->assertSee('Handled By')
             ->assertSee('Add Product')
-            ->assertSee('Save & Reserve')
             ->assertSee('Save Draft')
             ->assertSee('Save as Shipped')
+            ->assertSee('Cancel')
+            ->assertDontSee('Save & Reserve')
             ->assertSeeHtml('wire:submit="create"')
             ->assertDontSee('Average Cost')
             ->assertDontSee('COGS')
@@ -245,9 +242,9 @@ class OrderFilamentTest extends TestCase
 
         $this->assertDatabaseCount('orders', 1);
         $this->assertDatabaseCount('order_items', 1);
-        $this->assertDatabaseCount('inventory_reservations', 1);
-        $this->assertDatabaseCount('stock_movements', 1);
-        $this->assertSame('reserved', Order::query()->sole()->status->value);
+        $this->assertDatabaseCount('inventory_reservations', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertSame('draft', Order::query()->sole()->status->value);
     }
 
     public function test_save_as_shipped_action_posts_through_the_same_simple_form(): void
@@ -284,8 +281,8 @@ class OrderFilamentTest extends TestCase
         $platform = MarketplacePlatform::factory()->create();
         $this->actingAs($owner);
 
-        $this->mock(SaveAndReserveOrder::class, function (MockInterface $mock): void {
-            $mock->shouldReceive('handle')->once()->andThrow(ValidationException::withMessages([
+        $this->mock(OrderService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('saveDraft')->once()->andThrow(ValidationException::withMessages([
                 'items.0.product_id' => 'The selected Product is not available.',
                 'items.0.quantity' => 'The requested quantity is not available.',
                 'marketplace_platform_id' => 'The selected Platform is not available.',
@@ -313,7 +310,7 @@ class OrderFilamentTest extends TestCase
         $this->assertDatabaseCount('orders', 0);
     }
 
-    public function test_insufficient_stock_shows_a_danger_notification_and_creates_nothing(): void
+    public function test_save_draft_does_not_require_available_stock(): void
     {
         [$owner, $product, $warehouse] = $this->foundation();
         $this->actingAs($owner);
@@ -321,14 +318,11 @@ class OrderFilamentTest extends TestCase
         Livewire::test(CreateOrder::class)
             ->fillForm($this->validFormData($owner, $product, $warehouse, quantity: 11))
             ->call('create')
-            ->assertNotified('Order could not be saved')
-            ->assertFormSet([
-                'items.0.product_id' => $product->id,
-                'items.0.quantity' => 11,
-                'items.0.selling_price' => '300.00',
-            ]);
+            ->assertHasNoFormErrors();
 
-        $this->assertDatabaseCount('orders', 0);
+        $order = Order::query()->sole();
+        $this->assertSame('draft', $order->status->value);
+        $this->assertSame(11, $order->items()->sole()->ordered_quantity);
         $this->assertDatabaseCount('inventory_reservations', 0);
         $this->assertDatabaseCount('stock_movements', 0);
     }
@@ -355,8 +349,8 @@ class OrderFilamentTest extends TestCase
         [$owner, $product, $warehouse] = $this->foundation();
         $this->actingAs($owner);
 
-        $this->mock(SaveAndReserveOrder::class, function (MockInterface $mock): void {
-            $mock->shouldReceive('handle')->once()->andThrow(ValidationException::withMessages([
+        $this->mock(OrderService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('saveDraft')->once()->andThrow(ValidationException::withMessages([
                 'warehouse_id' => 'The selected Warehouse is not available.',
             ]));
         });
@@ -416,7 +410,7 @@ class OrderFilamentTest extends TestCase
         $this->actingAs($staff->refresh());
 
         Livewire::test(CreateOrder::class)
-            ->assertSee('Save & Reserve')
+            ->assertSee('Save Draft')
             ->assertDontSee('Save as Shipped');
     }
 

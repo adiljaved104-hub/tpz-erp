@@ -51,7 +51,7 @@ class ViewStockRequest extends ViewRecord
                 ->color('success')
                 ->requiresConfirmation()
                 ->modalHeading('Approve and transfer this Stock Request?')
-                ->modalDescription(fn (): string => implode("\n", app(StockRequestExecutionService::class)->summary($this->record)))
+                ->modalDescription(fn (): string => "Owner confirmation explicitly authorizes outstanding sources, including stale holder approvals, and is audited. Requester scope and stock availability must still be valid.\n\n".implode("\n", app(StockRequestExecutionService::class)->summary($this->record)))
                 ->schema([
                     Repeater::make('approvals')
                         ->label('Quantities to approve now')

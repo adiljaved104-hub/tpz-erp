@@ -30,6 +30,7 @@ use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class ViewOrder extends ViewRecord
 {
@@ -168,9 +169,62 @@ class ViewOrder extends ViewRecord
                     ]);
                 }),
             Action::make('saveAndReserve')
-                ->label('Save & Reserve')->requiresConfirmation()
-                ->visible(fn (): bool => $this->record->status === OrderStatus::Draft && auth()->user()->can('update', $this->record))
-                ->action(fn () => app(ReserveDraftOrder::class)->handle($this->record, auth()->user())),
+                ->label('Reserve Order')->requiresConfirmation()
+                ->modalHeading('Reserve saved Sales Order')
+                ->modalDescription('Reserve inventory for this existing Draft. This is separate from a temporary stock reservation.')
+                ->modalSubmitActionLabel('Reserve Order')
+                ->visible(fn (): bool => $this->record->status === OrderStatus::Draft
+                    && auth()->user()->can('update', $this->record)
+                    && app(OrderAuthorization::class)->allows(auth()->user(), OrderPermission::Reserve, $this->record))
+                ->fillForm(fn (): array => app(InventoryAllocationService::class)->canSelectOrderSources(auth()->user())
+                    ? ['reservation_lines' => $this->record->items()->orderBy('line_number')->get()->map(fn ($item): array => [
+                        'item_id' => $item->id,
+                        'product' => $item->sku.' · '.$item->product_name,
+                        'quantity' => $item->ordered_quantity,
+                        'sources' => [],
+                    ])->all()] : [])
+                ->schema([
+                    Repeater::make('reservation_lines')
+                        ->label('Stock Sources')
+                        ->visible(fn (): bool => app(InventoryAllocationService::class)->canSelectOrderSources(auth()->user()))
+                        ->dehydrated(fn (): bool => app(InventoryAllocationService::class)->canSelectOrderSources(auth()->user()))
+                        ->helperText('Choose an authorized allocation split when necessary. Leave empty to use the existing automatic allocation rules.')
+                        ->schema([
+                            Hidden::make('item_id'),
+                            TextInput::make('product')->disabled()->dehydrated(false),
+                            TextInput::make('quantity')->disabled()->dehydrated(false),
+                            Repeater::make('sources')->label('Allocation Sources')->defaultItems(0)
+                                ->schema([
+                                    Select::make('account_id')->label('Allocation Source')
+                                        ->options(function (Get $get): array {
+                                            $item = $this->record->items()->find((int) $get('../../item_id'));
+
+                                            return $item ? app(InventoryAllocationService::class)->orderSourceOptions(
+                                                $item->product_id, $this->record->warehouse_id, auth()->user(),
+                                            ) : [];
+                                        })
+                                        ->required()->searchable()->disableOptionsWhenSelectedInSiblingRepeaterItems(),
+                                    TextInput::make('quantity')->label('Source Quantity')->required()->integer()->minValue(1),
+                                ])->columns(2)->addActionLabel('Add Stock Source')->columnSpanFull(),
+                        ])->addable(false)->deletable(false)->reorderable(false),
+                ])
+                ->action(function (array $data): void {
+                    $sources = [];
+                    foreach ($data['reservation_lines'] ?? [] as $line) {
+                        $itemId = (int) ($line['item_id'] ?? 0);
+                        foreach ($line['sources'] ?? [] as $source) {
+                            $accountId = (int) ($source['account_id'] ?? 0);
+                            $quantity = (int) ($source['quantity'] ?? 0);
+                            if ($itemId < 1 || $accountId < 1 || $quantity < 1 || isset($sources[$itemId][$accountId])) {
+                                throw ValidationException::withMessages(['reservation_lines' => 'Choose each valid stock source once per order line.']);
+                            }
+                            $sources[$itemId][$accountId] = $quantity;
+                        }
+                    }
+                    app(ReserveDraftOrder::class)->handle($this->record, auth()->user(), $sources === [] ? null : $sources);
+                    $this->record->refresh();
+                    Notification::make()->success()->title('Sales Order reserved')->send();
+                }),
             Action::make('saveAsShipped')
                 ->label('Save as Shipped')->color('success')->requiresConfirmation()
                 ->disabled(fn (): bool => ! $this->qcDispatchReady())

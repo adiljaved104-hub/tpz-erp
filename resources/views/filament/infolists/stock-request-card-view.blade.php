@@ -14,6 +14,7 @@
     $totalRemaining = max(0, $totalRequested - $totalTransferred);
     $requestDate = app(\App\Services\UserTimezoneResolver::class)->format($request->created_at, 'd M Y, h:i A');
     $canSeeExecution = $actor instanceof \App\Models\User
+        && $stockService->hasCompleteOperationalScope($actor, $request)
         && ($request->requested_by_employee_id === $actor->employee?->id
             || ! app(\App\Services\Responsibilities\ResponsibilityProductScopeService::class)->requiresScope($actor));
     $execution = $canSeeExecution ? $request->execution : null;

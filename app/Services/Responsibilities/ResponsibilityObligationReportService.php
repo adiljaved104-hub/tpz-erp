@@ -83,7 +83,7 @@ class ResponsibilityObligationReportService
                     ])->all(),
                     'requests' => $requests->take(200)->map(fn ($r) => [
                         'id' => $r->id, 'status' => $r->status->value,
-                        'requester_still_eligible' => app(StockRequestService::class)->requesterStillEligible($r),
+                        'requester_still_eligible' => app(StockRequestService::class)->requesterStillEligibleForExecution($r),
                         'pending_approval_line_ids' => $r->sourceLines()->whereColumn('proposed_quantity', '>', 'transferred_quantity')->where('status', 'pending')->pluck('id')->all(),
                     ])->all(),
                     'transfers' => $transfers->take(200)->map(fn ($t) => [

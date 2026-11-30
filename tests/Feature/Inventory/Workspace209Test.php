@@ -11,6 +11,7 @@ use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\DTOs\Responsibilities\TransferResponsibilityAssignmentData;
 use App\DTOs\StockTransfers\CreateStockTransferData;
 use App\DTOs\StockTransfers\StockTransferItemData;
+use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
 use App\Enums\OrderStatus;
 use App\Enums\ProductCondition;
@@ -30,6 +31,7 @@ use App\Models\ProductInventory;
 use App\Models\ResponsibilityAssignment;
 use App\Models\StockMovement;
 use App\Models\Warehouse;
+use App\Services\Authorization\EmployeePermissionOverrideService;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\ManualStockReservationService;
 use App\Services\Navigation\NavigationPreferenceService;
@@ -411,7 +413,7 @@ class Workspace209Test extends TestCase
         $this->assertSame(2, (int) $f['inventory']->fresh()->reserved_quantity);
     }
 
-    public function test_unified_stock_preserves_own_only_projection_and_cost_privacy(): void
+    public function test_unified_stock_hides_out_of_scope_custody_and_preserves_cost_privacy(): void
     {
         $f = $this->responsibilityFoundation(10, 2);
         $this->balance($f['employee']->id, $f['inventory'], 4, 1);
@@ -422,15 +424,15 @@ class Workspace209Test extends TestCase
         $this->actingAs($f['employee']->user);
 
         Livewire::test(WorkspaceStockTable::class, ['mode' => 'unified'])
-            ->assertViewHas('summary', fn ($s) => $s['held'] === 4 && $s['my_stock'] === 4 && $s['reserved'] === 1 && $s['sellable'] === 3)
-            ->assertViewHas('rows', fn ($rows) => $rows->total() === 1 && $rows->getCollection()->first()->modelKeys() === [$f['inventory']->id])
+            ->assertViewHas('summary', fn ($s) => $s['held'] === 0 && $s['my_stock'] === 0 && $s['reserved'] === 0 && $s['sellable'] === 0)
+            ->assertViewHas('rows', fn ($rows) => $rows->total() === 0)
             ->assertDontSee($hidden->warehouse->name)
             ->assertDontSee('Avg. Cost')->assertDontSee('Latest Cost')
             ->set('location', (string) $hidden->warehouse_id)
             ->assertViewHas('rows', fn ($rows) => $rows->total() === 0)
             ->assertViewHas('summary', fn ($s) => $s['held'] === 0 && $s['my_stock'] === 0)
             ->set('location', '')
-            ->assertViewHas('summary', fn ($s) => $s['held'] === 4)
+            ->assertViewHas('summary', fn ($s) => $s['held'] === 0)
             ->call('purchaseHistory', $f['inventory']->id)->assertForbidden();
     }
 
@@ -513,7 +515,7 @@ class Workspace209Test extends TestCase
         $this->assertSame(2, $f['inventory']->fresh()->reserved_quantity);
     }
 
-    public function test_staff_cannot_reserve_another_holders_allocation_or_release_their_manual_hold(): void
+    public function test_staff_cannot_consume_other_allocations_and_manual_release_requires_current_scope_and_permission(): void
     {
         $f = $this->responsibilityFoundation(10, 0);
         app(ResponsibilityAssignmentService::class)->create($this->assignmentData($f), $f['owner']);
@@ -532,11 +534,22 @@ class Workspace209Test extends TestCase
             $this->assertSame(0, $f['inventory']->fresh()->reserved_quantity);
         }
         $ownerHold = $service->reserve(new ReserveInventoryData($f['inventory']->id, 2, 'Private owner hold', (string) Str::uuid()), $f['owner'])->source;
-        $this->assertFalse($service->allowsRelease($actor, $ownerHold));
+        $this->assertTrue($service->allowsRelease($actor, $ownerHold));
         $this->actingAs($actor);
         Livewire::test(WorkspaceReservations::class, ['inventoryId' => $f['inventory']->id, 'manualContext' => true])
-            ->assertDontSee('Private owner hold')->call('prepareRelease', $ownerHold->id)->assertNotFound();
-        $this->assertSame(2, $f['inventory']->fresh()->reserved_quantity);
+            ->assertSee('Private owner hold')->call('prepareRelease', $ownerHold->id)
+            ->set('reason', 'Current responsible staff releasing temporary hold')->call('confirmRelease')->assertHasNoErrors();
+        $this->assertSame(0, $f['inventory']->fresh()->reserved_quantity);
+        $this->assertSame(3, InventoryAllocationBalance::query()->whereHas('account', fn ($q) => $q->where('employee_id', $f['employee']->id))->sole()->allocated_quantity);
+        $ownerBalance = InventoryAllocationBalance::query()->whereHas('account', fn ($q) => $q->where('employee_id', $f['owner']->employee->id))->sole();
+        $this->assertSame(7, $ownerBalance->allocated_quantity);
+        $this->assertSame(0, $ownerBalance->reserved_quantity);
+        $secondHold = $service->reserve(new ReserveInventoryData($f['inventory']->id, 1, 'Permission-protected owner hold', (string) Str::uuid()), $f['owner'])->source;
+        app(EmployeePermissionOverrideService::class)->change($f['employee'], 'inventory.release_reservation', EmployeePermissionEffect::Deny, 'Synthetic explicit release denial', $f['owner']);
+        $this->assertFalse($service->allowsRelease($actor, $secondHold));
+        Livewire::test(WorkspaceReservations::class, ['inventoryId' => $f['inventory']->id, 'manualContext' => true])
+            ->call('prepareRelease', $secondHold->id)->assertForbidden();
+        $this->assertSame(1, $f['inventory']->fresh()->reserved_quantity);
     }
 
     private function reserved(): array

@@ -82,7 +82,7 @@ jobs:
             tests/Feature/Inventory/EmployeeOwnedInventoryTest.php \
             tests/Feature/StockTransfers/StockTransferAuthorizationTest.php
           vendor/bin/phpunit --bootstrap tests/Support/ResponsibilityB1MysqlBootstrap.php \
-            --filter test_product_responsibility_display_matches_full_active_scope_and_groups_employees \
+            --filter 'test_product_responsibility_display_matches_full_active_scope_and_groups_employees|test_unified_stock_hides_out_of_scope_custody_and_preserves_cost_privacy|test_staff_cannot_consume_other_allocations_and_manual_release_requires_current_scope_and_permission' \
             --log-junit responsibility-b2-pr221-results.xml tests/Feature/Inventory/Workspace209Test.php
       - uses: actions/upload-artifact@v4
         if: always()

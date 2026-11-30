@@ -21,6 +21,7 @@ use App\Enums\StockRequestPurpose;
 use App\Enums\StockRequestSourceStatus;
 use App\Enums\StockTransferPermission;
 use App\Http\Controllers\Api\Mobile\V1\InventoryReservationController;
+use App\Livewire\WorkspaceReservations;
 use App\Models\InventoryAllocationBalance;
 use App\Models\InventoryReservation;
 use App\Models\MarketplacePlatform;
@@ -53,6 +54,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Support\ResponsibilityTestFoundation;
 use Tests\TestCase;
@@ -138,6 +140,10 @@ class ResponsibilityOperationalAccessB2Test extends TestCase
         $this->assertFalse($service->allowsRelease($f['employee']->user, $reservation));
         $this->assertTrue($service->allowsRelease($f['successor'], $reservation));
         $this->assertTrue(app(InventoryReadService::class)->reservations($f['successor'])->whereKey($reservation->id)->exists());
+        Livewire::actingAs($f['successor'])->test(WorkspaceReservations::class, ['inventoryId' => $f['inventory']->id, 'manualContext' => true])
+            ->assertSee('Synthetic manual hold')->call('prepareRelease', $reservation->id)->assertSet('releaseReservationId', $reservation->id);
+        Livewire::actingAs($f['employee']->user)->test(WorkspaceReservations::class, ['inventoryId' => $f['inventory']->id, 'manualContext' => true])
+            ->assertViewHas('rows', fn ($rows) => $rows->total() === 0);
         $data = new ReleaseReservationData('Synthetic successor release', (string) Str::uuid());
         $service->release($reservation, $data, $f['successor']);
         $service->release($reservation->refresh(), $data, $f['successor']);

@@ -16,6 +16,8 @@ Based on approved PR225 B1 commit `588dc0179f5f1af8ce26308316ec410537cb70a4` (or
 
 Manual reservation visibility/release follows current inventory responsibility plus separate permissions, not creator identity. Release returns reserved units to the original ledger accounts; it never allocates stock to the successor. Order and upgrade reservations additionally require whole-order scope and actual marketplace. Transfer holds require whole-transfer scope; the generic manual release action never releases them.
 
+The embedded `WorkspaceReservations` Livewire reader, resource/policy and Mobile API all use `InventoryReadService::reservations()`. Two older Workspace209 tests were updated to the approved B2 rule (no allocation-only access; scoped manual release is not creator-bound). Their inventory-only hunks do not overlap PR222's separate Sales creation/reservation tests or application changes.
+
 Stock transfer lists and direct actions share the central conjunctive order matcher. Every item must match; an unrelated item cannot expose a mixed transfer. Original handlers/creators and dispatched holds stay unchanged. Existing cancellation, dispatch, reconciliation and handoff services remain the mutation paths.
 
 ## Outstanding Stock Requests

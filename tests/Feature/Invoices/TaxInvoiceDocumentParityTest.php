@@ -534,7 +534,7 @@ class TaxInvoiceDocumentParityTest extends TestCase
             ])->all();
             $invoice = app(TaxInvoiceService::class)->create([
                 'source_order_id' => $marketplace ? $order->id : null,
-                'order_reference' => $marketplace ? $order->reference : null,
+                'order_reference' => $marketplace ? $order->reference : 'SAMPLE-224-'.$name,
                 'customer_name' => 'SAMPLE - NOT ISSUED',
                 'customer_address' => 'SYNTHETIC TEST DATA ONLY, Dubai',
                 'customer_trn' => '100000000000001',

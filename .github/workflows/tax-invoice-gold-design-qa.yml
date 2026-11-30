@@ -62,7 +62,7 @@ jobs:
       - name: Changed invoice syntax and formatting
         run: |
           if [ "$GITHUB_REF_NAME" = 'codex/tax-invoice-224-staging-candidate' ]; then
-            base=ba3f485538bffa88146ae9c499894b7e0b21cd5f
+            base=b8b2632cd167c9bbc648704824352fdce03a4b4f
             git merge-base --is-ancestor "$base" HEAD
             git diff --check "$base"..HEAD
             test "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json)" = 'database/migrations/2026_11_29_180000_add_tax_invoice_stamp_settings.php'

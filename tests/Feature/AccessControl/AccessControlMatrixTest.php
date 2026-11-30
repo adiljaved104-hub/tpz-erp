@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\AccessControl;
 
+use App\Enums\AiAssistantPermission;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
 use App\Enums\ExpensePermission;
@@ -55,6 +56,11 @@ class AccessControlMatrixTest extends TestCase
 
         $this->assertSame(['missing' => [], 'unknown' => [], 'duplicates' => []], $registry->reconcile());
         $this->assertSame(count($registry->managedPermissionKeys()), count(array_unique($registry->managedPermissionKeys())));
+        $ai = $registry->keyed()['ai_assistant'];
+        $this->assertSame([AiAssistantPermission::Use->value], $ai['view_keys']);
+        $this->assertSame([], $ai['edit_keys']);
+        $this->assertSame([AiAssistantPermission::ManageSettings->value], $ai['advanced_keys']);
+        $this->assertTrue($ai['advanced_permissions'][0]['sensitive']);
     }
 
     public function test_granular_inventory_edit_is_visible_searchable_independent_and_resettable(): void

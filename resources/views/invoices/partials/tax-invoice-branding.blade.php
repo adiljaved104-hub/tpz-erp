@@ -2,7 +2,7 @@
     <div class="branding-strip">
         <table class="branding-logos"><tr>
             @if($qrCodeDataUri ?? null)
-                <td class="authenticity-footer-cell"><div class="authenticity-footer-art"><img src="{{ $qrCodeDataUri }}" alt="Invoice verification QR code"></div><div class="authenticity-footer-caption">Verify</div></td>
+                <td class="authenticity-footer-cell"><div class="authenticity-footer-art"><img src="{{ $qrCodeDataUri }}" alt="Invoice verification QR code"></div><div class="authenticity-footer-caption" aria-label="Verify Invoice Authenticity">Verify</div></td>
             @endif
             @foreach($footerBranding['entries'] as $entry)
                 <td style="width: {{ 100 / (count($footerBranding['entries']) + (($qrCodeDataUri ?? null) ? 1 : 0)) }}%">
@@ -17,6 +17,6 @@
     </div>
 @elseif($qrCodeDataUri ?? null)
     <div class="authenticity-only">
-        <table class="branding-logos"><tr><td class="authenticity-footer-cell" style="width:16mm"><div class="authenticity-footer-art"><img src="{{ $qrCodeDataUri }}" alt="Invoice verification QR code"></div><div class="authenticity-footer-caption">Verify</div></td></tr></table>
+        <table class="branding-logos"><tr><td class="authenticity-footer-cell" style="width:16mm"><div class="authenticity-footer-art"><img src="{{ $qrCodeDataUri }}" alt="Invoice verification QR code"></div><div class="authenticity-footer-caption" aria-label="Verify Invoice Authenticity">Verify</div></td></tr></table>
     </div>
 @endif

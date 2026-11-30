@@ -78,6 +78,19 @@
         .totals .payment td { border-bottom: .5px solid #d6c9aa; padding: 1mm .6mm; }
         .totals .balance td { font-weight: bold; padding-top: 1mm; }
         .stamp-slot { min-height: 13mm; margin-top: 2mm; padding-top: .5mm; text-align: left; }
+        .compact-layout .document-header td { padding-bottom: .5mm; }
+        .compact-layout .seller-details td { padding-top: .2mm; padding-bottom: .2mm; }
+        .compact-layout .rule { margin: 1mm 0; }
+        .compact-layout .items td { padding-top: 1mm; padding-bottom: 1mm; }
+        .compact-layout .closing-layout > tbody > tr > td:first-child { padding-right: 2mm; width: 56%; }
+        .compact-layout .closing-layout > tbody > tr > td:last-child { width: 44%; }
+        .compact-layout .terms-table td { padding-top: .2mm; padding-bottom: .2mm; }
+        .compact-layout .term-en, .compact-layout .term-ar { font-size: 9pt; line-height: 1.02; }
+        .compact-layout .term-paragraph { line-height: 1.02; margin-bottom: .25mm; }
+        .compact-layout .footer { margin-top: 0; }
+        .compact-layout .brand-art, .compact-layout .brand-art img { max-height: 6mm; }
+        .compact-layout .brand-caption { font-size: 6.5pt; }
+        .compact-layout .branding-statement { font-size: 7.5pt; }
         .stamp { height: auto; max-height: 12mm; max-width: 55mm; object-fit: contain; width: auto; }
         .verification { margin-top: 3mm; text-align: left; }
         .verification img { height: 14mm; width: 14mm; }
@@ -225,6 +238,7 @@
     $usesBottomFooter = $invoice->items->count() <= 3 && $itemLayoutUnits <= 5 && ! $usesExtendedTerms && $termsLayoutUnits <= 24
         && mb_strlen((string) $invoice->customer_name) <= 45 && mb_strlen((string) $invoice->customer_address) <= 110;
     $usesLongLayout = ! $usesBottomFooter && ! $usesExtendedTerms;
+    $compactLayout = ! $usesBottomFooter && $invoice->items->count() <= 3;
     $usesMultiPageFooter = $invoice->items->count() >= 4 && $itemLayoutUnits >= 12;
     $context = $orderContext ?? ['heading' => 'ORDER ID', 'reference' => $invoice->order_reference];
     // Only a previously confirmed, immutable issuance snapshot may show paid.
@@ -247,7 +261,7 @@
         && bccomp($paymentReceivedAmount, (string) $invoice->grand_total, 2) === 0
         && $balanceDueAmount !== null && bccomp($balanceDueAmount, '0.00', 2) === 0;
 @endphp
-<div class="document-page{{ $usesBottomFooter ? ' bottom-footer' : '' }}"{{ $usesBottomFooter && ! $paidInFull ? ' data-with-balance="true"' : '' }}>
+<div class="document-page{{ $usesBottomFooter ? ' bottom-footer' : '' }}{{ $compactLayout ? ' compact-layout' : '' }}"{{ $usesBottomFooter && ! $paidInFull ? ' data-with-balance="true"' : '' }}>
 @if($invoice->status === 'void')<div class="void">VOID</div>@endif
 <table class="document-header">
     <tr>
@@ -305,7 +319,7 @@
 <div class="items-heading section-label">ITEMS <span class="{{ $arClass }}">{{ $ar('الأصناف') }}</span></div>
 <table class="items">
     <thead>
-    @unless($usesBottomFooter)<tr><th colspan="6" class="continuation-reference">Invoice #: {{ $invoice->invoice_number }}</th></tr>@endunless
+    @if($invoice->items->count() > 3)<tr><th colspan="6" class="continuation-reference">Invoice #: {{ $invoice->invoice_number }}</th></tr>@endif
     <tr>
         <th style="width: 42%">Description / Serial no.<div class="sub {{ $arClass }}">{{ $ar('الوصف / الرقم التسلسلي') }}</div></th>
         <th style="width: 6%">Qty<div class="sub {{ $arClass }}">{{ $ar('الكمية') }}</div></th>
@@ -334,7 +348,7 @@
             @if($usesExtendedTerms)<div class="extended-terms">@include('invoices.partials.tax-invoice-terms')</div>@else
                 @include('invoices.partials.tax-invoice-terms')
             @endif
-            <div class="stamp-slot">@if($stampDataUri ?? null)<img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp">@endif</div>
+            @if($stampDataUri ?? null)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif
         </td>
         <td class="totals-column">
             <table class="totals">

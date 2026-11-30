@@ -8,6 +8,7 @@ use App\Filament\Resources\StockRequests\StockRequestResource;
 use App\Models\StockRequest;
 use App\Models\StockRequestSourceLine;
 use App\Models\User;
+use App\Services\Inventory\StockRequestService;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
@@ -26,9 +27,13 @@ class StockRequestsTable
             TextColumn::make('purpose')->badge()->toggleable(),
             TextColumn::make('order.reference')->label('Order')->placeholder('—')->searchable()->toggleable(),
             TextColumn::make('requester.name')->label('Requested By')->searchable()->toggleable(),
-            TextColumn::make('items_count')->label('Products')->numeric()->toggleable(),
+            TextColumn::make('items_count')->label('Products')->state(fn (StockRequest $record): int => app(StockRequestService::class)->visibleItems(auth()->user(), $record)->count())->numeric()->toggleable(),
             TextColumn::make('requested_products')->label('Requested Products')
-                ->state(fn (StockRequest $record): string => $record->items->take(2)->map(fn ($item): string => "{$item->sku} — {$item->product_name} × {$item->quantity}")->implode("\n").($record->items->count() > 2 ? "\n+ ".($record->items->count() - 2).' more' : ''))
+                ->state(function (StockRequest $record): string {
+                    $items = app(StockRequestService::class)->visibleItems(auth()->user(), $record);
+
+                    return $items->take(2)->map(fn ($item): string => "{$item->sku} — {$item->product_name} × {$item->quantity}")->implode("\n").($items->count() > 2 ? "\n+ ".($items->count() - 2).' more' : '');
+                })
                 ->wrap()->toggleable(),
             TextColumn::make('status')->badge()->toggleable(),
             TextColumn::make('created_at')->label('Requested At')->dateTime('d M Y, h:i A')->sortable()->toggleable(),

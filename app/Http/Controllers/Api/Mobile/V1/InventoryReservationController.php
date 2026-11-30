@@ -5,10 +5,10 @@ namespace App\Http\Controllers\Api\Mobile\V1;
 use App\Actions\Inventory\ReleaseInventoryReservation;
 use App\DTOs\Inventory\ReleaseReservationData;
 use App\Enums\InventoryPermission;
-use App\Enums\InventoryReservationStatus;
 use App\Models\InventoryReservation;
 use App\Services\Authorization\InventoryAuthorization;
-use App\Services\Responsibilities\ResponsibilityProductScopeService;
+use App\Services\Inventory\InventoryReadService;
+use App\Services\Inventory\ManualStockReservationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,15 +18,12 @@ class InventoryReservationController extends MobileController
     {
         $authorization = app(InventoryAuthorization::class);
         abort_unless($authorization->allows($request->user(), InventoryPermission::View), 403);
-        $query = InventoryReservation::query()->with([
+        $query = app(InventoryReadService::class)->reservations($request->user())->with([
             'product:id,name,sku',
             'warehouse:id,name,code',
             'inventory:id,product_id,warehouse_id',
             'orderItem.order:id,reference',
-        ])->whereIn(
-            'product_inventory_id',
-            app(ResponsibilityProductScopeService::class)->inventoryIds($request->user()),
-        )->orderByDesc('reserved_at')->orderByDesc('id');
+        ])->orderByDesc('reserved_at')->orderByDesc('id');
 
         $term = trim((string) $request->query('q', ''));
         if ($term !== '') {
@@ -68,7 +65,7 @@ class InventoryReservationController extends MobileController
 
     private function readable(Request $request, int $id): InventoryReservation
     {
-        $reservation = InventoryReservation::query()->with([
+        $reservation = app(InventoryReadService::class)->reservations($request->user())->with([
             'product:id,name,sku',
             'warehouse:id,name,code',
             'inventory:id,product_id,warehouse_id',
@@ -96,12 +93,7 @@ class InventoryReservationController extends MobileController
             return $data;
         }
         $actions = [];
-        if ($reservation->status === InventoryReservationStatus::Active
-            && app(InventoryAuthorization::class)->allows(
-                $request->user(),
-                InventoryPermission::ReleaseReservation,
-                $reservation->inventory,
-            )) {
+        if (app(ManualStockReservationService::class)->allowsRelease($request->user(), $reservation)) {
             $actions[] = $this->action('release', 'Release reservation', [
                 $this->field('reason', 'Release reason', 'multiline', true),
             ]);

@@ -358,26 +358,27 @@
                                         {{ $activeTab === 'products' ? $record->sku : ($activeTab === 'myInventory' ? ($record->product?->sku ?? '—') : ($record->reference ?? '—')) }}
                                     </td>
                                     @if($activeTab === 'requests')
+                                        @php($visibleRequestItems = app(\App\Services\Inventory\StockRequestService::class)->visibleItems(auth()->user(), $record))
                                         <td>{{ $record->requester?->name ?? '—' }}</td>
                                         <td>{{ $record->purpose->getLabel() }}</td>
                                         <td class="min-w-52 whitespace-normal">
                                             <ul class="space-y-1 break-words">
-                                                @foreach($record->items->take(2) as $item)
+                                                @foreach($visibleRequestItems->take(2) as $item)
                                                     <li><strong>{{ $item->sku }}</strong> — {{ $item->product_name }} × {{ number_format($item->quantity) }}</li>
                                                 @endforeach
                                             </ul>
-                                            @if($record->items->count() > 2)
+                                            @if($visibleRequestItems->count() > 2)
                                                 <details class="mt-1">
-                                                    <summary class="cursor-pointer text-primary-600 dark:text-primary-400">Show {{ $record->items->count() - 2 }} more products</summary>
+                                                    <summary class="cursor-pointer text-primary-600 dark:text-primary-400">Show {{ $visibleRequestItems->count() - 2 }} more products</summary>
                                                     <ul class="mt-1 space-y-1 break-words">
-                                                        @foreach($record->items->skip(2) as $item)
+                                                        @foreach($visibleRequestItems->skip(2) as $item)
                                                             <li><strong>{{ $item->sku }}</strong> — {{ $item->product_name }} × {{ number_format($item->quantity) }}</li>
                                                         @endforeach
                                                     </ul>
                                                 </details>
                                             @endif
                                         </td>
-                                        <td class="tabular-nums">{{ number_format((int) $record->requested_quantity) }}</td>
+                                        <td class="tabular-nums">{{ number_format((int) $visibleRequestItems->sum('quantity')) }}</td>
                                         <td><x-filament::badge :color="$record->status->getColor()">{{ $record->status->getLabel() }}</x-filament::badge></td>
                                         <td>{{ app(\App\Services\UserTimezoneResolver::class)->format($record->created_at, 'd M Y, h:i A') ?? '—' }}</td>
                                     @else

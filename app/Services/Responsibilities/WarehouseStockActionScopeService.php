@@ -34,6 +34,7 @@ class WarehouseStockActionScopeService
             ->where('product_condition', $condition)
             ->where('status', 'active')
             ->whereNull('ended_at')
+            ->where('effective_at', '<=', now())
             ->where($capability, true)
             ->exists();
     }
@@ -52,6 +53,7 @@ class WarehouseStockActionScopeService
             ->where('warehouse_id', $inventory->warehouse_id)
             ->where('product_condition', $condition)
             ->where('status', 'active')->whereNull('ended_at')
+            ->where('effective_at', '<=', now())
             ->where('view_stock', true)->where('view_employee_stock_holders', true)->exists();
     }
 
@@ -76,6 +78,7 @@ class WarehouseStockActionScopeService
                 ->where('adjustment_grant.employee_id', $employee->id)
                 ->where('adjustment_grant.status', 'active')
                 ->whereNull('adjustment_grant.ended_at')
+                ->where('adjustment_grant.effective_at', '<=', now())
                 ->where('adjustment_grant.view_stock', true)
                 ->where('adjustment_grant.adjust_warehouse_stock', true)
                 ->whereColumn('adjustment_grant.warehouse_id', 'adjustment_pi.warehouse_id')

@@ -3,12 +3,17 @@
 namespace App\Services\Inventory;
 
 use App\Enums\InventoryPermission;
+use App\Models\InventoryReservation;
 use App\Models\ProductInventory;
 use App\Models\StockMovement;
+use App\Models\StockTransfer;
+use App\Models\StockTransferReservation;
 use App\Models\User;
 use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Responsibilities\ResponsibilityProductScopeService;
 use App\Services\Responsibilities\WarehouseStockActionScopeService;
+use App\Services\StockTransfers\StockTransferResponsibilityScopeService;
 use Illuminate\Database\Eloquent\Builder;
 
 class InventoryReadService
@@ -59,6 +64,25 @@ class InventoryReadService
         }
 
         return ProductInventory::query()->select($fields)->with(['product:id,sku,name,status', 'warehouse:id,name,code,status']);
+    }
+
+    public function reservations(User $user): Builder
+    {
+        $this->authorization->authorize($user, InventoryPermission::View);
+        $query = InventoryReservation::query();
+        if (! $this->responsibilities->requiresScope($user)) {
+            return $query;
+        }
+
+        return $query->whereIn('product_inventory_id', $this->responsibilities->inventoryIds($user))
+            ->where(function (Builder $context) use ($user): void {
+                $context->whereHas('orderItem.order', fn (Builder $orders) => app(OrderResponsibilityScopeService::class)->applyOrders($orders, $user))
+                    ->orWhereHas('upgradeSelection.orderItem.order', fn (Builder $orders) => app(OrderResponsibilityScopeService::class)->applyOrders($orders, $user))
+                    ->orWhereIn('id', StockTransferReservation::query()->select('inventory_reservation_id')
+                        ->whereIn('stock_transfer_id', app(StockTransferResponsibilityScopeService::class)->apply(StockTransfer::query(), $user)->select('stock_transfers.id')))
+                    ->orWhere(fn (Builder $manual) => $manual->whereNull('order_item_id')->whereNull('order_item_upgrade_selection_id')
+                        ->whereNotIn('id', StockTransferReservation::query()->select('inventory_reservation_id')));
+            });
     }
 
     public function movements(User $user): Builder

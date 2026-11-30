@@ -8,6 +8,7 @@ use App\Models\StockTransfer;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Orders\OrderResponsibilityScopeService;
+use Illuminate\Database\Eloquent\Builder;
 
 class StockTransferResponsibilityScopeService
 {
@@ -16,6 +17,11 @@ class StockTransferResponsibilityScopeService
     public function requiresScope(User $user): bool
     {
         return in_array($user->employee?->role, [EmployeeRole::Manager, EmployeeRole::Staff], true);
+    }
+
+    public function apply(Builder $query, User $user): Builder
+    {
+        return $this->orders->applyStockTransfers($query, $user);
     }
 
     /** @param iterable<int> $productIds */
@@ -28,6 +34,10 @@ class StockTransferResponsibilityScopeService
             ? $destination->marketplace_platform_id
             : ($source->location_type === InventoryLocationType::MarketplaceFulfilment ? $source->marketplace_platform_id : null);
 
+        $productIds = collect($productIds);
+        if ($productIds->isEmpty()) {
+            return false;
+        }
         foreach ($productIds as $productId) {
             if (! $this->orders->canAccessProduct($user, (int) $productId, $platformId, $source->id)) {
                 return false;

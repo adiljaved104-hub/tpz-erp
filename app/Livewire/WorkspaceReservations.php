@@ -7,9 +7,7 @@ use App\Enums\InventoryPermission;
 use App\Enums\InventoryReservationStatus;
 use App\Models\InventoryReservation;
 use App\Models\MarketplacePlatform;
-use App\Models\StockTransferReservation;
 use App\Services\Authorization\InventoryAuthorization;
-use App\Services\Inventory\EmployeeOwnedInventoryReadService;
 use App\Services\Inventory\InventoryReadService;
 use App\Services\Inventory\ManualStockReservationService;
 use App\Services\Orders\OrderReservationReleaseService;
@@ -71,10 +69,7 @@ class WorkspaceReservations extends Component
         $user = auth()->user();
         abort_unless($user && app(InventoryAuthorization::class)->allows($user, InventoryPermission::View), 403);
 
-        return InventoryReservation::query()->whereIn('product_inventory_id', app(InventoryReadService::class)->inventories($user)->select('product_inventories.id'))
-            ->when(app(EmployeeOwnedInventoryReadService::class)->isEmployeeView($user), fn ($q) => $q->where(fn ($visible) => $visible
-                ->whereNotNull('order_item_id')->orWhere('reserved_by_user_id', $user->id)
-                ->orWhereIn('id', StockTransferReservation::query()->select('inventory_reservation_id'))))
+        return app(InventoryReadService::class)->reservations($user)
             ->when($this->inventoryId !== null, fn ($q) => $q->where('product_inventory_id', $this->inventoryId))
             ->when($this->orderId !== null, fn ($q) => $q->whereHas('orderItem', fn ($q) => $q->where('order_id', $this->orderId)))
             ->when($this->salesOnly, fn ($q) => $q->whereHas('orderItem.order', fn ($q) => $q->whereNull('web_sales_channel')))

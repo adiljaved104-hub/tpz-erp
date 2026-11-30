@@ -13,6 +13,7 @@ use App\Filament\Resources\StockRequests\Pages\CreateStockRequest;
 use App\Filament\Resources\StockRequests\Pages\ViewStockRequest;
 use App\Models\Employee;
 use App\Models\InventoryAllocationBalance;
+use App\Models\MarketplacePlatform;
 use App\Models\Product;
 use App\Models\ProductInventory;
 use App\Models\StockRequest;
@@ -80,6 +81,8 @@ class StockRequestApprovalTest extends TestCase
         $f = $this->responsibilityFoundation(6);
         $firstHolder = $this->responsibilityUser(EmployeeRole::Staff);
         $secondHolder = $this->responsibilityUser(EmployeeRole::Staff);
+        $this->grantInventoryResponsibility($firstHolder->employee, $f['inventory'], $f['owner'], $f['platform']->id);
+        $this->grantInventoryResponsibility($secondHolder->employee, $f['inventory'], $f['owner'], MarketplacePlatform::factory()->create()->id);
         $allocations = app(InventoryAllocationService::class);
         $allocations->ensureShadowCoverage($f['inventory'], $f['owner']);
         $allocations->reconcile($f['inventory'], $allocations->employeeAccount($firstHolder->employee->id), 2, $f['owner'], 'First holder');
@@ -112,6 +115,8 @@ class StockRequestApprovalTest extends TestCase
         $f = $this->responsibilityFoundation(6);
         $firstHolder = $this->responsibilityUser(EmployeeRole::Staff);
         $secondHolder = $this->responsibilityUser(EmployeeRole::Staff);
+        $this->grantInventoryResponsibility($firstHolder->employee, $f['inventory'], $f['owner'], $f['platform']->id);
+        $this->grantInventoryResponsibility($secondHolder->employee, $f['inventory'], $f['owner'], MarketplacePlatform::factory()->create()->id);
         $allocations = app(InventoryAllocationService::class);
         $allocations->ensureShadowCoverage($f['inventory'], $f['owner']);
         $allocations->reconcile($f['inventory'], $allocations->employeeAccount($firstHolder->employee->id), 2, $f['owner'], 'First holder');
@@ -269,6 +274,7 @@ class StockRequestApprovalTest extends TestCase
 
     private function allocate(ProductInventory $inventory, Employee $employee, int $quantity, User $owner): void
     {
+        $this->grantInventoryResponsibility($employee, $inventory, $owner);
         $service = app(InventoryAllocationService::class);
         $service->ensureShadowCoverage($inventory, $owner);
         $service->reconcile($inventory, $service->employeeAccount($employee->id), $quantity, $owner, 'F2 test allocation');

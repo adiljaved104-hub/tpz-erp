@@ -12,6 +12,7 @@ use App\Models\TaxInvoice;
 use App\Models\TaxInvoicePriceAdjustmentProposal;
 use App\Models\User;
 use App\Services\Authorization\InvoiceAuthorization;
+use App\Services\Invoices\InvoiceSettingsService;
 use App\Services\Invoices\TaxInvoiceOrderImportService;
 use App\Services\Invoices\TaxInvoiceService;
 use App\Services\Invoices\TaxInvoiceZipService;
@@ -21,7 +22,6 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\ViewAction;
-use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
@@ -29,6 +29,7 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -148,6 +149,9 @@ class TaxInvoiceResource extends Resource
                                 : null;
                             if ($prefill === null) {
                                 $set('source_order_id', null);
+                                if ($user instanceof User && app(InvoiceAuthorization::class)->allows($user, InvoicePermission::ManagePaymentStatus)) {
+                                    $set('payment_status', 'unpaid');
+                                }
                                 $items = (array) ($get('items') ?? []);
                                 foreach ($items as &$item) {
                                     unset($item['source_order_item_id']);
@@ -165,6 +169,9 @@ class TaxInvoiceResource extends Resource
                             }
                             if (filled($prefill['customer_address'])) {
                                 $set('customer_address', $prefill['customer_address']);
+                            }
+                            if (app(InvoiceAuthorization::class)->allows($user, InvoicePermission::ManagePaymentStatus)) {
+                                $set('payment_status', ($prefill['source'] ?? null) === 'marketplace' ? 'paid' : 'unpaid');
                             }
                             $set('items', $prefill['items']);
                         }),
@@ -188,6 +195,14 @@ class TaxInvoiceResource extends Resource
                             ->default(today())
                             ->required(),
                     ] : []),
+                    ToggleButtons::make('include_stamp')
+                        ->label('Include Stamp')
+                        ->options(['1' => 'ON', '0' => 'OFF'])
+                        ->default(fn (): string => app(InvoiceSettingsService::class)->settings()->show_stamp_by_default ? '1' : '0')
+                        ->dehydrateStateUsing(fn ($state): bool => (bool) $state)
+                        ->inline()
+                        ->required()
+                        ->helperText('This choice is saved in the new invoice snapshot and is used by preview, PDF and print.'),
                     DatePicker::make('supply_date')
                         ->label('Supply Date (Optional)')
                         ->helperText('Defaults to Invoice Date if blank. Select the actual date if goods/services were supplied on a different day.'),
@@ -269,10 +284,13 @@ class TaxInvoiceResource extends Resource
                 ]),
             Section::make('Totals Summary')->schema([
                 Placeholder::make('totals_preview')->hiddenLabel()->content(fn (Get $get): HtmlString => self::totalsPreview($get))->columnSpanFull(),
-                Checkbox::make('payment_received_in_full')
-                    ->label('I confirm full customer payment has already been received')
-                    ->helperText('Select only when actual full payment is confirmed. Otherwise the new invoice starts Unpaid (AED 0.00 received; balance due equals total). This does not post an accounting receipt.')
-                    ->default(false)
+                ToggleButtons::make('payment_status')
+                    ->label('Payment Status')
+                    ->options(['paid' => 'Paid', 'unpaid' => 'Unpaid'])
+                    ->default('unpaid')
+                    ->inline()
+                    ->required()
+                    ->helperText('Marketplace Orders default to Paid. Confirm only a received payment; this records an invoice status event and does not post an accounting receipt.')
                     ->visible(fn (): bool => ($user = auth()->user()) instanceof User
                         && app(InvoiceAuthorization::class)->allows($user, InvoicePermission::ManagePaymentStatus)),
             ]),

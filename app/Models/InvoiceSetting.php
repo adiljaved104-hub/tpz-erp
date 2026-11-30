@@ -14,6 +14,6 @@ class InvoiceSetting extends Model
 
     protected function casts(): array
     {
-        return ['vat_rate' => 'decimal:2', 'footer_branding' => 'array'];
+        return ['vat_rate' => 'decimal:2', 'footer_branding' => 'array', 'show_stamp_by_default' => 'boolean'];
     }
 }

@@ -52,6 +52,7 @@ class SafetClaimAssigneeService
 
         return DB::transaction(function () use ($claim, $userId, $actor): SafetClaim {
             $locked = SafetClaim::query()->with('damagedStockEvent')->lockForUpdate()->findOrFail($claim->id);
+            $this->authorization->authorize($actor, SafetClaimPermission::Assign, $locked);
             $previous = $locked->assigned_to_user_id;
             if ($previous === $userId) {
                 return $locked;
@@ -77,6 +78,9 @@ class SafetClaimAssigneeService
 
     public function autoAssign(SafetClaim $claim, User $actor): SafetClaim
     {
+        if ($claim->assigned_to_user_id !== null) {
+            return $claim;
+        }
         $eligible = $this->eligibleUsers($claim);
         if ($eligible->count() !== 1) {
             return $claim;

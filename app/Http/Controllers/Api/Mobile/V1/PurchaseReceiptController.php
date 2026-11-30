@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Mobile\V1;
 use App\Enums\PurchasePermission;
 use App\Models\PurchaseReceipt;
 use App\Services\Authorization\PurchaseAuthorization;
+use App\Services\Orders\OrderResponsibilityScopeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ class PurchaseReceiptController extends MobileController
             'page' => 'nullable|integer|min:1',
             'per_page' => 'nullable|integer|min:1|max:50',
         ]);
-        $query = PurchaseReceipt::query()
+        $query = app(OrderResponsibilityScopeService::class)->applyPurchaseReceipts(PurchaseReceipt::query(), $request->user())
             ->join('purchases', 'purchases.id', '=', 'purchase_receipts.purchase_id')
             ->leftJoin('suppliers', 'suppliers.id', '=', 'purchases.supplier_id')
             ->select('purchase_receipts.*')
@@ -48,7 +49,7 @@ class PurchaseReceiptController extends MobileController
             'receivedBy:id,name',
             'items.product:id,sku,name',
         ])->findOrFail($receipt);
-        app(PurchaseAuthorization::class)->authorize($request->user(), PurchasePermission::ViewReceipts, $record->purchase);
+        abort_unless(app(PurchaseAuthorization::class)->allowsReceipt($request->user(), $record), 403);
 
         return response()->json(['data' => $this->present($request, $record, true)]);
     }

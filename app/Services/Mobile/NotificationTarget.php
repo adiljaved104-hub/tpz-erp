@@ -39,6 +39,7 @@ use App\Services\Authorization\TaskAuthorization;
 use App\Services\Authorization\WarrantyRepairAuthorization;
 use App\Services\Hr\HrScopeService;
 use App\Services\Inventory\StockRequestService;
+use App\Services\Marketplace\MarketplaceIncidentAcknowledgementService;
 use App\Services\Responsibilities\ResponsibilityProductScopeService;
 
 class NotificationTarget
@@ -84,8 +85,7 @@ class NotificationTarget
                 || app(ResponsibilityAuthorization::class)->allows($user, ResponsibilityPermission::ViewOwn))
                 && app(ResponsibilityProductScopeService::class)->canAccessInventory($user, $record->id),
             $record instanceof StockRequest => app(StockRequestService::class)->canView($user, $record),
-            $record instanceof MarketplaceOperationIncident => $record->recipients()->where('user_id', $user->id)->exists()
-                || in_array($user->employee?->role, [EmployeeRole::Owner, EmployeeRole::Admin], true),
+            $record instanceof MarketplaceOperationIncident => app(MarketplaceIncidentAcknowledgementService::class)->visible($user)->whereKey($record->id)->exists(),
             $record instanceof MarketplaceOrderEvent => in_array($user->employee?->role, [EmployeeRole::Owner, EmployeeRole::Admin], true)
                 || $user->notifications()->where('data->target_type', 'marketplace_order_event')->where('data->target_id', $record->id)->exists(),
             default => false,

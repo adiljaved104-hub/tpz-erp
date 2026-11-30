@@ -18,6 +18,7 @@ use App\Models\Warehouse;
 use App\Services\ActivityLogger;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Authorization\QcAuthorization;
+use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Products\ProductTitleService;
 use App\Services\ReferenceSequenceService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -38,7 +39,7 @@ class QcInspectionService
     {
         $this->authorization->authorize($actor, QcPermission::View);
 
-        return QcInspection::query()->when(! $this->authorization->allows($actor, QcPermission::ViewAll), fn ($query) => $query->where('technician_user_id', $actor->id));
+        return $this->authorization->scopeQuery(QcInspection::query(), $actor)->when(! $this->authorization->usesResponsibility($actor) && ! $this->authorization->allows($actor, QcPermission::ViewAll), fn ($query) => $query->where('technician_user_id', $actor->id));
     }
 
     public static function serialKey(string $serial): string
@@ -58,6 +59,7 @@ class QcInspectionService
         ])->validate();
         $fingerprint = hash('sha256', json_encode(Arr::except($data, 'idempotency_key'), JSON_THROW_ON_ERROR));
         if ($existing = QcInspection::query()->where('technician_user_id', $actor->id)->where('idempotency_key', $data['idempotency_key'])->first()) {
+            $this->authorization->authorize($actor, QcPermission::Start, $existing);
             if ($existing->request_fingerprint !== $fingerprint) {
                 throw ValidationException::withMessages(['serial' => 'This start request was already used for different device details.']);
             }
@@ -72,12 +74,14 @@ class QcInspectionService
         $reference = $this->references->nextQcReference();
         try {
             return DB::transaction(function () use ($data, $actor, $key, $reference, $fingerprint): QcInspection {
+                $this->authorization->authorize($actor, QcPermission::Start);
                 $product = Product::query()->active()->products()->lockForUpdate()->find($data['product_id']);
                 if (! $product || ! Warehouse::query()->active()->whereKey($data['warehouse_id'])->exists()) {
                     throw ValidationException::withMessages(['product_id' => 'Choose an active Product and location.']);
                 }
                 $intake = null;
                 if (filled($data['recorded_stock_intake_id'] ?? null)) {
+                    $this->recordedIntakes->authorizeStart((int) $data['recorded_stock_intake_id'], $actor);
                     $intake = $this->recordedIntakes->claimStartSlot((int) $data['recorded_stock_intake_id'], $product->id, (int) $data['warehouse_id']);
                 } elseif ($actor->employee?->role === EmployeeRole::Technician && $product->condition === ProductCondition::Renewed) {
                     // Product is locked above, just as it is for a recorded queue start. The
@@ -91,6 +95,13 @@ class QcInspectionService
                 }
                 if ($item && ($item->product_id !== $product->id || $item->order->warehouse_id !== (int) $data['warehouse_id'])) {
                     throw ValidationException::withMessages(['order_item_id' => 'The Order item must match this Product and location.']);
+                }
+                $responsibilities = app(OrderResponsibilityScopeService::class);
+                $covered = $intake !== null && $item === null
+                    ? $responsibilities->canReceiveProduct($actor, $product->id, (int) $data['warehouse_id'])
+                    : $responsibilities->canAccessOperationalProduct($actor, $product->id, $item?->order?->marketplace_platform_id, (int) $data['warehouse_id']);
+                if ($actor->employee?->role !== EmployeeRole::Technician && ! $covered) {
+                    throw new AuthorizationException;
                 }
                 $template = app(QcTemplateResolver::class)->resolve($product);
                 Validator::make($data, ['features.*' => ['in:'.implode(',', array_keys($template['features']))]])->validate();
@@ -156,6 +167,7 @@ class QcInspectionService
 
         return DB::transaction(function () use ($inspection, $data, $actor): QcInspection {
             $inspection = $this->editable($inspection);
+            $this->authorization->authorize($actor, QcPermission::Update, $inspection);
             $safe = Validator::make($data, ['final_configuration' => ['array'], 'final_configuration.cpu' => ['nullable', 'string', 'max:255'], 'final_configuration.ram_mb' => ['nullable', 'integer', 'min:1', 'max:1048576'], 'final_configuration.storage_gb' => ['nullable', 'numeric', 'min:1', 'max:262144'], 'final_configuration.os' => ['nullable', 'string', 'max:120'], 'grade' => ['nullable', 'in:A,B,C'], 'public_remarks' => ['nullable', 'string', 'max:2000'], 'internal_remarks' => ['nullable', 'string', 'max:4000'], 'checks' => ['array']])->validate();
             if ($this->hasUpgrade($inspection, $safe['final_configuration'] ?? $inspection->final_configuration)) {
                 foreach ($inspection->checks()->where('applicable', false)->get()->filter(fn ($check) => $check->definition['upgrade']) as $check) {
@@ -218,6 +230,7 @@ class QcInspectionService
 
         return DB::transaction(function () use ($inspection, $actor): QcInspection {
             $locked = QcInspection::query()->lockForUpdate()->findOrFail($inspection->id);
+            $this->authorization->authorize($actor, QcPermission::Update, $locked);
             if ($locked->status === QcInspectionStatus::Completed) {
                 throw ValidationException::withMessages(['inspection' => 'Completed QC cannot be reopened. Use authorized Re-QC.']);
             }
@@ -256,6 +269,7 @@ class QcInspectionService
         return DB::transaction(function () use ($inspection, $actor, $releaseMovementReference): QcCertificate {
             $device = QcDevice::query()->lockForUpdate()->findOrFail($inspection->device_id);
             $inspection = QcInspection::query()->lockForUpdate()->findOrFail($inspection->id);
+            $this->authorization->authorize($actor, QcPermission::Complete, $inspection);
             $inspection->setRelation('device', $device);
             if ($inspection->status === QcInspectionStatus::Completed) {
                 return $inspection->certificate()->firstOrFail();
@@ -321,6 +335,7 @@ class QcInspectionService
         return DB::transaction(function () use ($inspection, $reason, $actor): QcInspection {
             QcDevice::query()->whereKey($inspection->device_id)->lockForUpdate()->firstOrFail();
             $inspection = $inspection->fresh();
+            $this->authorization->authorize($actor, QcPermission::Reopen, $inspection);
             if ($inspection->status !== QcInspectionStatus::Completed || ! $inspection->certificate->isCurrent() || QcInspection::query()->where('active_device_id', $inspection->device_id)->exists()) {
                 throw ValidationException::withMessages(['reason' => 'Only the current completed certificate can start one new reinspection.']);
             }

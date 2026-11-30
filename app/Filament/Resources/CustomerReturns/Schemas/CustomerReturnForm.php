@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Orders\OrderReferenceSearchService;
+use App\Services\Orders\OrderResponsibilityScopeService;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -155,7 +156,7 @@ class CustomerReturnForm
         $user = auth()->user();
 
         return $user instanceof User
-            ? app(OrderReferenceSearchService::class)->query($user)
+            ? app(OrderResponsibilityScopeService::class)->applyReturnSourceOrders(app(OrderReferenceSearchService::class)->query($user), $user)
             : Order::query()->whereRaw('1 = 0');
     }
 }

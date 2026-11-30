@@ -4,6 +4,7 @@ namespace App\Services\Marketplace;
 
 use App\Models\ProductMarketplaceListing;
 use App\Models\ResponsibilityAssignment;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 
 class MarketplaceResponsibilityResolver
@@ -16,6 +17,7 @@ class MarketplaceResponsibilityResolver
         $condition = $listing->account?->product_condition ?? $product->condition->value;
 
         $matches = ResponsibilityAssignment::query()->active()
+            ->where('effective_at', '<=', now())
             ->whereHas('employee', fn ($query) => $query->where('status', true)->whereNotNull('user_id'))
             ->where(function ($query) use ($product): void {
                 $query->whereDoesntHave('productScope')->orWhereHas('productScope', fn ($scope) => $scope->where('product_id', $product->id));
@@ -33,10 +35,18 @@ class MarketplaceResponsibilityResolver
                 $query->whereDoesntHave('conditionScope')->orWhereHas('conditionScope', fn ($scope) => $scope->where('product_condition', $condition));
             })
             ->where(function ($query) use ($product): void {
-                $query->whereDoesntHave('quantityScope')->orWhereHas('quantityScope.inventory', fn ($scope) => $scope->where('product_id', $product->id));
-            })
-            ->where(function ($query) use ($product): void {
-                $query->whereDoesntHave('warehouseScope')->orWhereHas('warehouseScope.warehouse.inventories', fn ($scope) => $scope->where('product_id', $product->id));
+                $query->where(fn ($none) => $none->whereDoesntHave('quantityScope')->whereDoesntHave('warehouseScope'))
+                    ->orWhereExists(function (Builder $inventory) use ($product): void {
+                        $inventory->selectRaw('1')->from('product_inventories as incident_assignment_inventory')
+                            ->where('incident_assignment_inventory.product_id', $product->id)
+                            ->where(function ($warehouse): void {
+                                $warehouse->whereNotExists(fn ($scope) => $scope->selectRaw('1')->from('responsibility_assignment_warehouses as incident_assignment_warehouse')->whereColumn('incident_assignment_warehouse.assignment_id', 'responsibility_assignments.id'))
+                                    ->orWhereExists(fn ($scope) => $scope->selectRaw('1')->from('responsibility_assignment_warehouses as incident_assignment_warehouse')->whereColumn('incident_assignment_warehouse.assignment_id', 'responsibility_assignments.id')->whereColumn('incident_assignment_warehouse.warehouse_id', 'incident_assignment_inventory.warehouse_id'));
+                            })->where(function ($quantity): void {
+                                $quantity->whereNotExists(fn ($scope) => $scope->selectRaw('1')->from('inventory_responsibility_quantities as incident_assignment_quantity')->whereColumn('incident_assignment_quantity.assignment_id', 'responsibility_assignments.id'))
+                                    ->orWhereExists(fn ($scope) => $scope->selectRaw('1')->from('inventory_responsibility_quantities as incident_assignment_quantity')->whereColumn('incident_assignment_quantity.assignment_id', 'responsibility_assignments.id')->whereColumn('incident_assignment_quantity.product_inventory_id', 'incident_assignment_inventory.id'));
+                            });
+                    });
             })
             ->where(function ($query): void {
                 $query->whereHas('productScope')->orWhereHas('brandScope')->orWhereHas('categoryScope')->orWhereHas('platformScope')->orWhereHas('warehouseScope')->orWhereHas('quantityScope');

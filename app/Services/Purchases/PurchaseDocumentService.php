@@ -68,10 +68,8 @@ class PurchaseDocumentService
             throw ValidationException::withMessages(['items' => 'Every Purchase line requires an active Product.']);
         }
 
-        if ($actor !== null && $this->responsibilities->requiresScope($actor)) {
-            $outsideScope = $productIds->first(fn (int $productId): bool => ! ($receivingScope
-                ? $this->responsibilities->canReceiveProduct($actor, $productId, $data->warehouseId)
-                : $this->responsibilities->canAccessProduct($actor, $productId, $warehouse->marketplace_platform_id, $data->warehouseId)));
+        if ($actor !== null && $this->responsibilities->requiresOperationalScope($actor)) {
+            $outsideScope = $productIds->first(fn (int $productId): bool => ! $this->responsibilities->canReceiveProduct($actor, $productId, $data->warehouseId));
 
             if ($outsideScope !== null) {
                 throw ValidationException::withMessages(['items' => 'Every Purchase line must be within your active Responsibility scope.']);

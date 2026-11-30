@@ -35,12 +35,12 @@ class SafetClaimAuthorization
             return false;
         }
 
-        return $claim === null || $this->scope->canAccessProduct($user, $claim->product_id, $claim->marketplace_platform_id, $claim->damagedStockEvent->warehouse_id);
+        return $claim === null || $this->scope->canAccessOperationalProduct($user, $claim->product_id, $claim->marketplace_platform_id, $claim->damagedStockEvent->warehouse_id);
     }
 
     public function scopeQuery(Builder $query, User $user): Builder
     {
-        if (! $this->scope->requiresScope($user)) {
+        if (! $this->scope->requiresOperationalScope($user)) {
             return $query;
         }
 

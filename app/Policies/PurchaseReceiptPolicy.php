@@ -18,7 +18,7 @@ class PurchaseReceiptPolicy
 
     public function view(User $user, PurchaseReceipt $receipt): bool
     {
-        return $this->authorization->allows($user, PurchasePermission::ViewReceipts, $receipt->purchase);
+        return $this->authorization->allowsReceipt($user, $receipt);
     }
 
     public function create(User $user): bool

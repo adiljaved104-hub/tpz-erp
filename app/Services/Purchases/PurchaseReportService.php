@@ -7,6 +7,7 @@ use App\Enums\PurchaseStatus;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Services\Authorization\PurchaseAuthorization;
+use App\Services\Orders\OrderResponsibilityScopeService;
 use Illuminate\Database\Eloquent\Builder;
 
 class PurchaseReportService
@@ -17,7 +18,7 @@ class PurchaseReportService
     {
         $this->authorization->authorize($actor, PurchasePermission::View);
 
-        return Purchase::query()->whereIn('status', [PurchaseStatus::Approved, PurchaseStatus::PartiallyReceived]);
+        return app(OrderResponsibilityScopeService::class)->applyPurchases(Purchase::query(), $actor)->whereIn('status', [PurchaseStatus::Approved, PurchaseStatus::PartiallyReceived]);
     }
 
     public function expected(User $actor): Builder

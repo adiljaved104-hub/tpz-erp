@@ -100,6 +100,7 @@ class CustomerReturnUnifiedWorkflowService
             throw new CustomerReturnException('Use the Marketplace Return disposition and removal workflow for this Order.');
         }
         if ($existing = CustomerReturn::query()->where('idempotency_key', $submissionKey)->first()) {
+            $this->authorization->authorize($actor, CustomerReturnPermission::Create, $existing);
             if ($existing->created_by_user_id !== $actor->id || $existing->workflow_payload_hash !== $payloadHash) {
                 throw new CustomerReturnException('This submission ID was already used for a different Return.');
             }
@@ -123,6 +124,7 @@ class CustomerReturnUnifiedWorkflowService
                 throw new CustomerReturnException('Use the Marketplace Return disposition and removal workflow for this Order.');
             }
             if ($existing = CustomerReturn::query()->where('idempotency_key', $submissionKey)->first()) {
+                $this->authorization->authorize($actor, CustomerReturnPermission::Create, $existing);
                 if ($existing->created_by_user_id !== $actor->id || $existing->workflow_payload_hash !== $payloadHash) {
                     throw new CustomerReturnException('This submission ID was already used for a different Return.');
                 }

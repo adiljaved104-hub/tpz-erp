@@ -22,6 +22,7 @@ use App\Services\Authorization\DamagedStockAuthorization;
 use App\Services\Authorization\WarrantyRepairAuthorization;
 use App\Services\Inventory\DamagedStockAvailabilityService;
 use App\Services\Inventory\InventoryBalanceService;
+use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\ReferenceSequenceService;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -50,6 +51,7 @@ class WarrantyRepairService
         }$reference = $this->refs->nextWarrantyRepairReference();
 
         $case = DB::transaction(function () use ($v, $actor, $reference) {
+            $this->auth->authorize($actor, WarrantyRepairPermission::Create, new WarrantyRepair($v));
             $case = WarrantyRepair::query()->create($v + ['reference' => $reference, 'status' => WarrantyRepairStatus::Received, 'created_by_user_id' => $actor->id]);
             $this->event($case, null, WarrantyRepairStatus::Received, null, $actor);
             $this->activity->log('warranty.created', $actor, $case, ['warranty_reference' => $case->reference, 'product_id' => $case->product_id, 'quantity' => $case->quantity]);
@@ -79,6 +81,7 @@ class WarrantyRepairService
 
         return DB::transaction(function () use ($case, $validated, $actor): WarrantyRepair {
             $locked = WarrantyRepair::query()->lockForUpdate()->findOrFail($case->id);
+            $this->auth->authorize($actor, WarrantyRepairPermission::UpdateStatus, $locked);
             $locked->forceFill($validated)->save();
             $this->activity->log('warranty.status_changed', $actor, $locked, ['warranty_reference' => $locked->reference, 'changed_fields' => array_keys($validated)]);
 
@@ -162,6 +165,7 @@ class WarrantyRepairService
         $reference = $this->refs->nextWarrantyRepairReference();
         $case = DB::transaction(function () use ($damage, $validated, $actor, $reference, $requestedQuantity): WarrantyRepair {
             $lockedDamage = DamagedStockEvent::query()->lockForUpdate()->findOrFail($damage->id);
+            $this->auth->authorize($actor, WarrantyRepairPermission::Create, new WarrantyRepair(['product_id' => $lockedDamage->product_id, 'warehouse_id' => $lockedDamage->warehouse_id, 'marketplace_platform_id' => $lockedDamage->marketplace_platform_id]));
             if ($lockedDamage->status !== DamagedStockStatus::Damaged) {
                 throw new WarrantyRepairException('Only an active damaged item can be sent to repair.');
             }
@@ -250,6 +254,7 @@ class WarrantyRepairService
 
         $case = DB::transaction(function () use ($inventory, $validated, $actor, $reference): WarrantyRepair {
             $lockedInventory = ProductInventory::query()->lockForUpdate()->findOrFail($inventory->id);
+            $this->auth->authorize($actor, WarrantyRepairPermission::Create, new WarrantyRepair(['product_id' => $lockedInventory->product_id, 'warehouse_id' => $lockedInventory->warehouse_id, 'marketplace_platform_id' => null]));
             $available = $this->damagedAvailability->legacyAvailableForRepair($lockedInventory);
             $this->assertLegacyRepairQuantityAvailable((int) $validated['quantity'], $available);
 
@@ -303,6 +308,7 @@ class WarrantyRepairService
 
         return DB::transaction(function () use ($case, $to, $actor, $note, $fields) {
             $locked = WarrantyRepair::query()->lockForUpdate()->findOrFail($case->id);
+            $this->auth->authorize($actor, $to === WarrantyRepairStatus::UnderInspection ? WarrantyRepairPermission::Inspect : WarrantyRepairPermission::UpdateStatus, $locked);
             $from = $locked->status;
             if (! $this->lifecycle->allows($locked, $to)) {
                 throw new WarrantyRepairException("Cannot move Warranty / Repair from {$from->getLabel()} to {$to->getLabel()}.");
@@ -334,6 +340,7 @@ class WarrantyRepairService
 
     private function assertReplayOwner(WarrantyRepair $repair, User $actor): WarrantyRepair
     {
+        $this->auth->authorize($actor, WarrantyRepairPermission::Create, $repair);
         if ($repair->created_by_user_id !== $actor->id) {
             throw new WarrantyRepairException('This submission key was already used by another user. Reload and try again.');
         }
@@ -359,6 +366,10 @@ class WarrantyRepairService
 
         return DB::transaction(function () use ($case, $quantity, $warehouseId, $reason, $note, $idempotencyKey, $actor, $movementReference, $damageReference): WarrantyRepair {
             $locked = WarrantyRepair::query()->lockForUpdate()->findOrFail($case->id);
+            $this->auth->authorize($actor, WarrantyRepairPermission::MoveToDamaged, $locked);
+            if (! app(OrderResponsibilityScopeService::class)->canAccessOperationalProduct($actor, $locked->product_id, $locked->marketplace_platform_id, $warehouseId)) {
+                throw new AuthorizationException;
+            }
             if ($locked->moved_to_damaged_at !== null || DamagedStockEvent::query()->where('idempotency_key', $idempotencyKey)->exists()) {
                 throw new WarrantyRepairException('This Warranty / Repair case has already moved to Damaged Items.');
             }

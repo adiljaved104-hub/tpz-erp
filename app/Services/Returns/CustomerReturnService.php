@@ -64,6 +64,7 @@ class CustomerReturnService
         ])->validate();
         if ($existing = CustomerReturn::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
             abort_unless($existing->created_by_user_id === $actor->id, 403);
+            $this->authorization->authorize($actor, CustomerReturnPermission::Create, $existing);
 
             return $existing;
         }
@@ -75,7 +76,7 @@ class CustomerReturnService
                 throw new CustomerReturnException('Only fulfilled Orders can be returned.');
             }
             $this->authorization->authorize($actor, CustomerReturnPermission::Create);
-            if (! app(OrderResponsibilityScopeService::class)->canAccessOrder($actor, $order)) {
+            if (! app(OrderResponsibilityScopeService::class)->applyReturnSourceOrders(Order::query()->whereKey($order->id), $actor)->exists()) {
                 throw new AuthorizationException;
             }
             $fulfillmentWarehouse = Warehouse::query()->lockForUpdate()->findOrFail($order->warehouse_id);
@@ -136,6 +137,7 @@ class CustomerReturnService
 
         return DB::transaction(function () use ($return, $actor, $movementRefs): CustomerReturn {
             $locked = CustomerReturn::query()->with(['items' => fn ($query) => $query->orderBy('id'), 'fulfillmentWarehouse.marketplacePlatform'])->lockForUpdate()->findOrFail($return->id);
+            $this->authorization->authorize($actor, CustomerReturnPermission::Receive, $locked);
             if ($locked->status !== CustomerReturnStatus::Draft) {
                 throw new CustomerReturnException('This Return has already been received or is no longer open.');
             }
@@ -207,6 +209,7 @@ class CustomerReturnService
         return DB::transaction(function () use ($item, $data, $actor, $total, $movementRefs, $damageReference, $claimReference): CustomerReturn {
             $locked = CustomerReturnItem::query()->lockForUpdate()->findOrFail($item->id);
             $return = CustomerReturn::query()->with('items')->lockForUpdate()->findOrFail($locked->customer_return_id);
+            $this->authorization->authorize($actor, CustomerReturnPermission::Inspect, $return);
             if ($return->status !== CustomerReturnStatus::QcPending) {
                 throw new CustomerReturnException('Only QC Pending Returns can be inspected.');
             }
@@ -288,6 +291,7 @@ class CustomerReturnService
 
         return DB::transaction(function () use ($return, $reason, $actor) {
             $locked = CustomerReturn::query()->lockForUpdate()->findOrFail($return->id);
+            $this->authorization->authorize($actor, CustomerReturnPermission::Cancel, $locked);
             if ($locked->status !== CustomerReturnStatus::Draft) {
                 throw new CustomerReturnException('A Return cannot be cancelled after inventory receipt.');
             }$locked->forceFill(['status' => CustomerReturnStatus::Cancelled, 'cancelled_at' => now(), 'cancellation_reason' => trim($reason)])->save();

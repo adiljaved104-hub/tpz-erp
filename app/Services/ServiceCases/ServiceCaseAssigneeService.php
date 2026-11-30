@@ -20,15 +20,15 @@ use Illuminate\Support\Facades\DB;
 class ServiceCaseAssigneeService
 {
     /** @var array<string, Collection<int, User>> */
-    private array $warrantyEligibility = [];
-
-    /** @var array<string, Collection<int, User>> */
     private array $complaintEligibility = [];
 
     public function __construct(private readonly WarrantyRepairAuthorization $warrantyAuth, private readonly ComplaintAuthorization $complaintAuth, private readonly OrderResponsibilityScopeService $scope, private readonly ActivityLogger $activity) {}
 
     public function autoAssignWarranty(WarrantyRepair $case, User $actor): WarrantyRepair
     {
+        if ($case->assigned_to_user_id !== null) {
+            return $case;
+        }
         $users = $this->eligibleWarrantyUsers($case);
         if ($users->count() === 1) {
             return $this->assignWarranty($case, $users->sole()->id, $actor, false);
@@ -53,8 +53,11 @@ class ServiceCaseAssigneeService
             $this->warrantyAuth->authorize($actor, WarrantyRepairPermission::Assign, $case);
         }
 
-        return DB::transaction(function () use ($case, $userId, $actor): WarrantyRepair {
+        return DB::transaction(function () use ($case, $userId, $actor, $authorize): WarrantyRepair {
             $locked = WarrantyRepair::query()->lockForUpdate()->findOrFail($case->id);
+            if ($authorize) {
+                $this->warrantyAuth->authorize($actor, WarrantyRepairPermission::Assign, $locked);
+            }
             $old = $locked->assigned_to_user_id;
             if ($userId !== null && ! $this->eligibleWarrantyUsers($locked)->contains('id', $userId)) {
                 throw new WarrantyRepairException('This employee is not eligible for this Warranty / Repair case.');
@@ -87,9 +90,7 @@ class ServiceCaseAssigneeService
 
     public function eligibleWarrantyUsers(WarrantyRepair $case): Collection
     {
-        $key = $case->getKey().':'.($case->updated_at?->getTimestamp() ?? 'new');
-
-        return $this->warrantyEligibility[$key] ??= $this->eligible($case->product_id, $case->marketplace_platform_id, $case->warehouse_id, fn (User $user) => $this->warrantyAuth->allows($user, WarrantyRepairPermission::View, $case) && $this->warrantyAuth->allows($user, WarrantyRepairPermission::UpdateStatus, $case));
+        return $this->eligible($case->product_id, $case->marketplace_platform_id, $case->warehouse_id, fn (User $user) => $this->warrantyAuth->allows($user, WarrantyRepairPermission::View, $case) && $this->warrantyAuth->allows($user, WarrantyRepairPermission::UpdateStatus, $case));
     }
 
     public function eligibleComplaintUsers(Complaint $case): Collection

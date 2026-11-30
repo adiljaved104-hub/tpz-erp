@@ -148,7 +148,7 @@ class MarketplaceOperations extends Page
 
     public function getViewData(): array
     {
-        return app(MarketplaceOperationsSummaryService::class)->summary() + [
+        return app(MarketplaceOperationsSummaryService::class)->summary($this->actor()) + [
             'canManage' => app(MarketplaceOperationsAuthorization::class)->allows($this->actor(), MarketplaceOperationsPermission::Manage),
             'platforms' => MarketplacePlatform::query()->active()->orderBy('name')->get(),
             'accounts' => MarketplaceAccount::query()->with(['platform', 'connections.capabilities'])->orderBy('marketplace_platform_id')->orderBy('name')->get(),

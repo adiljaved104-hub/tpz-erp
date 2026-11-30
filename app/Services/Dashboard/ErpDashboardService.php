@@ -41,8 +41,6 @@ use App\Models\EmployeeWarning;
 use App\Models\HrNotice;
 use App\Models\LeaveRequest;
 use App\Models\Order;
-use App\Models\ProductInventory;
-use App\Models\Purchase;
 use App\Models\SafetClaim;
 use App\Models\User;
 use App\Models\WarrantyRepair;
@@ -63,6 +61,7 @@ use App\Services\Hr\HrScopeService;
 use App\Services\Inventory\EmployeeOwnedInventoryReadService;
 use App\Services\Inventory\InventoryLocationOverviewService;
 use App\Services\Orders\OrderResponsibilityScopeService;
+use App\Services\Purchases\PurchaseReadService;
 use App\Services\Responsibilities\ResponsibilityCapacityService;
 use App\Services\Responsibilities\ResponsibilityReadService;
 use App\Services\Tasks\TaskQueryService;
@@ -515,8 +514,8 @@ class ErpDashboardService
     private function addConsolidatedLegacyAttention(Collection $attention, User $user): void
     {
         if ($this->purchases->allows($user, PurchasePermission::View)) {
-            $approved = Purchase::query()->where('status', PurchaseStatus::Approved)->count();
-            $partial = Purchase::query()->where('status', PurchaseStatus::PartiallyReceived)->count();
+            $approved = app(PurchaseReadService::class)->purchases($user)->where('status', PurchaseStatus::Approved)->count();
+            $partial = app(PurchaseReadService::class)->purchases($user)->where('status', PurchaseStatus::PartiallyReceived)->count();
             $this->attentionWhen($attention, $approved, 'Approved purchases awaiting receipt', PurchaseResource::getUrl(), 72);
             $this->attentionWhen($attention, $partial, 'Purchases partially received', PurchaseResource::getUrl(), 73);
         }

@@ -36,6 +36,8 @@ class PurchaseProductContextService
     {
         $this->purchases->authorize($actor, PurchasePermission::View, $purchase);
 
+        $productIds = app(OrderResponsibilityScopeService::class)->applyReceivingProducts(Product::query()->whereKey($productIds), $actor, $warehouseId)->pluck('products.id')->all();
+
         return $this->contexts($actor, $warehouseId, $productIds, $purchase);
     }
 

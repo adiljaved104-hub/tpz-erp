@@ -89,8 +89,9 @@ class SafetClaimService
             'notes' => ['nullable', 'string', 'max:2000'],
         ])->validate();
 
-        return DB::transaction(function () use ($claim, $to, $actor, $effectiveExternalReference, $reason, $notes): SafetClaim {
+        return DB::transaction(function () use ($claim, $to, $actor, $effectiveExternalReference, $reason, $notes, $permission): SafetClaim {
             $locked = SafetClaim::query()->lockForUpdate()->findOrFail($claim->id);
+            $this->authorization->authorize($actor, $permission, $locked);
             $from = $locked->status;
             $allowed = [
                 SafetClaimStatus::NeedsFiling->value => [SafetClaimStatus::Filed, SafetClaimStatus::NotEligible],
@@ -140,6 +141,7 @@ class SafetClaimService
 
         return DB::transaction(function () use ($claim, $validated, $actor): SafetClaim {
             $locked = SafetClaim::query()->lockForUpdate()->findOrFail($claim->id);
+            $this->authorization->authorize($actor, SafetClaimPermission::File, $locked);
             if ($locked->status !== SafetClaimStatus::NeedsFiling) {
                 throw new SafetClaimException('The external reference can only be edited before the Claim is filed.');
             }

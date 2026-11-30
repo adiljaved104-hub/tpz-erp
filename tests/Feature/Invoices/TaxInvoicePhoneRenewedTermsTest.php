@@ -347,7 +347,7 @@ class TaxInvoicePhoneRenewedTermsTest extends TestCase
             'terms_ar' => InvoiceSettingsService::TERMS_AR,
             'renewed_terms_en' => implode("\n", array_map(fn ($line): string => "Sample renewed condition {$line}. Product condition and coverage follow the configured business policy.", range(1, 15))),
         ]);
-        $invoice = $this->issue($owner, ['customer_name' => 'SAMPLE - NOT ISSUED', 'terms_profile' => 'renewed', 'items' => array_fill(0, 3, ['description' => 'Laptop product', 'quantity' => 1, 'unit_price_including_vat' => '105.00'])]);
+        $invoice = $this->issue($owner, ['customer_name' => 'SAMPLE - NOT ISSUED', 'order_reference' => 'SAMPLE-WARRANTY-15', 'terms_profile' => 'renewed', 'items' => array_fill(0, 3, ['description' => 'Laptop product', 'quantity' => 1, 'unit_price_including_vat' => '105.00'])]);
         $documents = app(TaxInvoiceDocumentService::class);
         $html = view('invoices.tax-invoice', $documents->printViewData($invoice))->render();
         $this->assertStringContainsString('class="extended-terms"', $html);
@@ -362,6 +362,34 @@ class TaxInvoicePhoneRenewedTermsTest extends TestCase
             file_put_contents($directory.'/ISSUE224_extended_renewed_terms.pdf', $pdf);
         }
         $this->assertSame(1, preg_match_all('/\/Type\s*\/Page(?!s)/', $pdf));
+    }
+
+    public function test_very_long_renewed_terms_continue_as_legal_content_before_the_footer(): void
+    {
+        $owner = $this->user();
+        $this->settings($owner);
+        InvoiceSetting::query()->whereKey(1)->update([
+            'terms_en' => InvoiceSettingsService::TERMS_EN,
+            'terms_ar' => InvoiceSettingsService::TERMS_AR,
+            'renewed_terms_en' => implode("\n", array_map(fn ($line): string => "{$line}. Sample renewed condition. Product condition and coverage follow the configured business policy.", range(1, 30))),
+        ]);
+        $invoice = $this->issue($owner, ['customer_name' => 'SAMPLE - NOT ISSUED', 'terms_profile' => 'renewed', 'items' => array_fill(0, 3, ['description' => 'Laptop product', 'quantity' => 1, 'unit_price_including_vat' => '105.00'])]);
+        $documents = app(TaxInvoiceDocumentService::class);
+        $html = view('invoices.tax-invoice', $documents->printViewData($invoice))->render();
+        $this->assertStringContainsString('class="extended-terms"', $html);
+        $this->assertStringNotContainsString('class="footer-spacer"', $html);
+        $this->assertSame(1, substr_count($html, 'Terms &amp; Conditions'));
+        $this->assertStringNotContainsString('Renewed Product Terms', $html);
+        $this->assertStringContainsString('30. Sample renewed condition.', $html);
+        $pdf = $documents->pdf($invoice)->output();
+        if (getenv('CI') === 'true') {
+            $directory = storage_path('app/ci-invoice-pdf-previews');
+            File::ensureDirectoryExists($directory);
+            file_put_contents($directory.'/ISSUE224_extended_renewed_terms_long.pdf', $pdf);
+        }
+        $pages = preg_match_all('/\/Type\s*\/Page(?!s)/', $pdf);
+        $this->assertGreaterThanOrEqual(2, $pages, 'Extended renewed terms should continue as legal content before the footer.');
+        $this->assertLessThanOrEqual(3, $pages, 'Extended terms should remain naturally paginated.');
     }
 
     private function issue(User $actor, array $overrides = []): TaxInvoice

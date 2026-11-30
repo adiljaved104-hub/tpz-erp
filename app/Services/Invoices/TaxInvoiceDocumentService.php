@@ -30,7 +30,10 @@ class TaxInvoiceDocumentService
             $font = $fontMetrics->getFont('DejaVu Sans', 'normal');
             $label = $invoice->invoice_number.'  |  Page '.$pageNumber.' of '.$pageCount;
             $width = $fontMetrics->getTextWidth($label, $font, 7);
-            $canvas->text($canvas->get_width() - 16 - $width, 4, $label, $font, 7, [0.25, 0.25, 0.25]);
+            // Keep the pagination label within standard office-printer margins.
+            // The baseline sits 28 pt above the page edge, so the glyphs stay
+            // within the requested 6–8 mm bottom margin.
+            $canvas->text($canvas->get_width() - 16 - $width, $canvas->get_height() - 28, $label, $font, 7, [0.25, 0.25, 0.25]);
         }]]);
 
         return $pdf;

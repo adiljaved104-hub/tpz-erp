@@ -63,7 +63,7 @@ class OrderService
         private readonly OrderLineFulfillmentService $lineFulfillments,
     ) {}
 
-    /** Save editable plain-product drafts without touching inventory. */
+    /** Save drafts without touching inventory; configured drafts retain immutable upgrade selections. */
     public function saveDraft(SaveAndReserveOrderData $data, User $actor, ?Order $existing = null): Order
     {
         $this->authorization->authorize($actor, $existing ? OrderPermission::UpdateDraft : OrderPermission::Create, $existing);
@@ -92,11 +92,14 @@ class OrderService
             $calculated = $this->totals->calculate($data->items);
             $products = Product::query()->products()->whereKey(collect($data->items)->pluck('productId'))->lockForUpdate()->get()->keyBy('id');
             foreach ($data->items as $item) {
-                if ($products->get($item->productId)?->status !== ProductStatus::Active
-                    || $item->salesConfigurationId !== null || $item->upgradeRecipeId !== null) {
-                    throw ValidationException::withMessages(['items' => 'Drafts require active plain Products.']);
+                if ($products->get($item->productId)?->status !== ProductStatus::Active) {
+                    throw ValidationException::withMessages(['items' => 'Drafts require active Products.']);
+                }
+                if ($existing !== null && ($item->salesConfigurationId !== null || $item->upgradeRecipeId !== null)) {
+                    throw ValidationException::withMessages(['items' => 'Existing editable drafts require plain Products.']);
                 }
             }
+            $upgradePlans = $this->upgradePlanning->plans($data->items);
             $order->warehouse_id = $validated['warehouse_id'];
             $order->marketplace_platform_id = $validated['marketplace_platform_id'];
             $order->external_order_number = $validated['external_order_number'];
@@ -123,8 +126,11 @@ class OrderService
             }
             foreach ($calculated['lines'] as $index => $line) {
                 $product = $products->get($line['product_id']);
-                $order->items()->create([...$line, 'line_number' => $index + 1, 'line_key' => (string) Str::uuid(),
+                $item = $order->items()->create([...$line, 'line_number' => $index + 1, 'line_key' => (string) Str::uuid(),
                     'product_name' => $product->name, 'sku' => $product->sku, 'brand_name' => $product->displayBrandName()]);
+                if ($upgradePlans[$index] instanceof OrderUpgradePlan) {
+                    $this->upgradePlanning->lockAndCreateSelection($item, $upgradePlans[$index], $actor);
+                }
             }
             $this->timeline($order, $existing ? OrderStatus::Draft : null, OrderStatus::Draft, $actor, 'Draft saved');
             $this->activity->log($existing ? 'order.draft_updated' : 'order.created', $actor, $order, ['order_reference' => $order->reference]);
@@ -140,6 +146,7 @@ class OrderService
         $this->authorization->authorize($actor, OrderPermission::EditSellingPrice);
 
         if ($existing = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
+            $this->authorization->authorize($actor, OrderPermission::View, $existing);
             abort_unless($existing->created_by_user_id === $actor->id, 403);
 
             return $existing->load(['items.reservations', 'items.upgradeSelection', 'statusEvents']);
@@ -149,6 +156,7 @@ class OrderService
             return DB::transaction(fn () => $this->postPreparedReservation($prepared, $actor), 5);
         } catch (UniqueConstraintViolationException $exception) {
             if ($existing = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
+                $this->authorization->authorize($actor, OrderPermission::View, $existing);
                 abort_unless($existing->created_by_user_id === $actor->id, 403);
 
                 return $existing->load(['items.reservations', 'items.upgradeSelection', 'statusEvents']);
@@ -431,6 +439,7 @@ class OrderService
         $this->authorization->authorize($actor, OrderPermission::EditSellingPrice);
 
         if ($existing = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
+            $this->authorization->authorize($actor, OrderPermission::View, $existing);
             abort_unless($existing->created_by_user_id === $actor->id, 403);
 
             if ($existing->status === OrderStatus::Fulfilled) {
@@ -628,6 +637,7 @@ class OrderService
             }, 5);
         } catch (UniqueConstraintViolationException $exception) {
             if ($existing = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
+                $this->authorization->authorize($actor, OrderPermission::View, $existing);
                 abort_unless($existing->created_by_user_id === $actor->id, 403);
 
                 return $existing->load(['items.fulfillmentItem', 'fulfillment.items', 'statusEvents']);
@@ -885,6 +895,8 @@ class OrderService
     public function cancel(Order $order, CancelOrderData $data, User $actor): Order
     {
         if ($order->status === OrderStatus::Cancelled && $order->cancellation_idempotency_key === $data->idempotencyKey) {
+            $this->authorization->authorize($actor, OrderPermission::View, $order);
+
             return $order->load(['items.reservations', 'items.upgradeSelection', 'statusEvents']);
         }
 
@@ -904,6 +916,8 @@ class OrderService
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             if ($order->status === OrderStatus::Cancelled && $order->cancellation_idempotency_key === $data->idempotencyKey) {
+                $this->authorization->authorize($actor, OrderPermission::View, $order);
+
                 return $order->load(['items.reservations', 'items.upgradeSelection', 'statusEvents']);
             }
 
@@ -985,7 +999,7 @@ class OrderService
         return compact('reservationReferences', 'movementReferences', 'postingKeys', 'upgradePlans', 'componentReservationReferences', 'componentMovementReferences', 'componentPostingKeys');
     }
 
-    public function reserveDraft(Order $order, User $actor, ?array $exactAllocationSourcesByItemId = null, ?User $scopeActor = null, ?\Closure $afterReserved = null, ?array $preallocatedReferences = null): Order
+    public function reserveDraft(Order $order, User $actor, ?array $exactAllocationSourcesByItemId = null, ?User $scopeActor = null, ?\Closure $afterReserved = null, ?array $preallocatedReferences = null, bool $authorizeExactSources = false): Order
     {
         $this->authorization->authorize($actor, OrderPermission::Reserve, $order);
         $items = $order->items()->with('upgradeSelection')->orderBy('line_number')->get();
@@ -998,7 +1012,7 @@ class OrderService
         $componentMovementReferences = $refs['componentMovementReferences'];
         $componentPostingKeys = $refs['componentPostingKeys'];
 
-        return DB::transaction(function () use ($order, $actor, $exactAllocationSourcesByItemId, $scopeActor, $afterReserved, $reservationReferences, $movementReferences, $postingKeys, $upgradePlans, $componentReservationReferences, $componentMovementReferences, $componentPostingKeys): Order {
+        return DB::transaction(function () use ($order, $actor, $exactAllocationSourcesByItemId, $scopeActor, $afterReserved, $reservationReferences, $movementReferences, $postingKeys, $upgradePlans, $componentReservationReferences, $componentMovementReferences, $componentPostingKeys, $authorizeExactSources): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
             $this->authorization->authorize($actor, OrderPermission::Reserve, $order);
             $scopeActor ??= $actor;
@@ -1017,6 +1031,14 @@ class OrderService
             }
 
             $items = $order->items()->with('upgradeSelection')->orderBy('line_number')->lockForUpdate()->get();
+            if ($authorizeExactSources && $exactAllocationSourcesByItemId !== null) {
+                if (! app(InventoryAllocationService::class)->canSelectOrderSources($actor)) {
+                    throw new AuthorizationException;
+                }
+                if (array_diff(array_keys($exactAllocationSourcesByItemId), $items->modelKeys()) !== []) {
+                    throw ValidationException::withMessages(['items' => 'Select stock sources only for lines of this saved Order.']);
+                }
+            }
             $manualLines = $order->manualSourcingLines()->lockForUpdate()->get()->keyBy('order_item_id');
             // Supplier-direct lines are fulfilled by the atomic manual-sourcing
             // shipment transaction and must never reserve warehouse stock.
@@ -1080,6 +1102,7 @@ class OrderService
                     $movementGroup,
                     $allocationAssignments[$item->product_id] ?? null,
                     $exactAllocationSourcesByItemId[$item->id] ?? null,
+                    $authorizeExactSources,
                 );
                 if ($item->upgradeSelection !== null) {
                     $this->upgrades->reserveComponents(

@@ -33,8 +33,8 @@ use App\Models\Product;
 use App\Models\ProductInventory;
 use App\Models\Purchase;
 use App\Models\PurchaseReceiptCorrection;
-use App\Models\QcInspection;
 use App\Models\QcExceptionSetting;
+use App\Models\QcInspection;
 use App\Models\QcRecordedStockBypassReservationAllocation;
 use App\Models\QcRecordedStockIntake;
 use App\Models\QcRecordedStockIntakeAdjustment;
@@ -53,8 +53,8 @@ use App\Services\Authorization\QcAuthorization;
 use App\Services\Orders\OrderService;
 use App\Services\Purchases\PurchaseReceivingService;
 use App\Services\Qc\QcAvailableCertificateService;
-use App\Services\Qc\QcExceptionSettingsService;
 use App\Services\Qc\QcEvidenceService;
+use App\Services\Qc\QcExceptionSettingsService;
 use App\Services\Qc\QcInspectionService;
 use App\Services\Qc\QcOrderAssignmentService;
 use App\Services\Qc\QcOrderDemandService;
@@ -826,7 +826,7 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
             ->first(fn ($field): bool => $field->getName() === 'product_id');
         $this->assertArrayHasKey($product->id, $productField->getSearchResults($product->sku));
 
-        $component->mountAction(['name' => 'saveDraft', 'context' => ['schemaComponent' => 'content.form-actions']])
+        $component->mountAction(['name' => 'create', 'context' => ['schemaComponent' => 'content.form-actions']])
             ->callMountedAction()
             ->assertHasNoFormErrors();
 

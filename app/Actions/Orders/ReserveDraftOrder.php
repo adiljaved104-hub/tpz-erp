@@ -10,8 +10,9 @@ class ReserveDraftOrder
 {
     public function __construct(private readonly OrderService $orders) {}
 
-    public function handle(Order $order, User $actor): Order
+    /** @param  array<int, array<int, int>>|null  $stockSources */
+    public function handle(Order $order, User $actor, ?array $stockSources = null): Order
     {
-        return $this->orders->reserveDraft($order, $actor);
+        return $this->orders->reserveDraft($order, $actor, $stockSources, authorizeExactSources: $stockSources !== null);
     }
 }

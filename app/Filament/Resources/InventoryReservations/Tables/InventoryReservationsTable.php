@@ -5,8 +5,12 @@ namespace App\Filament\Resources\InventoryReservations\Tables;
 use App\Actions\Inventory\ReleaseInventoryReservation;
 use App\DTOs\Inventory\ReleaseReservationData;
 use App\Enums\InventoryReservationStatus;
+use App\Enums\OrderPermission;
+use App\Filament\Actions\ConvertManualReservationAction;
+use App\Filament\Resources\Orders\OrderResource;
 use App\Models\InventoryReservation;
 use App\Models\User;
+use App\Services\Authorization\OrderAuthorization;
 use App\Services\Inventory\ManualStockReservationService;
 use App\Services\UserTimezoneResolver;
 use Filament\Actions\Action;
@@ -23,6 +27,7 @@ class InventoryReservationsTable
     {
         return $table->columns([
             TextColumn::make('reference')->searchable()->sortable(),
+            TextColumn::make('external_order_number')->label('External Order ID')->searchable()->wrap()->placeholder('—'),
             TextColumn::make('product.sku')->label('SKU')->searchable()->copyable(),
             TextColumn::make('product.name')->label('Product')->searchable()->limit(48)
                 ->wrap()->tooltip(fn (InventoryReservation $record): ?string => $record->product?->name),
@@ -38,6 +43,10 @@ class InventoryReservationsTable
             ]),
         ])->recordActions([
             ViewAction::make(),
+            ConvertManualReservationAction::make(),
+            Action::make('openSalesOrder')->label('Open Sales Order')
+                ->visible(fn (InventoryReservation $record) => $record->convertedOrder !== null && app(OrderAuthorization::class)->allows(auth()->user(), OrderPermission::View, $record->convertedOrder))
+                ->url(fn (InventoryReservation $record) => $record->convertedOrder ? OrderResource::getUrl('view', ['record' => $record->convertedOrder]) : null),
             Action::make('release')
                 ->label('Release')
                 ->requiresConfirmation()

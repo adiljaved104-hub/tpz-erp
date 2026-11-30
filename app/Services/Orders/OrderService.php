@@ -64,11 +64,11 @@ class OrderService
     ) {}
 
     /** Save drafts without touching inventory; configured drafts retain immutable upgrade selections. */
-    public function saveDraft(SaveAndReserveOrderData $data, User $actor, ?Order $existing = null): Order
+    public function saveDraft(SaveAndReserveOrderData $data, User $actor, ?Order $existing = null, ?string $preallocatedReference = null): Order
     {
         $this->authorization->authorize($actor, $existing ? OrderPermission::UpdateDraft : OrderPermission::Create, $existing);
         $this->authorization->authorize($actor, OrderPermission::EditSellingPrice, $existing);
-        $reference = $existing?->reference ?? $this->references->nextSalesOrderReference((int) substr($data->orderDate, 0, 4));
+        $reference = $existing?->reference ?? $preallocatedReference ?? $this->references->nextSalesOrderReference((int) substr($data->orderDate, 0, 4));
 
         return DB::transaction(function () use ($data, $actor, $existing, $reference): Order {
             User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();

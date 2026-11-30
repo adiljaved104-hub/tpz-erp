@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   mysql:
-    if: github.event_name != 'pull_request' || github.head_ref == 'integration/main-responsibility-b2-223-20261130'
+    if: github.event_name != 'pull_request' || github.head_ref == 'integration/main-responsibility-b2-223-20261130' || github.head_ref == 'integration/main-reservation-233-235-20261130'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -63,9 +63,21 @@ jobs:
           npm ci
           npm run build
           base=aac7661e6dfe609ccac7bce981144c5f1e490daf
+          if [[ "$GITHUB_HEAD_REF" == "integration/main-reservation-233-235-20261130" ]]; then base=d953df70599aa7c516362ed8a4eb8ff15e25a059; fi
           git merge-base --is-ancestor "$base" HEAD
           git diff --check "$base"..HEAD
-          test -z "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json)"
+          if [[ "$GITHUB_HEAD_REF" == "integration/main-reservation-233-235-20261130" ]]; then
+            test -z "$(git diff --name-only "$base"..HEAD -- composer.json composer.lock package.json package-lock.json)"
+            # PR #233 introduces exactly one additive reservation migration. Reject any other schema change.
+            migration_delta="$(git diff --name-only "$base"..HEAD -- database/migrations)"
+            test -z "$(printf '%s\n' "$migration_delta" | grep -vFx -e "" -e "database/migrations/2026_11_30_180000_add_manual_reservation_order_metadata.php" || true)"
+            if [[ -n "$migration_delta" ]]; then
+              test "$(git diff --name-status "$base"..HEAD -- database/migrations)" = "$(printf 'A\t%s' 'database/migrations/2026_11_30_180000_add_manual_reservation_order_metadata.php')"
+            fi
+            test "$migration_delta" = "database/migrations/2026_11_30_180000_add_manual_reservation_order_metadata.php"
+          else
+            test -z "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json)"
+          fi
           mapfile -t paths < <(git diff --name-only "$base"..HEAD -- '*.php')
           for path in "${paths[@]}"; do php -l "$path"; done
           vendor/bin/pint --test "${paths[@]}"

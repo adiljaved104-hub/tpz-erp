@@ -81,9 +81,9 @@
     <div class="p-3">{{ $rows->links() }}</div>
     @if($details)
         <div role="dialog" aria-modal="true" aria-label="Stock breakdown" class="tpz-stock-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50" x-data x-trap.noscroll="true">
-            <div class="tpz-stock-details tpz-stock-dialog bg-white text-gray-950 dark:bg-gray-900 dark:text-white">
+            <div class="tpz-stock-details tpz-stock-dialog bg-white text-gray-950 dark:bg-gray-900 dark:text-white" @if($detailTab === 'reserve') style="width:94vw;max-width:94vw;max-height:92dvh" @endif>
                 <div class="tpz-stock-dialog-header flex items-center justify-between gap-4">
-                    <h2 class="tpz-stock-dialog-title"><x-filament::icon icon="heroicon-o-cube" class="size-5"/> Product Details</h2>
+                    <div class="min-w-0"><h2 class="tpz-stock-dialog-title"><x-filament::icon icon="heroicon-o-cube" class="size-5"/> Product Details</h2><p class="mt-1 whitespace-normal break-words text-sm font-semibold" aria-label="Product summary title">{{ $details->product?->name }}</p></div>
                     <x-filament::button color="gray" wire:click="closeDetails">Close</x-filament::button>
                 </div>
                 <div class="tpz-stock-dialog-main" tabindex="0" role="region" aria-label="Scrollable product details">
@@ -132,14 +132,20 @@
                     @if($costHistory)<button type="button" wire:click="purchaseHistory({{ $details->id }})">Purchase History</button>@endif
                 </nav>
                 @if($detailTab === 'reserve')
-                    <form wire:submit="confirmReserve" class="tpz-stock-reserve-form tpz-stock-detail-card">
+                    <form wire:submit="confirmReserve" class="tpz-stock-reserve-form tpz-stock-detail-card" style="width:100%;max-width:none">
                         <h3>Reserve Stock</h3>
                         <p class="tpz-stock-note">Temporarily hold existing stock. No Sales Order, invoice or stock transfer is created.</p>
-                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                             <label>Location<x-filament::input.wrapper><x-filament::input.select wire:model.live="reserveLocation"><option value="">Select location</option>@foreach($detailLocations as $place)@if($reserveLocations->has($place->id))<option value="{{ $place->id }}">{{ $place->warehouse?->name }} — {{ number_format($reserveLocations->get($place->id)) }} available to reserve</option>@endif @endforeach</x-filament::input.select></x-filament::input.wrapper>@error('reserveLocation')<small class="text-red-600">{{ $message }}</small>@enderror</label>
                             <label>Available to reserve<strong class="block mt-2 text-lg">{{ number_format((int) $reserveLocations->get((int) $reserveLocation, 0)) }} units</strong></label>
                             <label>Reserve quantity<x-filament::input.wrapper><x-filament::input type="number" min="1" wire:model="reserveQuantity"/></x-filament::input.wrapper>@error('reserveQuantity')<small class="text-red-600">{{ $message }}</small>@enderror</label>
                             <label>Reserved by<strong class="block mt-2">{{ auth()->user()->name }}</strong></label>
+                            <label>Marketplace / Platform (optional)<x-filament::input.wrapper><x-filament::input.select wire:model.live="reservePlatform"><option value="">No platform — manual hold</option>@foreach(\App\Models\MarketplacePlatform::query()->active()->orderBy('name')->get() as $platform)<option value="{{ $platform->id }}">{{ $platform->name }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper>@error('reservePlatform')<small class="text-red-600">{{ $message }}</small>@enderror @error('marketplace_platform_id')<small class="text-red-600">{{ $message }}</small>@enderror</label>
+                            @if($reservePlatform !== '')<label>External Order ID (optional)<x-filament::input.wrapper><x-filament::input wire:model="reserveExternalOrderNumber" maxlength="255" placeholder="May be entered or corrected before conversion"/></x-filament::input.wrapper>@error('reserveExternalOrderNumber')<small class="text-red-600">{{ $message }}</small>@enderror</label>@endif
+                            <label>Reservation / Order date<x-filament::input.wrapper><x-filament::input type="date" wire:model="reserveDate"/></x-filament::input.wrapper>@error('reserveDate')<small class="text-red-600">{{ $message }}</small>@enderror</label>
+                            @if(app(\App\Services\Authorization\OrderAuthorization::class)->allows(auth()->user(), \App\Enums\OrderPermission::ViewSellingPrice) && app(\App\Services\Authorization\OrderAuthorization::class)->allows(auth()->user(), \App\Enums\OrderPermission::EditSellingPrice))
+                            <label>Selling price per unit (AED)<x-filament::input.wrapper><x-filament::input inputmode="decimal" wire:model="reserveSellingPrice" placeholder="Optional for a temporary hold"/></x-filament::input.wrapper>@error('reserveSellingPrice')<small class="text-red-600">{{ $message }}</small>@enderror @error('selling_price')<small class="text-red-600">{{ $message }}</small>@enderror</label>
+                            @endif
                             <label class="md:col-span-2">Reason<textarea class="w-full rounded-lg border border-gray-300 bg-transparent p-2 mt-1" rows="3" wire:model="reserveReason" required></textarea>@error('reserveReason')<small class="text-red-600">{{ $message }}</small>@enderror</label>
                         </div>
                         @if($reserveLocations->isEmpty())<p class="tpz-stock-note">No eligible stock is available to reserve from your authorized allocation sources.</p>@endif

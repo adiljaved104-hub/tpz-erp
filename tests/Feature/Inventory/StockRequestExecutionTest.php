@@ -95,6 +95,8 @@ class StockRequestExecutionTest extends TestCase
         $request = $this->request($f['owner'], StockRequestPurpose::PermanentTransfer, $f['inventory']->id, 6);
         $line = $request->sourceLines()->where('source_type', 'employee')->firstOrFail();
 
+        $this->grantInventoryResponsibility($holder->employee, $f['inventory'], $f['owner']);
+
         app(StockRequestApprovalService::class)->decide($line, StockRequestSourceStatus::Approved, null, (string) Str::uuid(), $holder, 2);
         $this->assertSame(StockRequestStatus::PartiallyApproved, $request->refresh()->status);
         $this->assertSame(2, (int) $line->refresh()->approved_quantity);
@@ -118,6 +120,8 @@ class StockRequestExecutionTest extends TestCase
         $request = $this->request($f['owner'], StockRequestPurpose::PermanentTransfer, $f['inventory']->id, 6);
         $line = $request->sourceLines()->where('source_type', 'employee')->firstOrFail();
 
+        $this->grantInventoryResponsibility($holder->employee, $f['inventory'], $f['owner']);
+
         app(StockRequestApprovalService::class)->decide($line, StockRequestSourceStatus::Approved, null, (string) Str::uuid(), $holder, 2);
         app(StockRequestExecutionService::class)->approveAndTransfer($request->refresh(), (string) Str::uuid(), $f['owner']);
         $this->assertSame(2, (int) $line->refresh()->transferred_quantity);
@@ -136,7 +140,9 @@ class StockRequestExecutionTest extends TestCase
 
         app(StockRequestApprovalService::class)->decide($line, StockRequestSourceStatus::Rejected, 'Remaining quantity no longer required.', (string) Str::uuid(), $holder);
         $this->assertSame(3, (int) $line->refresh()->transferred_quantity);
-        $this->assertSame(StockRequestStatus::Rejected, $request->refresh()->status);
+        // Existing transferred approvals remain part of the parent history.
+        // Closing the outstanding remainder is a separate Owner action.
+        $this->assertSame(StockRequestStatus::PartiallyApproved, $request->refresh()->status);
     }
 
     public function test_owner_partial_selection_does_not_auto_approve_unselected_sources(): void

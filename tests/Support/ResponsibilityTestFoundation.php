@@ -13,10 +13,22 @@ use App\Models\ProductInventory;
 use App\Models\Team;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Responsibilities\ResponsibilityAssignmentService;
 use Illuminate\Support\Str;
 
 trait ResponsibilityTestFoundation
 {
+    /** Custody fixtures must separately establish current operational authority. */
+    protected function grantInventoryResponsibility(Employee $employee, ProductInventory $inventory, User $owner, ?int $platformId = null): void
+    {
+        app(ResponsibilityAssignmentService::class)->create(new CreateResponsibilityAssignmentData(
+            employeeId: $employee->id, mode: ResponsibilityAssignmentMode::Scope,
+            brandId: null, platformId: $platformId, productId: $inventory->product_id,
+            productInventoryId: null, assignedQuantity: null, effectiveAt: now()->subMinute()->toDateTimeString(),
+            reason: 'Synthetic fixture current responsibility, separate from custody', notes: null, idempotencyKey: (string) Str::uuid(),
+        ), $owner);
+    }
+
     protected function responsibilityUser(EmployeeRole $role, ?Team $team = null): User
     {
         $user = User::factory()->create(['email' => fake()->unique()->userName().'@techpointzone.com']);

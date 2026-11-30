@@ -87,6 +87,7 @@ class ResponsibilityProductScopeService
                 ->where('missing_ra.employee_id', $user->employee?->id ?? 0)
                 ->where('missing_ra.status', ResponsibilityAssignmentStatus::Active->value)
                 ->whereNull('missing_ra.ended_at')
+                ->where('missing_ra.effective_at', '<=', now())
                 ->whereNotExists(fn (Builder $scope) => $scope->selectRaw('1')->from('responsibility_assignment_warehouses as missing_warehouse')->whereColumn('missing_warehouse.assignment_id', 'missing_ra.id'))
                 ->whereNotExists(fn (Builder $scope) => $scope->selectRaw('1')->from('inventory_responsibility_quantities as missing_quantity')->whereColumn('missing_quantity.assignment_id', 'missing_ra.id'))
                 ->where(function (Builder $kind) use ($productColumn): void {
@@ -135,30 +136,24 @@ class ResponsibilityProductScopeService
                 ->whereIn('inventory_ra.employee_id', $employeeIds)
                 ->where('inventory_ra.status', ResponsibilityAssignmentStatus::Active->value)
                 ->whereNull('inventory_ra.ended_at')
+                ->where('inventory_ra.effective_at', '<=', now())
                 ->where(function (Builder $platform) use ($inventoryAlias): void {
                     $platform->whereNotExists(fn (Builder $scope) => $scope->selectRaw('1')
                         ->from('responsibility_assignment_platforms as inventory_platform_none')
                         ->whereColumn('inventory_platform_none.assignment_id', 'inventory_ra.id'))
                         ->orWhereExists(fn (Builder $scope) => $scope->selectRaw('1')
-                            ->from('responsibility_assignment_warehouses as inventory_platform_warehouse_scope')
-                            ->whereColumn('inventory_platform_warehouse_scope.assignment_id', 'inventory_ra.id'))
-                        ->orWhereExists(fn (Builder $scope) => $scope->selectRaw('1')
                             ->from('responsibility_assignment_platforms as inventory_platform_scope')
                             ->join('warehouses as inventory_platform_warehouse', 'inventory_platform_warehouse.marketplace_platform_id', '=', 'inventory_platform_scope.marketplace_platform_id')
                             ->whereColumn('inventory_platform_scope.assignment_id', 'inventory_ra.id')
                             ->whereColumn('inventory_platform_warehouse.id', "{$inventoryAlias}.warehouse_id"))
-                        ->orWhereExists(fn (Builder $scope) => $scope->selectRaw('1')
-                            ->from('responsibility_assignment_platforms as inventory_listing_platform')
-                            ->join('product_marketplace_listings as inventory_listing', 'inventory_listing.marketplace_platform_id', '=', 'inventory_listing_platform.marketplace_platform_id')
-                            ->whereColumn('inventory_listing_platform.assignment_id', 'inventory_ra.id')
-                            ->whereColumn('inventory_listing.product_id', "{$inventoryAlias}.product_id"))
                         ->orWhere(function (Builder $physical) use ($inventoryAlias): void {
                             $physical->whereExists(fn (Builder $scope) => $scope->selectRaw('1')
                                 ->from('warehouses as inventory_physical_warehouse')
                                 ->whereColumn('inventory_physical_warehouse.id', "{$inventoryAlias}.warehouse_id")
                                 ->whereNull('inventory_physical_warehouse.marketplace_platform_id'))
                                 ->where(function (Builder $bounded): void {
-                                    $bounded->whereExists(fn (Builder $scope) => $scope->selectRaw('1')->from('responsibility_assignment_products as inventory_physical_product')->whereColumn('inventory_physical_product.assignment_id', 'inventory_ra.id'))
+                                    $bounded->whereExists(fn (Builder $scope) => $scope->selectRaw('1')->from('responsibility_assignment_warehouses as inventory_physical_warehouse_scope')->whereColumn('inventory_physical_warehouse_scope.assignment_id', 'inventory_ra.id'))
+                                        ->orWhereExists(fn (Builder $scope) => $scope->selectRaw('1')->from('responsibility_assignment_products as inventory_physical_product')->whereColumn('inventory_physical_product.assignment_id', 'inventory_ra.id'))
                                         ->orWhereExists(fn (Builder $scope) => $scope->selectRaw('1')->from('responsibility_assignment_brands as inventory_physical_brand')->whereColumn('inventory_physical_brand.assignment_id', 'inventory_ra.id'))
                                         ->orWhereExists(fn (Builder $scope) => $scope->selectRaw('1')->from('responsibility_assignment_categories as inventory_physical_category')->whereColumn('inventory_physical_category.assignment_id', 'inventory_ra.id'))
                                         ->orWhereExists(fn (Builder $scope) => $scope->selectRaw('1')->from('responsibility_assignment_conditions as inventory_physical_condition')->whereColumn('inventory_physical_condition.assignment_id', 'inventory_ra.id'))
@@ -204,6 +199,7 @@ class ResponsibilityProductScopeService
                 });
             $this->matchingRequiredProductScopes($assignment, "{$inventoryAlias}.product_id", 'inventory_ra');
             $this->matchingRequiredWarehouseScope($assignment, "{$inventoryAlias}.product_id", 'inventory_ra', "{$inventoryAlias}.warehouse_id");
+            $this->matchingRequiredQuantityScope($assignment, $inventoryAlias, 'inventory_ra');
         });
     }
 
@@ -254,10 +250,12 @@ class ResponsibilityProductScopeService
                         ->where('warehouse_view_ra.employee_id', $employeeId)
                         ->where('warehouse_view_ra.status', ResponsibilityAssignmentStatus::Active->value)
                         ->whereNull('warehouse_view_ra.ended_at')
+                        ->where('warehouse_view_ra.effective_at', '<=', now())
                         ->whereColumn('warehouse_view_scope.warehouse_id', "{$inventoryAlias}.warehouse_id");
 
                     $this->matchingRequiredProductScopes($operational, "{$inventoryAlias}.product_id", 'warehouse_view_ra');
                     $this->matchingRequiredWarehousePlatformScope($operational, $inventoryAlias, 'warehouse_view_ra');
+                    $this->matchingRequiredQuantityScope($operational, $inventoryAlias, 'warehouse_view_ra');
                 });
 
                 if ($includeShared) {
@@ -268,6 +266,7 @@ class ResponsibilityProductScopeService
                             ->where('warehouse_visibility_grant.employee_id', $employeeId)
                             ->where('warehouse_visibility_grant.status', 'active')
                             ->whereNull('warehouse_visibility_grant.ended_at')
+                            ->where('warehouse_visibility_grant.effective_at', '<=', now())
                             ->where('warehouse_visibility_grant.view_stock', true)
                             ->whereColumn('warehouse_visibility_grant.warehouse_id', "{$inventoryAlias}.warehouse_id")
                             ->whereColumn('warehouse_visibility_grant.product_condition', 'warehouse_visibility_product.condition');
@@ -295,6 +294,7 @@ class ResponsibilityProductScopeService
             ->where('warehouse_assignment.employee_id', $employeeId)
             ->where('warehouse_assignment.status', ResponsibilityAssignmentStatus::Active->value)
             ->whereNull('warehouse_assignment.ended_at')
+            ->where('warehouse_assignment.effective_at', '<=', now())
             ->exists();
     }
 
@@ -417,12 +417,27 @@ class ResponsibilityProductScopeService
         });
     }
 
+    private function matchingRequiredQuantityScope(Builder $query, string $inventoryAlias, string $assignmentAlias): void
+    {
+        $query->where(fn (Builder $required) => $required
+            ->whereNotExists(fn (Builder $scope) => $scope->selectRaw('1')->from('inventory_responsibility_quantities as required_quantity_none')
+                ->whereColumn('required_quantity_none.assignment_id', "{$assignmentAlias}.id"))
+            ->orWhereExists(fn (Builder $scope) => $scope->selectRaw('1')->from('inventory_responsibility_quantities as required_quantity_match')
+                ->whereColumn('required_quantity_match.assignment_id', "{$assignmentAlias}.id")
+                ->whereColumn('required_quantity_match.product_inventory_id', "{$inventoryAlias}.id")));
+    }
+
     private function matchingRequiredWarehousePlatformScope(Builder $query, string $inventoryAlias, string $assignmentAlias): void
     {
         $query->where(function (Builder $required) use ($inventoryAlias, $assignmentAlias): void {
             $required->whereNotExists(fn (Builder $scope) => $scope->selectRaw('1')
                 ->from('responsibility_assignment_platforms as warehouse_platform_none')
                 ->whereColumn('warehouse_platform_none.assignment_id', "{$assignmentAlias}.id"))
+                // An explicitly scoped neutral physical warehouse is one pool,
+                // not a separate pool for every marketplace.
+                ->orWhereExists(fn (Builder $scope) => $scope->selectRaw('1')->from('warehouses as warehouse_platform_neutral')
+                    ->whereColumn('warehouse_platform_neutral.id', "{$inventoryAlias}.warehouse_id")
+                    ->whereNull('warehouse_platform_neutral.marketplace_platform_id'))
                 ->orWhereExists(function (Builder $scope) use ($inventoryAlias, $assignmentAlias): void {
                     $scope->selectRaw('1')
                         ->from('responsibility_assignment_platforms as warehouse_platform_match')

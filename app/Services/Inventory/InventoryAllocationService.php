@@ -24,6 +24,7 @@ use App\Models\User;
 use App\Models\WarrantyRepair;
 use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Orders\OrderResponsibilityScopeService;
+use App\Services\Responsibilities\ResponsibilityProductScopeService;
 use App\Services\Responsibilities\WarehouseStockActionScopeService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -103,6 +104,13 @@ class InventoryAllocationService
 
     public function canConsumeFromAccount(User $actor, InventoryAllocationAccount $account, ?ProductInventory $inventory = null): bool
     {
+        $scope = app(ResponsibilityProductScopeService::class);
+        if ($scope->requiresScope($actor) && ($inventory === null || ! $scope->canAccessInventory($actor, $inventory->id))) {
+            if ($inventory === null || ! $this->authorization->allows($actor, InventoryPermission::ConsumeFromAllAllocations)
+                || ! $this->warehouseActions->allows($actor, $inventory, WarehouseStockActionScopeService::CONSUME_OTHER_EMPLOYEES_STOCK)) {
+                return false;
+            }
+        }
         $account->loadMissing(['employee', 'team']);
         if (! $account->status
             || ($account->employee_id !== null && $account->employee?->status !== true)
@@ -383,6 +391,7 @@ class InventoryAllocationService
         string $reason,
         string $errorKey,
     ): void {
+        $this->authorization->authorize($actor, InventoryPermission::ManageAllocations, $inventory);
         $system = $this->systemAccount();
         $source = $this->balance($system, $inventory, true);
         if ($quantity < 1 || $source->availableQuantity() < $quantity || $target->is_system) {

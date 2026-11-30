@@ -56,7 +56,7 @@ class TaxInvoiceDocumentParityTest extends TestCase
             ->assertSee('Supply date')
             ->assertSee('27 Nov 2026')
             ->assertDontSee('Full customer payment was confirmed when this invoice was issued.')
-            ->assertDontSee('Unit prices include 5.00% VAT');
+            ->assertSee('Unit prices include 5.00% VAT');
 
         $download = $this->actingAs($owner)->get(route('tax-invoices.pdf', ['invoice' => $invoice]));
         $download->assertOk()->assertHeader('content-type', 'application/pdf');
@@ -116,7 +116,7 @@ class TaxInvoiceDocumentParityTest extends TestCase
             ->assertDontSee('Not verified')
             ->assertDontSee('Not recorded')
             ->assertDontSee('Customer payment is not recorded on this invoice.')
-            ->assertDontSee('Unit prices include');
+            ->assertSee('Unit prices include 5.00% VAT');
     }
 
     public function test_marketplace_orders_default_to_paid_and_manual_invoices_accept_both_statuses(): void
@@ -155,6 +155,9 @@ class TaxInvoiceDocumentParityTest extends TestCase
 
         $this->assertSame('paid', $manualPaid->fresh()->payment_status);
         $this->assertSame('unpaid', $manualUnpaid->fresh()->payment_status);
+        $html = view('invoices.tax-invoice', app(TaxInvoiceDocumentService::class)->printViewData($marketplaceInvoice))->render();
+        $this->assertStringContainsString('AMZ-224-PAID', $html);
+        $this->assertStringContainsString('AMAZON.AE ORDER', $html);
     }
 
     public function test_invoice_creation_uses_stamp_and_paid_unpaid_segmented_controls(): void

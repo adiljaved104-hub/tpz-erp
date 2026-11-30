@@ -41,6 +41,7 @@ class TaxInvoiceGoldDesignTest extends TestCase
         $this->assertStringContainsString('Description / Serial no.', $html);
         $this->assertStringContainsString('#ad915d', $html);
         $this->assertStringContainsString($heading, $html);
+        $this->assertStringContainsString($data['orderContext']['reference'], $html);
     }
 
     public static function marketplaces(): array

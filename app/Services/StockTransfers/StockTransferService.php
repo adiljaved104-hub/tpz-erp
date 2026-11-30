@@ -61,6 +61,7 @@ class StockTransferService
             if ($existing->created_by_user_id !== $actor->id) {
                 throw new AuthorizationException;
             }
+            $this->authorization->authorize($actor, StockTransferPermission::Create, $existing);
 
             return $existing;
         }

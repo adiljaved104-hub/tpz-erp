@@ -26,9 +26,9 @@
         .address { white-space: pre-line; }
         .registration { font-size: 9.5pt; line-height: 1.12; table-layout: fixed; }
         .registration td { padding-top: .4mm; }
-        .registration .label-en { width: 40%; }
-        .registration .label-ar { text-align: right; width: 27%; }
-        .registration .value { padding-left: 1mm; width: 33%; }
+        .registration .label-en { width: 32%; text-align: left; }
+        .registration .label-ar { text-align: right; width: 25%; padding-right: 1mm; }
+        .registration .value { padding-left: 1mm; width: 43%; white-space: nowrap; }
         .registration .value { font-weight: bold; text-align: right; }
         .contact-label { color: #3e3b35; display: inline-block; width: 19mm; }
         .rule { border-top: 1px solid #ad915d; margin: 2mm 0; }
@@ -50,14 +50,21 @@
         .items th .sub { color: #34312b; font-weight: normal; font-size: 8.5pt; margin-top: 1mm; }
         .items td { padding: 2mm 1mm; border-bottom: .5px solid #d6c9aa; font-size: 10.5pt; overflow-wrap: break-word; }
         .items .num { text-align: right; }
-        .items .description { color: #171715; font-size: 11pt; font-weight: 600; line-height: 1.28; white-space: pre-line; }
+        .items .description { color: #171715; font-family: "DejaVu Sans", sans-serif; font-size: 11pt; font-weight: normal; line-height: 1.28; white-space: pre-line; }
         .line-note { font-size: 9pt; color: #34312b; margin: 0; }
         .closing-section { margin-top: 1mm; }
         .closing-layout { table-layout: fixed; }
         .closing-layout > tbody > tr > td:first-child { width: 53%; padding-right: 5mm; }
         .closing-layout > tbody > tr > td:last-child { width: 47%; padding-left: 1mm; }
         .closing-section.long-layout { page-break-inside: avoid; }
-        .totals td { padding: 1.5mm 1mm; font-size: 10.5pt; }
+        .totals { table-layout: fixed; }
+        .totals td { padding: 1mm .6mm; font-size: 10pt; }
+        .totals .detail td:first-child, .totals .payment td:first-child, .totals .balance td:first-child { width: 38%; }
+        .totals .detail .summary-ar, .totals .payment .summary-ar, .totals .balance .summary-ar { width: 25%; padding-right: 1mm; }
+        .totals .detail td:last-child, .totals .payment td:last-child, .totals .balance td:last-child { width: 37%; }
+        .totals .payment td:first-child, .totals .balance td:first-child { white-space: nowrap; }
+        .totals .vat-note td { font-size: 9pt; color: #34312b; font-weight: normal; text-align: left; white-space: normal; padding: .5mm .6mm; }
+        .items .continuation-reference { font-size: 8pt; text-align: left; background: #fff; padding: .5mm 1mm; }
         .totals td:last-child { text-align: right; white-space: nowrap; font-weight: bold; }
         .totals td.invoice-total-amount { font-size: 15pt; padding-left: 2mm; width: 50%; }
         .totals .detail td { border-bottom: .5px solid #d6c9aa; }
@@ -68,8 +75,8 @@
         .invoice-total-label { font-size: 11.5pt; font-weight: bold; line-height: 1.2; }
         .invoice-total-label .arabic-pdf { font-size: 11pt; margin-top: 1mm; }
         .invoice-total-amount { color: #171715; font-size: 16pt; font-weight: bold; text-align: right; white-space: nowrap; }
-        .totals .payment td { border-bottom: .5px solid #d6c9aa; padding: 1.5mm 1mm; }
-        .totals .balance td { font-weight: bold; padding-top: 1.5mm; }
+        .totals .payment td { border-bottom: .5px solid #d6c9aa; padding: 1mm .6mm; }
+        .totals .balance td { font-weight: bold; padding-top: 1mm; }
         .stamp-slot { min-height: 13mm; margin-top: 2mm; padding-top: .5mm; text-align: left; }
         .stamp { height: auto; max-height: 12mm; max-width: 55mm; object-fit: contain; width: auto; }
         .verification { margin-top: 3mm; text-align: left; }
@@ -284,8 +291,9 @@
             </table>
         </td>
         <td>
-            <div class="section-label">{{ $context['heading'] ?? 'ORDER ID' }} <span class="{{ $arClass }}">{{ $ar('رقم الطلب') }}</span></div>
+            <div class="section-label">{{ $context['heading'] ?? 'ORDER ID' }} <span class="{{ $arClass }}">{{ $ar($context['headingAr'] ?? 'رقم الطلب') }}</span></div>
             <table class="fields">
+                @if(filled($context['reference'] ?? null))<tr><td class="label">{{ $context['referenceLabel'] ?? 'Order ID' }}</td><td class="value"><strong>{{ $context['reference'] }}</strong></td></tr>@endif
                 <tr><td class="label">Invoice #:</td><td class="value"><strong>{{ $invoice->invoice_number }}</strong></td></tr>
                 <tr><td class="label">Invoice date</td><td class="value">{{ $invoice->invoice_date->format('d M Y') }}</td></tr>
                 <tr><td class="label">Supply date</td><td class="value">@if(filled($seller['supply_date_snapshot'] ?? null)){{ \Illuminate\Support\Carbon::parse($seller['supply_date_snapshot'])->format('d M Y') }}@else Not recorded @endif</td></tr>
@@ -296,7 +304,9 @@
 </table>
 <div class="items-heading section-label">ITEMS <span class="{{ $arClass }}">{{ $ar('الأصناف') }}</span></div>
 <table class="items">
-    <thead><tr>
+    <thead>
+    @unless($usesBottomFooter)<tr><th colspan="6" class="continuation-reference">Invoice #: {{ $invoice->invoice_number }}</th></tr>@endunless
+    <tr>
         <th style="width: 42%">Description / Serial no.<div class="sub {{ $arClass }}">{{ $ar('الوصف / الرقم التسلسلي') }}</div></th>
         <th style="width: 6%">Qty<div class="sub {{ $arClass }}">{{ $ar('الكمية') }}</div></th>
         <th style="width: 14%">Unit incl. VAT<div class="sub {{ $arClass }}">{{ $ar('سعر الوحدة') }}</div></th>
@@ -328,6 +338,7 @@
         </td>
         <td class="totals-column">
             <table class="totals">
+                <tr class="vat-note"><td colspan="3">Unit prices include {{ number_format((float) $invoice->vat_rate, 2) }}% VAT</td></tr>
                 <tr class="detail"><td>Subtotal (excl. VAT)</td><td class="summary-ar {{ $arClass }}">{{ $ar('المجموع الفرعي') }}</td><td>{{ number_format((float) $invoice->subtotal_excluding_vat, 2) }}</td></tr>
                 <tr class="detail"><td>Total VAT</td><td class="summary-ar {{ $arClass }}">{{ $ar('إجمالي الضريبة') }}</td><td>{{ number_format((float) $invoice->vat_amount, 2) }}</td></tr>
                 <tr class="invoice-total-row"><td colspan="3"><div class="invoice-total-box"><table><tr><td><div class="invoice-total-label" role="group" aria-label="Invoice total (AED)">INVOICE TOTAL<div class="arabic-pdf">{{ $ar('إجمالي الفاتورة') }}</div></div></td><td class="invoice-total-amount">AED {{ number_format((float) $invoice->grand_total, 2) }}</td></tr></table></div></td></tr>

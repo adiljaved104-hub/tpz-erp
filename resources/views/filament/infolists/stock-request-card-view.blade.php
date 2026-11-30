@@ -9,16 +9,22 @@
         ? $approvalService->eligiblePendingLines($request, $actor)->pluck('id')->all()
         : [];
     $totalRequested = (int) $items->sum('quantity');
-    $totalApproved = (int) $items->sum(fn ($item) => $item->sourceLines->sum('approved_quantity'));
-    $totalTransferred = (int) $items->sum(fn ($item) => $item->sourceLines->sum('transferred_quantity'));
+    $totalApproved = (int) $items->sum(fn ($item) => $item->visible_approved_quantity ?? $item->sourceLines->sum('approved_quantity'));
+    $totalTransferred = (int) $items->sum(fn ($item) => $item->visible_transferred_quantity ?? $item->sourceLines->sum('transferred_quantity'));
     $totalRemaining = max(0, $totalRequested - $totalTransferred);
     $requestDate = app(\App\Services\UserTimezoneResolver::class)->format($request->created_at, 'd M Y, h:i A');
     $canSeeExecution = $actor instanceof \App\Models\User
+        && $stockService->hasCompleteOperationalScope($actor, $request)
         && ($request->requested_by_employee_id === $actor->employee?->id
             || ! app(\App\Services\Responsibilities\ResponsibilityProductScopeService::class)->requiresScope($actor));
     $execution = $canSeeExecution ? $request->execution : null;
 @endphp
 <div class="tpz-sr-view">
+    @if($stockService->isClosed($request))
+        <p role="status">Outstanding work closed. Previous transfers and approvals are preserved. Remaining quantities are closed, not automatically transferred. Submit a new scoped request with fresh holder approvals.</p>
+    @elseif(! $stockService->requesterStillEligible($request))
+        <p role="status">Outstanding work is blocked because the requester no longer has current responsibility for every item. Owner review and close/reissue with fresh holder approvals is required. Existing transfers and stock balances remain unchanged.</p>
+    @endif
     <style>
         /* Match TPZ's compact navy/blue dashboard cards; styles are view scoped. */
         .tpz-sr-view { color:#172b45; font-size:.85rem; --tpz-line:#dce6f2; --tpz-accent:#116bb3; }
@@ -106,9 +112,9 @@
                     <div class="tpz-sr-warehouse">{{ $item->warehouse_name }}</div>
                     <div class="tpz-sr-quantities">
                         <div class="tpz-sr-qty"><small>Requested</small><strong>{{ (int) $item->quantity }}</strong></div>
-                        <div class="tpz-sr-qty"><small>Approved</small><strong>{{ (int) $item->sourceLines->sum('approved_quantity') }}</strong></div>
-                        <div class="tpz-sr-qty"><small>Transferred</small><strong>{{ (int) $item->sourceLines->sum('transferred_quantity') }}</strong></div>
-                        <div class="tpz-sr-qty"><small>Remaining</small><strong>{{ max(0, (int) $item->quantity - (int) $item->sourceLines->sum('transferred_quantity')) }}</strong></div>
+                        <div class="tpz-sr-qty"><small>Approved</small><strong>{{ (int) ($item->visible_approved_quantity ?? $item->sourceLines->sum('approved_quantity')) }}</strong></div>
+                        <div class="tpz-sr-qty"><small>Transferred</small><strong>{{ (int) ($item->visible_transferred_quantity ?? $item->sourceLines->sum('transferred_quantity')) }}</strong></div>
+                        <div class="tpz-sr-qty"><small>Remaining</small><strong>{{ max(0, (int) $item->quantity - (int) ($item->visible_transferred_quantity ?? $item->sourceLines->sum('transferred_quantity'))) }}</strong></div>
                     </div>
                 </div>
                 <div class="tpz-sr-source-section">
@@ -142,7 +148,7 @@
                             @endif
                         </div>
                     @empty
-                        <p class="tpz-sr-note">No proposed stock sources.</p>
+                        <p class="tpz-sr-note">No source details available to this viewer. Original holder or Owner authorization is required; responsibility alone cannot approve another holder's stock.</p>
                     @endforelse
                 </div>
             </article>

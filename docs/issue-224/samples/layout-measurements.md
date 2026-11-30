@@ -39,3 +39,7 @@ Measured from decoded PDF page content streams. Dompdf stores the terms size as 
 | Other embedded sizes used by bilingual labels and footer branding | 6–20 pt |
 
 The five PDFs are synthetic review samples; each is visibly marked **SAMPLE — NOT ISSUED** and uses no real customer or product records.
+
+
+## Revision notice
+The committed PDF samples and measurements above are the original draft evidence (5209c5f1), not the revised candidate. Regenerate and inspect current PDF artifacts from the focused invoice workflow before Owner design approval. No golden logo is invented or substituted.

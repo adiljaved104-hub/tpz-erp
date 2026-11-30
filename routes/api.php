@@ -200,6 +200,8 @@ Route::prefix('mobile/v1')
             Route::post('/stock-requests/{stockRequest}/{action}', [StockRequestController::class, 'act'])->whereNumber('stockRequest');
             Route::get('/reservations', [InventoryReservationController::class, 'index']);
             Route::get('/reservations/{reservation}', [InventoryReservationController::class, 'show'])->whereNumber('reservation');
+            Route::post('/reservations/{reservation}/convert-to-order', [InventoryReservationController::class, 'convert'])->whereNumber('reservation');
+            Route::post('/reservations/{reservation}/convert-and-ship', [InventoryReservationController::class, 'convertAndShip'])->whereNumber('reservation');
             Route::post('/reservations/{reservation}/release', [InventoryReservationController::class, 'release'])->whereNumber('reservation');
             Route::get('/reports', [ReportController::class, 'index']);
             Route::get('/reports/{report}/export/{format}', [ReportController::class, 'export'])

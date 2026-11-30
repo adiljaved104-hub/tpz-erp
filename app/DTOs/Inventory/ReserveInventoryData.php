@@ -11,5 +11,9 @@ final readonly class ReserveInventoryData
         public string $idempotencyKey,
         public ?string $reservationReference = null,
         public ?string $movementReference = null,
+        public ?int $platformId = null,
+        public ?string $reservationDate = null,
+        public ?string $sellingPrice = null,
+        public ?string $externalOrderNumber = null,
     ) {}
 }

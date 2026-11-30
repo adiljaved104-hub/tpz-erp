@@ -97,7 +97,27 @@
         .compact-extended .totals .detail td, .compact-extended .totals .payment td, .compact-extended .totals .balance td { padding-top: .5mm; padding-bottom: .5mm; }
         .compact-extended .invoice-total-box { margin: 1mm 0; padding: 1mm; }
         .compact-extended .copy-label { margin-bottom: 1mm; }
-        .compact-extended .items th { padding-top: .8mm; padding-bottom: .8mm; }
+        .compact-extended .items th { padding-top: .8mm; padding-bottom: .8mm; line-height: 1.05; }
+        /* Reserve real flow space for the verification footer rather than shrinking legal text.
+           The long-terms sample previously left only the QR and URL on page two. */
+        .compact-extended .fields { line-height: 1.05; }
+        .compact-extended .fields td { padding-top: .1mm; padding-bottom: .1mm; }
+        .compact-extended .items td { line-height: 1.05; padding-top: .6mm; padding-bottom: .6mm; }
+        .compact-extended .items .description { line-height: 1.1; }
+        .compact-extended .items th .sub { margin-top: .4mm; }
+        .compact-extended .closing-layout > tbody > tr > td:first-child { width: 48%; }
+        .compact-extended .closing-layout > tbody > tr > td:last-child { width: 52%; }
+        .compact-extended .totals { line-height: 1.05; }
+        .compact-extended .totals .detail td:first-child { width: 40%; }
+        .compact-extended .totals .detail .summary-ar { width: 24%; }
+        .compact-extended .totals .detail td:last-child { width: 36%; }
+        .compact-extended .invoice-total-label { line-height: 1.05; }
+        .compact-extended .invoice-total-label .arabic-pdf { margin-top: .4mm; }
+        .compact-extended .title-ar { margin-top: .6mm; }
+        .compact-extended .section-label { margin-bottom: .5mm; }
+        .compact-extended .extended-terms { margin-top: .5mm; }
+        .compact-extended .terms { padding-top: .5mm; }
+        .compact-extended .terms-title { line-height: 1.05; }
         .compact-layout .footer { margin-top: 0; }
         .compact-layout .brand-art, .compact-layout .brand-art img { max-height: 6mm; }
         .compact-layout .brand-caption { font-size: 6.5pt; }

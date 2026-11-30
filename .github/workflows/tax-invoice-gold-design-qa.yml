@@ -106,6 +106,9 @@ jobs:
           pdftotext -f 2 -l 2 -layout "$dir/ISSUE224_multiple_products.pdf" "$RUNNER_TEMP/ISSUE224_page2.txt"
           grep -Fq 'Page 2 of 2' "$RUNNER_TEMP/ISSUE224_page2.txt"
           grep -Fq 'AMZ-SAMPLE-224-000123' "$RUNNER_TEMP/ISSUE224_marketplace_order_id.txt"
+          pdftotext -f 1 -l 1 -layout "$dir/ISSUE224_extended_renewed_terms.pdf" "$RUNNER_TEMP/ISSUE224_extended_renewed_terms.txt"
+          grep -Fq 'Sample renewed condition 15.' "$RUNNER_TEMP/ISSUE224_extended_renewed_terms.txt"
+          grep -Fq 'Verify this invoice:' "$RUNNER_TEMP/ISSUE224_extended_renewed_terms.txt"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -46,6 +46,38 @@
             <x-filament::button type="submit">Save Invoice Settings</x-filament::button>
         @endcan
     </form>
+    @can('invoice.settings.manage')
+        <form wire:submit="saveInvoiceStamp" class="mt-6 space-y-4">
+            <x-filament::section heading="Tax Invoice Company Stamp" description="The saved setting applies to newly issued Tax Invoices. Previously issued invoice snapshots stay unchanged.">
+                <div class="grid gap-5 md:grid-cols-2 md:items-center">
+                    <div>
+                        <p class="mb-3 text-sm text-gray-600 dark:text-gray-400">Upload a company approved PNG, JPEG or WebP stamp (maximum 2 MB, 2400 × 2400 pixels). The invoice fits it within the available stamp area and preserves its aspect ratio.</p>
+                        @php
+                            $stampPreview = $companyStamp?->temporaryUrl()
+                                ?? ($companyStampPath ? \Illuminate\Support\Facades\Storage::disk('public')->url($companyStampPath) : null);
+                        @endphp
+                        @if($stampPreview)
+                            <img src="{{ $stampPreview }}" alt="Company stamp preview" style="max-width: 220px; max-height: 110px; object-fit: contain" class="mb-3 rounded border border-gray-200 bg-white p-2 dark:border-white/10">
+                        @else
+                            <p class="mb-3 text-sm text-gray-500">No company stamp is configured. Upload one here or manage the existing stamp in Company Profile.</p>
+                        @endif
+                        <label for="invoice-company-stamp" class="block text-sm font-medium">Company stamp artwork</label>
+                        <input id="invoice-company-stamp" type="file" wire:model="companyStamp" accept="image/png,image/jpeg,image/webp" class="mt-1 block w-full text-sm">
+                        @error('companyStamp') <p class="mt-1 text-sm text-danger-600">{{ $message }}</p> @enderror
+                    </div>
+                    <div>
+                        <label class="flex items-center gap-3 text-sm font-medium">
+                            <input type="checkbox" wire:model="showStampByDefault" class="rounded border-gray-300 text-primary-600">
+                            Show Stamp by Default
+                        </label>
+                        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">The Include Stamp control on invoice creation can override this default for each new invoice.</p>
+                        @error('showStampByDefault') <p class="mt-1 text-sm text-danger-600">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+                <div class="mt-4"><x-filament::button type="submit" wire:loading.attr="disabled" wire:target="saveInvoiceStamp,companyStamp">Save Stamp Settings</x-filament::button><span wire:loading wire:target="companyStamp" class="ml-3 text-sm">Uploading stamp…</span></div>
+            </x-filament::section>
+        </form>
+    @endcan
     @if($this->canManageFooterBranding())
         <form wire:submit="saveFooterBranding" class="mt-6 space-y-4">
             <x-filament::section heading="Footer Branding & Certification" description="Private local artwork only. Nothing is enabled or approved by default. Changes apply only to newly issued Tax Invoices; previous assets and invoice snapshots are retained.">

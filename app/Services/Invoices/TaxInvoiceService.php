@@ -3,6 +3,7 @@
 namespace App\Services\Invoices;
 
 use App\Enums\InvoicePermission;
+use App\Enums\OrderSource;
 use App\Enums\ProductCondition;
 use App\Enums\ProductTitleMode;
 use App\Enums\TaxInvoiceTermsProfile;
@@ -34,6 +35,8 @@ class TaxInvoiceService
             'title_mode' => ['required', Rule::enum(ProductTitleMode::class)],
             'terms_profile' => ['required', Rule::enum(TaxInvoiceTermsProfile::class)],
             'invoice_date' => ['required', 'date'], 'supply_date' => ['nullable', 'date'], 'idempotency_key' => ['required', 'uuid'], 'items' => ['required', 'array', 'min:1', 'max:100'],
+            'include_stamp' => ['sometimes', 'boolean'],
+            'payment_status' => ['sometimes', Rule::in(['paid', 'unpaid'])],
             'payment_received_in_full' => ['sometimes', 'boolean'],
             'items.*.description' => ['required', 'string', 'max:2000'], 'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.unit_price_including_vat' => ['required', 'decimal:0,2', 'gt:0'],
@@ -41,12 +44,6 @@ class TaxInvoiceService
         ])->validate();
         if ($existing = TaxInvoice::query()->where('idempotency_key', $validated['idempotency_key'])->first()) {
             return $existing;
-        }
-        $paymentConfirmed = (bool) ($validated['payment_received_in_full'] ?? false);
-        if ($paymentConfirmed && ! $this->authorization->allows($actor, InvoicePermission::ManagePaymentStatus)) {
-            throw ValidationException::withMessages([
-                'payment_received_in_full' => 'You do not have permission to confirm full customer payment on a Tax Invoice.',
-            ]);
         }
         $source = null;
         if (filled($validated['source_order_id'] ?? null)) {
@@ -63,6 +60,19 @@ class TaxInvoiceService
         } elseif (collect($validated['items'])->contains(fn (array $item): bool => filled($item['source_order_item_id'] ?? null))) {
             throw ValidationException::withMessages(['source_order_id' => 'Select an Order before linking its items.']);
         }
+        $requestedPaymentStatus = $validated['payment_status'] ?? (array_key_exists('payment_received_in_full', $validated)
+            ? ((bool) $validated['payment_received_in_full'] ? 'paid' : 'unpaid')
+            : null);
+        $canManagePayment = $this->authorization->allows($actor, InvoicePermission::ManagePaymentStatus);
+        $paymentConfirmed = $requestedPaymentStatus !== null
+            ? $requestedPaymentStatus === 'paid'
+            : ($source?->source === OrderSource::Marketplace && $canManagePayment);
+        if ($paymentConfirmed && ! $canManagePayment) {
+            $paymentErrorKey = array_key_exists('payment_status', $validated) ? 'payment_status' : 'payment_received_in_full';
+            throw ValidationException::withMessages([
+                $paymentErrorKey => 'You do not have permission to confirm full customer payment on a Tax Invoice.',
+            ]);
+        }
         $termsProfile = TaxInvoiceTermsProfile::from($validated['terms_profile']);
         $includesRenewedTerms = $termsProfile === TaxInvoiceTermsProfile::Renewed
             || ($termsProfile === TaxInvoiceTermsProfile::Auto
@@ -71,6 +81,9 @@ class TaxInvoiceService
         $settings = $this->settings->settings();
         $profile = $this->company->snapshot();
         $profile['footer_branding'] = app(InvoiceFooterBrandingService::class)->snapshot($settings->footer_branding);
+        $stampPath = $settings->company_stamp_path ?: ($profile['stamp_path'] ?? null);
+        $includeStamp = (bool) ($validated['include_stamp'] ?? ($settings->show_stamp_by_default ?? true));
+        $profile['invoice_stamp_snapshot'] = ['included' => $includeStamp, 'stamp_path' => $stampPath];
         // Supply date defaults to the invoice date unless the operator records an
         // actual different date. It is captured in the immutable issued snapshot.
         $profile['supply_date_snapshot'] = $validated['supply_date'] ?? $validated['invoice_date'];
@@ -78,7 +91,11 @@ class TaxInvoiceService
         $totals = $this->calculateTotals($validated['items'], (string) $settings->vat_rate);
         ['vat_rate' => $vatRate, 'divisor' => $divisor, 'grand_total' => $gross, 'subtotal' => $net, 'vat' => $vat] = $totals;
 
-        return DB::transaction(function () use ($validated, $actor, $source, $settings, $profile, $number, $vatRate, $gross, $net, $vat, $divisor, $includesStandardTerms, $includesRenewedTerms, $paymentConfirmed): TaxInvoice {
+        $paymentEvidenceReference = $paymentConfirmed && $source?->source === OrderSource::Marketplace
+            ? (filled($source->external_order_number) ? trim((string) $source->external_order_number) : 'Marketplace order '.$source->reference)
+            : ($paymentConfirmed ? 'Confirmed paid at issuance' : null);
+
+        return DB::transaction(function () use ($validated, $actor, $source, $settings, $profile, $number, $vatRate, $gross, $net, $vat, $divisor, $includesStandardTerms, $includesRenewedTerms, $paymentConfirmed, $paymentEvidenceReference): TaxInvoice {
             // Financial disclosure, not an accounting posting. Only the authorized
             // actor's affirmative confirmation can produce a paid-in-full invoice.
             // Old issued invoice snapshots remain unchanged.
@@ -89,6 +106,7 @@ class TaxInvoiceService
                     'balance_due_aed' => '0.00',
                     'confirmed_by_user_id' => $actor->id,
                     'confirmed_at' => now()->utc()->toIso8601String(),
+                    'evidence_reference' => $paymentEvidenceReference,
                 ];
             }
             // Freeze the customer-facing marketplace reference at issuance, while the
@@ -134,8 +152,9 @@ class TaxInvoiceService
                 'status' => $paymentConfirmed ? 'paid' : 'unpaid',
                 'payment_received_aed' => $paymentConfirmed ? $gross : '0.00',
                 'balance_due_aed' => $paymentConfirmed ? '0.00' : $gross,
-                'source' => 'invoice_issuance',
-                'evidence_reference' => $paymentConfirmed ? 'Confirmed paid at issuance' : null,
+                'source' => $paymentConfirmed && $source?->source === OrderSource::Marketplace
+                    ? 'marketplace_order' : 'invoice_issuance',
+                'evidence_reference' => $paymentEvidenceReference,
             ]);
             $this->activity->log('tax_invoice.issued', $actor, $invoice, [
                 'invoice_id' => $invoice->id, 'item_count' => count($validated['items']),
@@ -178,6 +197,13 @@ class TaxInvoiceService
             $last = $locked->paymentEvents()->orderByDesc('id')->first();
             if ($last?->status === $status) {
                 return;
+            }
+            if ($status === 'unpaid' && $last !== null
+                && bccomp((string) $last->payment_received_aed, '0.00', 2) > 0
+                && bccomp((string) $last->payment_received_aed, (string) $locked->grand_total, 2) < 0) {
+                throw ValidationException::withMessages([
+                    'reason' => 'This Invoice has a recorded payment amount. Do not mark it Unpaid unless the payment has been refunded or reversed through the authorized payment workflow.',
+                ]);
             }
             $event = $locked->paymentEvents()->create([
                 'changed_by_user_id' => $actor->id, 'status' => $status,

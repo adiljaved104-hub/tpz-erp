@@ -48,8 +48,7 @@ class TaxInvoiceEmployeeWorkflowTest extends TestCase
         $paidHtml = view('invoices.tax-invoice', app(TaxInvoiceDocumentService::class)->printViewData($invoice->fresh()))->render();
         $this->assertStringContainsString('Payment received', $paidHtml);
         $this->assertStringNotContainsString('Payment status confirmed as PAID', $paidHtml);
-        $this->assertStringContainsString('Balance due', $paidHtml);
-        $this->assertStringContainsString('0.00', $paidHtml);
+        $this->assertStringNotContainsString('Balance due', $paidHtml);
 
         // Repeated "Mark Paid" is idempotent, including same-second retries.
         $service->markPaymentStatus($invoice, 'paid', 'CASH-RECEIPT-991', null, $owner);

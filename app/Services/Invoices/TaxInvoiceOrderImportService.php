@@ -60,6 +60,7 @@ class TaxInvoiceOrderImportService
 
         return [
             'source_order_id' => $order->id,
+            'source' => $order->source?->value,
             'order_reference' => $order->reference,
             'external_order_number' => $order->external_order_number,
             'customer_name' => $order->customer_name,

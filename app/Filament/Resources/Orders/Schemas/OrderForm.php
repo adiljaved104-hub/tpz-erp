@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Orders\Schemas;
 
+use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\Enums\EmployeeRole;
 use App\Enums\OrderPermission;
 use App\Enums\ProductMatchContext;
@@ -33,6 +34,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Validation\ValidationException;
 
 class OrderForm
 {
@@ -113,7 +115,7 @@ class OrderForm
                             ->helperText(function (Get $get): string {
                                 $stockContext = $get->string('stock_context', isNullable: true);
 
-                                return 'Active Products in your authorized scope can be drafted; Save & Reserve still requires sellable stock.'.($stockContext === null ? '' : " {$stockContext}");
+                                return 'Save Draft does not reserve stock. Shipment or separate order reservation requires sellable stock.'.($stockContext === null ? '' : " {$stockContext}");
                             }),
                         TextInput::make('quantity')->numeric()->integer()->minValue(1)->default(1)->required()->live(onBlur: true),
                         TextInput::make('selling_price')->label('Selling Price')->prefix('AED')
@@ -124,7 +126,7 @@ class OrderForm
                             ->label('Stock Source / Consume From')
                             ->visible(fn (): bool => auth()->user() instanceof User && app(InventoryAllocationService::class)->canSelectOrderSources(auth()->user()))
                             ->dehydrated(fn (): bool => auth()->user() instanceof User && app(InventoryAllocationService::class)->canSelectOrderSources(auth()->user()))
-                            ->helperText('Choose exactly whose allocation supplies this line. Add rows to split the quantity across sources.')
+                            ->helperText('For Save as Shipped only. Leave empty for Save Draft; select sources when reserving the saved order.')
                             ->schema([
                                 Select::make('account_id')
                                     ->label('Allocation Source')
@@ -139,10 +141,6 @@ class OrderForm
                             ])
                             ->columns(2)
                             ->defaultItems(0)
-                            ->required(fn (Get $get): bool => self::allocationSourceOptions(
-                                (int) $get('product_id'),
-                                (int) $get('../../warehouse_id'),
-                            ) !== [])
                             ->addActionLabel('Split Across Another Source')
                             ->columnSpanFull(),
                         Toggle::make('upgraded_configuration')->label('Upgraded Configuration')->live()
@@ -174,6 +172,8 @@ class OrderForm
                             ->getSearchResultsUsing(fn (string $search, Get $get): array => self::configurationOptions($search, $get))
                             ->getOptionLabelUsing(fn ($value): ?string => SalesConfiguration::query()->whereKey((int) $value)->value('display_name'))
                             ->required(fn (Get $get): bool => (bool) $get('upgraded_configuration'))
+                            ->dehydrated(fn (Get $get): bool => (bool) $get('upgraded_configuration'))
+                            ->dehydratedWhenHidden()
                             ->visible(fn (Get $get): bool => (bool) $get('upgraded_configuration') && count(self::matchingConfigurationOptions($get)) !== 1)
                             ->afterStateUpdated(fn ($state, Get $get, Set $set): mixed => self::configurationChanged($state, $get, $set))
                             ->columnSpanFull(),
@@ -213,6 +213,22 @@ class OrderForm
                 Textarea::make('notes')->maxLength(5000),
             ])->collapsed()->collapsible(),
         ];
+    }
+
+    /** Keep allocation choices explicit: a draft cannot silently discard a stock-source split. */
+    public static function validateCreationStockSources(SaveAndReserveOrderData $data, User $actor, bool $shipping): void
+    {
+        $allocations = app(InventoryAllocationService::class);
+        foreach ($data->items as $index => $item) {
+            if (! $shipping && $item->allocationSources !== null) {
+                throw ValidationException::withMessages(["items.{$index}.allocation_sources" => 'Clear the Stock Source rows to save a Draft. Select them when reserving the saved Order.']);
+            }
+            if ($shipping && $allocations->canSelectOrderSources($actor)
+                && $allocations->orderSourceOptions($item->productId, $data->warehouseId, $actor) !== []
+                && $item->allocationSources === null) {
+                throw ValidationException::withMessages(["items.{$index}.allocation_sources" => 'Select the Stock Source before saving as Shipped.']);
+            }
+        }
     }
 
     private static function productOptions(string $search, Get $get): array

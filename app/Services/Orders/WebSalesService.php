@@ -34,6 +34,7 @@ class WebSalesService
     {
         $this->authorization->authorize($actor, WebSalesPermission::Create);
         if ($existing = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
+            $this->authorization->authorize($actor, WebSalesPermission::View, $existing);
             abort_unless($existing->created_by_user_id === $actor->id, 403);
 
             return $existing->load(['items', 'manualSourcingLines']);

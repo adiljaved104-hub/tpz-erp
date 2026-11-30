@@ -5,13 +5,17 @@ namespace App\Livewire;
 use App\DTOs\Inventory\ReleaseReservationData;
 use App\Enums\InventoryPermission;
 use App\Enums\InventoryReservationStatus;
+use App\Enums\OrderPermission;
+use App\Filament\Resources\Orders\OrderResource;
 use App\Models\InventoryReservation;
 use App\Models\MarketplacePlatform;
 use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Authorization\OrderAuthorization;
 use App\Services\Inventory\InventoryReadService;
 use App\Services\Inventory\ManualReservationOrderConversion;
 use App\Services\Inventory\ManualStockReservationService;
 use App\Services\Orders\OrderReservationReleaseService;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Str;
@@ -42,6 +46,8 @@ class WorkspaceReservations extends Component
 
     public string $convertSellingPrice = '';
 
+    public bool $confirmShipment = false;
+
     public function prepareConvert(int $id): void
     {
         $record = $this->query(false)->findOrFail($id);
@@ -50,16 +56,30 @@ class WorkspaceReservations extends Component
         $this->convertReservationId = $id;
         $this->convertExternalId = $record->external_order_number ?? '';
         $this->convertSellingPrice = '';
+        $this->confirmShipment = false;
     }
 
     public function confirmConvert(): void
     {
+        $this->performConversion(false);
+    }
+
+    public function confirmConvertAndShip(): void
+    {
+        app(OrderAuthorization::class)->authorize(auth()->user(), OrderPermission::Fulfill);
+        $this->validate(['confirmShipment' => ['accepted']]);
+        $this->performConversion(true);
+    }
+
+    private function performConversion(bool $ship): void
+    {
         $record = $this->query(false)->findOrFail($this->convertReservationId);
         $order = app(ManualReservationOrderConversion::class)->convert($record->id, auth()->user(),
-            $this->convertExternalId, $this->convertSellingPrice === '' ? null : $this->convertSellingPrice);
+            $this->convertExternalId, $this->convertSellingPrice === '' ? null : $this->convertSellingPrice, ship: $ship);
         $this->convertReservationId = null;
         $this->dispatch('workspace-stock-changed');
-        Notification::make()->success()->title('Converted to '.$order->reference)->send();
+        Notification::make()->success()->title(($ship ? 'Converted and shipped: ' : 'Converted to ').$order->reference)
+            ->actions([Action::make('openSalesOrder')->label('Open Sales Order')->url(OrderResource::getUrl('view', ['record' => $order]))])->send();
     }
 
     public function cancelConvert(): void

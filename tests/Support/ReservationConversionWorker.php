@@ -15,5 +15,5 @@ if (! $app->environment('testing') || DB::connection()->getDriverName() !== 'mys
 }
 config(['reference_sequences.enforce_transaction_guard' => true]);
 $actor = User::with('employee')->findOrFail((int) $argv[1]);
-$order = app(ManualReservationOrderConversion::class)->convert((int) $argv[2], $actor);
+$order = app(ManualReservationOrderConversion::class)->convert((int) $argv[2], $actor, ship: ($argv[3] ?? 'convert') === 'ship');
 echo $order->id.PHP_EOL;

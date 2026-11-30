@@ -3,10 +3,6 @@ name: Responsibility B2 Issue 223 Main focused QA
 on:
   pull_request:
     branches: [main]
-    paths:
-      - '**'
-  push:
-    branches: [integration/main-responsibility-b2-223-20261130]
   workflow_dispatch:
 
 permissions:
@@ -14,6 +10,7 @@ permissions:
 
 jobs:
   mysql:
+    if: github.event_name != 'pull_request' || github.head_ref == 'integration/main-responsibility-b2-223-20261130'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:

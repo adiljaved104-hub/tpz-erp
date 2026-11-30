@@ -22,9 +22,8 @@ class TaxInvoiceDocumentService
             ...$this->viewData($invoice),
             'documentMode' => 'pdf',
         ])->setPaper('a4');
-        $pdf->render();
-        // Page numbering is renderer-owned; no invoice snapshot or payment data is changed.
-        $pdf->getDomPDF()->getCanvas()->page_script(function ($pageNumber, $pageCount, $canvas, $fontMetrics) use ($invoice): void {
+        // Use Dompdf's end-document callback so the normal lazy-render lifecycle is preserved.
+        $pdf->getDomPDF()->setCallbacks([['event' => 'end_document', 'f' => function ($pageNumber, $pageCount, $canvas, $fontMetrics) use ($invoice): void {
             if ($pageCount < 2) {
                 return;
             }
@@ -32,7 +31,7 @@ class TaxInvoiceDocumentService
             $label = $invoice->invoice_number.'  |  Page '.$pageNumber.' of '.$pageCount;
             $width = $fontMetrics->getTextWidth($label, $font, 7);
             $canvas->text($canvas->get_width() - 16 - $width, 4, $label, $font, 7, [0.25, 0.25, 0.25]);
-        });
+        }]]);
 
         return $pdf;
     }

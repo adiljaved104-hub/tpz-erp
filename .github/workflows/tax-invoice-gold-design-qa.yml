@@ -61,6 +61,12 @@ jobs:
           test -s public/build/manifest.json
       - name: Changed invoice syntax and formatting
         run: |
+          if [ "$GITHUB_REF_NAME" = 'codex/tax-invoice-224-staging-candidate' ]; then
+            base=ba3f485538bffa88146ae9c499894b7e0b21cd5f
+            git merge-base --is-ancestor "$base" HEAD
+            git diff --check "$base"..HEAD
+            test "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json)" = 'database/migrations/2026_11_29_180000_add_tax_invoice_stamp_settings.php'
+          fi
           git diff 061d23f160f2db83ddbdf607086d3246f53b048e...HEAD --name-only -- '*.php' > "$RUNNER_TEMP/invoice-php.txt"
           mapfile -t paths < "$RUNNER_TEMP/invoice-php.txt"
           test "${#paths[@]}" -gt 0
@@ -87,6 +93,19 @@ jobs:
             tests/Feature/Invoices/TaxInvoiceVerificationTest.php \
             tests/Feature/Invoices/TaxInvoiceFoundationTest.php \
             tests/Feature/Invoices/TaxInvoicePriceCorrectionTest.php
+      - name: Validate synthetic invoice PDF text and continuation page
+        if: github.ref_name == 'codex/tax-invoice-224-staging-candidate'
+        run: |
+          if ! command -v pdftotext >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y poppler-utils; fi
+          dir=storage/app/ci-invoice-pdf-previews
+          for name in paid_with_stamp paid_without_stamp unpaid_with_stamp unpaid_without_stamp multiple_products marketplace_order_id; do
+            pdftotext -layout "$dir/ISSUE224_$name.pdf" "$RUNNER_TEMP/ISSUE224_$name.txt"
+            grep -Fq 'SAMPLE - NOT ISSUED' "$RUNNER_TEMP/ISSUE224_$name.txt"
+            grep -Fq 'Unit prices include 5.00% VAT' "$RUNNER_TEMP/ISSUE224_$name.txt"
+          done
+          pdftotext -f 2 -l 2 -layout "$dir/ISSUE224_multiple_products.pdf" "$RUNNER_TEMP/ISSUE224_page2.txt"
+          grep -Fq 'Page 2 of 2' "$RUNNER_TEMP/ISSUE224_page2.txt"
+          grep -Fq 'AMZ-SAMPLE-224-000123' "$RUNNER_TEMP/ISSUE224_marketplace_order_id.txt"
       - uses: actions/upload-artifact@v4
         if: success()
         with:

@@ -489,6 +489,79 @@ class TaxInvoiceDocumentParityTest extends TestCase
         $this->assertGreaterThanOrEqual(2, preg_match_all('/\/Type\s*\/Page(?!s)/', $pdf->getContent()));
     }
 
+    public function test_issue_224_visual_samples_cover_stamp_payment_marketplace_and_multi_page(): void
+    {
+        $owner = $this->owner();
+        Storage::fake('public');
+        Storage::disk('public')->put('company-profile/logo.png', file_get_contents(public_path('branding/tech-point-zone-logo.png')));
+        app(CompanyProfileService::class)->save($this->profileData(), $owner);
+
+        // This is a clearly labelled synthetic image, not a legal company stamp.
+        $image = imagecreatetruecolor(360, 100);
+        imagefilledrectangle($image, 0, 0, 359, 99, imagecolorallocate($image, 255, 255, 255));
+        $ink = imagecolorallocate($image, 140, 35, 35);
+        imagerectangle($image, 3, 3, 356, 96, $ink);
+        imagestring($image, 5, 15, 20, 'SAMPLE - NOT ISSUED', $ink);
+        imagestring($image, 5, 15, 52, 'TEST STAMP ONLY', $ink);
+        ob_start();
+        imagepng($image);
+        $stamp = ob_get_clean();
+        app(InvoiceSettingsService::class)->saveInvoiceStamp(UploadedFile::fake()->createWithContent('sample-stamp.png', $stamp), true, $owner);
+
+        $order = Order::query()->create([
+            'reference' => 'SO-SAMPLE-224',
+            'external_order_number' => 'AMZ-SAMPLE-224-000123',
+            'marketplace_platform_id' => MarketplacePlatform::factory()->create(['name' => 'Amazon UAE'])->id,
+            'source' => 'marketplace', 'status' => 'reserved', 'warehouse_id' => Warehouse::factory()->create()->id,
+            'order_date' => today()->toDateString(), 'created_by_user_id' => $owner->id,
+            'idempotency_key' => (string) Str::uuid(),
+        ]);
+        $description = 'SAMPLE - NOT ISSUED: Laptop with Intel Core Ultra 9 processor, 16-inch QHD display, 32 GB DDR5 memory, 1 TB NVMe SSD, Wi-Fi 7, Windows 11 Pro and 1-year manufacturer warranty.';
+        $documents = app(TaxInvoiceDocumentService::class);
+        foreach ([
+            ['paid_with_stamp', 'paid', true, 1, false],
+            ['paid_without_stamp', 'paid', false, 1, false],
+            ['unpaid_with_stamp', 'unpaid', true, 1, false],
+            ['unpaid_without_stamp', 'unpaid', false, 1, false],
+            ['multiple_products', 'unpaid', false, 5, false],
+            ['marketplace_order_id', 'paid', true, 1, true],
+        ] as [$name, $status, $includeStamp, $count, $marketplace]) {
+            $items = collect(range(1, $count))->map(fn (int $line): array => [
+                'description' => $count > 1 ? $description.' Sample item '.$line.'. Includes the original power adapter and manufacturer packaging.' : $description,
+                'quantity' => 1,
+                'unit_price_including_vat' => '9150.00',
+            ])->all();
+            $invoice = app(TaxInvoiceService::class)->create([
+                'source_order_id' => $marketplace ? $order->id : null,
+                'order_reference' => $marketplace ? $order->reference : null,
+                'customer_name' => 'SAMPLE - NOT ISSUED',
+                'customer_address' => 'SYNTHETIC TEST DATA ONLY, Dubai',
+                'customer_trn' => '100000000000001',
+                'invoice_date' => today()->toDateString(),
+                'payment_status' => $status,
+                'include_stamp' => $includeStamp,
+                'idempotency_key' => (string) Str::uuid(),
+                'items' => $items,
+            ], $owner);
+            $data = $documents->printViewData($invoice);
+            $html = view('invoices.tax-invoice', $data)->render();
+            $this->assertSame($includeStamp, $data['stampDataUri'] !== null);
+            $this->assertSame($status === 'unpaid', str_contains($html, '>Balance due<'));
+            $this->assertStringContainsString('Unit prices include 5.00% VAT', $html);
+            if ($marketplace) {
+                $this->assertStringContainsString('AMZ-SAMPLE-224-000123', $html);
+            }
+            $pdf = $documents->pdf($invoice);
+            $pdf->render();
+            $this->assertSame($count === 1 ? 1 : 2, $pdf->getDomPDF()->getCanvas()->get_page_count(), $name);
+            if (getenv('CI') === 'true') {
+                $directory = storage_path('app/ci-invoice-pdf-previews');
+                \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+                file_put_contents($directory.'/ISSUE224_'.$name.'.pdf', $pdf->output());
+            }
+        }
+    }
+
     /** @param array<int, array<string, mixed>>|null $items */
     private function invoice(User $actor, ?string $customerTrn = null, string $orderReference = 'ORDER-1', ?array $items = null): TaxInvoice
     {

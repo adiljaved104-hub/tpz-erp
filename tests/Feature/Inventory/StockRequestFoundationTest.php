@@ -151,7 +151,7 @@ class StockRequestFoundationTest extends TestCase
         $this->assertDatabaseCount('stock_request_items', 0);
     }
 
-    public function test_visibility_supports_requester_owner_admin_and_named_stock_source_not_unrelated_same_product_responsibility(): void
+    public function test_visibility_ends_for_old_requester_and_follows_current_responsibility_without_source_approval_inheritance(): void
     {
         $f = $this->responsibilityFoundation(5);
         app(CreateResponsibilityAssignment::class)->handle($this->assignmentData($f), $f['owner']);
@@ -169,11 +169,12 @@ class StockRequestFoundationTest extends TestCase
         $scopedFoundation['employee'] = $scoped->employee;
         app(CreateResponsibilityAssignment::class)->handle($this->assignmentData($scopedFoundation), $f['owner']);
 
-        $this->assertTrue(app(StockRequestService::class)->visibleQuery($requester)->whereKey($request)->exists());
+        $this->assertFalse(app(StockRequestService::class)->visibleQuery($requester)->whereKey($request)->exists());
         $this->assertTrue(app(StockRequestService::class)->visibleQuery($f['owner'])->whereKey($request)->exists());
         $this->assertTrue(app(StockRequestService::class)->visibleQuery($admin)->whereKey($request)->exists());
-        $this->assertFalse(app(StockRequestService::class)->visibleQuery($scoped)->whereKey($request)->exists());
-        $this->assertFalse(app(StockRequestService::class)->canView($scoped, $request));
+        $this->assertTrue(app(StockRequestService::class)->visibleQuery($scoped)->whereKey($request)->exists());
+        $this->assertTrue(app(StockRequestService::class)->canView($scoped, $request));
+        $this->assertTrue(app(StockRequestService::class)->visibleItems($scoped, $request)->sole()->sourceLines->isEmpty());
         $this->assertFalse(app(StockRequestService::class)->visibleQuery($unrelated)->whereKey($request)->exists());
     }
 

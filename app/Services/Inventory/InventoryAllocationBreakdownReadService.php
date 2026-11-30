@@ -39,7 +39,9 @@ class InventoryAllocationBreakdownReadService
      */
     public function stockHolderLines(User $user, ProductInventory $inventory): Collection
     {
-        if (! $this->canViewLocation($user)) {
+        if (! $this->canViewLocation($user)
+            || ($this->ownership->isEmployeeView($user)
+                && ! $this->ownership->locationVisibleInventoryIds($user)->whereKey($inventory->id)->exists())) {
             return collect();
         }
 

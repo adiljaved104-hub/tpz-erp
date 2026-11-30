@@ -42,7 +42,10 @@ class EmployeeOwnedInventoryReadService
 
     public function inventoryIds(User $user): Builder
     {
-        return $this->balances($user)->where('allocated_quantity', '>', 0)->select('product_inventory_id');
+        // A ledger balance proves custody, never current operational authority.
+        return $this->balances($user)->where('allocated_quantity', '>', 0)
+            ->whereIn('product_inventory_id', $this->responsibilities->inventoryIds($user))
+            ->select('product_inventory_id');
     }
 
     public function zeroStockProducts(): Builder
@@ -153,7 +156,9 @@ class EmployeeOwnedInventoryReadService
 
     public function metrics(User $user, Collection $inventoryIds): Collection
     {
-        return $this->balances($user)->whereIn('product_inventory_id', $inventoryIds)->get()->keyBy('product_inventory_id');
+        return $this->balances($user)->whereIn('product_inventory_id', $inventoryIds)
+            ->whereIn('product_inventory_id', $this->responsibilities->inventoryIds($user))
+            ->get()->keyBy('product_inventory_id');
     }
 
     public function inventories(User $user): Builder
@@ -174,7 +179,7 @@ class EmployeeOwnedInventoryReadService
 
     /**
      * My Inventory query. Employees see physical totals for authorized operational or
-     * warehouse rows; out-of-scope personal allocations remain an own-only projection.
+     * warehouse rows; ended out-of-scope custody is shown only in the Owner mismatch report.
      */
     public function locationInventories(User $user): Builder
     {

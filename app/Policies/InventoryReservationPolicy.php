@@ -6,6 +6,7 @@ use App\Enums\InventoryPermission;
 use App\Models\InventoryReservation;
 use App\Models\User;
 use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Inventory\InventoryReadService;
 
 class InventoryReservationPolicy
 {
@@ -18,7 +19,8 @@ class InventoryReservationPolicy
 
     public function view(User $user, InventoryReservation $reservation): bool
     {
-        return $this->authorization->allows($user, InventoryPermission::View, $reservation->inventory);
+        return $this->authorization->allows($user, InventoryPermission::View)
+            && app(InventoryReadService::class)->reservations($user)->whereKey($reservation->id)->exists();
     }
 
     public function create(User $user): bool

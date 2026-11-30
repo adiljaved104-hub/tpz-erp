@@ -131,6 +131,32 @@ class OrderResponsibilityScopeService
         });
     }
 
+    /** Whole-transfer access uses the same conjunctive matcher as direct actions. */
+    public function applyStockTransfers(Builder $query, User $user): Builder
+    {
+        if (! $this->requiresScope($user)) {
+            return $query;
+        }
+        $employeeId = $user->employee?->id;
+        if ($employeeId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas('items')->whereNotExists(function (QueryBuilder $uncovered) use ($employeeId): void {
+            $uncovered->selectRaw('1')->from('stock_transfer_items as scoped_transfer_items')
+                ->join('products as scoped_transfer_products', 'scoped_transfer_products.id', '=', 'scoped_transfer_items.product_id')
+                ->join('warehouses as scoped_transfer_source', 'scoped_transfer_source.id', '=', 'stock_transfers.source_warehouse_id')
+                ->join('warehouses as scoped_transfer_destination', 'scoped_transfer_destination.id', '=', 'stock_transfers.destination_warehouse_id')
+                ->leftJoin('warehouses as scoped_transfer_platform', fn ($join) => $join->whereRaw("scoped_transfer_platform.id = CASE WHEN scoped_transfer_destination.location_type = 'marketplace_fulfilment' THEN scoped_transfer_destination.id WHEN scoped_transfer_source.location_type = 'marketplace_fulfilment' THEN scoped_transfer_source.id ELSE NULL END"))
+                ->whereColumn('scoped_transfer_items.stock_transfer_id', 'stock_transfers.id')
+                ->whereNotExists(fn (QueryBuilder $assignment) => $this->matchingAssignmentByColumns(
+                    $assignment, $employeeId, 'scoped_transfer_products.id', 'scoped_transfer_products.brand_id',
+                    'scoped_transfer_products.category_id', 'scoped_transfer_products.condition',
+                    'scoped_transfer_platform.marketplace_platform_id', 'stock_transfers.source_warehouse_id',
+                ));
+        });
+    }
+
     public function applyMarketplaceRemovals(Builder $query, User $user): Builder
     {
         if (! $this->requiresScope($user)) {

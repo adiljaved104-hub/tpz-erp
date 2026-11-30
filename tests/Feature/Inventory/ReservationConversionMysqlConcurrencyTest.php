@@ -49,7 +49,7 @@ class ReservationConversionMysqlConcurrencyTest extends TestCase
         $actor = $this->responsibilityUser(EmployeeRole::Owner);
         $product = Product::factory()->create();
         $warehouse = Warehouse::factory()->create(['status' => true]);
-        $inventory = ProductInventory::factory()->create(['product_id' => $product->id, 'warehouse_id' => $warehouse->id, 'available_quantity' => 10, 'reserved_quantity' => 0]);
+        $inventory = ProductInventory::factory()->create(['product_id' => $product->id, 'warehouse_id' => $warehouse->id, 'available_quantity' => 10, 'reserved_quantity' => 0, 'average_cost' => '125.0000']);
         $account = app(InventoryAllocationService::class)->employeeAccount($actor->employee->id);
         $balance = InventoryAllocationBalance::query()->create(['account_id' => $account->id, 'product_inventory_id' => $inventory->id, 'allocated_quantity' => 10, 'reserved_quantity' => 0]);
         $hold = app(ManualStockReservationService::class)->reserve(new ReserveInventoryData($inventory->id, 2, 'Synthetic rollback reference safety', (string) Str::uuid(), sellingPrice: '150.00'), $actor)->source;
@@ -95,7 +95,7 @@ class ReservationConversionMysqlConcurrencyTest extends TestCase
         $actor = $this->responsibilityUser(EmployeeRole::Owner);
         $product = Product::factory()->create();
         $warehouse = Warehouse::factory()->create(['status' => true]);
-        $inventory = ProductInventory::factory()->create(['product_id' => $product->id, 'warehouse_id' => $warehouse->id, 'available_quantity' => 10, 'reserved_quantity' => 0]);
+        $inventory = ProductInventory::factory()->create(['product_id' => $product->id, 'warehouse_id' => $warehouse->id, 'available_quantity' => 10, 'reserved_quantity' => 0, 'average_cost' => '125.0000']);
         $account = app(InventoryAllocationService::class)->employeeAccount($actor->employee->id);
         $balance = InventoryAllocationBalance::query()->create(['account_id' => $account->id, 'product_inventory_id' => $inventory->id, 'allocated_quantity' => 10, 'reserved_quantity' => 0]);
         $hold = app(ManualStockReservationService::class)->reserve(new ReserveInventoryData($inventory->id, 2, 'Synthetic concurrent adoption', (string) Str::uuid(), sellingPrice: '150.00'), $actor)->source;

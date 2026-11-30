@@ -8,6 +8,7 @@ use App\Enums\InventoryPermission;
 use App\Enums\InventoryReservationStatus;
 use App\Enums\OrderPermission;
 use App\Enums\OrderStatus;
+use App\Exceptions\InventoryInvariantException;
 use App\Models\InventoryReservation;
 use App\Models\Order;
 use App\Models\OrderStatusEvent;
@@ -135,6 +136,11 @@ class ManualReservationOrderConversion
 
                 return $order->load('items.reservations');
             }, 5);
+        } catch (InventoryInvariantException $exception) {
+            if (! $ship) {
+                throw $exception;
+            }
+            throw ValidationException::withMessages(['reservation' => $exception->getMessage().' Shipment was not completed; the original manual reservation remains unchanged.']);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['external_order_number' => 'This order identity is already in use. Refresh and review the existing order. No conversion was saved.']);
         }

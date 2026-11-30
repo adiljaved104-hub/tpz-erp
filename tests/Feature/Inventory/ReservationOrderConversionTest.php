@@ -142,6 +142,29 @@ class ReservationOrderConversionTest extends TestCase
         $this->assertSame(OrderStatus::Reserved, app(ManualReservationOrderConversion::class)->convert($hold->id, $f['owner'])->status);
     }
 
+    public function test_convert_and_ship_missing_average_cost_is_rejected_without_using_catalog_cost(): void
+    {
+        $f = $this->fixture();
+        $f['inventory']->forceFill(['average_cost' => null])->save();
+        $f['product']->forceFill(['cost_price' => '999.00'])->save();
+        $hold = $this->hold($f);
+        $stock = $f['inventory']->fresh()->getRawOriginal();
+        $balances = InventoryAllocationBalance::query()->get()->map->getRawOriginal()->all();
+        $movements = StockMovement::count();
+        try {
+            app(ManualReservationOrderConversion::class)->convert($hold->id, $f['owner'], ship: true);
+            $this->fail('Catalog cost must never replace a missing inventory average cost.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('no Inventory Average Cost', $exception->errors()['reservation'][0]);
+        }
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('order_fulfillments', 0);
+        $this->assertNull($hold->fresh()->converted_order_id);
+        $this->assertSame($stock, $f['inventory']->fresh()->getRawOriginal());
+        $this->assertSame($balances, InventoryAllocationBalance::query()->get()->map->getRawOriginal()->all());
+        $this->assertSame($movements, StockMovement::count());
+    }
+
     public function test_convert_and_ship_does_not_promote_an_already_converted_reserved_order(): void
     {
         $f = $this->fixture();

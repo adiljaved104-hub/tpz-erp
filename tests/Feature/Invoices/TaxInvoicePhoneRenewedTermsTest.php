@@ -26,6 +26,7 @@ use App\Support\ArabicPdfText;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -346,14 +347,21 @@ class TaxInvoicePhoneRenewedTermsTest extends TestCase
             'terms_ar' => InvoiceSettingsService::TERMS_AR,
             'renewed_terms_en' => implode("\n", array_map(fn ($line): string => "Sample renewed condition {$line}. Product condition and coverage follow the configured business policy.", range(1, 15))),
         ]);
-        $invoice = $this->issue($owner, ['terms_profile' => 'renewed', 'items' => array_fill(0, 3, ['description' => 'Laptop product', 'quantity' => 1, 'unit_price_including_vat' => '105.00'])]);
+        $invoice = $this->issue($owner, ['customer_name' => 'SAMPLE - NOT ISSUED', 'terms_profile' => 'renewed', 'items' => array_fill(0, 3, ['description' => 'Laptop product', 'quantity' => 1, 'unit_price_including_vat' => '105.00'])]);
         $documents = app(TaxInvoiceDocumentService::class);
         $html = view('invoices.tax-invoice', $documents->printViewData($invoice))->render();
         $this->assertStringContainsString('class="extended-terms"', $html);
         $this->assertStringNotContainsString('class="footer-spacer"', $html);
         $this->assertSame(1, substr_count($html, 'Terms &amp; Conditions'));
         $this->assertStringNotContainsString('Renewed Product Terms', $html);
-        $this->assertSame(1, preg_match_all('/\/Type\s*\/Page(?!s)/', $documents->pdf($invoice)->output()));
+        $this->assertStringContainsString('Sample renewed condition 15.', $html);
+        $pdf = $documents->pdf($invoice)->output();
+        if (getenv('CI') === 'true') {
+            $directory = storage_path('app/ci-invoice-pdf-previews');
+            File::ensureDirectoryExists($directory);
+            file_put_contents($directory.'/ISSUE224_extended_renewed_terms.pdf', $pdf);
+        }
+        $this->assertSame(1, preg_match_all('/\/Type\s*\/Page(?!s)/', $pdf));
     }
 
     private function issue(User $actor, array $overrides = []): TaxInvoice

@@ -90,6 +90,14 @@
         .extended-terms { margin-top: 1mm; }
         .extended-terms .terms-table td { padding-top: .25mm; padding-bottom: .25mm; }
         .extended-terms .term-en, .extended-terms .term-ar { font-size: 9pt; line-height: 1.08; }
+        /* Only unusually long terms on short invoices use a denser legal section.
+           Normal invoices retain the approved font sizes and page margins. */
+        .compact-extended .extended-terms .term-en, .compact-extended .extended-terms .term-ar { font-size: 7.5pt; line-height: 1.04; margin: 0 0 .15mm; }
+        .compact-extended .extended-terms .terms-table td { padding-top: .1mm; padding-bottom: .1mm; }
+        .compact-extended .totals .detail td, .compact-extended .totals .payment td, .compact-extended .totals .balance td { padding-top: .5mm; padding-bottom: .5mm; }
+        .compact-extended .invoice-total-box { margin: 1mm 0; padding: 1mm; }
+        .compact-extended .copy-label { margin-bottom: 1mm; }
+        .compact-extended .items th { padding-top: .8mm; padding-bottom: .8mm; }
         .compact-layout .footer { margin-top: 0; }
         .compact-layout .brand-art, .compact-layout .brand-art img { max-height: 6mm; }
         .compact-layout .brand-caption { font-size: 6.5pt; }
@@ -264,7 +272,7 @@
         && bccomp($paymentReceivedAmount, (string) $invoice->grand_total, 2) === 0
         && $balanceDueAmount !== null && bccomp($balanceDueAmount, '0.00', 2) === 0;
 @endphp
-<div class="document-page{{ $usesBottomFooter ? ' bottom-footer' : '' }}{{ $compactLayout ? ' compact-layout' : '' }}"{{ $usesBottomFooter && ! $paidInFull ? ' data-with-balance="true"' : '' }}>
+<div class="document-page{{ $usesBottomFooter ? ' bottom-footer' : '' }}{{ $compactLayout ? ' compact-layout' : '' }}{{ $compactLayout && $usesExtendedTerms ? ' compact-extended' : '' }}"{{ $usesBottomFooter && ! $paidInFull ? ' data-with-balance="true"' : '' }}>
 @if($invoice->status === 'void')<div class="void">VOID</div>@endif
 <table class="document-header">
     <tr>

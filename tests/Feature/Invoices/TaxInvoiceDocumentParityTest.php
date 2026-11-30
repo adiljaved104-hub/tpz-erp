@@ -564,8 +564,6 @@ class TaxInvoiceDocumentParityTest extends TestCase
         }
     }
 
-    /** @param array<int, array<string, mixed>>|null $items */
-
     public function test_recorded_supply_date_before_invoice_date_remains_in_the_issued_snapshot(): void
     {
         $owner = $this->owner();
@@ -587,6 +585,7 @@ class TaxInvoiceDocumentParityTest extends TestCase
             ->assertSee('25 Nov 2026');
     }
 
+    /** @param array<int, array<string, mixed>>|null $items */
     private function invoice(User $actor, ?string $customerTrn = null, string $orderReference = 'ORDER-1', ?array $items = null): TaxInvoice
     {
         return app(TaxInvoiceService::class)->create([

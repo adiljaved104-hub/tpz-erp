@@ -15,7 +15,7 @@
         .document-header { table-layout: fixed; }
         .document-header td { vertical-align: middle; padding: 0 1mm .5mm; }
         .logo { height: auto; max-height: 25mm; max-width: 44mm; width: auto; }
-        .company-name { color: #171715; font-size: 13.5pt; font-weight: bold; line-height: 1.12; text-transform: uppercase; }
+        .company-name { color: #171715; font-size: 13.5pt; font-weight: normal; line-height: 1.12; text-transform: uppercase; }
         .company-name-ar { color: #171715; font-size: 10.5pt; font-weight: normal; margin-top: 1mm; }
         .copy-label { font-size: 8.5pt; font-weight: bold; margin: 0 0 1mm; text-align: right; }
         .title { color: #171715; font-size: 28pt; font-weight: bold; text-align: right; line-height: 1; white-space: nowrap; }
@@ -29,7 +29,7 @@
         .registration .label-en { width: 39%; text-align: left; }
         .registration .label-ar { text-align: right; width: 22%; padding-right: 1mm; }
         .registration .value { padding-left: 1mm; width: 39%; white-space: nowrap; }
-        .registration .value { font-weight: bold; text-align: right; }
+        .registration .value { font-weight: normal; text-align: right; }
         .contact-label { color: #3e3b35; display: inline-block; width: 19mm; }
         .rule { border-top: 1px solid #ad915d; margin: 1.5mm 0; }
         .details-shell { table-layout: fixed; margin-bottom: .5mm; }
@@ -74,7 +74,7 @@
         .totals .payment td:last-child, .totals .balance td:last-child { width: 28%; padding-left: 2mm; }
         .totals .vat-note td { height: 4mm; font-size: 0; line-height: 4mm; padding: 0; border: 0; }
         .items .continuation-reference { font-size: 7pt; font-weight: normal; margin-bottom: .5mm; }
-        .totals td:last-child { text-align: right; white-space: nowrap; font-weight: bold; }
+        .totals td:last-child { text-align: right; white-space: nowrap; font-weight: normal; }
         .totals td.invoice-total-amount { font-size: 15pt; padding-left: 2mm; width: 50%; }
         .totals .detail td { border-bottom: .5px solid #d6c9aa; }
         .summary-ar { color: #34312b; font-size: 10pt; text-align: right; }
@@ -85,7 +85,7 @@
         .invoice-total-label .arabic-pdf { font-size: 11pt; margin-top: 1mm; }
         .invoice-total-amount { color: #171715; font-size: 16pt; font-weight: bold; text-align: right; white-space: nowrap; }
         .totals .payment td { border-bottom: .5px solid #d6c9aa; padding: .6mm .6mm; }
-        .totals .balance td { font-weight: bold; padding-top: .7mm; }
+        .totals .balance td { font-weight: normal; padding-top: .7mm; }
         .stamp-slot { margin-top: .5mm; padding-top: 0; text-align: left; page-break-inside: avoid; }
         .compact-layout .document-header td { padding-bottom: .5mm; }
         .compact-layout .seller-details td { padding-top: .1mm; padding-bottom: .1mm; }

@@ -72,6 +72,7 @@
         .totals .payment td.summary-ar, .totals .balance td.summary-ar { width: 27%; padding-left: 2mm; padding-right: 2mm; }
         .totals .payment td.summary-ar, .totals .balance td.summary-ar { border-left: 1.5mm solid #fff; }
         .totals .payment td:last-child, .totals .balance td:last-child { width: 28%; padding-left: 2mm; }
+        .totals .vat-note td { height: 4mm; font-size: 0; line-height: 4mm; padding: 0; border: 0; }
         .items .continuation-reference { font-size: 7pt; font-weight: normal; margin-bottom: .5mm; }
         .totals td:last-child { text-align: right; white-space: nowrap; font-weight: bold; }
         .totals td.invoice-total-amount { font-size: 15pt; padding-left: 2mm; width: 50%; }

@@ -203,9 +203,10 @@ class TaxInvoiceDocumentParityTest extends TestCase
 
         $printed = view('invoices.tax-invoice', $includedData)->render();
         $this->assertStringContainsString('class="stamp"', $printed);
-        $this->assertStringContainsString('max-width: 40mm', $printed);
-        $this->assertStringContainsString('max-height: 26mm', $printed);
+        $this->assertStringContainsString('max-width: 25mm', $printed);
+        $this->assertStringContainsString('max-height: 16mm', $printed);
         $this->assertStringContainsString('object-fit: contain', $printed);
+        $this->assertStringContainsString('border-left: 1.5mm solid #fff', $printed);
         $this->assertStringNotContainsString('class="stamp"', view('invoices.tax-invoice', $excludedData)->render());
         $download = app(TaxInvoiceDocumentService::class)->pdf($included->fresh())->output();
         $this->assertStringStartsWith('%PDF-', $download);
@@ -415,7 +416,7 @@ class TaxInvoiceDocumentParityTest extends TestCase
 
         $print = $this->actingAs($owner)->get(route('tax-invoices.pdf', ['invoice' => $invoice, 'print' => 1]));
         $print->assertOk()
-            ->assertSeeInOrder(['class="stamp"', 'Invoice total (AED)', 'class="footer"'], false)
+            ->assertSeeInOrder(['Invoice total (AED)', 'Payment received', 'class="stamp"', 'class="footer"'], false)
             ->assertSee('class="document-page bottom-footer"', false)
             ->assertDontSee('class="footer-spacer"', false)
             ->assertSee(base64_encode($firstStamp), false)

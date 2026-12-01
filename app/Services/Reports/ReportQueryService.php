@@ -5,6 +5,7 @@ namespace App\Services\Reports;
 use App\Contracts\Reports\ReportHandler;
 use App\DTOs\Reports\ReportDefinition;
 use App\DTOs\Reports\ReportResult;
+use App\Enums\CustomerReturnPermission;
 use App\Enums\ExpenseCategory;
 use App\Enums\ExpenseCostCenter;
 use App\Enums\HrPermission;
@@ -15,15 +16,16 @@ use App\Enums\SafetClaimPermission;
 use App\Enums\WebSalesChannel;
 use App\Models\Complaint;
 use App\Models\Order;
-use App\Models\SafetClaim;
 use App\Models\User;
 use App\Models\WarrantyRepair;
 use App\Services\Authorization\ComplaintAuthorization;
+use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Authorization\HrAuthorization;
 use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Authorization\PerformanceAuthorization;
 use App\Services\Authorization\PurchaseAuthorization;
+use App\Services\Authorization\ReportAuthorization;
 use App\Services\Authorization\SafetClaimAuthorization;
 use App\Services\Authorization\WarrantyRepairAuthorization;
 use App\Services\Dashboard\DashboardInventoryIntelligenceService;
@@ -65,19 +67,22 @@ class ReportQueryService
         private readonly HrAuthorization $hrAuth,
         private readonly PerformanceAuthorization $performanceAuth,
         private readonly QcInspectionService $qcInspections,
+        private readonly ReportResponsibilityScope $reportScope,
+        private readonly ReportAuthorization $reportAuthorization,
     ) {}
 
     /** @param array<string, mixed> $filters */
     public function run(User $user, string $key, array $filters, int $limit = self::PREVIEW_LIMIT, ?string $timezone = null): ReportResult
     {
         $definition = $this->catalog->resolve($user, $key);
+        $filters = $this->reportScope->normalize($user, $key, $filters);
         $filters = $this->normalizeFilters($filters, $user, $timezone);
 
         if ($definition->handler !== self::class) {
             $handler = app($definition->handler);
             abort_unless($handler instanceof ReportHandler, 500, 'Invalid report handler.');
 
-            return $handler->run($user, $definition, $filters, $limit);
+            return $this->financialProjection($user, $handler->run($user, $definition, $filters, $limit));
         }
 
         [$query, $columns, $summaryColumns] = $this->buildCoreReport($user, $definition, $filters);
@@ -100,22 +105,27 @@ class ReportQueryService
             }
         }
 
-        return new ReportResult($key, $definition->title, $columns, $rows, $summary, $filters, $total);
+        return $this->financialProjection($user, new ReportResult($key, $definition->title, $columns, $rows, $summary, $filters, $total));
     }
 
     /**
      * @param  array<int, string>  $requestedFilters
      * @return array<string, array<int|string, string>>
      */
-    public function filterOptions(User $user, array $requestedFilters = [], string $productSearch = '', ?int $selectedProductId = null): array
+    public function filterOptions(User $user, array $requestedFilters = [], string $productSearch = '', ?int $selectedProductId = null, ?string $report = null, array $filters = []): array
     {
+        $controlled = $report !== null && ReportAuthorization::family($report) !== null;
+        if ($controlled) {
+            $this->catalog->resolve($user, $report);
+            $filters = $this->reportScope->normalize($user, $report, $filters);
+        }
         $needs = fn (string $filter): bool => $requestedFilters === [] || in_array($filter, $requestedFilters, true);
         $employees = ($needs('employee') || $needs('team'))
             ? $this->hrScope->employeeQuery($user, true)->orderBy('name')->pluck('name', 'id')->all()
             : [];
         $products = [];
         if ($needs('product') && (mb_strlen(trim($productSearch)) >= 2 || $selectedProductId !== null)) {
-            $products = $this->productScope->apply(DB::table('products'), 'products.id', $user)
+            $products = ($controlled ? $this->reportScope->products($user, $filters) : $this->productScope->apply(DB::table('products'), 'products.id', $user))
                 ->when(mb_strlen(trim($productSearch)) >= 2, fn (Builder $query) => $query->where(function (Builder $query) use ($productSearch): void {
                     $query->where('products.sku', 'like', '%'.trim($productSearch).'%')
                         ->orWhere('products.name', 'like', '%'.trim($productSearch).'%');
@@ -128,7 +138,7 @@ class ReportQueryService
                 ->all();
         }
 
-        return [
+        $options = [
             'statuses' => [],
             'employees' => $employees,
             'teams' => $needs('team')
@@ -136,7 +146,7 @@ class ReportQueryService
                 : [],
             'platforms' => $needs('platform') ? DB::table('marketplace_platforms')->where('status', true)->orderBy('name')->pluck('name', 'id')->all() : [],
             'products' => $products,
-            'brands' => $needs('brand') ? DB::table('product_brands')->where('status', 'active')->orderBy('name')->pluck('name', 'id')->all() : [],
+            'brands' => $needs('brand') ? DB::table('product_brands')->where('status', true)->orderBy('name')->pluck('name', 'id')->all() : [],
             'warehouses' => $needs('warehouse') ? DB::table('warehouses')->where('status', true)->orderBy('name')->pluck('name', 'id')->all() : [],
             'suppliers' => $needs('supplier') ? DB::table('suppliers')->where('status', true)->orderBy('name')->pluck('name', 'id')->all() : [],
             'expenseCategories' => $needs('category') ? ExpenseCategory::options() : [],
@@ -146,6 +156,19 @@ class ReportQueryService
             )->all() : [],
             'officeFinanceAccounts' => $needs('office_account') ? DB::table('office_finance_accounts')->where('active', true)->orderBy('name')->pluck('name', 'id')->all() : [],
         ];
+
+        if ($controlled) {
+            $inventoryIds = $this->reportScope->inventories($user, $filters)->select('product_inventories.id');
+            $options['warehouses'] = $needs('warehouse') ? DB::table('warehouses')->where('status', true)->whereIn('id', DB::table('product_inventories')->whereIn('id', clone $inventoryIds)->select('warehouse_id'))->orderBy('name')->pluck('name', 'id')->all() : [];
+            $options['brands'] = $needs('brand') ? DB::table('product_brands')->where('status', true)->whereIn('id', $this->reportScope->products($user, $filters)->select('products.brand_id'))->orderBy('name')->pluck('name', 'id')->all() : [];
+            $options['platforms'] = $needs('platform') ? DB::table('marketplace_platforms')->where('status', true)->whereIn('id', $this->reportScope->orders($user, $filters)->select('orders.marketplace_platform_id'))->orderBy('name')->pluck('name', 'id')->all() : [];
+            $options['employees'] = $this->reportScope->physical($filters)
+                ? DB::table('employees')->where('status', true)->orderBy('name')->pluck('name', 'id')->all()
+                : $this->reportScope->members($user, $filters)->pluck('employee.name', 'employee.id')->all();
+            $options['teams'] = DB::table('teams')->where('status', true)->whereIn('id', DB::table('employees')->whereIn('id', array_keys($options['employees']))->select('team_id'))->pluck('name', 'id')->all();
+        }
+
+        return $options;
     }
 
     /** @return array{Builder, array<int, array{key:string,label:string,type?:string}>, array<string,string>} */
@@ -224,19 +247,52 @@ class ReportQueryService
             ->select(['ip.sku', 'ip.name as product', 'iw.name as location', 'ii.available_quantity as available', 'ii.reserved_quantity as reserved'])
             ->selectRaw('(ii.available_quantity - ii.reserved_quantity) AS sellable')
             ->addSelect(['ii.damaged_quantity as damaged', 'ii.qc_pending_quantity as qc_pending', 'ii.marketplace_non_sellable_quantity as marketplace_non_sellable']);
-        $this->productScope->applyInventories($q, 'ii', $user);
+        // qc_pending is outside this batch and retains its source-module scope.
+        $controlled = ReportAuthorization::family($type) !== null;
+        if (! $controlled) {
+            $this->productScope->applyInventories($q, 'ii', $user);
+        } else {
+            $q->whereIn('ii.id', $this->reportScope->inventories($user, $f)->select('product_inventories.id'));
+        }
+        $physical = ! $controlled || $this->reportScope->physical($f);
+        $available = 'ii.available_quantity';
+        $reserved = 'ii.reserved_quantity';
+        if (! $physical) {
+            $balances = DB::table('inventory_allocation_balances as rb')
+                ->join('inventory_allocation_accounts as ra', 'ra.id', '=', 'rb.account_id')
+                ->where('ra.status', true)->where('ra.type', 'employee')
+                ->whereIn('ra.employee_id', $this->reportScope->members($user, $f)->pluck('employee.id'))
+                ->groupBy('rb.product_inventory_id')->select('rb.product_inventory_id')
+                ->selectRaw('SUM(rb.allocated_quantity) AS allocated, SUM(rb.reserved_quantity) AS reserved');
+            $q->leftJoinSub($balances, 'report_allocation', 'report_allocation.product_inventory_id', '=', 'ii.id');
+            $available = 'COALESCE(report_allocation.allocated, 0)';
+            $reserved = 'COALESCE(report_allocation.reserved, 0)';
+            $q->select(['ip.sku', 'ip.name as product', 'iw.name as location'])
+                ->selectRaw("{$available} AS available, {$reserved} AS reserved, ({$available} - {$reserved}) AS sellable");
+        }
         match ($type) {
-            'low_stock' => $q->whereRaw('(ii.available_quantity - ii.reserved_quantity) BETWEEN 1 AND ?', [DashboardInventoryIntelligenceService::LOW_STOCK_THRESHOLD]),
-            'out_of_stock' => $q->whereRaw('(ii.available_quantity - ii.reserved_quantity) <= 0'),
+            'low_stock' => $q->whereRaw("({$available} - {$reserved}) BETWEEN 1 AND ?", [DashboardInventoryIntelligenceService::LOW_STOCK_THRESHOLD]),
+            'out_of_stock' => $q->whereRaw("({$available} - {$reserved}) <= 0"),
             'damaged_stock' => $q->where('ii.damaged_quantity', '>', 0),
             'qc_pending' => $q->where('ii.qc_pending_quantity', '>', 0),
             default => null,
         };
         $q->orderBy('ip.sku')->orderBy('iw.name');
         $columns = $this->columns(['sku' => 'SKU', 'product' => 'Product', 'location' => 'Location', 'available' => 'Available', 'reserved' => 'Reserved', 'sellable' => 'Sellable', 'damaged' => 'Damaged', 'qc_pending' => 'QC Pending', 'marketplace_non_sellable' => 'Marketplace Non-Sellable'], ['available', 'reserved', 'sellable', 'damaged', 'qc_pending', 'marketplace_non_sellable']);
+        if (! $physical) {
+            $columns = $this->columns(['sku' => 'SKU', 'product' => 'Product', 'location' => 'Location', 'available' => 'Employee Allocated Units', 'reserved' => 'Employee Reserved Units', 'sellable' => 'Employee Available Units'], ['available', 'reserved', 'sellable']);
+        }
         $summary = ['Sellable Units' => 'sellable'];
+        if (! $physical && $type === 'damaged_stock') {
+            // The allocation ledger has no damaged-stock bucket. Never label
+            // ordinary allocated saleable units as employee-owned damaged units.
+            $q->select(['ip.sku', 'ip.name as product', 'iw.name as location']);
+
+            return [$q, $this->columns(['sku' => 'SKU', 'product' => 'Product', 'location' => 'Location']), []];
+        }
         if ($this->inventoryAuth->allows($user, InventoryPermission::ViewFinancials)) {
-            $q->addSelect(['ii.average_cost'])->selectRaw('(ii.available_quantity + ii.damaged_quantity + ii.qc_pending_quantity + ii.marketplace_non_sellable_quantity) * ii.average_cost AS inventory_value');
+            $quantity = $physical ? '(ii.available_quantity + ii.damaged_quantity + ii.qc_pending_quantity + ii.marketplace_non_sellable_quantity)' : $available;
+            $q->addSelect(['ii.average_cost'])->selectRaw($quantity.' * ii.average_cost AS inventory_value');
             array_push($columns, ['key' => 'average_cost', 'label' => 'Average Cost', 'type' => 'money'], ['key' => 'inventory_value', 'label' => 'Inventory Value', 'type' => 'money']);
             $summary['Inventory Value'] = 'inventory_value';
         }
@@ -247,12 +303,20 @@ class ReportQueryService
     private function movements(User $user, array $f): array
     {
         $q = DB::table('stock_movements as ms')->join('products as mp', 'mp.id', '=', 'ms.product_id')->join('warehouses as mw', 'mw.id', '=', 'ms.warehouse_id')->leftJoin('users as mu', 'mu.id', '=', 'ms.actor_user_id')
-            ->whereIn('ms.product_inventory_id', $this->productScope->inventoryIds($user))
+            ->whereIn('ms.product_inventory_id', $this->reportScope->inventories($user, $f)->select('product_inventories.id'))
             ->when($f['warehouse_id'], fn (Builder $x) => $x->where('mw.id', $f['warehouse_id']))->when($f['product_id'], fn (Builder $x) => $x->where('mp.id', $f['product_id']))
             ->when($f['status'], fn (Builder $x) => $x->where('ms.movement_type', $f['status']))
             ->where('ms.occurred_at', '>=', $f['from_utc'])->where('ms.occurred_at', '<', $f['until_utc'])
             ->select(['ms.reference', 'ms.occurred_at', 'mp.sku', 'mp.name as product', 'mw.name as location', 'ms.movement_type', 'ms.quantity', 'ms.available_delta', 'ms.reserved_delta', 'ms.damaged_delta', 'ms.reason', 'mu.name as actor'])->orderByDesc('ms.occurred_at');
         $columns = $this->columns(['reference' => 'Movement Reference', 'occurred_at' => 'Occurred At', 'sku' => 'SKU', 'product' => 'Product', 'location' => 'Location', 'movement_type' => 'Movement Type', 'quantity' => 'Quantity', 'available_delta' => 'Available Δ', 'reserved_delta' => 'Reserved Δ', 'damaged_delta' => 'Damaged Δ', 'reason' => 'Reason', 'actor' => 'Actor'], ['quantity', 'available_delta', 'reserved_delta', 'damaged_delta']);
+
+        if (! $this->reportScope->physical($f)) {
+            // Physical deltas may include other holders' stock, not employee allocation movements.
+            $q->select(['ms.reference', 'ms.occurred_at', 'mp.sku', 'mp.name as product', 'mw.name as location', 'ms.movement_type', 'mu.name as actor']);
+            $columns = array_values(array_filter($columns, fn (array $column): bool => in_array($column['key'], ['reference', 'occurred_at', 'sku', 'product', 'location', 'movement_type', 'actor'], true)));
+
+            return [$q, $columns, []];
+        }
 
         return [$q, $columns, ['Net Quantity' => 'quantity']];
     }
@@ -295,7 +359,7 @@ class ReportQueryService
 
     private function returns(User $user, array $f): array
     {
-        $ids = $this->returnReads->query($user)->select('customer_returns.id');
+        $ids = $this->reportScope->returns($user, $f)->select('customer_returns.id');
         $q = DB::table('customer_return_items as cri')->join('customer_returns as cr', 'cr.id', '=', 'cri.customer_return_id')->join('products as crp', 'crp.id', '=', 'cri.product_id')->leftJoin('marketplace_platforms as crm', 'crm.id', '=', 'cr.marketplace_platform_id')
             ->whereIn('cr.id', $ids)->where('cr.reported_at', '>=', $f['from_utc'])->where('cr.reported_at', '<', $f['until_utc'])
             ->when($f['status'], fn (Builder $x) => $x->where('cr.status', $f['status']))->when($f['platform_id'], fn (Builder $x) => $x->where('cr.marketplace_platform_id', $f['platform_id']))->when($f['product_id'], fn (Builder $x) => $x->where('crp.id', $f['product_id']))
@@ -307,7 +371,7 @@ class ReportQueryService
 
     private function claims(User $user, array $f): array
     {
-        $ids = $this->claimAuth->scopeQuery(SafetClaim::query(), $user)->select('safet_claims.id');
+        $ids = $this->reportScope->claims($user, $f)->select('safet_claims.id');
         $q = DB::table('safet_claims as sc')->join('products as sp', 'sp.id', '=', 'sc.product_id')->leftJoin('marketplace_platforms as sm', 'sm.id', '=', 'sc.marketplace_platform_id')->leftJoin('customer_returns as sr', 'sr.id', '=', 'sc.customer_return_id')->leftJoin('orders as so', 'so.id', '=', 'sc.order_id')
             ->whereIn('sc.id', $ids)->where('sc.created_at', '>=', $f['from_utc'])->where('sc.created_at', '<', $f['until_utc'])->when($f['status'], fn (Builder $x) => $x->where('sc.status', $f['status']))->when($f['platform_id'], fn (Builder $x) => $x->where('sc.marketplace_platform_id', $f['platform_id']))->when($f['product_id'], fn (Builder $x) => $x->where('sp.id', $f['product_id']))
             ->select(['sc.reference as claim_reference', 'sr.reference as return_reference', 'so.reference as order_reference', 'sm.name as platform', 'sp.sku', 'sp.name as product', 'sc.quantity', 'sc.status', 'sc.filed_at', 'sc.approved_at', 'sc.paid_at', 'sc.external_claim_reference'])->orderByDesc('sc.created_at');
@@ -322,7 +386,7 @@ class ReportQueryService
 
     private function refundExposure(User $user, array $f): array
     {
-        $returnIds = $this->returnReads->query($user)->select('customer_returns.id');
+        $returnIds = $this->reportScope->returns($user, $f)->select('customer_returns.id');
         $q = DB::table('customer_return_refunds as rf')
             ->join('customer_returns as rr', 'rr.id', '=', 'rf.customer_return_id')
             ->join('orders as ro', 'ro.id', '=', 'rr.order_id')
@@ -509,7 +573,7 @@ class ReportQueryService
     {
         $query = Order::query()->select('orders.id')->whereBetween('orders.order_date', [$f['from'], $f['to']])->when($f['status'], fn ($x) => $x->where('orders.status', $f['status']))->when($f['platform_id'], fn ($x) => $x->where('orders.marketplace_platform_id', $f['platform_id']))->when($f['product_id'], fn ($x) => $x->whereHas('items', fn ($i) => $i->where('product_id', $f['product_id'])));
 
-        return $this->orderScope->applyOrders($query, $user);
+        return $query->whereIn('orders.id', $this->reportScope->orders($user, $f)->select('orders.id'));
     }
 
     private function warningEmployeeIds(User $user)
@@ -550,6 +614,53 @@ class ReportQueryService
         });
     }
 
+    private function financialProjection(User $user, ReportResult $result): ReportResult
+    {
+        if (ReportAuthorization::family($result->key) === null) {
+            return $result;
+        }
+        $fields = [
+            'selling_prices' => ['selling_price'],
+            'revenue' => ['line_total', 'sales_value', 'revenue'],
+            'purchase_costs' => ['cogs', 'average_cost', 'cost_basis'],
+            'gross_profit' => ['gross_profit', 'net_profit'],
+            'refund_amounts' => ['refund_amount', 'claimed_amount', 'approved_amount', 'reimbursed_amount'],
+            'inventory_valuation' => ['inventory_value'],
+        ];
+        $summaries = [
+            'revenue' => ['Sales Value', 'Revenue'], 'purchase_costs' => ['COGS'],
+            'gross_profit' => ['Gross Profit', 'Net Profit'], 'refund_amounts' => ['Refund Amount'],
+            'inventory_valuation' => ['Inventory Value'],
+        ];
+        $hidden = [];
+        $hiddenSummaries = [];
+        foreach ($fields as $permission => $keys) {
+            $allowed = $this->reportAuthorization->financial($user, $permission);
+            if ($permission === 'refund_amounts' && $result->key === 'refund_exposure') {
+                $allowed = $allowed && app(CustomerReturnAuthorization::class)->allows($user, CustomerReturnPermission::ViewRefundAmount);
+            }
+            if (! $allowed) {
+                $hidden = [...$hidden, ...$keys];
+                $hiddenSummaries = [...$hiddenSummaries, ...($summaries[$permission] ?? [])];
+            }
+        }
+        // Derived values can reconstruct hidden inputs: hide them together.
+        if (in_array('revenue', $hidden, true) || in_array('cogs', $hidden, true)) {
+            $hidden = [...$hidden, 'gross_profit', 'net_profit'];
+            $hiddenSummaries = [...$hiddenSummaries, 'Gross Profit', 'Net Profit'];
+        }
+        if (in_array('average_cost', $hidden, true)) {
+            $hidden[] = 'inventory_value';
+            $hiddenSummaries[] = 'Inventory Value';
+        }
+        $columns = array_values(array_filter($result->columns, fn (array $column): bool => ! in_array($column['key'], $hidden, true)));
+        $visible = array_fill_keys(array_column($columns, 'key'), true);
+
+        return new ReportResult($result->key, $result->title, $columns,
+            $result->rows->map(fn (array $row): array => array_intersect_key($row, $visible)),
+            array_diff_key($result->summary, array_flip($hiddenSummaries)), $result->filters, $result->totalRows);
+    }
+
     private function normalizeFilters(array $filters, User $user, ?string $timezone = null): array
     {
         $timezone ??= app(UserTimezoneResolver::class)->resolve($user);
@@ -576,6 +687,7 @@ class ReportQueryService
             'cost_center' => filled($filters['cost_center'] ?? null) ? (string) $filters['cost_center'] : null,
             'channel' => filled($filters['channel'] ?? null) ? (string) $filters['channel'] : null,
             'office_account_id' => filled($filters['office_account_id'] ?? null) ? (int) $filters['office_account_id'] : null,
+            'responsibility_scope' => $filters['responsibility_scope'] ?? null,
         ];
     }
 

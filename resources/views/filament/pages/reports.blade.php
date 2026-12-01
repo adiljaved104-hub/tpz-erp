@@ -29,7 +29,13 @@
 
         <x-filament::section compact>
             <x-slot name="heading">Filters</x-slot>
+            @if (in_array($definition['key'], ['current_inventory', 'low_stock', 'out_of_stock', 'damaged_stock', 'stock_movements'], true) && ($result->filters['responsibility_scope'] ?? 'all') !== 'all')
+                <p class="mb-3 text-sm text-gray-500 dark:text-gray-400">Own / Team inventory quantities show employee allocation balances, not physical warehouse totals. Physical movement deltas and other holders’ quantities require All Records access. Responsibility changes do not transfer allocation ownership.</p>
+            @endif
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
+                @if (($definition['responsibility_scopes'] ?? []) !== [])
+                    <label class="grid gap-1 text-sm"><span>Responsibility scope</span><x-filament::input.wrapper><x-filament::input.select wire:model.live="responsibilityScope"><option value="">Default authorized scope</option>@foreach ($definition['responsibility_scopes'] as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
+                @endif
                 @if ($definition['period'])
                     <div class="flex flex-wrap items-end gap-1 sm:col-span-2 lg:col-span-4 xl:col-span-6">
                         @foreach (['today' => 'Today', 'week' => 'This Week', 'month' => 'This Month', 'custom' => 'Custom'] as $value => $label)

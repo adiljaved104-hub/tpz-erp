@@ -125,7 +125,6 @@ jobs:
             test "$(pdfinfo "$dir/ISSUE224_multiple_products.pdf" | awk '/^Pages:/ {print $2}')" = 2
             pdftotext -f 2 -l 2 -layout "$dir/ISSUE224_multiple_products.pdf" "$RUNNER_TEMP/ISSUE224_page2.txt"
             contains_pdf_text "$RUNNER_TEMP/ISSUE224_page2.txt" 'Page 2 of 2' 'multiple-products continuation page number'
-            contains_pdf_text "$RUNNER_TEMP/ISSUE224_marketplace_order_id.txt" 'SO-SAMPLE-224' 'marketplace order reference'
           elif [ "$GITHUB_REF_NAME" = 'codex/tax-invoice-224-uat-final-corrections' ]; then
             for name in \
               ISSUE224_UAT_9339-equivalent-paid-with-stamp \

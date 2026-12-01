@@ -206,6 +206,7 @@ class TaxInvoiceDocumentParityTest extends TestCase
         $this->assertStringContainsString('max-width: 25mm', $printed);
         $this->assertStringContainsString('max-height: 16mm', $printed);
         $this->assertStringContainsString('object-fit: contain', $printed);
+        $this->assertStringContainsString('border-left: 1.5mm solid #fff', $printed);
         $this->assertStringNotContainsString('class="stamp"', view('invoices.tax-invoice', $excludedData)->render());
         $download = app(TaxInvoiceDocumentService::class)->pdf($included->fresh())->output();
         $this->assertStringStartsWith('%PDF-', $download);

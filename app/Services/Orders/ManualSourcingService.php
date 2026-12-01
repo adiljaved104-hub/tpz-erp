@@ -155,8 +155,8 @@ class ManualSourcingService
     public function assignSupplier(WebSalesManualSourcingLine $line, int $supplierId, User $actor): WebSalesManualSourcingLine
     {
         return DB::transaction(function () use ($line, $supplierId, $actor): WebSalesManualSourcingLine {
-            $line = WebSalesManualSourcingLine::query()->lockForUpdate()->findOrFail($line->id);
             $order = Order::query()->lockForUpdate()->findOrFail($line->order_id);
+            $line = WebSalesManualSourcingLine::query()->lockForUpdate()->findOrFail($line->id);
             $this->authorization->authorize($actor, WebSalesPermission::Update, $order);
 
             if ($order->status !== OrderStatus::PendingReview

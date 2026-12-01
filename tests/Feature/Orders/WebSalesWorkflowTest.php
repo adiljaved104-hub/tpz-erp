@@ -10,6 +10,7 @@ use App\Enums\OrderStatus;
 use App\Enums\WebSalesChannel;
 use App\Enums\WebSalesDeliveryType;
 use App\Enums\WebSalesPermission;
+use App\Exceptions\InvalidOrderTransitionException;
 use App\Filament\Pages\SalesWorkspace;
 use App\Filament\Pages\WebSalesDashboard;
 use App\Filament\Resources\WebSalesOrders\Pages\CreateWebSalesOrder;
@@ -29,6 +30,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Navigation\NavigationPreferenceService;
+use App\Services\Orders\ManualSourcingService;
 use App\Services\Orders\WebSalesDashboardService;
 use App\Services\Orders\WebSalesReadService;
 use App\Services\Orders\WebSalesService;
@@ -181,11 +183,36 @@ class WebSalesWorkflowTest extends TestCase
         $this->assertFalse($service->canCancel($order, $owner));
 
         try {
-            app(\App\Services\Orders\ManualSourcingService::class)->markSupplierDirectFulfilled($order->manualSourcingLines()->sole(), $owner, 1);
+            app(ManualSourcingService::class)->markSupplierDirectFulfilled($order->manualSourcingLines()->sole(), $owner, 1);
             $this->fail('Cancelled sourcing cannot accept delivery.');
         } catch (ValidationException $exception) {
             $this->assertArrayHasKey('line', $exception->errors());
         }
+    }
+
+    public function test_cancellation_releases_pending_web_sale_created_by_authorized_staff_only(): void
+    {
+        [$owner, , $product, $inventory] = $this->foundation();
+        $staff = $this->user(EmployeeRole::Staff);
+        $other = $this->user(EmployeeRole::Staff);
+        $this->assignProduct($staff, $product, $owner);
+        $service = app(WebSalesService::class);
+        $order = $service->createConfirmed($this->data($product, items: [
+            new OrderItemData($product->id, 1, '1500.00', sourceType: 'manual_sourced', sourceMode: 'warehouse_receipt'),
+        ]), $staff);
+        $this->assertSame(OrderStatus::PendingReview, $order->status);
+        $this->assertTrue($service->canCancel($order, $staff));
+        $this->assertFalse($service->canCancel($order, $other));
+        try {
+            $service->cancel($order, 'Unauthorized attempt', (string) Str::uuid(), $other);
+            $this->fail('Unassigned staff must not cancel this Web Sale.');
+        } catch (AuthorizationException) {
+            $this->assertSame(OrderStatus::PendingReview, $order->refresh()->status);
+        }
+        $service->cancel($order, 'Customer cancelled', (string) Str::uuid(), $staff);
+        $this->assertSame(OrderStatus::Cancelled, $order->refresh()->status);
+        $this->assertSame(20, $inventory->refresh()->available_quantity);
+        $this->assertSame(0, $inventory->reserved_quantity);
     }
 
     public function test_cancellation_releases_confirmed_web_sale_and_workspace_requires_reason(): void
@@ -227,7 +254,7 @@ class WebSalesWorkflowTest extends TestCase
         try {
             $service->cancel($order, 'Customer cancelled', (string) Str::uuid(), $owner);
             $this->fail('Sourcing with receipt state cannot be silently cancelled.');
-        } catch (\App\Exceptions\InvalidOrderTransitionException $exception) {
+        } catch (InvalidOrderTransitionException $exception) {
             $this->assertStringContainsString('separate review', $exception->getMessage());
         }
         $this->assertSame(OrderStatus::PendingReview, $order->refresh()->status);

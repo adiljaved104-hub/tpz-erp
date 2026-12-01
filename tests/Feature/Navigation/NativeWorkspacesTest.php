@@ -26,6 +26,7 @@ use App\Models\TaxInvoice;
 use App\Services\CompanyProfileService;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\StockRequestService;
+use App\Services\Invoices\InvoiceSettingsService;
 use App\Services\Navigation\NavigationPreferenceService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -271,15 +272,19 @@ class NativeWorkspacesTest extends TestCase
             'trn' => '100000000000001', 'phone' => '+9714000000',
             'email' => 'accounts@example.test',
         ], $owner);
+        app(InvoiceSettingsService::class)->saveInvoiceStamp(null, true, $owner);
         $data = [
             'customer_name' => 'Modal test customer', 'customer_address' => 'Dubai', 'order_reference' => 'PHASE5-INVOICE',
             'invoice_date' => '2026-11-20', 'idempotency_key' => (string) Str::uuid(),
             'title_mode' => 'auto', 'terms_profile' => 'auto',
+            'include_stamp' => '0', 'payment_status' => 'paid',
             'items' => [['description' => 'Monitor', 'quantity' => 2, 'unit_price_including_vat' => '105.00']],
         ];
         $workspace = Livewire::test(SalesWorkspace::class);
         for ($attempt = 0; $attempt < 2; $attempt++) {
             $workspace->mountAction('createWorkspaceTaxInvoice')
+                ->assertSet('mountedActions.0.data.include_stamp', '1')
+                ->assertSet('mountedActions.0.data.payment_status', 'unpaid')
                 ->set('mountedActions.0.data', $data)
                 ->callMountedAction()->assertHasNoActionErrors();
         }
@@ -287,6 +292,11 @@ class NativeWorkspacesTest extends TestCase
         $invoice = TaxInvoice::query()->sole();
         $this->assertSame('210.00', $invoice->grand_total);
         $this->assertSame('10.00', $invoice->vat_amount);
+        $this->assertSame('paid', $invoice->payment_status);
+        $this->assertSame('210.00', $invoice->latestPaymentEvent->payment_received_aed);
+        $this->assertSame('0.00', $invoice->latestPaymentEvent->balance_due_aed);
+        $this->assertFalse($invoice->seller_snapshot['invoice_stamp_snapshot']['included']);
+        $this->assertSame('2026-11-20', $invoice->seller_snapshot['supply_date_snapshot']);
         $workspace->assertDontSee('createSalesProduct');
         $this->assertDatabaseCount('stock_movements', 0);
     }
@@ -303,13 +313,20 @@ class NativeWorkspacesTest extends TestCase
             'email' => 'accounts@example.test',
         ], $owner);
 
+        app(InvoiceSettingsService::class)->saveInvoiceStamp(null, false, $owner);
+
         Livewire::test(SalesWorkspace::class)
             ->mountAction('createWorkspaceTaxInvoice')
+            ->assertSet('mountedActions.0.data.include_stamp', '0')
+            ->assertSet('mountedActions.0.data.payment_status', 'unpaid')
             ->set('mountedActions.0.data', [
                 'customer_name' => 'New invoice after download',
                 'customer_address' => 'Dubai',
                 'order_reference' => 'WORKSPACE-DOWNLOAD-NEW',
                 'invoice_date' => '2026-11-24',
+                'supply_date' => '2026-11-23',
+                'include_stamp' => '1',
+                'payment_status' => 'unpaid',
                 'idempotency_key' => (string) Str::uuid(),
                 'title_mode' => 'auto',
                 'terms_profile' => 'auto',
@@ -321,6 +338,12 @@ class NativeWorkspacesTest extends TestCase
             ->assertFileDownloaded();
 
         $this->assertDatabaseCount('tax_invoices', 1);
+        $invoice = TaxInvoice::query()->sole();
+        $this->assertSame('unpaid', $invoice->payment_status);
+        $this->assertSame('0.00', $invoice->latestPaymentEvent->payment_received_aed);
+        $this->assertSame('105.00', $invoice->latestPaymentEvent->balance_due_aed);
+        $this->assertTrue($invoice->seller_snapshot['invoice_stamp_snapshot']['included']);
+        $this->assertSame('2026-11-23', $invoice->seller_snapshot['supply_date_snapshot']);
     }
 
     public function test_inventory_workspace_submits_and_lists_multi_product_stock_requests_without_moving_stock(): void

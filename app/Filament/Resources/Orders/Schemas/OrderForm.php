@@ -22,6 +22,7 @@ use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\ProductIntelligence\ProductSearchOptions;
 use App\Services\Upgrades\UpgradeRecipeValidationService;
 use App\Support\AedMoney;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
@@ -30,6 +31,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -126,7 +128,7 @@ class OrderForm
                             ->label('Stock Source / Consume From')
                             ->visible(fn (): bool => auth()->user() instanceof User && app(InventoryAllocationService::class)->canSelectOrderSources(auth()->user()))
                             ->dehydrated(fn (): bool => auth()->user() instanceof User && app(InventoryAllocationService::class)->canSelectOrderSources(auth()->user()))
-                            ->helperText('For Save as Shipped only. Leave empty for Save Draft; select sources when reserving the saved order.')
+                            ->helperText('For shipment only. Save Draft discards these selections without touching stock. Select fresh sources when reserving or shipping the saved order.')
                             ->schema([
                                 Select::make('account_id')
                                     ->label('Allocation Source')
@@ -212,17 +214,53 @@ class OrderForm
             Section::make('Notes')->schema([
                 Textarea::make('notes')->maxLength(5000),
             ])->collapsed()->collapsible(),
+            Section::make('Optional Renewed Platform direct shipment')
+                ->description('Only Save & Direct Ship — QC Override uses these fields. Physical stock is deducted; no QC pass, invoice or payment is created.')
+                ->visible(fn (): bool => auth()->user() instanceof User && self::canCreateQcOverride(auth()->user()))
+                ->schema([
+                    Textarea::make('qc_override_reason')->label('Mandatory QC override reason')->helperText('At least 5 characters when using Save & Direct Ship — QC Override.')->maxLength(2000),
+                    Checkbox::make('confirm_qc_override')->label('I confirm QC assignment / QR requirements are waived and physical stock will be deducted'),
+                ]),
         ];
     }
 
-    /** Keep allocation choices explicit: a draft cannot silently discard a stock-source split. */
+    public static function canCreateQcOverride(User $user): bool
+    {
+        return app(OrderAuthorization::class)->allowsCreateRenewedDirectShip($user);
+    }
+
+    /** Map domain indexes back to Filament repeater UUIDs, in either form state path. */
+    public static function surfaceCreationValidation($component, Schema $schema, ValidationException $exception): void
+    {
+        $raw = $schema->getRawState();
+        $itemKeys = array_keys($raw['items'] ?? []);
+        $prefix = $schema->getStatePath();
+        foreach ($exception->errors() as $key => $messages) {
+            $key = $key === 'external_identity_hash' ? 'external_order_number' : $key;
+            $key = $key === 'reason' ? 'qc_override_reason' : ($key === 'confirmed' ? 'confirm_qc_override' : $key);
+            if (preg_match('/^items\.(\d+)(.*)$/', $key, $match)) {
+                $itemKey = $itemKeys[(int) $match[1]] ?? $match[1];
+                $suffix = $match[2];
+                if (preg_match('/^\.allocation_sources\.(\d+)(.*)$/', $suffix, $source)) {
+                    $sourceKeys = array_keys($raw['items'][$itemKey]['allocation_sources'] ?? []);
+                    $suffix = '.allocation_sources.'.($sourceKeys[(int) $source[1]] ?? $source[1]).$source[2];
+                }
+                $key = 'items.'.$itemKey.$suffix;
+            }
+            foreach ($messages as $message) {
+                $component->addError($prefix.'.'.$key, $message);
+            }
+        }
+        $component->dispatch('form-validation-error', livewireId: $component->getId());
+        Notification::make()->danger()->title('Order could not be saved')
+            ->body(collect($exception->errors())->flatten()->unique()->implode(' '))->send();
+    }
+
+    /** Drafts never persist or consume source choices; the form explains the discard. */
     public static function validateCreationStockSources(SaveAndReserveOrderData $data, User $actor, bool $shipping): void
     {
         $allocations = app(InventoryAllocationService::class);
         foreach ($data->items as $index => $item) {
-            if (! $shipping && $item->allocationSources !== null) {
-                throw ValidationException::withMessages(["items.{$index}.allocation_sources" => 'Clear the Stock Source rows to save a Draft. Select them when reserving the saved Order.']);
-            }
             if ($shipping && $allocations->canSelectOrderSources($actor)
                 && $allocations->orderSourceOptions($item->productId, $data->warehouseId, $actor) !== []
                 && $item->allocationSources === null) {

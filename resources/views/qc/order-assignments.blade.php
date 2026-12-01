@@ -2,9 +2,18 @@
     $canDetails = app(\App\Services\Qc\QcOrderAssignmentService::class)->allows(auth()->user(), \App\Enums\QcPermission::ViewOrderAssignments, $getRecord());
     $items = $canDetails ? app(\App\Services\Qc\QcOrderAssignmentService::class)->history($getRecord(), auth()->user()) : $getRecord()->items()->get();
     $readiness = app(\App\Services\Qc\RenewedQcDispatchService::class)->readiness($getRecord());
+    $outcome = app(\App\Services\Qc\RenewedQcDispatchService::class)->shipmentOutcome($getRecord(), auth()->user());
     $authorization = app(\App\Services\Authorization\QcAuthorization::class);
 @endphp
 <div class="space-y-5">
+    @if($outcome)
+        <div class="rounded-lg border border-amber-300 p-3 dark:border-amber-700">
+            <x-filament::badge color="warning">{{ $outcome['label'] }}</x-filament::badge>
+            <p>Shipment completed through an authorized exception. No QC pass, certificate or device assignment was created by the override.</p>
+            @if($outcome['employee'])<p>Authorized by {{ $outcome['employee'] }} · {{ app(\App\Services\BusinessTimezone::class)->format($outcome['timestamp']) }}</p>@endif
+            @if($outcome['reason'])<p>Reason: {{ $outcome['reason'] }}</p>@endif
+        </div>
+    @endif
     @if($getRecord()->status === \App\Enums\OrderStatus::Draft)
         <p>QC jobs may be prepared in Draft. Final device assignments are available after this Order leaves Draft.</p>
     @endif
@@ -13,10 +22,10 @@
         @php($line = collect($readiness['lines'])->firstWhere('order_item_id', $item->id))
         <div>
             <h3 class="font-semibold">{{ $item->sku }} · {{ $item->product_name }}</h3>
-            <p>{{ $line['condition'] }} · Ordered: {{ $line['quantity'] }} · QC Required: {{ $line['required'] }} · QC Assigned: {{ $line['assigned'] }} · {{ str($line['status'])->headline() }}</p>
+            <p>{{ $line['condition'] }} · Ordered: {{ $line['quantity'] }} · QC Required: {{ $line['required'] }} · QC Assigned: {{ $line['assigned'] }} · {{ $outcome['label'] ?? str($line['status'])->headline() }}</p>
             @if($line['errors'] && $canDetails)
                 @foreach($line['errors'] as $error)<p class="text-warning-600">{{ $error }}</p>@endforeach
-            @elseif($line['status'] === 'attention_required')
+            @elseif(!$outcome && $line['status'] === 'attention_required')
                 <p class="text-warning-600">A QC unit needs attention before dispatch. Re-QC or reassign it through the authorized QC workflow.</p>
             @endif
             @if($canDetails)<p class="mb-3">QC Devices: {{ $active->count() }} / {{ $item->ordered_quantity }} Assigned @if($active->count() === $item->ordered_quantity && $active->every(fn ($a) => $a->certificate->isCurrent())) ✓ @endif</p>@endif

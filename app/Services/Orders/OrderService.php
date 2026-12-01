@@ -25,6 +25,7 @@ use App\Models\Order;
 use App\Models\OrderFulfillment;
 use App\Models\OrderFulfillmentItem;
 use App\Models\OrderItem;
+use App\Models\OrderItemUpgradeSelection;
 use App\Models\OrderLineFulfillment;
 use App\Models\OrderStatusEvent;
 use App\Models\Product;
@@ -438,6 +439,68 @@ class OrderService
         ]);
 
         return $order->load(['items.reservations', 'items.upgradeSelection', 'statusEvents', 'warehouse', 'platform', 'handledBy']);
+    }
+
+    /** Explicit creation-time exception, never an implicit change to saveAsShipped(). */
+    public function saveAndDirectShipRenewed(SaveAndReserveOrderData $data, User $actor, string $reason, bool $confirmed, string $source = 'web'): Order
+    {
+        $this->authorization->authorize($actor, OrderPermission::Create);
+        $this->authorization->authorize($actor, OrderPermission::RenewedDirectShip);
+        Validator::make(['reason' => trim($reason), 'confirmed' => $confirmed, 'source' => $source], [
+            'reason' => ['required', 'string', 'min:5', 'max:2000'], 'confirmed' => ['accepted'], 'source' => ['in:web,mobile'],
+        ])->validate();
+        if ($data->webSalesChannel !== null || $data->platformId === null) {
+            throw ValidationException::withMessages(['marketplace_platform_id' => 'Select a Platform for this explicit Renewed Platform shipment.']);
+        }
+        if ($retry = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
+            $this->authorization->authorizeRenewedDirectShip($actor, $retry);
+            abort_unless($retry->created_by_user_id === $actor->id, 403);
+            if ($retry->status !== OrderStatus::Fulfilled || ! $retry->fulfillment) {
+                throw ValidationException::withMessages(['idempotency_key' => 'This submission already belongs to another Order workflow.']);
+            }
+            $this->assertQcOverrideReplay(['reason' => $reason], $retry->fulfillment);
+
+            return $retry;
+        }
+        $prepared = $this->prepareReservation($data, $actor);
+        // Synthetic identities only map line-index references to the real item IDs
+        // after posting. No draft, reservation or stock is persisted here.
+        $plannedItems = new Collection;
+        foreach ($prepared->upgradePlans as $index => $plan) {
+            $item = new OrderItem(['id' => $index + 1]);
+            $item->setRelation('upgradeSelection', $plan === null ? null : new OrderItemUpgradeSelection(['recipe_snapshot' => $plan->recipeSnapshot]));
+            $plannedItems->push($item);
+        }
+        $references = $this->allocateFulfillmentReferences(new Order(['order_date' => $data->orderDate]), $plannedItems);
+        try {
+            return DB::transaction(function () use ($prepared, $actor, $references, $data, $reason, $source): Order {
+                User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
+                if ($retry = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
+                    $this->authorization->authorizeRenewedDirectShip($actor, $retry);
+                    abort_unless($retry->created_by_user_id === $actor->id, 403);
+                    if ($retry->status !== OrderStatus::Fulfilled || ! $retry->fulfillment) {
+                        throw ValidationException::withMessages(['idempotency_key' => 'This submission already belongs to another Order workflow.']);
+                    }
+                    $this->assertQcOverrideReplay(['reason' => $reason], $retry->fulfillment);
+
+                    return $retry;
+                }
+                $order = $this->postPreparedReservation($prepared, $actor);
+                $mapped = $references;
+                foreach (['movement_references', 'posting_keys', 'upgrade_movement_references', 'upgrade_posting_keys', 'upgrade_execution_keys'] as $key) {
+                    $mapped[$key] = [];
+                    foreach ($order->items()->orderBy('line_number')->get() as $index => $item) {
+                        if (array_key_exists($index + 1, $references[$key])) {
+                            $mapped[$key][$item->id] = $references[$key][$index + 1];
+                        }
+                    }
+                }
+
+                return $this->fulfillRenewedDirect($order, $data->idempotencyKey, $actor, $reason, $source, $mapped);
+            }, 5);
+        } catch (UniqueConstraintViolationException $exception) {
+            throw ValidationException::withMessages(['external_order_number' => 'This submission or Platform Order number already exists. Review the existing Order before retrying.']);
+        }
     }
 
     public function saveAsShipped(SaveAndReserveOrderData $data, User $actor): Order

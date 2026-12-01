@@ -2,35 +2,36 @@
 
 namespace App\Filament\Widgets;
 
-use App\Enums\InventoryPermission;
 use App\Enums\CustomerReturnPermission;
-use App\Services\Authorization\CustomerReturnAuthorization;
-use App\Services\Returns\CustomerReturnReadService;
-use Illuminate\Database\Eloquent\Builder;
+use App\Enums\InventoryPermission;
+use App\Enums\OrderPermission;
+use App\Enums\WebSalesPermission;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Purchases\PurchaseResource;
 use App\Filament\Resources\StockRequests\StockRequestResource;
+use App\Filament\Resources\StockTransfers\StockTransferResource;
+use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
 use App\Models\User;
+use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Authorization\OrderAuthorization;
+use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\Dashboard\DashboardPreferenceService;
 use App\Services\Dashboard\DashboardWidgetRegistry;
 use App\Services\Dashboard\ErpDashboardService;
+use App\Services\Inventory\InventoryReadService;
+use App\Services\Inventory\StockRequestService;
+use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\Orders\OrderReadService;
 use App\Services\Orders\WebSalesReadService;
-use App\Services\Inventory\StockRequestService;
+use App\Services\Returns\CustomerReturnReadService;
 use App\Services\StockTransfers\StockTransferReadService;
-use App\Services\Authorization\OrderAuthorization;
-use App\Services\Authorization\WebSalesAuthorization;
-use App\Enums\OrderPermission;
-use App\Enums\WebSalesPermission;
-use App\Filament\Resources\StockTransfers\StockTransferResource;
-use App\Services\Inventory\InventoryReadService;
-use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\UserTimezoneResolver;
 use Carbon\CarbonImmutable;
 use Filament\Notifications\Notification;
 use Filament\Widgets\Widget;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -257,12 +258,12 @@ class ErpDashboardOverview extends Widget
         $lastPeriod = $thisPeriod->subDays($thisPeriod->diffInDays($end));
         $kpis = [];
         if (app(OrderAuthorization::class)->allows($user, OrderPermission::View)) {
-            $orders = app(OrderReadService::class)->orders($user)->whereNull('orders.web_sales_channel');
+            $orders = app(OrderReadService::class)->standardOrders($user);
             $kpis[] = [
                 'label' => 'Sales Orders',
                 'value' => (clone $orders)->where('orders.order_date', '>=', $thisPeriod->toDateString())->where('orders.order_date', '<', $end->toDateString())->count(),
                 'trend' => $this->nativeTrend($orders, 'orders.order_date', $lastPeriod, $thisPeriod, $end, true),
-                'url' => \App\Filament\Resources\Orders\OrderResource::getUrl(),
+                'url' => OrderResource::getUrl(),
                 'tone' => 'blue',
             ];
         }
@@ -272,7 +273,7 @@ class ErpDashboardOverview extends Widget
                 'label' => 'Web Sales',
                 'value' => (clone $webSales)->where('orders.order_date', '>=', $thisPeriod->toDateString())->where('orders.order_date', '<', $end->toDateString())->count(),
                 'trend' => $this->nativeTrend($webSales, 'orders.order_date', $lastPeriod, $thisPeriod, $end, true),
-                'url' => \App\Filament\Resources\WebSalesOrders\WebSalesOrderResource::getUrl(),
+                'url' => WebSalesOrderResource::getUrl(),
                 'tone' => 'green',
             ];
         }

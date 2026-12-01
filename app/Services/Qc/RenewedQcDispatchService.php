@@ -2,11 +2,14 @@
 
 namespace App\Services\Qc;
 
+use App\Enums\OrderPermission;
 use App\Enums\OrderStatus;
 use App\Enums\ProductCondition;
 use App\Enums\QcInspectionStatus;
 use App\Enums\QcPermission;
+use App\Enums\WebSalesPermission;
 use App\Exceptions\InvalidOrderTransitionException;
+use App\Models\ActivityLog;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -18,6 +21,7 @@ use App\Services\ActivityLogger;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Authorization\QcAuthorization;
 use App\Services\Authorization\QcOrderDispatchAuthorization;
+use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\BusinessTimezone;
 use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Orders\OrderService;
@@ -30,6 +34,31 @@ use Illuminate\Validation\ValidationException;
 
 class RenewedQcDispatchService
 {
+    /** Historical presentation only. Never used by readiness() or assertCanShip(). */
+    public function shipmentOutcome(Order $order, User $actor): ?array
+    {
+        $view = $order->web_sales_channel !== null
+            ? app(WebSalesAuthorization::class)->allows($actor, WebSalesPermission::View, $order)
+            : app(OrderAuthorization::class)->allows($actor, OrderPermission::View, $order);
+        if (! $view || $order->status !== OrderStatus::Fulfilled || ! $order->fulfillment) {
+            return null;
+        }
+        $event = $order->web_sales_channel !== null ? 'web_sales.renewed_direct_shipped_qc_override' : 'order.platform_renewed_direct_shipped_qc_override';
+        $audit = ActivityLog::query()->where('subject_type', $order->getMorphClass())->where('subject_id', $order->id)
+            ->where('event', $event)->where('properties->fulfillment_id', $order->fulfillment->id)->latest('id')->first();
+        if ($audit === null) {
+            return null;
+        }
+        $details = app(QcOrderAssignmentService::class)->allows($actor, QcPermission::ViewOrderAssignments, $order)
+            || ($order->web_sales_channel !== null
+                ? app(WebSalesAuthorization::class)->allows($actor, WebSalesPermission::RenewedDirectShip, $order)
+                : app(OrderAuthorization::class)->allows($actor, OrderPermission::RenewedDirectShip, $order));
+
+        return ['label' => 'Shipped — QC Override', 'employee' => $details ? User::find($audit->properties['user_id'] ?? null)?->name : null,
+            'reason' => $details ? ($audit->properties['reason'] ?? null) : null,
+            'timestamp' => $details ? ($audit->properties['shipped_at'] ?? $audit->created_at->toIso8601String()) : null];
+    }
+
     public function requiresQc(OrderItem $item): bool
     {
         return app(RenewedQcRequirement::class)->requires($item);

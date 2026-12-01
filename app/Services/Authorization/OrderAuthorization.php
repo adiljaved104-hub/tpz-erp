@@ -40,6 +40,12 @@ class OrderAuthorization
         }
     }
 
+    public function allowsCreateRenewedDirectShip(User $user): bool
+    {
+        return collect([OrderPermission::Create, OrderPermission::View, OrderPermission::Fulfill, OrderPermission::Reserve, OrderPermission::EditSellingPrice, OrderPermission::RenewedDirectShip])
+            ->every(fn (OrderPermission $permission): bool => $this->allows($user, $permission));
+    }
+
     /** Select one channel capability; neither grant is a substitute for the other. */
     public function authorizeRenewedDirectShip(User $user, Order $order): void
     {

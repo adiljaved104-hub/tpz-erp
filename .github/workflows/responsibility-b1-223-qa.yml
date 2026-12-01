@@ -67,10 +67,19 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Test assets, syntax, formatting and no migration/dependency delta
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           npm ci
           npm run build
           base=961c2e5d8095472a156f42e7320a3919e8f5a0d5
+          # PRs compare against the actual target baseline, not an old
+          # integration snapshot that predates already-promoted migrations.
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            [[ "$PR_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            base="$PR_BASE_SHA"
+            git merge-base --is-ancestor "$base" HEAD
+          fi
           git diff --check "$base"..HEAD
           test -z "$(git diff --name-only "$base"..HEAD -- composer.json composer.lock package.json package-lock.json)"
           # PR #233 introduces exactly one additive reservation migration. Reject any other schema change.

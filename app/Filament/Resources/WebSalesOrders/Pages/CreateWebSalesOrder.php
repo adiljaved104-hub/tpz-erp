@@ -5,6 +5,7 @@ namespace App\Filament\Resources\WebSalesOrders\Pages;
 use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\WebSalesOrderData;
 use App\Enums\OrderPermission;
+use App\Enums\ProductCondition;
 use App\Enums\WebSalesChannel;
 use App\Enums\WebSalesDeliveryType;
 use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
@@ -51,7 +52,7 @@ class CreateWebSalesOrder extends CreateRecord
      * Shared with the Sales Workspace modal so the two entry points create
      * exactly the same Web Sales payload and retain one service workflow.
      *
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $data
      */
     public static function makeOrderData(array $data): WebSalesOrderData
     {
@@ -77,7 +78,7 @@ class CreateWebSalesOrder extends CreateRecord
                 manualBrand: $item['manual_brand'] ?? null,
                 manualCategory: $item['manual_category'] ?? null,
                 manualModel: $item['manual_model'] ?? null,
-                manualCondition: $item['manual_condition'] ?? null,
+                manualCondition: self::manualCondition($item['manual_condition'] ?? null),
                 supplierId: filled($item['supplier_id'] ?? null) ? (int) $item['supplier_id'] : null,
                 supplierName: filled($item['supplier_name'] ?? null) ? trim((string) $item['supplier_name']) : null,
                 sourceMode: (string) ($item['source_mode'] ?? 'warehouse_receipt'),
@@ -88,6 +89,25 @@ class CreateWebSalesOrder extends CreateRecord
             idempotencyKey: (string) $data['idempotency_key'],
             notes: $data['notes'] ?? null,
         );
+    }
+
+    private static function manualCondition(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        // Filament enum options dehydrate to enum instances; legacy callers
+        // supply backed strings. Keep the DTO strict and reject invalid input.
+        $condition = $value instanceof ProductCondition
+            ? $value
+            : (is_string($value) ? ProductCondition::tryFrom($value) : null);
+
+        if ($condition === null) {
+            throw ValidationException::withMessages(['items' => 'Select a valid product condition.']);
+        }
+
+        return $condition->value;
     }
 
     protected function getCreateFormAction(): Action

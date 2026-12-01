@@ -17,6 +17,8 @@ Read-only inspection of mobile source `48840e408a94423b2552bcb6dd5ecfcb33706275`
 
 ## Focused QA / release gates
 
+Initial combined CI passed B4/B3 and B2, and identified one obsolete B1 fixture opening the same Web order in both resources. That test now creates separate standard/Web records and retains every direct URL, previously-opened-page revocation and product search assertion; no authorization expectation was relaxed. The focused corrected B1 case passed locally on MySQL 8.4.
+
 Synthetic records only on isolated MySQL 8.4. B4 non-transactional tests enable production reference enforcement and cover actual Filament/Livewire popup/full-page submissions, stock-neutral drafts with selected sources, visible/preserved failed forms, normal and override creation, authorization/scope/ownership denial, historical QC presentation, channel/direct-URL/financial isolation, Mobile API, atomic failure after real stock posting, idempotency and concurrent PHP workers.
 
 Dedicated CI also runs existing Order form/Workspace regressions, B1 Reports/export and Access Control, B2 Web/sourcing/normal QR and B3 Platform overrides, locked dependency installs, disposable APP_KEY, asset build, syntax, Pint, Blade and a zero-migration/dependency/invoice/accounting/Responsibility boundary check. Review the final PR check results before Owner Staging UAT. Do not manually repair example order SO-2026-000112: the historical presentation is derived from its existing successful audit when the approved code is eventually deployed.

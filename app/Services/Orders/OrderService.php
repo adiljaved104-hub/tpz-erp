@@ -9,27 +9,34 @@ use App\DTOs\Orders\PreparedOrderReservation;
 use App\DTOs\Orders\PreparedPlainOrderReferences;
 use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\Enums\EmployeeRole;
+use App\Enums\ManualSourcingStatus;
 use App\Enums\OrderPermission;
 use App\Enums\OrderSource;
 use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
+use App\Enums\WebSalesPermission;
 use App\Exceptions\InvalidOrderTransitionException;
 use App\Models\Employee;
 use App\Models\InventoryReservation;
+use App\Models\ManualSourcingShipmentPosting;
 use App\Models\MarketplacePlatform;
 use App\Models\Order;
 use App\Models\OrderFulfillment;
 use App\Models\OrderFulfillmentItem;
 use App\Models\OrderItem;
+use App\Models\OrderLineFulfillment;
 use App\Models\OrderStatusEvent;
 use App\Models\Product;
 use App\Models\ProductInventory;
+use App\Models\QcOrderAssignment;
 use App\Models\ResponsibilityAssignment;
+use App\Models\StockRequest;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\ActivityLogger;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Authorization\QcOrderDispatchAuthorization;
+use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\InventoryService;
 use App\Services\Qc\RenewedQcDispatchService;
@@ -902,6 +909,41 @@ class OrderService
         ];
     }
 
+    public function cancellationBlockReason(Order $order): ?string
+    {
+        if ($order->web_sales_channel === null) {
+            return in_array($order->status, [OrderStatus::Draft, OrderStatus::Reserved], true)
+                ? null : 'Only Draft or Reserved Orders can be cancelled before fulfilment.';
+        }
+
+        if (! in_array($order->status, [OrderStatus::Draft, OrderStatus::Reserved, OrderStatus::PendingReview, OrderStatus::Confirmed], true)) {
+            return 'Only unshipped Web Sales can be cancelled.';
+        }
+
+        if ($order->delivered_at !== null || $order->fulfillment()->exists() || $order->taxInvoices()->exists()
+            || OrderLineFulfillment::query()->where('order_id', $order->id)->exists()
+            || $order->items()->whereHas('fulfillmentItem')->exists()
+            || ManualSourcingShipmentPosting::query()->where('order_id', $order->id)->exists()) {
+            return 'Shipment, delivery or Tax Invoice records already exist. Use the appropriate correction or return workflow.';
+        }
+
+        if (QcOrderAssignment::query()->where('order_id', $order->id)->active()->exists()
+            || StockRequest::query()->where('order_id', $order->id)->whereIn('status', ['pending', 'partially_approved', 'approved'])->exists()) {
+            return 'Resolve active QC assignments or linked Stock Requests before cancelling this Web Sale.';
+        }
+
+        if ($order->manualSourcingLines()->where(function ($query): void {
+            $query->whereNotIn('status', [ManualSourcingStatus::PendingSourcing->value, ManualSourcingStatus::Cancelled->value])
+                ->orWhereNotNull('purchase_id')->orWhereNotNull('purchase_receipt_id')
+                ->orWhereNotNull('receipt_confirmed_at')->orWhereNotNull('fulfilled_at')
+                ->orWhereHas('receiptEvents')->orWhereHas('supplierDirectDeliveries');
+        })->exists()) {
+            return 'Sourcing purchases, receipts or delivery records require separate review before cancellation.';
+        }
+
+        return null;
+    }
+
     public function cancel(Order $order, CancelOrderData $data, User $actor): Order
     {
         if ($order->status === OrderStatus::Cancelled && $order->cancellation_idempotency_key === $data->idempotencyKey) {
@@ -911,6 +953,9 @@ class OrderService
         }
 
         $this->authorization->authorize($actor, OrderPermission::Cancel, $order);
+        if ($order->web_sales_channel !== null) {
+            app(WebSalesAuthorization::class)->authorize($actor, WebSalesPermission::Cancel, $order);
+        }
         $reason = trim($data->reason);
 
         if ($reason === '' || mb_strlen($reason) > 2000) {
@@ -933,8 +978,12 @@ class OrderService
 
             $this->authorization->authorize($actor, OrderPermission::Cancel, $order);
 
-            if (! in_array($order->status, [OrderStatus::Draft, OrderStatus::Reserved], true)) {
-                throw new InvalidOrderTransitionException('Only Draft or Reserved Orders can be cancelled before fulfilment.');
+            if ($order->web_sales_channel !== null) {
+                app(WebSalesAuthorization::class)->authorize($actor, WebSalesPermission::Cancel, $order);
+                $order->manualSourcingLines()->lockForUpdate()->get();
+            }
+            if ($blocked = $this->cancellationBlockReason($order)) {
+                throw new InvalidOrderTransitionException($blocked);
             }
 
             $from = $order->status;
@@ -948,6 +997,10 @@ class OrderService
                     continue;
                 }
 
+                if (! isset($movementReferences[$reservation->id], $releaseKeys[$reservation->id])) {
+                    throw new InvalidOrderTransitionException('Reservations changed during cancellation. Reload and try again.');
+                }
+
                 $this->inventory->releaseOrderReservation(
                     $reservation,
                     $actor,
@@ -957,6 +1010,16 @@ class OrderService
                     $reason,
                 );
                 $releasedCount++;
+            }
+
+            if ($order->web_sales_channel !== null) {
+                foreach ($order->manualSourcingLines()->where('status', ManualSourcingStatus::PendingSourcing->value)->lockForUpdate()->get() as $line) {
+                    $line->forceFill(['status' => ManualSourcingStatus::Cancelled])->save();
+                    $this->activity->log('web_sales.manual_sourcing_cancelled', $actor, $line, [
+                        'order_id' => $order->id,
+                        'reason' => $reason,
+                    ]);
+                }
             }
 
             $order->forceFill([

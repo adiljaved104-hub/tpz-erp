@@ -73,6 +73,8 @@ class RoleBasedOrderPermissionResolver implements OrderPermissionResolver
     {
         return $order !== null
             && $order->created_by_user_id === $user->id
-            && in_array($order->status, [OrderStatus::Draft, OrderStatus::Reserved], true);
+            && (in_array($order->status, [OrderStatus::Draft, OrderStatus::Reserved], true)
+                || ($order->web_sales_channel !== null
+                    && in_array($order->status, [OrderStatus::PendingReview, OrderStatus::Confirmed], true)));
     }
 }

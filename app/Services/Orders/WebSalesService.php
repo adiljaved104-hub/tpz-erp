@@ -144,9 +144,19 @@ class WebSalesService
         });
     }
 
+    public function canCancel(Order $order, User $actor): bool
+    {
+        return $this->authorization->allows($actor, WebSalesPermission::View, $order)
+            && $this->authorization->allows($actor, WebSalesPermission::Cancel, $order)
+            && $this->orders->cancellationBlockReason($order) === null;
+    }
+
     public function cancel(Order $order, string $reason, string $idempotencyKey, User $actor): Order
     {
-        $this->authorization->authorize($actor, WebSalesPermission::Cancel, $order);
+        $this->authorization->authorize($actor, WebSalesPermission::View, $order);
+        if ($order->status !== OrderStatus::Cancelled || $order->cancellation_idempotency_key !== $idempotencyKey) {
+            $this->authorization->authorize($actor, WebSalesPermission::Cancel, $order);
+        }
 
         return $this->orders->cancel($order, new CancelOrderData($reason, $idempotencyKey), $actor);
     }

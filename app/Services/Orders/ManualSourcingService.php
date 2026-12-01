@@ -155,8 +155,8 @@ class ManualSourcingService
     public function assignSupplier(WebSalesManualSourcingLine $line, int $supplierId, User $actor): WebSalesManualSourcingLine
     {
         return DB::transaction(function () use ($line, $supplierId, $actor): WebSalesManualSourcingLine {
-            $line = WebSalesManualSourcingLine::query()->lockForUpdate()->findOrFail($line->id);
             $order = Order::query()->lockForUpdate()->findOrFail($line->order_id);
+            $line = WebSalesManualSourcingLine::query()->lockForUpdate()->findOrFail($line->id);
             $this->authorization->authorize($actor, WebSalesPermission::Update, $order);
 
             if ($order->status !== OrderStatus::PendingReview
@@ -214,7 +214,12 @@ class ManualSourcingService
         $this->authorization->authorize($actor, WebSalesPermission::Update, $line->order);
 
         return DB::transaction(function () use ($line, $receipt, $actor, $idempotencyKey): WebSalesManualSourcingLine {
+            $order = Order::query()->lockForUpdate()->findOrFail($line->order_id);
+            $this->authorization->authorize($actor, WebSalesPermission::Update, $order);
             $line = WebSalesManualSourcingLine::query()->lockForUpdate()->findOrFail($line->id);
+            if ($order->status === OrderStatus::Cancelled) {
+                throw ValidationException::withMessages(['line' => 'Cancelled Web Sales cannot accept receipts.']);
+            }
             if ($idempotencyKey && ($existingEvent = WebSalesManualSourcingReceiptEvent::query()->where('idempotency_key', $idempotencyKey)->first())) {
                 if ($existingEvent->line_id !== $line->id || $existingEvent->purchase_receipt_id !== $receipt->id) {
                     throw ValidationException::withMessages(['receipt' => 'The receipt idempotency key belongs to another sourcing line.']);
@@ -272,7 +277,12 @@ class ManualSourcingService
         }
 
         return DB::transaction(function () use ($line, $actor, $quantity, $supplierReference, $evidence, $idempotencyKey): WebSalesManualSourcingLine {
+            $order = Order::query()->lockForUpdate()->findOrFail($line->order_id);
+            $this->authorization->authorize($actor, WebSalesPermission::Update, $order);
             $line = WebSalesManualSourcingLine::query()->lockForUpdate()->findOrFail($line->id);
+            if ($order->status === OrderStatus::Cancelled || $line->status === ManualSourcingStatus::Cancelled) {
+                throw ValidationException::withMessages(['line' => 'Cancelled sourcing cannot accept supplier deliveries.']);
+            }
             $already = (int) $line->supplierDirectDeliveries()->sum('quantity');
             $remaining = (int) $line->quantity - $already;
             if ($remaining < 1) {

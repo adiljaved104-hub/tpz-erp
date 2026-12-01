@@ -70,6 +70,7 @@
         .totals .payment td:first-child, .totals .balance td:first-child { white-space: nowrap; }
         .totals .payment td:first-child, .totals .balance td:first-child { width: 45%; padding-right: 2mm; }
         .totals .payment td.summary-ar, .totals .balance td.summary-ar { width: 27%; padding-left: 2mm; padding-right: 2mm; }
+        .totals .payment td.summary-ar, .totals .balance td.summary-ar { border-left: 1.5mm solid #fff; }
         .totals .payment td:last-child, .totals .balance td:last-child { width: 28%; padding-left: 2mm; }
         .totals .vat-note td { font-size: 9pt; color: #34312b; font-weight: normal; text-align: left; white-space: normal; padding: .5mm .6mm; }
         .items .continuation-reference { font-size: 7pt; font-weight: normal; margin-bottom: .5mm; }

@@ -29,6 +29,7 @@ class ReportController extends MobileController
                         ->values()
                         ->all(),
                     'financial_sensitive' => (bool) $definition['financial_sensitive'],
+                    'responsibility_scopes' => $definition['responsibility_scopes'],
                 ];
             })
             ->values();
@@ -53,6 +54,7 @@ class ReportController extends MobileController
             'cost_center',
             'channel',
             'office_account_id',
+            'responsibility_scope',
         ]);
 
         return app(ReportExportService::class)->export(
@@ -62,6 +64,7 @@ class ReportController extends MobileController
             $filters,
         );
     }
+
     public function show(Request $request, string $report): JsonResponse
     {
         $user = $request->user();
@@ -84,6 +87,7 @@ class ReportController extends MobileController
             'channel' => 'nullable|string|max:100',
             'office_account_id' => 'nullable|integer',
             'product_search' => 'nullable|string|max:100',
+            'responsibility_scope' => 'nullable|in:own,team,all',
         ]);
 
         $queries = app(ReportQueryService::class);
@@ -99,6 +103,8 @@ class ReportController extends MobileController
             $definition['filters'],
             $filters['product_search'] ?? '',
             isset($filters['product_id']) ? (int) $filters['product_id'] : null,
+            $report,
+            $filters,
         );
 
         return response()->json([
@@ -111,6 +117,7 @@ class ReportController extends MobileController
                     'filters' => $definition['filters'],
                     'financial_sensitive' => (bool) $definition['financial_sensitive'],
                 ],
+                'responsibility_scopes' => $definition['responsibility_scopes'],
                 'columns' => $result->columns,
                 'rows' => $result->rows->values()->all(),
                 'summary' => $result->summary,

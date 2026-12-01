@@ -3,6 +3,7 @@
 namespace Tests\Feature\Reports;
 
 use App\Contracts\EmployeePermissionOverrideResolver;
+use App\DTOs\Reports\ReportResult;
 use App\Enums\AttendanceStatus;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
@@ -24,6 +25,7 @@ use App\Services\Reports\ReportExportService;
 use App\Services\Reports\ReportQueryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -231,16 +233,25 @@ class ReportsExportTest extends TestCase
     {
         $owner = $this->user(EmployeeRole::Owner, 'Owner');
         $name = "اردو Laptop \xC3\x28";
-        $product = Product::factory()->create(['name' => $name]);
+        // MySQL correctly rejects malformed UTF-8 in persisted text. Exercise
+        // defensive export sanitization at the report adapter boundary instead.
+        $storedName = 'اردو Laptop';
+        $product = Product::factory()->create(['name' => $storedName]);
         ProductInventory::factory()->create([
             'warehouse_id' => Warehouse::factory()->create()->id,
             'product_id' => $product->id,
         ]);
 
+        $result = app(ReportQueryService::class)->run($owner, 'current_inventory', []);
+        $source = new ReportResult($result->key, $result->title, $result->columns,
+            $result->rows->map(fn (array $row): array => [...$row, 'product' => $name]),
+            $result->summary, $result->filters, $result->totalRows);
+        $this->mock(ReportQueryService::class, fn ($mock) => $mock->shouldReceive('run')->once()->andReturn($source));
         $pdf = app(ReportExportService::class)->export($owner, 'current_inventory', 'pdf', []);
 
         $this->assertStringStartsWith('%PDF', (string) $pdf->getContent());
-        $this->assertSame($name, $product->fresh()->name);
+        $this->assertSame($storedName, $product->fresh()->name);
+        $this->assertSame($name, $source->rows->sole()['product']);
     }
 
     public function test_attendance_projection_localizes_utc_timestamps_and_preserves_raw_values(): void
@@ -348,7 +359,7 @@ class ReportsExportTest extends TestCase
         $owner = $this->user(EmployeeRole::Owner, 'Owner');
         $catalog = app(ReportCatalog::class)->available($owner);
 
-        $this->assertCount(46, $catalog);
+        $this->assertCount(47, $catalog);
         $this->assertSame(10000, ReportQueryService::EXPORT_LIMIT);
         $this->assertTrue(app(ReportCatalog::class)->canExport($owner, 'current_inventory'));
     }
@@ -363,7 +374,7 @@ class ReportsExportTest extends TestCase
 
     private function user(EmployeeRole $role, string $name): User
     {
-        $user = User::factory()->create(['name' => $name]);
+        $user = User::factory()->create(['name' => $name, 'email' => Str::uuid().'@techpointzone.com']);
         Employee::factory()->for($user)->role($role)->create(['name' => $name, 'email' => $user->email, 'status' => true]);
 
         return $user->refresh();

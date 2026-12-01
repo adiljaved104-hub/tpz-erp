@@ -102,9 +102,9 @@ class OrderResponsibilityScopeService
         ));
     }
 
-    public function applyOrders(Builder $query, User $user): Builder
+    public function applyOrders(Builder $query, User $user, bool $forceResponsibility = false): Builder
     {
-        if (! $this->requiresScope($user)) {
+        if (! $forceResponsibility && ! $this->requiresScope($user)) {
             return $query;
         }
 
@@ -129,6 +129,23 @@ class OrderResponsibilityScopeService
                     'orders.warehouse_id',
                 ));
         });
+    }
+
+    /** Read-only report coverage, using the original fulfillment location and actual marketplace. */
+    public function applyCustomerReturnReports(Builder $query, int $employeeId): Builder
+    {
+        return $query->whereExists(fn (QueryBuilder $items) => $items->selectRaw('1')->from('customer_return_items as report_return_items')
+            ->whereColumn('report_return_items.customer_return_id', 'customer_returns.id'))
+            ->whereNotExists(function (QueryBuilder $uncovered) use ($employeeId): void {
+                $uncovered->selectRaw('1')->from('customer_return_items as report_return_items')
+                    ->join('products as report_return_products', 'report_return_products.id', '=', 'report_return_items.product_id')
+                    ->whereColumn('report_return_items.customer_return_id', 'customer_returns.id')
+                    ->whereNotExists(fn (QueryBuilder $assignment) => $this->matchingAssignmentByColumns(
+                        $assignment, $employeeId, 'report_return_products.id', 'report_return_products.brand_id',
+                        'report_return_products.category_id', 'report_return_products.condition',
+                        'customer_returns.marketplace_platform_id', 'customer_returns.fulfillment_warehouse_id',
+                    ));
+            });
     }
 
     /** Whole-transfer access uses the same conjunctive matcher as direct actions. */
@@ -214,9 +231,9 @@ class OrderResponsibilityScopeService
         });
     }
 
-    public function applySafetClaims(Builder $query, User $user): Builder
+    public function applySafetClaims(Builder $query, User $user, bool $forceResponsibility = false): Builder
     {
-        if (! $this->requiresScope($user)) {
+        if (! $forceResponsibility && ! $this->requiresScope($user)) {
             return $query;
         }
 

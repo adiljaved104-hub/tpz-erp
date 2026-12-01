@@ -10,6 +10,8 @@ use App\Enums\WebSalesPermission;
 use App\Models\User;
 use App\Services\Authorization\ExpenseAuthorization;
 use App\Services\Authorization\WebSalesAuthorization;
+use App\Services\Reports\ReportCatalog;
+use App\Services\Reports\ReportResponsibilityScope;
 use App\Support\ConfiguredCogs;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -43,13 +45,29 @@ class WebSalesDashboardService
     {
         $this->authorization->authorize($user, WebSalesPermission::Dashboard);
 
+        return $this->metricsForIds($user, $from, $to, $this->read->scopedForDashboard($user)->select('orders.id'), true);
+    }
+
+    /** Report access never grants access to the independently authorized dashboard. */
+    public function reportMetrics(User $user, CarbonImmutable $from, CarbonImmutable $to, array $filters): array
+    {
+        app(ReportCatalog::class)->resolve($user, 'web_sales.performance');
+        $scope = app(ReportResponsibilityScope::class);
+        $filters = $scope->normalize($user, 'web_sales.performance', $filters);
+        $ids = $scope->orders($user, $filters)->webSales()->select('orders.id');
+
+        // Company-wide expenses cannot be attributed to an employee scope.
+        return $this->metricsForIds($user, $from, $to, $ids, $scope->physical($filters));
+    }
+
+    private function metricsForIds(User $user, CarbonImmutable $from, CarbonImmutable $to, $ids, bool $companyExpenses): array
+    {
         $canRevenue = $this->authorization->allows($user, WebSalesPermission::ViewRevenue);
         $canCost = $this->authorization->allows($user, WebSalesPermission::ViewCost);
         $canProfit = $this->authorization->allows($user, WebSalesPermission::ViewGrossProfit);
-        $canNetProfit = $canProfit
+        $canNetProfit = $companyExpenses && $canProfit
             && $this->expenses->allows($user, ExpensePermission::ViewAmount)
             && $this->expenses->allows($user, ExpensePermission::ViewNetProfit);
-        $ids = $this->read->scopedForDashboard($user)->select('orders.id');
         $orders = DB::table('orders')->whereIn('orders.id', clone $ids)
             ->whereDate('orders.order_date', '>=', $from->toDateString())
             ->whereDate('orders.order_date', '<=', $to->toDateString());

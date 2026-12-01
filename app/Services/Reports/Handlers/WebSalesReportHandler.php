@@ -10,7 +10,9 @@ use App\Models\User;
 use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\Orders\WebSalesDashboardService;
 use App\Services\Orders\WebSalesReadService;
+use App\Services\Reports\ReportCatalog;
 use App\Services\Reports\ReportQueryService;
+use App\Services\Reports\ReportResponsibilityScope;
 use App\Support\ConfiguredCogs;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -24,10 +26,13 @@ class WebSalesReportHandler implements ReportHandler
         private readonly WebSalesReadService $read,
         private readonly WebSalesDashboardService $dashboard,
         private readonly WebSalesAuthorization $authorization,
+        private readonly ReportResponsibilityScope $reportScope,
     ) {}
 
     public function run(User $user, ReportDefinition $definition, array $filters, int $limit): ReportResult
     {
+        app(ReportCatalog::class)->resolve($user, $definition->key);
+
         return match ($definition->key) {
             'web_sales.orders' => $this->orders($user, $definition, $filters, $limit),
             'web_sales.performance' => $this->performance($user, $definition, $filters, $limit),
@@ -39,7 +44,7 @@ class WebSalesReportHandler implements ReportHandler
 
     private function orders(User $user, ReportDefinition $definition, array $filters, int $limit): ReportResult
     {
-        $ids = $this->read->scoped($user)->select('orders.id');
+        $ids = $this->reportScope->orders($user, $filters)->webSales()->select('orders.id');
         $query = DB::table('orders as wo')
             ->leftJoin('employees as we', 'we.id', '=', 'wo.handled_by_employee_id')
             ->leftJoin('warehouses as ww', 'ww.id', '=', 'wo.warehouse_id')
@@ -95,7 +100,7 @@ class WebSalesReportHandler implements ReportHandler
 
     private function byEmployee(User $user, ReportDefinition $definition, array $filters, int $limit): ReportResult
     {
-        $ids = $this->read->scoped($user)->select('orders.id');
+        $ids = $this->reportScope->orders($user, $filters)->webSales()->select('orders.id');
         $query = DB::table('order_fulfillments as wf')
             ->join('orders as wo', 'wo.id', '=', 'wf.order_id')
             ->join('order_fulfillment_items as wfi', 'wfi.order_fulfillment_id', '=', 'wf.id')
@@ -162,10 +167,11 @@ class WebSalesReportHandler implements ReportHandler
     /** @return array<string, mixed> */
     private function metrics(User $user, array $filters): array
     {
-        return $this->dashboard->metrics(
+        return $this->dashboard->reportMetrics(
             $user,
             CarbonImmutable::parse($filters['from']),
             CarbonImmutable::parse($filters['to']),
+            $filters,
         );
     }
 

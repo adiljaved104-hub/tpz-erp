@@ -29,6 +29,9 @@ class Reports extends Page
     public string $report = '';
 
     #[Url]
+    public string $responsibilityScope = '';
+
+    #[Url]
     public string $period = 'month';
 
     #[Url]
@@ -102,7 +105,7 @@ class Reports extends Page
     public function updatedReport(): void
     {
         app(ReportCatalog::class)->get($this->user(), $this->report);
-        $this->reset(['status', 'employeeId', 'teamId', 'platformId', 'productId', 'productSearch', 'brandId', 'warehouseId', 'supplierId', 'category', 'costCenter', 'channel', 'officeAccountId']);
+        $this->reset(['responsibilityScope', 'status', 'employeeId', 'teamId', 'platformId', 'productId', 'productSearch', 'brandId', 'warehouseId', 'supplierId', 'category', 'costCenter', 'channel', 'officeAccountId']);
     }
 
     public function setPeriod(string $period): void
@@ -153,6 +156,8 @@ class Reports extends Page
                 $definition['filters'],
                 $this->productSearch,
                 filled($this->productId) ? (int) $this->productId : null,
+                $this->report,
+                $this->filters(),
             ),
             'exportFormats' => collect($definition['formats'])->filter(
                 fn (string $format): bool => $catalog->canExport($this->user(), $this->report, $format),
@@ -172,6 +177,7 @@ class Reports extends Page
             'category' => $this->category, 'cost_center' => $this->costCenter,
             'channel' => $this->channel,
             'office_account_id' => $this->officeAccountId,
+            'responsibility_scope' => filled($this->responsibilityScope) ? $this->responsibilityScope : null,
         ];
     }
 

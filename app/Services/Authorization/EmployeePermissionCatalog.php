@@ -46,6 +46,7 @@ class EmployeePermissionCatalog
     public function groups(): array
     {
         return [
+            'Reports' => ReportAuthorization::definitions(),
             'Quality Control' => array_map(fn (QcPermission $permission): array => $this->item($permission, str($permission->name)->headline()->toString(), in_array($permission, [QcPermission::ViewAll, QcPermission::Reopen, QcPermission::ManageTemplates, QcPermission::ViewInternalEvidence, QcPermission::FocusedWorkspace, QcPermission::ReleaseWithoutQc], true)), QcPermission::cases()),
             'People & Access' => [
                 $this->item(PeoplePermission::EmployeeView, 'View Employees'),
@@ -389,6 +390,7 @@ class EmployeePermissionCatalog
         $user->setRelation('employee', $employee);
 
         return match (true) {
+            str_starts_with($key, 'reports.') => app(ReportAuthorization::class)->roleDefault($employee, $key),
             OrderPermission::tryFrom($key) !== null => app(RoleBasedOrderPermissionResolver::class)
                 ->roleDefault($user, OrderPermission::from($key)),
             WebSalesPermission::tryFrom($key) !== null => app(WebSalesAuthorization::class)

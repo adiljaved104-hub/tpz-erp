@@ -63,6 +63,35 @@ class AccessControlMatrixTest extends TestCase
         $this->assertTrue($ai['advanced_permissions'][0]['sensitive']);
     }
 
+    public function test_report_read_only_controls_show_scope_and_preserve_export_grant(): void
+    {
+        $owner = $this->employee(EmployeeRole::Owner);
+        $staff = $this->employee(EmployeeRole::Staff);
+        $component = Livewire::actingAs($owner->user)->test(AccessControl::class)
+            ->call('selectEmployee', $staff->id)
+            ->set('groupFilter', 'reports')
+            ->call('setModuleAccess', 'report_orders', 'view')
+            ->call('stagePermission', 'reports.orders.team', 'deny')
+            ->call('stagePermission', 'reports.orders.all', 'deny')
+            ->call('stagePermission', 'reports.orders.export', 'allow')
+            ->assertSee('Own Responsibility')
+            ->assertSee('Orders Report — Export PDF / Excel / CSV');
+
+        $previousErrors = libxml_use_internal_errors(true);
+        $document = new DOMDocument;
+        $document->loadHTML($component->html());
+        libxml_clear_errors();
+        libxml_use_internal_errors($previousErrors);
+        $xpath = new DOMXPath($document);
+        $this->assertSame(0, $xpath->query('//*[@data-testid="simple-module-report_orders"]//button[normalize-space(.)="View & Edit"]')->length);
+        $this->assertSame(0, $xpath->query('//*[@data-testid="access-module-report_orders"]//button[normalize-space(.)="View & Edit"]')->length);
+        $this->assertSame('Own Responsibility', trim($xpath->query('//*[@data-testid="report-scope-report_orders"]')->item(0)->textContent));
+
+        $component->call('stagePermission', 'reports.orders.all', 'allow')->assertSee('All Records');
+        $this->assertSame('allow', $component->instance()->draftSettings['reports.orders.export']);
+        $this->assertDatabaseCount('employee_permission_overrides', 0);
+    }
+
     public function test_granular_inventory_edit_is_visible_searchable_independent_and_resettable(): void
     {
         $owner = $this->employee(EmployeeRole::Owner);

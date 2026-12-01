@@ -2,7 +2,7 @@ name: Employee Reports Access QA
 
 on:
   push:
-    branches: [codex/employee-reports-access-control-20261201]
+    branches: [codex/employee-reports-access-control-20261201, codex/renewed-direct-shipment-qc-override-20261201]
   workflow_dispatch:
 
 permissions:
@@ -75,7 +75,7 @@ jobs:
       - name: Focused Reports, Access Control and responsibility regressions
         run: |
           vendor/bin/phpunit --bootstrap tests/Support/EmployeeReportsMysqlBootstrap.php --log-junit employee-reports.xml tests/Feature/Reports tests/Feature/Authorization/PermissionCatalogCompletenessTest.php tests/Feature/Responsibilities/ResponsibilityOperationalAccessB1Test.php
-          vendor/bin/phpunit --bootstrap tests/Support/EmployeeReportsMysqlBootstrap.php --filter 'test_registry_covers_every_active_catalog_permission_once|test_all_required_current_modules_render_in_grouped_cards' --log-junit employee-reports-matrix.xml tests/Feature/AccessControl/AccessControlMatrixTest.php
+          vendor/bin/phpunit --bootstrap tests/Support/EmployeeReportsMysqlBootstrap.php --filter 'test_registry_covers_every_active_catalog_permission_once|test_all_required_current_modules_render_in_grouped_cards|test_report_read_only_controls_show_scope_and_preserve_export_grant' --log-junit employee-reports-matrix.xml tests/Feature/AccessControl/AccessControlMatrixTest.php
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -22,7 +22,7 @@ class WebSalesAuthorization
     {
         return match ($user->employee?->role) {
             EmployeeRole::Owner => true,
-            EmployeeRole::Admin => ! in_array($permission, [WebSalesPermission::ViewCost, WebSalesPermission::ViewGrossProfit], true),
+            EmployeeRole::Admin => ! in_array($permission, [WebSalesPermission::ViewCost, WebSalesPermission::ViewGrossProfit, WebSalesPermission::RenewedDirectShip], true),
             EmployeeRole::Manager, EmployeeRole::Staff => in_array($permission, [
                 WebSalesPermission::View,
                 WebSalesPermission::Create,
@@ -53,7 +53,7 @@ class WebSalesAuthorization
             return true;
         }
 
-        if ($permission === WebSalesPermission::SupplierDirectShip
+        if (in_array($permission, [WebSalesPermission::SupplierDirectShip, WebSalesPermission::RenewedDirectShip], true)
             && (! $this->allows($user, WebSalesPermission::View, $order)
                 || ! $this->allows($user, WebSalesPermission::Update, $order))) {
             return false;
@@ -77,7 +77,7 @@ class WebSalesAuthorization
             WebSalesPermission::View, WebSalesPermission::ViewAll, WebSalesPermission::Dashboard => OrderPermission::View,
             WebSalesPermission::Create => OrderPermission::Create,
             WebSalesPermission::Update => OrderPermission::UpdateDraft,
-            WebSalesPermission::SupplierDirectShip => OrderPermission::Fulfill,
+            WebSalesPermission::SupplierDirectShip, WebSalesPermission::RenewedDirectShip => OrderPermission::Fulfill,
             WebSalesPermission::ViewRevenue => OrderPermission::ViewSellingPrice,
             WebSalesPermission::ViewCost => OrderPermission::ViewCost,
             WebSalesPermission::ViewGrossProfit => OrderPermission::ViewProfit,

@@ -141,6 +141,7 @@ class EmployeePermissionCatalog
                 $this->item(WebSalesPermission::Create, 'Create Web Sales'),
                 $this->item(WebSalesPermission::Update, 'Update Web Sales', true),
                 $this->item(WebSalesPermission::SupplierDirectShip, 'Supplier-Direct Shipping', true),
+                $this->item(WebSalesPermission::RenewedDirectShip, 'Renewed Orders — Ship Without QC Assignment / QR Scan', true),
                 $this->item(WebSalesPermission::ViewAll, 'View All Web Sales', true),
                 $this->item(WebSalesPermission::ViewRevenue, 'View Web Sales Revenue'),
                 $this->item(WebSalesPermission::ViewCost, 'View Web Sales Cost', true, true),

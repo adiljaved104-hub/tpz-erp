@@ -4,7 +4,9 @@ namespace App\Services\Qc;
 
 use App\Enums\OrderStatus;
 use App\Enums\ProductCondition;
+use App\Enums\QcInspectionStatus;
 use App\Enums\QcPermission;
+use App\Enums\WebSalesPermission;
 use App\Exceptions\InvalidOrderTransitionException;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -16,6 +18,7 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\Authorization\QcAuthorization;
 use App\Services\Authorization\QcOrderDispatchAuthorization;
+use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\BusinessTimezone;
 use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Orders\OrderService;
@@ -96,8 +99,14 @@ class RenewedQcDispatchService
         return ['status' => $status, 'required' => $required, 'assigned' => array_sum(array_column($lines, 'assigned')), 'valid' => $valid, 'remaining' => max(0, $required - $valid), 'lines' => $lines];
     }
 
-    public function assertCanShip(Order $order, User $actor): void
+    public function assertCanShip(Order $order, User $actor, bool $directOverride = false): ?array
     {
+        if ($directOverride) {
+            app(WebSalesAuthorization::class)->authorize($actor, WebSalesPermission::RenewedDirectShip, $order);
+            if (DB::transactionLevel() === 0) {
+                throw new \LogicException('Direct QC dispatch authorization requires the locked fulfillment transaction.');
+            }
+        }
         // Called inside OrderService's transaction with Order locked. Hold device
         // locks through stock posting so Re-QC cannot slip between validation/shipment.
         $items = $order->items()->with('upgradeSelection')->orderBy('id')->lockForUpdate()->get();
@@ -112,14 +121,34 @@ class RenewedQcDispatchService
             $item->setRelation('product', $products[$item->product_id]);
             $item->setRelation('qcBypassReservationAllocations', $bypassAllocations->get($item->id, collect()));
         }
-        if ($items->sum(fn (OrderItem $item): int => app(RenewedQcRequirement::class)->requiredQuantity($item)) === 0) {
-            return;
+        if ($directOverride && ! $items->contains(fn (OrderItem $item): bool => $this->requiresQc($item))) {
+            throw ValidationException::withMessages(['qc' => 'Direct Ship — QC Override is only available for Renewed Web Sales Orders.']);
         }
-        app(QcAuthorization::class)->authorize($actor, QcPermission::ShipDispatch);
+        if (! $directOverride && $items->sum(fn (OrderItem $item): int => app(RenewedQcRequirement::class)->requiredQuantity($item)) === 0) {
+            return null;
+        }
+        if (! $directOverride) {
+            app(QcAuthorization::class)->authorize($actor, QcPermission::ShipDispatch);
+        }
         $items->load(['qcAssignments.device', 'qcAssignments.certificate.inspection']);
         $deviceIds = $items->filter(fn ($i) => $this->requiresQc($i))->flatMap->qcAssignments->whereNull('released_at')->pluck('qc_device_id')->unique()->sort();
+        if ($directOverride) {
+            $deviceIds = $deviceIds->merge(QcInspection::query()->where(function ($query) use ($order, $items): void {
+                $query->where('order_id', $order->id)->orWhereIn('order_item_id', $items->modelKeys());
+            })->pluck('device_id'))->unique()->sort()->values();
+        }
         $devices = QcDevice::query()->whereKey($deviceIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         $inspections = QcInspection::query()->whereIn('device_id', $deviceIds)->orderBy('device_id')->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        if ($directOverride) {
+            // Incomplete QC may be explicitly waived; a known failed/rework unit
+            // cannot. Device and inspection locks remain held through stock posting.
+            foreach ($inspections->groupBy('device_id') as $history) {
+                $latest = $history->sortByDesc('version')->first();
+                if ($latest->status === QcInspectionStatus::Rework || $latest->checks()->where('result', 'fail')->exists()) {
+                    throw ValidationException::withMessages(['qc' => 'Resolve failed or rework QC before direct shipment. This override cannot dispatch known unsafe units.']);
+                }
+            }
+        }
         foreach ($items as $item) {
             if (! $this->requiresQc($item)) {
                 continue;
@@ -128,17 +157,33 @@ class RenewedQcDispatchService
                 if ($assignment->released_at !== null) {
                     continue;
                 }
+                if ($directOverride && ($assignment->order_id !== $order->id || $assignment->order_item_id !== $item->id
+                    || $assignment->qc_device_id !== $assignment->active_device_id
+                    || $devices[$assignment->qc_device_id]->product_id !== $item->product_id
+                    || $assignment->certificate->device_id !== $assignment->qc_device_id
+                    || $assignment->certificate_version !== $assignment->certificate->version
+                    || ! isset($inspections[$assignment->certificate->inspection_id])
+                    || $inspections[$assignment->certificate->inspection_id]->device_id !== $assignment->qc_device_id
+                    || $inspections[$assignment->certificate->inspection_id]->version !== $assignment->certificate->version
+                    || $inspections[$assignment->certificate->inspection_id]->warehouse_id !== $order->warehouse_id)) {
+                    throw ValidationException::withMessages(['qc' => 'Resolve invalid QC assignment links before direct shipment.']);
+                }
                 $assignment->setRelation('device', $devices[$assignment->qc_device_id]);
                 $assignment->certificate->setRelation('device', $devices[$assignment->qc_device_id]);
                 $assignment->certificate->setRelation('inspection', $inspections[$assignment->certificate->inspection_id]);
             }
         }
         $readiness = $this->readiness($order, $items, locked: true);
+        if ($directOverride) {
+            return $readiness;
+        }
         if ($readiness['status'] !== 'ready') {
             $messages = collect($readiness['lines'])->filter(fn ($l) => $l['required'] && $l['status'] !== 'ready')
                 ->map(fn ($l) => $l['product'].' — '.$l['valid'].' / '.$l['required'].' QC units valid/assigned. '.implode(' ', $l['errors']))->join(' ');
             throw ValidationException::withMessages(['qc' => 'Cannot ship '.$order->reference.'. Renewed QC incomplete: '.$messages]);
         }
+
+        return null;
     }
 
     public function scan(Order $order, int $itemId, string $code, User $actor): array

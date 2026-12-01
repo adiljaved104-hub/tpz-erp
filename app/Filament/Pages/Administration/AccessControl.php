@@ -791,6 +791,19 @@ class AccessControl extends Page
                 })->all();
                 $module['primary_level'] = $this->primaryLevel($module);
                 $module['role_level'] = $this->primaryLevel($module, true);
+                if ($module['group'] === 'reports' && $module['view_keys'] !== []) {
+                    $all = $module['permissions'][$module['advanced_keys'][1]]['effective'];
+                    $team = $module['permissions'][$module['advanced_keys'][0]]['effective'];
+                    $teamMembership = $employees->map(fn (Employee $employee): bool => $employee->team_id !== null)->unique()->values();
+                    $module['report_scope'] = match (true) {
+                        $module['primary_level'] === 'none' => 'No access',
+                        $module['primary_level'] === 'mixed', $all === null => 'Mixed scopes',
+                        $all === true => 'All Records',
+                        $team === null, $team === true && $teamMembership->count() > 1 => 'Mixed scopes',
+                        $team === true && $teamMembership->first() => 'Team Responsibility',
+                        default => 'Own Responsibility',
+                    };
+                }
                 $module['override_count'] = collect($module['permissions'])->filter(fn (array $permission): bool => in_array($permission['setting'], ['allow', 'deny'], true))->count();
                 $module['mixed_count'] = collect($module['permissions'])->where('setting', 'mixed')->count();
                 $module['changed_count'] = collect($module['permissions'])->where('changed', true)->count();

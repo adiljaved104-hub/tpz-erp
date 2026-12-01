@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <title>{{ $invoice->invoice_number }}</title>
     <style>
-        @page { size: A4 portrait; margin: 6mm 7mm 7mm; }
+        @page { size: A4 portrait; margin: 6mm; }
         * { box-sizing: border-box; }
         body { margin: 0; background: #fff; color: #171715; font-family: "DejaVu Sans", sans-serif; font-size: 10.5pt; line-height: 1.3; }
         table { border-collapse: collapse; width: 100%; }
@@ -68,9 +68,9 @@
         .totals .detail .summary-ar, .totals .payment .summary-ar, .totals .balance .summary-ar { width: 25%; padding-right: 2.5mm; }
         .totals .detail td:last-child, .totals .payment td:last-child, .totals .balance td:last-child { width: 37%; padding-left: 2.5mm; }
         .totals .payment td:first-child, .totals .balance td:first-child { white-space: nowrap; }
-        .totals .payment td:first-child, .totals .balance td:first-child { width: 42%; padding-right: 3mm; }
-        .totals .payment td.summary-ar, .totals .balance td.summary-ar { width: 27%; padding-left: 3mm; padding-right: 3mm; }
-        .totals .payment td:last-child, .totals .balance td:last-child { width: 31%; padding-left: 3mm; }
+        .totals .payment td:first-child, .totals .balance td:first-child { width: 45%; padding-right: 2mm; }
+        .totals .payment td.summary-ar, .totals .balance td.summary-ar { width: 27%; padding-left: 2mm; padding-right: 2mm; }
+        .totals .payment td:last-child, .totals .balance td:last-child { width: 28%; padding-left: 2mm; }
         .totals .vat-note td { font-size: 9pt; color: #34312b; font-weight: normal; text-align: left; white-space: normal; padding: .5mm .6mm; }
         .items .continuation-reference { font-size: 7pt; font-weight: normal; margin-bottom: .5mm; }
         .totals td:last-child { text-align: right; white-space: nowrap; font-weight: bold; }
@@ -130,7 +130,7 @@
         .compact-layout .brand-art, .compact-layout .brand-art img { max-height: 6mm; }
         .compact-layout .brand-caption { font-size: 6.5pt; }
         .compact-layout .branding-statement { font-size: 7.5pt; }
-        .stamp { height: auto; max-height: 20mm; max-width: 31mm; object-fit: contain; width: auto; }
+        .stamp { height: auto; max-height: 16mm; max-width: 25mm; object-fit: contain; width: auto; }
         .verification { margin-top: 3mm; text-align: left; }
         .verification img { height: 14mm; width: 14mm; }
         .verification-caption { font-size: 8.5pt; margin-bottom: 1mm; }
@@ -312,6 +312,7 @@
         && $paymentReceivedAmount !== null
         && bccomp($paymentReceivedAmount, (string) $invoice->grand_total, 2) === 0
         && $balanceDueAmount !== null && bccomp($balanceDueAmount, '0.00', 2) === 0;
+    $stampWithTotals = $paidInFull || ($usesBottomFooter && ! $usesExtendedTerms);
 @endphp
 <div class="document-page{{ $usesBottomFooter ? ' bottom-footer' : '' }}{{ $compactLayout ? ' compact-layout' : '' }}{{ $compactLayout && $usesExtendedTerms ? ' compact-extended' : '' }}"{{ $usesBottomFooter && ! $paidInFull ? ' data-with-balance="true"' : '' }}>
 @if($invoice->status === 'void')<div class="void">VOID</div>@endif
@@ -398,7 +399,7 @@
         <td class="terms-column">
             @unless($usesExtendedTerms)
                 @include('invoices.partials.tax-invoice-terms')
-                @if(($stampDataUri ?? null) && ! $paidInFull)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif
+                @if(($stampDataUri ?? null) && ! $stampWithTotals)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif
             @endunless
         </td>
         <td class="totals-column">
@@ -412,7 +413,7 @@
                     <tr class="balance"><td>Balance due</td><td class="summary-ar {{ $arClass }}">{{ $ar('الرصيد المستحق') }}</td><td>AED {{ $paymentRecorded ? number_format((float) $balanceDueAmount, 2) : 'Not verified' }}</td></tr>
                 @endunless
             </table>
-            @if(($stampDataUri ?? null) && $paidInFull)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif
+            @if(($stampDataUri ?? null) && $stampWithTotals)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif
             {{-- Payment records and reasons remain in ERP audit history;
                  the customer-facing PDF shows only amounts and balances. --}}
         </td>

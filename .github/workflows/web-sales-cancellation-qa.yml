@@ -64,10 +64,18 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Locked test assets, syntax, Pint and release boundaries
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           npm ci
           npm run build
           base=1d9a47dfc93afd0edbae6d1eeb8c51fb304bb957
+          # Compare a PR with its actual target baseline, not already-approved
+          # historical changes from earlier Staging releases.
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            [[ "$PR_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            base="$PR_BASE_SHA"
+          fi
           git merge-base --is-ancestor "$base" HEAD
           git diff --check "$base"..HEAD
           test -z "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Responsibilities app/Services/Accounting app/Services/Invoices)"

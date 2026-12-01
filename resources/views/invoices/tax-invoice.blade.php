@@ -404,6 +404,7 @@
         </td>
         <td class="totals-column">
             <table class="totals">
+                <tr class="vat-note" aria-hidden="true"><td colspan="3">&#8203;</td></tr>
                 <tr class="detail"><td>Subtotal (excl. VAT)</td><td class="summary-ar {{ $arClass }}">{{ $ar('المجموع الفرعي') }}</td><td>{{ number_format((float) $invoice->subtotal_excluding_vat, 2) }}</td></tr>
                 <tr class="detail"><td>Total VAT</td><td class="summary-ar {{ $arClass }}">{{ $ar('إجمالي الضريبة') }}</td><td>{{ number_format((float) $invoice->vat_amount, 2) }}</td></tr>
                 <tr class="invoice-total-row"><td colspan="3"><div class="invoice-total-box"><table><tr><td><div class="invoice-total-label" role="group" aria-label="Invoice total (AED)">INVOICE TOTAL<div class="arabic-pdf">{{ $ar('إجمالي الفاتورة') }}</div></div></td><td class="invoice-total-amount">AED {{ number_format((float) $invoice->grand_total, 2) }}</td></tr></table></div></td></tr>

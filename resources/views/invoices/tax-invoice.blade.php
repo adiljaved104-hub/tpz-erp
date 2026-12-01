@@ -75,7 +75,7 @@
         .totals .vat-note td { height: 4mm; font-size: 0; line-height: 4mm; padding: 0; border: 0; }
         .items .continuation-reference { font-size: 7pt; font-weight: normal; margin-bottom: .5mm; }
         .totals td:last-child { text-align: right; white-space: nowrap; font-weight: normal; }
-        .totals td.invoice-total-amount { font-size: 15pt; padding-left: 2mm; width: 50%; }
+        .totals td.invoice-total-amount { font-size: 15pt; font-weight: bold; padding-left: 2mm; width: 50%; }
         .totals .detail td { border-bottom: .5px solid #d6c9aa; }
         .summary-ar { color: #34312b; font-size: 10pt; text-align: right; }
         .invoice-total-box { background: #f1e4c2; border: 1px solid #b59d6a; margin: 1.5mm 0; padding: 2mm; }

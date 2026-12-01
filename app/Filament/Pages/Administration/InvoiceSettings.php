@@ -5,6 +5,7 @@ namespace App\Filament\Pages\Administration;
 use App\Enums\InvoicePermission;
 use App\Models\User;
 use App\Services\Authorization\InvoiceAuthorization;
+use App\Services\CompanyProfileService;
 use App\Services\Invoices\InvoiceFooterBrandingService;
 use App\Services\Invoices\InvoiceSettingsService;
 use Filament\Notifications\Notification;
@@ -20,6 +21,12 @@ class InvoiceSettings extends Page
     public array $footerBranding = [];
 
     public array $footerUploads = [];
+
+    public $companyStamp = null;
+
+    public ?string $companyStampPath = null;
+
+    public bool $showStampByDefault = true;
 
     protected string $view = 'filament.pages.administration.invoice-settings';
 
@@ -62,7 +69,7 @@ class InvoiceSettings extends Page
         return $u instanceof User && app(InvoiceAuthorization::class)->allows($u, InvoicePermission::SettingsView);
     }
 
-    public function mount(InvoiceSettingsService $service): void
+    public function mount(InvoiceSettingsService $service, CompanyProfileService $company): void
     {
         abort_unless(static::canAccess(), 403);
         $s = $service->settings();
@@ -78,6 +85,8 @@ class InvoiceSettings extends Page
         $this->quotationTermsAr = (string) ($s->quotation_terms_ar ?? $s->terms_ar);
         $this->proformaTermsEn = $s->proforma_terms_en ?? $s->terms_en;
         $this->proformaTermsAr = (string) ($s->proforma_terms_ar ?? $s->terms_ar);
+        $this->companyStampPath = $s->company_stamp_path ?: $company->profile()?->stamp_path;
+        $this->showStampByDefault = (bool) ($s->show_stamp_by_default ?? true);
         if ($this->canManageFooterBranding()) {
             $this->footerBranding = app(InvoiceFooterBrandingService::class)->defaults($s->footer_branding);
         }
@@ -113,6 +122,31 @@ class InvoiceSettings extends Page
         $this->footerBranding = app(InvoiceFooterBrandingService::class)->defaults($settings->footer_branding);
         $this->footerUploads = [];
         Notification::make()->success()->title('Footer branding saved')->body('Only enabled, Owner-approved artwork and claims appear on newly issued invoices. Historical invoices are unchanged.')->send();
+    }
+
+    public function saveInvoiceStamp(InvoiceSettingsService $service): void
+    {
+        $u = auth()->user();
+        abort_unless($u instanceof User, 403);
+
+        try {
+            $settings = $service->saveInvoiceStamp($this->companyStamp, $this->showStampByDefault, $u);
+        } catch (ValidationException $exception) {
+            foreach ($exception->errors() as $field => $messages) {
+                foreach ($messages as $message) {
+                    $this->addError($field, $message);
+                }
+            }
+
+            return;
+        }
+
+        $this->companyStampPath = $settings->company_stamp_path ?: $this->companyStampPath;
+        $this->companyStamp = null;
+        $this->resetValidation(['companyStamp', 'showStampByDefault']);
+        Notification::make()->success()->title('Invoice stamp settings saved')
+            ->body('The stamp choice applies only to newly issued Tax Invoices. Existing invoice snapshots remain unchanged.')
+            ->send();
     }
 
     public function save(InvoiceSettingsService $service): void

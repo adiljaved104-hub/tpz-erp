@@ -695,6 +695,20 @@ class OrderService
             fn (Order $candidate) => $dispatchAuthorization->authorizeShip($actor, $candidate));
     }
 
+    public function canDirectShipRenewedPlatform(Order $order, User $actor): bool
+    {
+        return $order->isPlatformSale() && $order->status === OrderStatus::Reserved
+            && $this->authorization->allows($actor, OrderPermission::RenewedDirectShip, $order)
+            && app(RenewedQcRequirement::class)->orderHasRequiredLine($order);
+    }
+
+    private function qcOverrideEvent(Order $order): string
+    {
+        return $order->web_sales_channel !== null
+            ? 'web_sales.renewed_direct_shipped_qc_override'
+            : 'order.platform_renewed_direct_shipped_qc_override';
+    }
+
     /** A distinct capability; normal fulfillment never receives an implicit QC exception. */
     public function fulfillRenewedDirect(Order $order, string $idempotencyKey, User $actor, string $reason, string $source, ?array $preallocatedReferences = null): Order
     {
@@ -704,13 +718,13 @@ class OrderService
 
         return $this->fulfillCore($order, $idempotencyKey, $actor, function (Order $candidate) use ($actor): void {
             $this->authorization->authorize($actor, OrderPermission::Fulfill, $candidate);
-            app(WebSalesAuthorization::class)->authorize($actor, WebSalesPermission::RenewedDirectShip, $candidate);
+            $this->authorization->authorizeRenewedDirectShip($actor, $candidate);
         }, $preallocatedReferences, $override);
     }
 
     private function assertQcOverrideReplay(?array $override, OrderFulfillment $fulfillment): void
     {
-        if ($override !== null && ! ActivityLog::query()->where('event', 'web_sales.renewed_direct_shipped_qc_override')
+        if ($override !== null && ! ActivityLog::query()->where('event', $this->qcOverrideEvent($fulfillment->order))
             ->where('subject_type', (new Order)->getMorphClass())->where('subject_id', $fulfillment->order_id)
             ->where('properties->idempotency_key', $fulfillment->idempotency_key)->exists()) {
             throw ValidationException::withMessages(['idempotency_key' => 'This Order was already shipped through a different workflow. Open the existing shipment; it cannot be recorded as a QC override.']);
@@ -745,6 +759,7 @@ class OrderService
         try {
             return DB::transaction(function () use ($order, $idempotencyKey, $actor, $fulfillmentReference, $movementReferences, $postingKeys, $upgradeMovementReferences, $upgradePostingKeys, $upgradeExecutionKeys, $authorize, $qcOverride): Order {
                 $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+                $authorize($order);
 
                 if ($existing = OrderFulfillment::query()->where('idempotency_key', $idempotencyKey)->first()) {
                     if ($existing->order_id !== $order->id) {
@@ -755,8 +770,6 @@ class OrderService
 
                     return $existing->order->load(['items.reservations', 'items.upgradeSelection.execution', 'items.fulfillmentItem.upgradeExecution', 'fulfillment.items', 'statusEvents']);
                 }
-
-                $authorize($order);
 
                 if ($order->status !== OrderStatus::Reserved) {
                     throw new InvalidOrderTransitionException('Only a fully Reserved Order can be shipped.');
@@ -868,7 +881,7 @@ class OrderService
                     'used_reservations' => true,
                 ]);
                 if ($qcOverride !== null) {
-                    $this->activity->log('web_sales.renewed_direct_shipped_qc_override', $actor, $order, [
+                    $this->activity->log($this->qcOverrideEvent($order), $actor, $order, [
                         'order_id' => $order->id, 'order_reference' => $order->reference,
                         'fulfillment_id' => $fulfillment->id, 'fulfillment_reference' => $fulfillment->reference,
                         'idempotency_key' => $idempotencyKey, 'employee_id' => $actor->employee->id,
@@ -878,7 +891,10 @@ class OrderService
                             'order_item_id' => $item->id, 'product_id' => $item->product_id,
                             'sku' => $item->sku, 'product' => $item->product_name, 'quantity' => $item->ordered_quantity,
                         ])->values()->all(),
-                    ]);
+                    ] + ($order->isPlatformSale() ? [
+                        'marketplace_platform_id' => $platform->id, 'marketplace_name' => $platform->name,
+                        'marketplace_code' => $platform->code,
+                    ] : []));
                 }
 
                 return $order->load(['items.reservations', 'items.upgradeSelection.execution', 'items.fulfillmentItem.upgradeExecution', 'fulfillment.items', 'statusEvents']);

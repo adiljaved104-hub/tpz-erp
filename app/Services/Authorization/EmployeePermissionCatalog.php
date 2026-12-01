@@ -130,6 +130,7 @@ class EmployeePermissionCatalog
                 $this->item(OrderPermission::Reserve, 'Reserve Stock'),
                 $this->item(OrderPermission::Process, 'Process Orders', true),
                 $this->item(OrderPermission::Fulfill, 'Ship Orders', true),
+                $this->item(OrderPermission::RenewedDirectShip, 'Renewed Platform Orders — Ship Without QC Assignment / QR Scan', true),
                 $this->item(OrderPermission::Cancel, 'Cancel Orders', true),
                 $this->item(OrderPermission::ViewSellingPrice, 'View Selling Price'),
                 $this->item(OrderPermission::EditSellingPrice, 'Edit Selling Price', true),

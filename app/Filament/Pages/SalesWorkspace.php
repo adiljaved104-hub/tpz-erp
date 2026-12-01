@@ -750,7 +750,9 @@ class SalesWorkspace extends Page
             if ($operation === 'ship') {
                 app(WebSalesService::class)->ship($order, (string) str()->uuid(), auth()->user());
             } elseif ($operation === 'direct_ship_qc_override') {
-                $order = app(WebSalesService::class)->directShipRenewed($order, $overrideKey, $reason, auth()->user());
+                $order = $order->web_sales_channel !== null
+                    ? app(WebSalesService::class)->directShipRenewed($order, $overrideKey, $reason, auth()->user())
+                    : app(OrderService::class)->fulfillRenewedDirect($order, $overrideKey, auth()->user(), $reason, 'web');
             } elseif ($operation === 'deliver') {
                 app(WebSalesService::class)->deliver($order, auth()->user());
             } else {
@@ -780,20 +782,23 @@ class SalesWorkspace extends Page
 
     private function authorizedWebSaleOperation(string $operation): Order
     {
-        abort_unless(static::canAccess() && $this->quickViewOrderType === 'webSales'
+        $web = $this->quickViewOrderType === 'webSales';
+        abort_unless(static::canAccess() && ($web || ($this->quickViewOrderType === 'orders' && $operation === 'direct_ship_qc_override'))
             && $this->quickViewOrderId !== null && $this->quickViewOrderId > 0, 403);
         $user = auth()->user();
         abort_unless($user instanceof User
-            && app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::View), 403);
+            && ($web ? app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::View)
+                : app(OrderAuthorization::class)->allows($user, OrderPermission::View)), 403);
 
-        $order = app(WebSalesReadService::class)->orders($user)
+        $order = ($web ? app(WebSalesReadService::class)->orders($user) : app(OrderReadService::class)->orders($user))
             ->whereKey($this->quickViewOrderId)->first();
         abort_unless($order instanceof Order, 404);
 
         if ($operation === 'ship') {
             abort_unless($this->webSaleCanShip($order, $user), 403);
         } elseif ($operation === 'direct_ship_qc_override') {
-            abort_unless(app(WebSalesService::class)->canDirectShipRenewed($order, $user), 403);
+            abort_unless($web ? app(WebSalesService::class)->canDirectShipRenewed($order, $user)
+                : app(OrderService::class)->canDirectShipRenewedPlatform($order, $user), 403);
         } elseif ($operation === 'deliver') {
             abort_unless($this->webSaleCanDeliver($order, $user), 403);
         } elseif ($operation === 'cancel') {
@@ -877,7 +882,9 @@ class SalesWorkspace extends Page
             'canRelease' => $type === 'orders' && app(OrderReservationReleaseService::class)->allows($user, $order->fresh()),
             'canCorrectShipped' => $type === 'orders' && $this->workspaceCanCorrectShipped($order),
             'canShip' => $type === 'webSales' && $this->webSaleCanShip($order, $user),
-            'canDirectShipRenewed' => $type === 'webSales' && app(WebSalesService::class)->canDirectShipRenewed($order, $user),
+            'canDirectShipRenewed' => $type === 'webSales'
+                ? app(WebSalesService::class)->canDirectShipRenewed($order, $user)
+                : app(OrderService::class)->canDirectShipRenewedPlatform($order, $user),
             'canDeliver' => $type === 'webSales' && $this->webSaleCanDeliver($order, $user),
             'canCancel' => $type === 'webSales' && app(WebSalesService::class)->canCancel($order, $user),
             'qcReady' => $type !== 'webSales' || ! in_array($order->status, [OrderStatus::Reserved, OrderStatus::PendingReview], true) || $this->webSaleQcReady($order, $user),

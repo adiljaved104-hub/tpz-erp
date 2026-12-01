@@ -97,7 +97,8 @@ class OrderController extends MobileController
         if ($order->status === OrderStatus::Reserved && $auth->allows($user, OrderPermission::Fulfill, $order)) {
             $actions[] = $this->action('fulfill', 'Confirm shipment');
         }
-        if (app(WebSalesService::class)->canDirectShipRenewed($order, $user)) {
+        if (app(WebSalesService::class)->canDirectShipRenewed($order, $user)
+            || app(OrderService::class)->canDirectShipRenewedPlatform($order, $user)) {
             $actions[] = $this->action('direct-ship-qc-override', 'Direct Ship — QC Override', [
                 $this->field('reason', 'Mandatory QC override reason', 'multiline', true),
                 $this->field('confirmed', 'I confirm QC/QR requirements are waived and physical stock will be deducted', 'boolean', true, false),
@@ -221,7 +222,9 @@ class OrderController extends MobileController
                 'idempotency_key' => ['required', 'uuid'], 'reason' => ['required', 'string', 'min:5', 'max:2000'],
                 'confirmed' => ['required', 'accepted'],
             ]);
-            $result = app(WebSalesService::class)->directShipRenewed($order, $data['idempotency_key'], $data['reason'], $request->user(), 'mobile');
+            $result = $order->web_sales_channel !== null
+                ? app(WebSalesService::class)->directShipRenewed($order, $data['idempotency_key'], $data['reason'], $request->user(), 'mobile')
+                : app(OrderService::class)->fulfillRenewedDirect($order, $data['idempotency_key'], $request->user(), $data['reason'], 'mobile');
 
             return $this->show($request, $result);
         }

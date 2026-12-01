@@ -6,7 +6,6 @@ use App\Enums\OrderStatus;
 use App\Enums\ProductCondition;
 use App\Enums\QcInspectionStatus;
 use App\Enums\QcPermission;
-use App\Enums\WebSalesPermission;
 use App\Exceptions\InvalidOrderTransitionException;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -16,9 +15,9 @@ use App\Models\QcInspection;
 use App\Models\QcRecordedStockBypassReservationAllocation;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\Authorization\OrderAuthorization;
 use App\Services\Authorization\QcAuthorization;
 use App\Services\Authorization\QcOrderDispatchAuthorization;
-use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\BusinessTimezone;
 use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Orders\OrderService;
@@ -102,7 +101,7 @@ class RenewedQcDispatchService
     public function assertCanShip(Order $order, User $actor, bool $directOverride = false): ?array
     {
         if ($directOverride) {
-            app(WebSalesAuthorization::class)->authorize($actor, WebSalesPermission::RenewedDirectShip, $order);
+            app(OrderAuthorization::class)->authorizeRenewedDirectShip($actor, $order);
             if (DB::transactionLevel() === 0) {
                 throw new \LogicException('Direct QC dispatch authorization requires the locked fulfillment transaction.');
             }
@@ -122,7 +121,7 @@ class RenewedQcDispatchService
             $item->setRelation('qcBypassReservationAllocations', $bypassAllocations->get($item->id, collect()));
         }
         if ($directOverride && ! $items->contains(fn (OrderItem $item): bool => $this->requiresQc($item))) {
-            throw ValidationException::withMessages(['qc' => 'Direct Ship — QC Override is only available for Renewed Web Sales Orders.']);
+            throw ValidationException::withMessages(['qc' => 'Direct Ship — QC Override is only available for Renewed Sales Orders.']);
         }
         if (! $directOverride && $items->sum(fn (OrderItem $item): int => app(RenewedQcRequirement::class)->requiredQuantity($item)) === 0) {
             return null;

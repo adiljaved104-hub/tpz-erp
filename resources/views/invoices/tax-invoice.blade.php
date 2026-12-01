@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <title>{{ $invoice->invoice_number }}</title>
     <style>
-        @page { size: A4 portrait; margin: 5.5mm 5.5mm 6mm; }
+        @page { size: A4 portrait; margin: 6mm 7mm 7mm; }
         * { box-sizing: border-box; }
         body { margin: 0; background: #fff; color: #171715; font-family: "DejaVu Sans", sans-serif; font-size: 10.5pt; line-height: 1.3; }
         table { border-collapse: collapse; width: 100%; }
@@ -130,7 +130,7 @@
         .compact-layout .brand-art, .compact-layout .brand-art img { max-height: 6mm; }
         .compact-layout .brand-caption { font-size: 6.5pt; }
         .compact-layout .branding-statement { font-size: 7.5pt; }
-        .stamp { height: auto; max-height: 26mm; max-width: 40mm; object-fit: contain; width: auto; }
+        .stamp { height: auto; max-height: 20mm; max-width: 31mm; object-fit: contain; width: auto; }
         .verification { margin-top: 3mm; text-align: left; }
         .verification img { height: 14mm; width: 14mm; }
         .verification-caption { font-size: 8.5pt; margin-bottom: 1mm; }

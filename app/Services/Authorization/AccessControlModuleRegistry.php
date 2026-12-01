@@ -63,7 +63,7 @@ class AccessControlModuleRegistry
             'returns_service' => ['label' => 'Returns / Claims / Warranty', 'description' => 'Returns, claims, complaints, warranty, and internal repairs.'],
             'finance' => ['label' => 'Finance', 'description' => 'AED business expenses and PKR Pakistan Office Finance remain separate.'],
             'tasks_chat' => ['label' => 'Tasks & Chat', 'description' => 'Tasks, My Work, assignments, and Internal Chat.'],
-            'reports' => ['label' => 'Reports', 'description' => 'Report access is derived from report and source-module authorization.'],
+            'reports' => ['label' => 'Reports & Exports', 'description' => 'Individual report access, responsibility scope, exports and protected financial fields.'],
             'administration' => ['label' => 'Administration & Settings', 'description' => 'Company, email, notifications, login security, backups, and audit logs.'],
         ];
     }
@@ -146,7 +146,7 @@ class AccessControlModuleRegistry
             $this->derived('my_work', 'My Work', 'tasks_chat', 'Personal work access derives from Task access and each source module’s permission and Responsibility scope.'),
             $this->module('chat', 'Internal Chat & Channels', 'tasks_chat', [ChatPermission::View], [ChatPermission::Direct, ChatPermission::Team, ChatPermission::Context, ChatPermission::Thread, ChatPermission::React, ChatPermission::Search], [ChatPermission::Manage, ChatPermission::ChannelCreate, ChatPermission::ChannelManage, ChatPermission::ChannelArchive, ChatPermission::ChannelJoin, ChatPermission::Pin]),
 
-            $this->derived('reports', 'Reports & Exports', 'reports', 'There is no standalone report permission. A report requires the existing source-module view/export permission and its normal scope; financial projections require their financial permission.'),
+            ...$this->reportModules(),
 
             $this->module('email_settings', 'Email Settings', 'administration', [EmailSettingsPermission::View], [EmailSettingsPermission::Manage], [EmailSettingsPermission::Test]),
             $this->module('notification_rules', 'Notification Rules', 'administration', [NotificationRulePermission::View], [NotificationRulePermission::Manage]),
@@ -216,6 +216,27 @@ class AccessControlModuleRegistry
             'advanced_keys' => [],
             'derived' => true,
         ];
+    }
+
+    private function reportModules(): array
+    {
+        $modules = [];
+        foreach (ReportAuthorization::REPORTS as $key => $label) {
+            $modules[] = [
+                'key' => 'report_'.$key, 'label' => $label, 'group' => 'reports',
+                'description' => 'Current responsibility scope. Team, all records and exports are separate grants; source financial permissions remain mandatory.',
+                'view_keys' => ["reports.{$key}.view"], 'edit_keys' => [],
+                'advanced_keys' => ["reports.{$key}.team", "reports.{$key}.all", "reports.{$key}.export"], 'derived' => false,
+            ];
+        }
+        $modules[] = [
+            'key' => 'report_financials', 'label' => 'Report Financial Fields', 'group' => 'reports',
+            'description' => 'Additional field restrictions. These grants never replace existing financial permissions.',
+            'view_keys' => [], 'edit_keys' => [], 'derived' => false,
+            'advanced_keys' => array_map(fn (string $key): string => 'reports.financial.'.$key, array_keys(ReportAuthorization::FINANCIALS)),
+        ];
+
+        return $modules;
     }
 
     /** @param array<string, mixed> $module */

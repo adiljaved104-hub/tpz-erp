@@ -243,13 +243,18 @@
                                             @foreach($simpleModules as $simpleModule)
                                                 <tr wire:key="simple-access-{{ $simpleModule['key'] }}" data-testid="simple-module-{{ $simpleModule['key'] }}">
                                                     <td class="px-4 py-2.5"><span class="font-medium">{{ $simpleModule['label'] }}</span>@if($simpleModule['changed_count'] > 0)<span class="ml-1 text-xs font-semibold text-amber-600">Unsaved</span>@endif</td>
-                                                    <td class="px-3 py-2.5 text-xs">{{ match($simpleModule['primary_level']) {'view_edit' => 'View & Edit', 'view' => 'View', 'none' => 'None', 'derived' => 'Derived', default => 'Mixed'} }}</td>
+                                                    <td class="px-3 py-2.5 text-xs">
+                                                        {{ match($simpleModule['primary_level']) {'view_edit' => 'View & Edit', 'view' => 'View', 'none' => 'None', 'derived' => 'Derived', default => 'Mixed'} }}
+                                                        @if(isset($simpleModule['report_scope']))
+                                                            <span class="mt-0.5 block text-xs text-gray-500" data-testid="report-scope-{{ $simpleModule['key'] }}">{{ $simpleModule['report_scope'] }}</span>
+                                                        @endif
+                                                    </td>
                                                     <td class="px-3 py-2.5">
                                                         @if($simpleModule['derived'])
                                                             <span class="text-xs text-gray-500">Follows existing access</span>
                                                         @elseif($simpleModule['can_manage_primary'])
                                                             <div class="inline-flex gap-1 rounded-lg bg-gray-100 p-1 dark:bg-white/5" role="group" aria-label="{{ $simpleModule['label'] }} quick access">
-                                                                @foreach(['none' => 'None', 'view' => 'View', 'view_edit' => 'View & Edit'] as $simpleLevel => $simpleLabel)
+                                                                @foreach(($simpleGroupKey === 'reports' ? ['none' => 'None', 'view' => 'View'] : ['none' => 'None', 'view' => 'View', 'view_edit' => 'View & Edit']) as $simpleLevel => $simpleLabel)
                                                                     <button type="button" wire:click="setModuleAccess(@js($simpleModule['key']), @js($simpleLevel))" @disabled(($simpleLevel === 'view' && $simpleModule['view_keys'] === []) || ($simpleLevel === 'view_edit' && $simpleModule['edit_keys'] === [])) aria-pressed="{{ $simpleModule['primary_level'] === $simpleLevel ? 'true' : 'false' }}" @class(['rounded-md px-2 py-1.5 text-xs font-semibold disabled:opacity-40', 'bg-white text-primary-700 shadow-sm dark:bg-gray-800' => $simpleModule['primary_level'] === $simpleLevel])>{{ $simpleLabel }}</button>
                                                                 @endforeach
                                                             </div>
@@ -319,8 +324,8 @@
                                             <div class="mt-3">
                                                 <div class="ac-module-access-header mb-2 flex flex-wrap items-center justify-between gap-2"><span class="text-xs font-semibold uppercase tracking-wide text-gray-500">Module Access</span><x-filament::badge size="sm" color="gray">Default Access: {{ match($module['role_level']) {'view_edit' => 'View & Edit', 'view' => 'View', 'mixed' => 'Mixed', default => 'No Access'} }}</x-filament::badge></div>
                                                 @if ($module['can_manage_primary'])
-                                                    <div class="ac-segmented grid grid-cols-3 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-white/5" role="radiogroup" aria-label="{{ $module['label'] }} access level">
-                                                        @foreach (['none' => 'None', 'view' => 'View', 'view_edit' => 'View & Edit'] as $level => $label)
+                                                    <div @class(['ac-segmented grid gap-1 rounded-xl bg-gray-100 p-1 dark:bg-white/5', 'grid-cols-2' => $groupKey === 'reports', 'grid-cols-3' => $groupKey !== 'reports']) role="radiogroup" aria-label="{{ $module['label'] }} access level">
+                                                        @foreach (($groupKey === 'reports' ? ['none' => 'None', 'view' => 'View'] : ['none' => 'None', 'view' => 'View', 'view_edit' => 'View & Edit']) as $level => $label)
                                                             @php($disabled = ($level === 'view' && $module['view_keys'] === []) || ($level === 'view_edit' && $module['edit_keys'] === []))
                                                             <button type="button" wire:click="setModuleAccess('{{ $module['key'] }}', '{{ $level }}')" @disabled($disabled) title="{{ $disabled && $level === 'view_edit' ? 'This module is read-only and has no edit permission.' : null }}" aria-pressed="{{ $module['primary_level'] === $level ? 'true' : 'false' }}" @class(['min-w-0 rounded-lg px-2 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40', 'bg-white text-primary-700 shadow-sm ring-1 ring-gray-200 dark:bg-gray-800 dark:text-primary-300 dark:ring-white/10' => $module['primary_level'] === $level, 'text-gray-600 hover:bg-white/80 dark:text-gray-300 dark:hover:bg-white/5' => $module['primary_level'] !== $level])>{{ $label }}</button>
                                                         @endforeach

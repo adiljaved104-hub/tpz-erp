@@ -15,9 +15,9 @@ class ResponsibilityProductScopeService
         return in_array($user->employee?->role, [EmployeeRole::Manager, EmployeeRole::Staff], true);
     }
 
-    public function apply(Builder $query, string $qualifiedProductColumn, User $user): Builder
+    public function apply(Builder $query, string $qualifiedProductColumn, User $user, bool $forceResponsibility = false): Builder
     {
-        if (! $this->requiresScope($user)) {
+        if (! $forceResponsibility && ! $this->requiresScope($user)) {
             return $query;
         }
 

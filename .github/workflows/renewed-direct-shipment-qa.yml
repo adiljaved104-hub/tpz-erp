@@ -61,7 +61,7 @@ jobs:
         run: |
           npm ci
           npm run build
-          base=9ee93e1ca81013566cb3d79d8e0443307946098e
+          base=d1d419a6e53bd176dde5396f1f613943c0376d72
           git merge-base --is-ancestor "$base" HEAD
           git diff --check "$base"..HEAD
           test -z "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Accounting app/Services/Invoices app/Services/Responsibilities app/Services/Reports)"

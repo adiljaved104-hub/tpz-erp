@@ -38,7 +38,9 @@ class CreatePurchase
         $reference = $this->references->nextPurchaseReference();
 
         try {
-            return DB::transaction(function () use ($prepared, $reference, $actor, $handlerId): Purchase {
+            return DB::transaction(function () use ($data, $prepared, $reference, $actor, $handlerId): Purchase {
+                $this->authorization->authorize($actor, PurchasePermission::Create);
+                $prepared = $this->documents->prepare($data, actor: $actor);
                 $purchase = Purchase::query()->create(array_merge($prepared['header'], [
                     'reference' => $reference,
                     'status' => PurchaseStatus::Draft,

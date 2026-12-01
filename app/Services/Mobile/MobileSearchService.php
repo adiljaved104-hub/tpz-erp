@@ -19,6 +19,7 @@ use App\Services\Authorization\ResponsibilityAuthorization;
 use App\Services\Chat\ChatQueryService;
 use App\Services\Chat\ConversationPresenter;
 use App\Services\Hr\HrScopeService;
+use App\Services\Marketplace\MarketplaceIncidentAcknowledgementService;
 use App\Services\Qc\QcInspectionService;
 use App\Services\Search\SearchQuery;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
@@ -129,10 +130,7 @@ class MobileSearchService
 
     private function marketplaceIncidents(User $user, string $term, int $limit): Collection
     {
-        $query = MarketplaceOperationIncident::query()->with(['product:id,sku,name', 'platform:id,name', 'account:id,name']);
-        if (! in_array($user->employee?->role, [EmployeeRole::Owner, EmployeeRole::Admin], true)) {
-            $query->whereHas('recipients', fn (EloquentBuilder $recipients): EloquentBuilder => $recipients->where('user_id', $user->id));
-        }
+        $query = app(MarketplaceIncidentAcknowledgementService::class)->visible($user)->with(['product:id,sku,name', 'platform:id,name', 'account:id,name']);
         $this->matchMarketplaceIncident($query, $term);
 
         return $query->latest('id')->limit($limit)->get()

@@ -8,6 +8,7 @@ use App\Models\Purchase;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\Authorization\PurchaseAuthorization;
+use App\Services\Orders\OrderResponsibilityScopeService;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -31,7 +32,7 @@ class PurchaseExportService
         $selects = collect($fields)->map(fn (string $field): mixed => $field === 'supplier'
             ? DB::raw("COALESCE(suppliers.name, 'No Supplier') AS supplier")
             : "purchases.{$field}")->all();
-        $query = Purchase::query()->leftJoin('suppliers', 'suppliers.id', '=', 'purchases.supplier_id')->select($selects)
+        $query = app(OrderResponsibilityScopeService::class)->applyPurchases(Purchase::query(), $actor)->leftJoin('suppliers', 'suppliers.id', '=', 'purchases.supplier_id')->select($selects)
             ->when($data->status, fn ($query, $value) => $query->where('purchases.status', $value))
             ->when($data->supplierId === 'none', fn ($query) => $query->whereNull('purchases.supplier_id'))
             ->when($data->supplierId && $data->supplierId !== 'none', fn ($query, $value) => $query->where('purchases.supplier_id', $value))

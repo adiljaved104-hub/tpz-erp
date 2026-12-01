@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Mobile\V1;
 
+use App\Enums\EmployeeRole;
 use App\Enums\MarketplaceOperationsPermission;
 use App\Models\MarketplaceOperationIncident;
 use App\Models\MarketplaceOrderEvent;
@@ -21,9 +22,11 @@ class MarketplaceController extends MobileController
         $incidents = $this->incidentQuery($user);
         $orders = $this->orderQuery($user);
         $unacknowledged = (clone $incidents)->whereNull('resolved_at');
-        $unacknowledged->whereHas('recipients', fn (Builder $query) => $query
-            ->when(! $this->hasOversight($user), fn (Builder $recipient) => $recipient->where('user_id', $user->id))
-            ->whereNull('acknowledged_at'));
+        if ($this->hasOversight($user)) {
+            $unacknowledged->whereHas('recipients', fn (Builder $query) => $query->whereNull('acknowledged_at'));
+        } else {
+            $unacknowledged->whereDoesntHave('recipients', fn (Builder $query) => $query->where('user_id', $user->id)->whereNotNull('acknowledged_at'));
+        }
 
         return response()->json(['data' => [
             'open_incidents' => (clone $incidents)->whereNull('resolved_at')->count(),
@@ -56,7 +59,7 @@ class MarketplaceController extends MobileController
             ->when(($data['status'] ?? null) === 'resolved', fn (Builder $query) => $query->whereNotNull('resolved_at'))
             ->when(($data['status'] ?? null) === 'escalated', fn (Builder $query) => $query->whereNull('resolved_at')->whereNotNull('escalated_at'))
             ->when(($data['status'] ?? null) === 'unacknowledged', fn (Builder $query) => $query->whereNull('resolved_at')
-                ->whereHas('recipients', fn (Builder $recipient) => $recipient->where('user_id', $request->user()->id)->whereNull('acknowledged_at')))
+                ->whereDoesntHave('recipients', fn (Builder $recipient) => $recipient->where('user_id', $request->user()->id)->whereNotNull('acknowledged_at')))
             ->orderByDesc('opened_at')->orderByDesc('id');
 
         return response()->json($query->paginate($data['per_page'] ?? 25)->through(
@@ -110,12 +113,7 @@ class MarketplaceController extends MobileController
 
     private function incidentQuery(User $user): Builder
     {
-        $query = MarketplaceOperationIncident::query();
-        if (! $this->hasOversight($user)) {
-            $query->whereHas('recipients', fn (Builder $recipient) => $recipient->where('user_id', $user->id));
-        }
-
-        return $query;
+        return app(MarketplaceIncidentAcknowledgementService::class)->visible($user);
     }
 
     private function orderQuery(User $user): Builder
@@ -133,7 +131,8 @@ class MarketplaceController extends MobileController
 
     private function hasOversight(User $user): bool
     {
-        return app(MarketplaceOperationsAuthorization::class)->allows($user, MarketplaceOperationsPermission::View);
+        return in_array($user->employee?->role, [EmployeeRole::Owner, EmployeeRole::Admin], true)
+            && app(MarketplaceOperationsAuthorization::class)->allows($user, MarketplaceOperationsPermission::View);
     }
 
     private function presentIncident(Request $request, MarketplaceOperationIncident $incident, bool $detail = false): array
@@ -148,7 +147,7 @@ class MarketplaceController extends MobileController
             'subtitle' => collect([$incident->product?->sku, $incident->product?->name])->filter()->implode(' · '),
             'meta' => collect([$incident->platform?->name, $incident->account?->name])->filter()->implode(' · '),
             'status' => $incident->resolved_at !== null ? 'resolved' : ($incident->escalated_at !== null ? 'escalated' : 'open'),
-            'acknowledgment_required' => $recipient !== null,
+            'acknowledgment_required' => $incident->resolved_at === null,
             'acknowledged' => $recipient?->acknowledged_at !== null,
             'acknowledged_at' => $recipient?->acknowledged_at?->toIso8601String(),
             'target' => ['module' => 'marketplace-operations/incidents', 'id' => $incident->id],

@@ -5,12 +5,16 @@ namespace App\Services\Inventory;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryPermission;
 use App\Enums\ProductStatus;
+use App\Enums\PurchasePermission;
 use App\Models\InventoryAllocationBalance;
 use App\Models\Product;
 use App\Models\ProductInventory;
 use App\Models\User;
 use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Authorization\PurchaseAuthorization;
+use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Responsibilities\ResponsibilityProductScopeService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
@@ -167,11 +171,33 @@ class EmployeeOwnedInventoryReadService
             return app(InventoryReadService::class)->inventories($user);
         }
 
+        return $this->projectOwnBalances($user, $this->visibleInventoryIds($user));
+    }
+
+    /** Physical procurement preview only: current receiving scope AND own balances. */
+    public function receivingInventories(User $user, int $warehouseId): Builder
+    {
+        $purchases = app(PurchaseAuthorization::class);
+        if (! app(OrderResponsibilityScopeService::class)->requiresOperationalScope($user)
+            || (! $purchases->allows($user, PurchasePermission::Receive)
+                && ! $purchases->allows($user, PurchasePermission::QuickReceive))) {
+            throw new AuthorizationException;
+        }
+        $products = app(OrderResponsibilityScopeService::class)
+            ->applyReceivingProducts(Product::query()->select('products.id'), $user, $warehouseId);
+        $visible = ProductInventory::query()->select('product_inventories.id')
+            ->where('warehouse_id', $warehouseId)->whereIn('product_id', $products);
+
+        return $this->projectOwnBalances($user, $visible);
+    }
+
+    private function projectOwnBalances(User $user, Builder $visibleInventoryIds): Builder
+    {
         return ProductInventory::query()
             ->leftJoinSub($this->balances($user)->select(['product_inventory_id', 'allocated_quantity', 'reserved_quantity'])
                 ->where('allocated_quantity', '>', 0), 'owned_balance', 'owned_balance.product_inventory_id', '=', 'product_inventories.id')
             ->select(['product_inventories.id', 'product_id', 'warehouse_id', 'product_inventories.created_at', 'product_inventories.updated_at'])
-            ->whereIn('product_inventories.id', $this->visibleInventoryIds($user))
+            ->whereIn('product_inventories.id', $visibleInventoryIds)
             ->selectRaw('COALESCE(owned_balance.allocated_quantity, 0) AS available_quantity, COALESCE(owned_balance.reserved_quantity, 0) AS reserved_quantity')
             ->selectRaw('CASE WHEN owned_balance.product_inventory_id IS NULL THEN 1 ELSE 0 END AS responsibility_zero_stock')
             ->with(['product:id,sku,name,status', 'warehouse:id,name,code,status']);

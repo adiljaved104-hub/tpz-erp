@@ -2,10 +2,14 @@
 
 namespace App\Services\Marketplace;
 
+use App\Enums\MarketplaceOperationsPermission;
 use App\Models\MarketplaceOperationIncident;
 use App\Models\MarketplaceOperationIncidentRecipient;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\Authorization\MarketplaceOperationsAuthorization;
+use App\Services\Orders\OrderResponsibilityScopeService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -13,6 +17,16 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class MarketplaceIncidentAcknowledgementService
 {
     public function __construct(private readonly ActivityLogger $activity) {}
+
+    public function visible(User $user): Builder
+    {
+        $query = MarketplaceOperationIncident::query();
+        if (! app(MarketplaceOperationsAuthorization::class)->allows($user, MarketplaceOperationsPermission::View)) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return app(OrderResponsibilityScopeService::class)->applyMarketplaceIncidents($query, $user);
+    }
 
     /** @return array<string, mixed>|null */
     public function context(User $user, DatabaseNotification $notification): ?array
@@ -39,6 +53,7 @@ class MarketplaceIncidentAcknowledgementService
     public function acknowledgeIncident(User $user, MarketplaceOperationIncident $incident): array
     {
         return DB::transaction(function () use ($user, $incident): array {
+            $this->visible($user)->lockForUpdate()->findOrFail($incident->id);
             $recipient = MarketplaceOperationIncidentRecipient::query()
                 ->where('incident_id', $incident->id)
                 ->where('user_id', $user->id)
@@ -46,7 +61,12 @@ class MarketplaceIncidentAcknowledgementService
                 ->lockForUpdate()
                 ->first();
             if (! $recipient instanceof MarketplaceOperationIncidentRecipient) {
-                throw new NotFoundHttpException;
+                // Explicit successor acknowledgement creates its own audit row. It
+                // does not replace the original recipient or incident attribution.
+                $recipient = MarketplaceOperationIncidentRecipient::query()->create([
+                    'incident_id' => $incident->id, 'user_id' => $user->id,
+                    'recipient_role' => MarketplaceOperationIncidentRecipient::PRIMARY,
+                ])->load('incident');
             }
 
             return $this->acknowledgeRecipient($user, $recipient);
@@ -57,6 +77,9 @@ class MarketplaceIncidentAcknowledgementService
     {
         $id = $notification->data['marketplace_operation_incident_id'] ?? null;
         if (! is_numeric($id) || ! ($notification->data['acknowledgment_required'] ?? false)) {
+            return null;
+        }
+        if (! $this->visible($user)->whereKey((int) $id)->exists()) {
             return null;
         }
         $query = MarketplaceOperationIncidentRecipient::query()->where('incident_id', (int) $id)->where('user_id', $user->id)->with('incident');

@@ -6,6 +6,7 @@ use App\DTOs\Purchases\PurchaseProductContext;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\User;
+use App\Services\Orders\OrderResponsibilityScopeService;
 use Illuminate\Support\Str;
 
 class PurchaseFormLineService
@@ -22,7 +23,7 @@ class PurchaseFormLineService
         $existingIds = collect($lines)->pluck('product_id')->filter()->map(fn ($id): int => (int) $id);
         $newIds = collect($productIds)->map(fn ($id): int => (int) $id)->filter()->unique()
             ->reject(fn (int $id): bool => $existingIds->contains($id));
-        $products = Product::query()->active()->whereKey($newIds)->get()->keyBy('id');
+        $products = app(OrderResponsibilityScopeService::class)->applyReceivingProducts(Product::query()->active()->whereKey($newIds), $actor, $warehouseId)->get()->keyBy('id');
         $newIds = $newIds->filter(fn (int $id): bool => $products->has($id))->values();
         $contexts = $warehouseId > 0 && $newIds->isNotEmpty()
             ? $this->contexts->forProducts($actor, $warehouseId, $newIds->all(), $purchase)

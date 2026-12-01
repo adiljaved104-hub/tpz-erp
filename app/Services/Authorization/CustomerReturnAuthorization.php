@@ -40,7 +40,7 @@ class CustomerReturnAuthorization
             return false;
         }
 
-        return $return === null || $this->scope->canAccessOrder($user, $return->order);
+        return $return === null || $this->scope->applyCustomerReturns(CustomerReturn::query()->whereKey($return->id), $user)->exists();
     }
 
     public function authorize(User $user, CustomerReturnPermission $permission, ?CustomerReturn $return = null): void

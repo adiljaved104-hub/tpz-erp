@@ -120,10 +120,10 @@ class QcInspectionResource extends Resource
                         : 'Use for a physical unit not yet recorded in ERP stock. Manual / Unlinked QC never changes inventory.')
                     ->schema([
                         Select::make('product_id')->label('Product / SKU')->required()->searchable()
-                            ->getSearchResultsUsing(fn (string $search): array => Product::query()->active()->products()->where(fn ($query) => $query->where('name', 'like', '%'.$search.'%')->orWhere('sku', 'like', '%'.$search.'%'))->limit(20)->get()->filter(fn (Product $product) => app(QcTemplateResolver::class)->supports($product))->mapWithKeys(fn (Product $product) => [$product->id => $product->sku.' · '.$product->name])->all())
-                            ->getOptionLabelUsing(fn ($value): ?string => ($product = Product::query()->find($value)) ? $product->sku.' · '.$product->name : null)
+                            ->getSearchResultsUsing(fn (string $search): array => app(QcAuthorization::class)->products(Product::query()->active()->products(), auth()->user())->where(fn ($query) => $query->where('name', 'like', '%'.$search.'%')->orWhere('sku', 'like', '%'.$search.'%'))->limit(20)->get()->filter(fn (Product $product) => app(QcTemplateResolver::class)->supports($product))->mapWithKeys(fn (Product $product) => [$product->id => $product->sku.' · '.$product->name])->all())
+                            ->getOptionLabelUsing(fn ($value): ?string => ($product = app(QcAuthorization::class)->products(Product::query(), auth()->user())->find($value)) ? $product->sku.' · '.$product->name : null)
                             ->disabled((bool) $recordedIntake)->dehydrated()->live()->afterStateUpdated(function ($state, Set $set): void {
-                                $product = Product::query()->find($state);
+                                $product = app(QcAuthorization::class)->products(Product::query(), auth()->user())->find($state);
                                 $set('features', $product && app(QcTemplateResolver::class)->supports($product) ? app(QcTemplateResolver::class)->resolve($product)['default_features'] : []);
                                 $set('order_item_id', null);
                             }),
@@ -133,7 +133,7 @@ class QcInspectionResource extends Resource
                         Select::make('order_item_id')->label('Order / Item (optional)')->searchable()->visible($showOrderSelector)
                             ->getSearchResultsUsing(fn (string $search, Get $get): array => OrderItem::query()->with('order')->where('product_id', $get('product_id'))->whereHas('order', fn ($query) => $query->where('reference', 'like', '%'.$search.'%')->orWhere('external_order_number', 'like', '%'.$search.'%'))->limit(20)->get()->mapWithKeys(fn ($item) => [$item->id => $item->order->reference.' · Line '.$item->line_number])->all())
                             ->getOptionLabelUsing(fn ($value): ?string => ($item = OrderItem::query()->with('order')->find($value)) ? $item->order->reference.' · Line '.$item->line_number : null),
-                        CheckboxList::make('features')->label('Equipment present / applicable checks')->options(fn (Get $get): array => ($product = Product::query()->find($get('product_id'))) && app(QcTemplateResolver::class)->supports($product) ? app(QcTemplateResolver::class)->resolve($product)['features'] : [])->columns(['default' => 1, 'md' => 2])->default([])->helperText('Confirm optional hardware actually present. Only applicable checks appear.'),
+                        CheckboxList::make('features')->label('Equipment present / applicable checks')->options(fn (Get $get): array => ($product = app(QcAuthorization::class)->products(Product::query(), auth()->user())->find($get('product_id'))) && app(QcTemplateResolver::class)->supports($product) ? app(QcTemplateResolver::class)->resolve($product)['features'] : [])->columns(['default' => 1, 'md' => 2])->default([])->helperText('Confirm optional hardware actually present. Only applicable checks appear.'),
                         Textarea::make('special_requirement')->label('Upgrade / Special Requirement (optional)')->maxLength(500)->helperText('Structured Order upgrades are loaded automatically. Do not enter costs or customer personal data.'),
                     ])->columns(['default' => 1, 'lg' => 2])->columnSpanFull(),
             ]);

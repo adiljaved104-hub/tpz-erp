@@ -36,6 +36,8 @@ class PurchaseProductContextService
     {
         $this->purchases->authorize($actor, PurchasePermission::View, $purchase);
 
+        $productIds = app(OrderResponsibilityScopeService::class)->applyReceivingProducts(Product::query()->whereKey($productIds), $actor, $warehouseId)->pluck('products.id')->all();
+
         return $this->contexts($actor, $warehouseId, $productIds, $purchase);
     }
 
@@ -72,8 +74,8 @@ class PurchaseProductContextService
         }
 
         $ownership = app(EmployeeOwnedInventoryReadService::class);
-        $inventoryQuery = $ownedStockOnly && $ownership->isEmployeeView($actor)
-            ? $ownership->inventories($actor)
+        $inventoryQuery = $ownedStockOnly && app(OrderResponsibilityScopeService::class)->requiresOperationalScope($actor)
+            ? $ownership->receivingInventories($actor, $warehouseId)
             : DB::table('product_inventories')->select($inventoryFields);
         $inventories = $inventoryQuery
             ->where('warehouse_id', $warehouseId)->whereIn('product_id', $productIds)->get()->keyBy('product_id');

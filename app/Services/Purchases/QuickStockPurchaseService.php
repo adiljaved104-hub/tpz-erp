@@ -27,6 +27,7 @@ use App\Services\ActivityLogger;
 use App\Services\Authorization\PurchaseAuthorization;
 use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\ReferenceSequenceService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -47,7 +48,7 @@ class QuickStockPurchaseService
         $this->authorization->authorize($actor, PurchasePermission::QuickReceive);
         $this->validateQuickRules($data);
 
-        if ($existing = $this->existingResult($data)) {
+        if ($existing = $this->existingResult($data, $actor)) {
             return $existing;
         }
 
@@ -65,7 +66,7 @@ class QuickStockPurchaseService
             $result = DB::transaction(function () use ($data, $actor, $prepared, $purchaseReference, $receiptReference, $movementReferencesByProduct): QuickStockPurchaseResult {
                 $this->authorization->authorize($actor, PurchasePermission::QuickReceive);
 
-                if ($existing = $this->existingResult($data, lock: true)) {
+                if ($existing = $this->existingResult($data, $actor, lock: true)) {
                     return $existing;
                 }
 
@@ -125,7 +126,7 @@ class QuickStockPurchaseService
                 return new QuickStockPurchaseResult($purchase->fresh(['items', 'receipts']), $receipt);
             }, 5);
         } catch (QueryException $exception) {
-            if ($existing = $this->existingResult($data)) {
+            if ($existing = $this->existingResult($data, $actor)) {
                 return $existing;
             }
 
@@ -220,7 +221,7 @@ class QuickStockPurchaseService
         }
     }
 
-    private function existingResult(QuickStockPurchaseData $data, bool $lock = false): ?QuickStockPurchaseResult
+    private function existingResult(QuickStockPurchaseData $data, User $actor, bool $lock = false): ?QuickStockPurchaseResult
     {
         $query = PurchaseReceipt::query()->where('idempotency_key', $data->idempotencyKey);
         $receipt = ($lock ? $query->lockForUpdate() : $query)->with(['purchase.items', 'items.allocationLines'])->first();
@@ -230,6 +231,10 @@ class QuickStockPurchaseService
         }
 
         $purchase = $receipt->purchase;
+        $this->authorization->authorize($actor, PurchasePermission::QuickReceive, $purchase);
+        if (! app(OrderResponsibilityScopeService::class)->applyPurchaseReceipts(PurchaseReceipt::query()->whereKey($receipt->id), $actor)->exists()) {
+            throw new AuthorizationException;
+        }
         $expectedItems = collect($data->items)->map(fn ($item): array => [
             'product_id' => $item->productId,
             'quantity' => $item->orderedQuantity,

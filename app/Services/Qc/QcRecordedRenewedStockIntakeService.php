@@ -64,7 +64,7 @@ class QcRecordedRenewedStockIntakeService
     {
         $this->authorizeQueue($actor);
 
-        return QcRecordedStockIntake::query()->awaitingStart()
+        return $this->authorization->recordedIntakes(QcRecordedStockIntake::query()->awaitingStart(), $actor)
             ->whereHas('product', fn (Builder $query) => $query->where('condition', ProductCondition::Renewed->value));
     }
 
@@ -141,12 +141,20 @@ class QcRecordedRenewedStockIntakeService
     {
         $this->authorizeQueue($actor);
 
-        return QcRecordedStockIntake::query()->awaitingStart()->with([
+        return $this->authorization->recordedIntakes(QcRecordedStockIntake::query()->awaitingStart(), $actor)->with([
             'product:id,sku,name,condition,model,brand,brand_id,category,category_id',
             'warehouse:id,name',
         ])
             ->whereHas('product', fn (Builder $query) => $query->where('condition', ProductCondition::Renewed->value))
             ->findOrFail($intakeId);
+    }
+
+    public function authorizeStart(int $intakeId, User $actor): void
+    {
+        $this->authorizeQueue($actor);
+        // Scope and availability are separate. claimStartSlot retains its existing
+        // validation/locking contract for exhausted or mismatched intake quantities.
+        $this->authorization->recordedIntakes(QcRecordedStockIntake::query(), $actor)->findOrFail($intakeId);
     }
 
     public function recordRenewedReceipt(PurchaseReceiptItem $item, int $warehouseId, ProductInventory $inventory, ?int $selectedAccountId): ?QcRecordedStockIntake

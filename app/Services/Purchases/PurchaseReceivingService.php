@@ -11,7 +11,9 @@ use App\Models\Purchase;
 use App\Models\PurchaseReceipt;
 use App\Models\User;
 use App\Services\Authorization\PurchaseAuthorization;
+use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\ReferenceSequenceService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -32,6 +34,10 @@ class PurchaseReceivingService
         if ($existing = PurchaseReceipt::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
             if ($existing->purchase_id !== $purchase->id) {
                 throw new DuplicatePurchaseReceiptException('The GRN idempotency key belongs to another Purchase.');
+            }
+
+            if (! app(OrderResponsibilityScopeService::class)->applyPurchaseReceipts(PurchaseReceipt::query()->whereKey($existing->id), $actor)->exists()) {
+                throw new AuthorizationException;
             }
 
             return $existing->load('items');

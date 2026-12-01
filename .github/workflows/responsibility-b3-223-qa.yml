@@ -1,0 +1,111 @@
+name: Responsibility B3 Issue 223 focused QA
+
+on:
+  push:
+    branches: [codex/responsibility-b3-223-20261130]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mysql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: tpz_responsibility_b1_223_test
+          MYSQL_USER: tpz_test
+          MYSQL_PASSWORD: disposable_ci_only
+          MYSQL_ROOT_PASSWORD: disposable_root_only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdisposable_root_only"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: tpz_responsibility_b1_223_test
+      DB_USERNAME: tpz_test
+      DB_PASSWORD: disposable_ci_only
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      ERP_BACKUP_SCHEDULE_ENABLED: 'false'
+      HIKVISION_ENABLED: 'false'
+      MARKETPLACE_BROWSER_WORKER_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, gd
+          coverage: none
+      - name: Locked dependencies and disposable key
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts
+          echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Assets, changed-file syntax, Pint and no migration or dependency delta
+        run: |
+          npm ci
+          npm run build
+          base=8f813906a5771f02f15bfe11a943c700e292c994
+          git merge-base --is-ancestor "$base" HEAD
+          git merge-base --is-ancestor 0e043fda129cf2d3172641f1ec9eb7ee78fffa96 HEAD
+          git merge-base --is-ancestor 588dc0179f5f1af8ce26308316ec410537cb70a4 HEAD
+          git diff --check "$base"..HEAD
+          test -z "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json)"
+          git diff --quiet "$base" HEAD -- resources/views/invoices app/Services/Invoices app/Models/InvoiceSetting.php app/Filament/Pages/Administration/InvoiceSettings.php app/Services/Authorization/AccessControlModuleRegistry.php
+          mapfile -t paths < <(git diff --name-only "$base"..HEAD -- '*.php')
+          for path in "${paths[@]}"; do php -l "$path"; done
+          vendor/bin/pint --test "${paths[@]}"
+      - name: Disposable schema and Blade compilation
+        run: |
+          php artisan migrate --force --no-interaction
+          php artisan view:cache
+      - name: Permit only disposable concurrency snapshot schemas
+        run: |
+          MYSQL_PWD=disposable_root_only mysql -h 127.0.0.1 -uroot --execute="GRANT ALL PRIVILEGES ON \`tpz_b3_race_%\`.* TO 'tpz_test'@'%';"
+      - name: Focused MySQL B3 and preserved B1/B2 workflow regressions
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/ResponsibilityB1MysqlBootstrap.php --log-junit responsibility-b3-results.xml \
+            tests/Feature/Responsibilities/ResponsibilityOperationalAccessB3Test.php \
+            tests/Feature/Responsibilities/ResponsibilityOperationalAccessB1Test.php \
+            tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php \
+            tests/Feature/Responsibilities/StockRequestExecutionAuthorizationB2Test.php \
+            tests/Feature/Purchases/PurchaseWorkflowTest.php \
+            tests/Feature/Purchases/PurchaseReceivingTest.php \
+            tests/Feature/Returns/CustomerReturnWorkflowTest.php \
+            tests/Feature/Returns/DamagedItemsPhaseATest.php \
+            tests/Feature/Returns/SafetClaimsPhaseATest.php \
+            tests/Feature/Qc/QcWorkflowBoundaryTest.php \
+            tests/Feature/Qc/TechnicianRoleSecurityTest.php \
+            tests/Feature/ServiceCases/WarrantyRepairGuidedWorkflowTest.php
+          vendor/bin/phpunit --bootstrap tests/Support/ResponsibilityB1MysqlBootstrap.php \
+            --filter 'test_start_claims_exactly_one_source_slot_and_manual_qc_is_unlinked|test_technician_mobile_contract_lists_and_starts_recorded_intake_without_other_modules|test_purchase_stock_summary_uses_the_authorized_renewed_queue_and_excludes_exhausted_sources' \
+            --log-junit responsibility-b3-recorded-qc-results.xml tests/Feature/Qc/RecordedRenewedStockQcIntakeTest.php
+      - name: Pinned-baseline compatibility regressions and real MySQL races
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/ResponsibilityB1MysqlBootstrap.php \
+            --filter 'test_asus_laptop_new_platform_responsibility_can_receive_into_physical_warehouse|test_multiple_matches_leave_cases_unassigned_and_inactive_employees_never_match|test_owner_can_release_unstarted_renewed_qc_stock_to_sellable_with_full_ledger_and_replay|test_temporary_renewed_qc_exception_rejects_unauthorized_staff_and_already_started_qc|test_exception_released_quantity_is_reserved_and_fulfilled_without_fake_qc|test_mixed_qc_and_exception_quantities_require_qc_only_for_the_normal_unit|test_cancelled_order_releases_exception_provenance_for_one_later_reservation|test_concurrent_intake_adjustments_cannot_over_reduce_the_same_source|test_two_technicians_cannot_claim_the_final_recorded_intake_slot_concurrently' \
+            --log-junit responsibility-b3-compat-results.xml \
+            tests/Feature/Purchases/QuickStockPurchaseResponsibilityPrivacyTest.php \
+            tests/Feature/ServiceCases/ServiceCaseResponsibilityOwnershipTest.php \
+            tests/Feature/Qc/RecordedRenewedStockQcIntakeTest.php
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: responsibility-b3-results
+          path: responsibility-b3*-results.xml

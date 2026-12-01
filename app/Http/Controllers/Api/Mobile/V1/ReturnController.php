@@ -87,7 +87,7 @@ class ReturnController extends MobileController
                 'order_fulfillment_items.quantity > (SELECT COALESCE(SUM(return_items.return_quantity), 0) FROM customer_return_items return_items JOIN customer_returns return_records ON return_records.id = return_items.customer_return_id WHERE return_items.order_fulfillment_item_id = order_fulfillment_items.id AND return_records.status <> ?)',
                 [CustomerReturnStatus::Cancelled->value]
             ))->orderByDesc('order_date')->orderByDesc('id');
-        app(OrderResponsibilityScopeService::class)->applyOrders($query, $request->user());
+        app(OrderResponsibilityScopeService::class)->applyReturnSourceOrders($query, $request->user());
         if (app(OrderResponsibilityScopeService::class)->requiresScope($request->user())) {
             $query->whereHas('items');
         }
@@ -109,6 +109,7 @@ class ReturnController extends MobileController
         app(OrderAuthorization::class)->authorize($request->user(), OrderPermission::View, $order);
         app(CustomerReturnAuthorization::class)->authorize($request->user(), CustomerReturnPermission::Create);
         abort_unless($order->status === OrderStatus::Fulfilled, 404);
+        abort_unless(app(OrderResponsibilityScopeService::class)->applyReturnSourceOrders(Order::query()->whereKey($order->id), $request->user())->exists(), 403);
         $eligible = $order->items->filter(fn ($i) => $i->fulfillmentItem !== null)->map(function ($item) {
             $shipped = $item->fulfillmentItem->quantity;
             $returned = CustomerReturnItem::query()->where('order_fulfillment_item_id', $item->fulfillmentItem->id)

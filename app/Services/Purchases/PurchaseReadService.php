@@ -6,6 +6,7 @@ use App\Enums\PurchasePermission;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Services\Authorization\PurchaseAuthorization;
+use App\Services\Orders\OrderResponsibilityScopeService;
 use Illuminate\Database\Eloquent\Builder;
 
 class PurchaseReadService
@@ -30,6 +31,6 @@ class PurchaseReadService
                 'other_charges_vat_amount', 'vat_total', 'grand_total');
         }
 
-        return Purchase::query()->select($fields);
+        return app(OrderResponsibilityScopeService::class)->applyPurchases(Purchase::query()->select($fields), $actor);
     }
 }

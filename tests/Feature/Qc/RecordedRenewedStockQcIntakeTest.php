@@ -72,6 +72,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Symfony\Component\Process\Process;
+use Tests\Support\DisposableMysqlQcRace;
 use Tests\TestCase;
 
 class RecordedRenewedStockQcIntakeTest extends TestCase
@@ -114,7 +115,7 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
     public function test_expired_owner_activation_is_not_active_and_environment_fallback_is_ignored(): void
     {
         $owner = $this->actor(EmployeeRole::Owner);
-        QcExceptionSetting::create(['enabled' => true, 'duration_mode' => 'custom', 'expires_at' => now()->subMinute()]);
+        QcExceptionSetting::create(['id' => 1, 'enabled' => true, 'duration_mode' => 'custom', 'expires_at' => now()->subMinute()]);
         config()->set('renewed_qc_exception.enabled', true);
         config()->set('renewed_qc_exception.expires_at', now()->addMonth()->toIso8601String());
 
@@ -140,16 +141,16 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
         } catch (AuthorizationException) {
             $this->assertSame(2, $intake->fresh()->accepted_quantity);
         }
-        QcExceptionSetting::create(['enabled' => true, 'duration_mode' => 'custom', 'expires_at' => now()->subMinute()]);
+        QcExceptionSetting::create(['id' => 1, 'enabled' => true, 'duration_mode' => 'custom', 'expires_at' => now()->subMinute()]);
         $this->assertFalse($service->canRelease($owner));
         $this->assertDatabaseCount('qc_recorded_stock_bypass_releases', 0);
     }
 
     public function test_owner_can_release_unstarted_renewed_qc_stock_to_sellable_with_full_ledger_and_replay(): void
     {
-        QcExceptionSetting::create(['enabled' => true, 'duration_mode' => 'one_day', 'expires_at' => now()->addDay()]);
-
         $owner = $this->actor(EmployeeRole::Owner);
+        // Synthetic rollback-only fixture: use the real Owner-controlled singleton.
+        app(QcExceptionSettingsService::class)->save(['enabled' => true, 'duration_mode' => 'one_day'], $owner);
         $warehouse = Warehouse::factory()->create();
         $product = $this->product(ProductCondition::Renewed);
         $purchase = $this->approvedPurchase($owner, $product, $warehouse, 3, '100.0000');
@@ -193,8 +194,9 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
 
     public function test_temporary_renewed_qc_exception_rejects_unauthorized_staff_and_already_started_qc(): void
     {
-        QcExceptionSetting::create(['enabled' => true, 'duration_mode' => 'one_day', 'expires_at' => now()->addDay()]);
         $owner = $this->actor(EmployeeRole::Owner);
+        // Synthetic rollback-only fixture: use the real Owner-controlled singleton.
+        app(QcExceptionSettingsService::class)->save(['enabled' => true, 'duration_mode' => 'one_day'], $owner);
         $staff = $this->actor(EmployeeRole::Staff);
         $technician = $this->actor(EmployeeRole::Technician);
         $warehouse = Warehouse::factory()->create();
@@ -226,8 +228,9 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
 
     public function test_exception_released_quantity_is_reserved_and_fulfilled_without_fake_qc(): void
     {
-        QcExceptionSetting::create(['enabled' => true, 'duration_mode' => 'one_day', 'expires_at' => now()->addDay()]);
         $owner = $this->actor(EmployeeRole::Owner);
+        // Synthetic rollback-only fixture: use the real Owner-controlled singleton.
+        app(QcExceptionSettingsService::class)->save(['enabled' => true, 'duration_mode' => 'one_day'], $owner);
         $warehouse = Warehouse::factory()->create();
         $product = $this->product(ProductCondition::Renewed);
         $purchase = $this->approvedPurchase($owner, $product, $warehouse, 2, '100.0000');
@@ -242,7 +245,7 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
         $order = $this->reservedOrder($owner, $product, $warehouse, 2);
         $item = $order->items()->sole();
         $reservation = $item->reservation;
-        $this->assertSame(2, QcRecordedStockBypassReservationAllocation::query()
+        $this->assertSame(2, (int) QcRecordedStockBypassReservationAllocation::query()
             ->where('inventory_reservation_id', $reservation->id)->where('status', 'reserved')->sum('quantity'));
         $this->assertSame('not_required', app(RenewedQcDispatchService::class)->readiness($order)['status']);
         $this->assertDatabaseCount('qc_certificates', 0);
@@ -251,7 +254,7 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
         $fulfilled = app(OrderService::class)->fulfill($order, (string) Str::uuid(), $owner);
 
         $this->assertSame(OrderStatus::Fulfilled, $fulfilled->status);
-        $this->assertSame(2, QcRecordedStockBypassReservationAllocation::query()
+        $this->assertSame(2, (int) QcRecordedStockBypassReservationAllocation::query()
             ->where('inventory_reservation_id', $reservation->id)->where('status', 'fulfilled')->sum('quantity'));
         $this->assertSame(2, $release->fresh()->quantity);
         $this->assertDatabaseCount('qc_recorded_stock_bypass_releases', 1);
@@ -262,8 +265,9 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
 
     public function test_mixed_qc_and_exception_quantities_require_qc_only_for_the_normal_unit(): void
     {
-        QcExceptionSetting::create(['enabled' => true, 'duration_mode' => 'one_day', 'expires_at' => now()->addDay()]);
         $owner = $this->actor(EmployeeRole::Owner);
+        // Synthetic rollback-only fixture: use the real Owner-controlled singleton.
+        app(QcExceptionSettingsService::class)->save(['enabled' => true, 'duration_mode' => 'one_day'], $owner);
         $warehouse = Warehouse::factory()->create();
         $product = $this->product(ProductCondition::Renewed);
         $purchase = $this->approvedPurchase($owner, $product, $warehouse, 2, '100.0000');
@@ -286,7 +290,7 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
         $item = $order->items()->sole();
         $readiness = app(RenewedQcDispatchService::class)->readiness($order);
         $this->assertSame(1, $readiness['required']);
-        $this->assertSame(1, QcRecordedStockBypassReservationAllocation::query()
+        $this->assertSame(1, (int) QcRecordedStockBypassReservationAllocation::query()
             ->where('order_item_id', $item->id)->where('status', 'reserved')->sum('quantity'));
 
         app(RenewedQcDispatchService::class)->scan($order, $item->id, $certificate->snapshot['serial'], $owner);
@@ -298,8 +302,9 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
 
     public function test_cancelled_order_releases_exception_provenance_for_one_later_reservation(): void
     {
-        QcExceptionSetting::create(['enabled' => true, 'duration_mode' => 'one_day', 'expires_at' => now()->addDay()]);
         $owner = $this->actor(EmployeeRole::Owner);
+        // Synthetic rollback-only fixture: use the real Owner-controlled singleton.
+        app(QcExceptionSettingsService::class)->save(['enabled' => true, 'duration_mode' => 'one_day'], $owner);
         $warehouse = Warehouse::factory()->create();
         $product = $this->product(ProductCondition::Renewed);
         $purchase = $this->approvedPurchase($owner, $product, $warehouse, 1, '100.0000');
@@ -311,13 +316,13 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
         );
         $first = $this->reservedOrder($owner, $product, $warehouse, 1);
         app(OrderService::class)->cancel($first, new CancelOrderData('Synthetic order cancelled before fulfilment.', (string) Str::uuid()), $owner);
-        $this->assertSame(1, QcRecordedStockBypassReservationAllocation::query()
+        $this->assertSame(1, (int) QcRecordedStockBypassReservationAllocation::query()
             ->where('bypass_release_id', $release->id)->where('status', 'released')->sum('quantity'));
 
         $second = $this->reservedOrder($owner, $product, $warehouse, 1);
-        $this->assertSame(1, QcRecordedStockBypassReservationAllocation::query()
+        $this->assertSame(1, (int) QcRecordedStockBypassReservationAllocation::query()
             ->where('bypass_release_id', $release->id)->where('status', 'reserved')->sum('quantity'));
-        $this->assertSame(1, QcRecordedStockBypassReservationAllocation::query()
+        $this->assertSame(1, (int) QcRecordedStockBypassReservationAllocation::query()
             ->where('bypass_release_id', $release->id)->whereIn('status', ['reserved', 'fulfilled'])->sum('quantity'));
         $this->assertSame('not_required', app(RenewedQcDispatchService::class)->readiness($second)['status']);
     }
@@ -638,6 +643,18 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
         $purchase = $this->approvedPurchase($owner, $product, $warehouse, 5, '45.0000');
         $this->receive($owner, $purchase, 5, 0, 0);
         $intake = QcRecordedStockIntake::query()->sole();
+
+        if (DB::connection()->getDriverName() === 'mysql') {
+            $snapshot = DisposableMysqlQcRace::capture();
+            $this->assertSame(['adjusted', 'rejected'], $snapshot->race('adjust', $intake->id, [$owner->id, $admin->id]));
+            $this->assertSame(2, (int) $snapshot->connection->table('qc_recorded_stock_intakes')->where('id', $intake->id)->value('accepted_quantity'));
+            $this->assertSame(2, (int) $snapshot->connection->table('product_inventories')->where('product_id', $product->id)->value('qc_pending_quantity'));
+            $this->assertSame(1, $snapshot->connection->table('qc_recorded_stock_intake_adjustments')->count());
+            $this->assertSame(1, $snapshot->connection->table('stock_movements')->where('movement_type', 'renewed_qc_intake_adjustment')->count());
+            $this->assertSame(5, $intake->fresh()->accepted_quantity);
+
+            return;
+        }
 
         $path = sys_get_temp_dir().'/tpz-qc-intake-adjustment-race-'.Str::uuid().'.sqlite';
         touch($path);
@@ -1104,6 +1121,17 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
         $purchase = $this->approvedPurchase($owner, $product, $warehouse, 1, '75.0000');
         $this->receive($owner, $purchase, 1, 0, 0);
         $intake = QcRecordedStockIntake::query()->sole();
+
+        if (DB::connection()->getDriverName() === 'mysql') {
+            $snapshot = DisposableMysqlQcRace::capture();
+            $this->assertSame(['rejected', 'started'], $snapshot->race('start', $intake->id, array_map(fn (User $user) => $user->id, $technicians)));
+            $this->assertSame(1, (int) $snapshot->connection->table('qc_recorded_stock_intakes')->where('id', $intake->id)->value('started_quantity'));
+            $this->assertSame(1, $snapshot->connection->table('qc_inspections')->where('recorded_stock_intake_id', $intake->id)->count());
+            $this->assertSame(1, $snapshot->connection->table('qc_devices')->whereIn('serial', ['INTAKE-RACE-0', 'INTAKE-RACE-1'])->count());
+            $this->assertSame(0, $intake->fresh()->started_quantity);
+
+            return;
+        }
 
         $path = sys_get_temp_dir().'/tpz-qc-intake-race-'.Str::uuid().'.sqlite';
         touch($path);

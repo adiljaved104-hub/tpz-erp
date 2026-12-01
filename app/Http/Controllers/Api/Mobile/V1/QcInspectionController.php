@@ -34,7 +34,7 @@ class QcInspectionController extends MobileController
         $search = trim((string) ($input['search'] ?? ''));
         $products = collect();
         if ($search !== '') {
-            $products = Product::query()->active()->products()
+            $products = $authorization->products(Product::query()->active()->products(), $actor)
                 ->where(fn ($query) => $query
                     ->where('sku', 'like', '%'.$search.'%')
                     ->orWhere('name', 'like', '%'.$search.'%')
@@ -47,7 +47,7 @@ class QcInspectionController extends MobileController
                 ->values();
         }
         $selected = isset($input['selected_product_id'])
-            ? Product::query()->active()->products()->with(['brandRelation', 'categoryRelation'])->find($input['selected_product_id'])
+            ? $authorization->products(Product::query()->active()->products(), $actor)->with(['brandRelation', 'categoryRelation'])->find($input['selected_product_id'])
             : null;
         if ($selected && ! $templates->supports($selected)) {
             $selected = null;

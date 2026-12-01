@@ -27,7 +27,7 @@ class WarrantyRepairAuthorization
         }$default = $this->roleDefault($user, $permission);
         $allowed = $user->employee->role === EmployeeRole::Owner ? $default : ($this->overrides->decision($user, $permission->value) ?? $default);
 
-        return $allowed && ($case === null || $this->scope->canAccessProduct($user, $case->product_id, $case->marketplace_platform_id, $case->warehouse_id));
+        return $allowed && ($case === null || $this->scope->canAccessOperationalProduct($user, $case->product_id, $case->marketplace_platform_id, $case->warehouse_id));
     }
 
     public function authorize(User $user, WarrantyRepairPermission $permission, ?WarrantyRepair $case = null): void
@@ -39,7 +39,7 @@ class WarrantyRepairAuthorization
 
     public function scopeQuery(Builder $query, User $user): Builder
     {
-        if (! $this->scope->requiresScope($user)) {
+        if (! $this->scope->requiresOperationalScope($user)) {
             return $query;
         }
 

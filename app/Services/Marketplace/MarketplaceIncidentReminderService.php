@@ -38,6 +38,9 @@ class MarketplaceIncidentReminderService
             if (($settings['acknowledgement_stops_reminders'] && $recipient->acknowledged_at !== null) || $recipient->reminder_step > $step || ! $recipient->user?->employee?->status) {
                 continue;
             }
+            if (! app(MarketplaceIncidentAcknowledgementService::class)->visible($recipient->user)->whereKey($incident->id)->exists()) {
+                continue;
+            }
             $type = $incident->incident_type === MarketplaceOperationIncident::FEATURED_OFFER_LOST ? 'marketplace.featured_offer_lost' : 'marketplace.stock_exposure';
             $title = $incident->incident_type === MarketplaceOperationIncident::FEATURED_OFFER_LOST ? 'Featured Offer Reminder' : 'Stock Exposure Reminder';
             $payload = ['category' => 'marketplace', 'event' => $type, 'title' => $title, 'message' => $incident->product->sku.' · '.$incident->product->name.' still requires attention.', 'reference' => $incident->product->sku, 'status' => 'Unresolved', 'target_type' => 'marketplace_operation_incident', 'target_id' => $incident->id, 'marketplace_operation_incident_id' => $incident->id, 'acknowledgment_required' => true];

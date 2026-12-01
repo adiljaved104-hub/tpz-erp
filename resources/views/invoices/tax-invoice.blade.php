@@ -68,8 +68,8 @@
         .totals .detail .summary-ar, .totals .payment .summary-ar, .totals .balance .summary-ar { width: 25%; padding-right: 2.5mm; }
         .totals .detail td:last-child, .totals .payment td:last-child, .totals .balance td:last-child { width: 37%; padding-left: 2.5mm; }
         .totals .payment td:first-child, .totals .balance td:first-child { white-space: nowrap; }
-        .totals .payment td:first-child, .totals .balance td:first-child { width: 45%; padding-right: 2mm; }
-        .totals .payment td.summary-ar, .totals .balance td.summary-ar { width: 27%; padding-left: 2mm; padding-right: 2mm; }
+        .totals .payment td:first-child, .totals .balance td:first-child { width: 40%; padding-right: 1.5mm; white-space: normal; }
+        .totals .payment td.summary-ar, .totals .balance td.summary-ar { width: 32%; font-size: 9.5pt; padding-left: 2.5mm; padding-right: 2mm; }
         .totals .payment td.summary-ar, .totals .balance td.summary-ar { border-left: 1.5mm solid #fff; }
         .totals .payment td:last-child, .totals .balance td:last-child { width: 28%; padding-left: 2mm; }
         .totals .vat-note td { height: 4mm; font-size: 0; line-height: 4mm; padding: 0; border: 0; }

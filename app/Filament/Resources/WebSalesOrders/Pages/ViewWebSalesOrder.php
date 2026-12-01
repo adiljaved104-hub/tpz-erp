@@ -261,7 +261,7 @@ class ViewWebSalesOrder extends ViewRecord
                 ->visible(fn (): bool => $this->record->status === OrderStatus::Fulfilled && auth()->user()?->can('create', CustomerReturn::class) === true),
             Action::make('cancel')->label('Cancel Order')->color('danger')->requiresConfirmation()
                 ->schema([Textarea::make('reason')->required()->maxLength(2000)])
-                ->visible(fn (): bool => in_array($this->record->status, [OrderStatus::Draft, OrderStatus::Reserved], true) && $this->allowed(WebSalesPermission::Cancel))
+                ->visible(fn (): bool => app(WebSalesService::class)->canCancel($this->record, auth()->user()))
                 ->action(fn (array $data) => $this->run('Cannot cancel Web Sale', fn () => app(WebSalesService::class)->cancel($this->record, $data['reason'], (string) str()->uuid(), auth()->user()))),
         ];
     }

@@ -1,0 +1,87 @@
+name: Web Sales manual condition hotfix QA
+
+on:
+  push:
+    branches: [codex/web-sales-manual-sourcing-anas-20261201]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  focused-mysql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: tpz_web_sales_condition_test
+          MYSQL_USER: tpz_test
+          MYSQL_PASSWORD: disposable_ci_only
+          MYSQL_ROOT_PASSWORD: disposable_root_only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdisposable_root_only"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: tpz_web_sales_condition_test
+      DB_USERNAME: tpz_test
+      DB_PASSWORD: disposable_ci_only
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      ERP_BACKUP_SCHEDULE_ENABLED: 'false'
+      HIKVISION_ENABLED: 'false'
+      MARKETPLACE_BROWSER_WORKER_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, gd
+          coverage: none
+      - name: Locked Composer dependencies and temporary testing key
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts
+          echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Locked test assets, syntax, Pint and release boundaries
+        run: |
+          npm ci
+          npm run build
+          base=348bd291f7e1b90981cffceb2a2b912bbc918607
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --check "$base"..HEAD
+          test -z "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Responsibilities app/Services/Accounting app/Services/Invoices)"
+          mapfile -t paths < <(git diff --name-only "$base"..HEAD -- '*.php')
+          for path in "${paths[@]}"; do php -l "$path"; done
+          vendor/bin/pint --test "${paths[@]}"
+      - name: Disposable MySQL schema and Blade compilation
+        run: |
+          php artisan migrate --force --no-interaction
+          php artisan view:cache
+      - name: Existing focused Web Sales and supplier-direct safeguards
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/WebSalesConditionMysqlBootstrap.php --filter 'test_all_channels_delivery_types|test_walk_in_complete_sale|test_cancellation_releases' --log-junit web-sales-existing.xml tests/Feature/Orders/WebSalesWorkflowTest.php
+          vendor/bin/phpunit --bootstrap tests/Support/WebSalesConditionMysqlBootstrap.php --filter 'test_manual_sourcing_supplier_is_optional|test_manual_supplier_name_can_be_entered|test_manual_sourcing_reuses_existing_catalog_sku' --log-junit web-sales-catalog.xml tests/Feature/Orders/WebSalesWorkflowV2Test.php
+          vendor/bin/phpunit --bootstrap tests/Support/WebSalesConditionMysqlBootstrap.php --log-junit web-sales-shipping.xml tests/Feature/Orders/ManualSourcingShipmentIntegrationTest.php tests/Feature/Orders/ManualSourcingShipmentProvenanceTest.php
+      - name: Actual non-Owner Filament submissions with production reference enforcement
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/WebSalesConditionMysqlBootstrap.php --log-junit web-sales-condition-forms.xml tests/Feature/Orders/WebSalesManualConditionFormTest.php
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-sales-manual-condition-results
+          path: web-sales-*.xml

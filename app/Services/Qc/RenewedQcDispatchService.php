@@ -161,7 +161,11 @@ class RenewedQcDispatchService
                     || $assignment->qc_device_id !== $assignment->active_device_id
                     || $devices[$assignment->qc_device_id]->product_id !== $item->product_id
                     || $assignment->certificate->device_id !== $assignment->qc_device_id
-                    || $assignment->certificate_version !== $assignment->certificate->version)) {
+                    || $assignment->certificate_version !== $assignment->certificate->version
+                    || ! isset($inspections[$assignment->certificate->inspection_id])
+                    || $inspections[$assignment->certificate->inspection_id]->device_id !== $assignment->qc_device_id
+                    || $inspections[$assignment->certificate->inspection_id]->version !== $assignment->certificate->version
+                    || $inspections[$assignment->certificate->inspection_id]->warehouse_id !== $order->warehouse_id)) {
                     throw ValidationException::withMessages(['qc' => 'Resolve invalid QC assignment links before direct shipment.']);
                 }
                 $assignment->setRelation('device', $devices[$assignment->qc_device_id]);

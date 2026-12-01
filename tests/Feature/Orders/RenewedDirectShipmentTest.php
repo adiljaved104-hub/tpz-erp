@@ -25,6 +25,8 @@ use App\Models\Order;
 use App\Models\OrderFulfillment;
 use App\Models\Product;
 use App\Models\ProductInventory;
+use App\Models\QcCertificate;
+use App\Models\QcOrderAssignment;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -194,6 +196,31 @@ class RenewedDirectShipmentTest extends TestCase
             'serial' => 'SYNTHETIC-RDS-'.Str::random(12), 'features' => [], 'idempotency_key' => (string) Str::uuid(),
         ], $f['owner']);
         $inspection->update(['order_id' => $f['order']->id, 'order_item_id' => $f['order']->items()->sole()->id, 'status' => 'rework_required']);
+        $before = $this->snapshot($f);
+        $this->reject(fn () => $this->ship($f), ValidationException::class);
+        $this->assertSame($before, $this->snapshot($f));
+    }
+
+    public function test_override_does_not_accept_an_existing_cross_warehouse_qc_assignment(): void
+    {
+        $f = $this->fixture(override: true);
+        $otherWarehouse = Warehouse::factory()->create();
+        $inspection = app(QcInspectionService::class)->start([
+            'product_id' => $f['product']->id, 'warehouse_id' => $otherWarehouse->id,
+            'serial' => 'SYNTHETIC-RDS-LOCATION-'.Str::random(10), 'features' => [], 'idempotency_key' => (string) Str::uuid(),
+        ], $f['owner']);
+        // Deliberately inconsistent synthetic legacy linkage: the override may
+        // waive incomplete QC, but must not accept a device from another location.
+        $certificate = QcCertificate::query()->create([
+            'inspection_id' => $inspection->id, 'device_id' => $inspection->device_id, 'version' => 1,
+            'public_token' => bin2hex(random_bytes(32)), 'snapshot' => [], 'certified_at' => now(),
+        ]);
+        QcOrderAssignment::query()->create([
+            'order_id' => $f['order']->id, 'order_item_id' => $f['order']->items()->sole()->id,
+            'qc_device_id' => $inspection->device_id, 'active_device_id' => $inspection->device_id,
+            'qc_certificate_id' => $certificate->id, 'certificate_version' => 1,
+            'assigned_by_user_id' => $f['owner']->id, 'assigned_at' => now(),
+        ]);
         $before = $this->snapshot($f);
         $this->reject(fn () => $this->ship($f), ValidationException::class);
         $this->assertSame($before, $this->snapshot($f));

@@ -72,7 +72,6 @@
         .totals .payment td.summary-ar, .totals .balance td.summary-ar { width: 27%; padding-left: 2mm; padding-right: 2mm; }
         .totals .payment td.summary-ar, .totals .balance td.summary-ar { border-left: 1.5mm solid #fff; }
         .totals .payment td:last-child, .totals .balance td:last-child { width: 28%; padding-left: 2mm; }
-        .totals .vat-note td { font-size: 9pt; color: #34312b; font-weight: normal; text-align: left; white-space: normal; padding: .5mm .6mm; }
         .items .continuation-reference { font-size: 7pt; font-weight: normal; margin-bottom: .5mm; }
         .totals td:last-child { text-align: right; white-space: nowrap; font-weight: bold; }
         .totals td.invoice-total-amount { font-size: 15pt; padding-left: 2mm; width: 50%; }
@@ -405,7 +404,6 @@
         </td>
         <td class="totals-column">
             <table class="totals">
-                <tr class="vat-note"><td colspan="3">Unit prices include {{ number_format((float) $invoice->vat_rate, 2) }}% VAT</td></tr>
                 <tr class="detail"><td>Subtotal (excl. VAT)</td><td class="summary-ar {{ $arClass }}">{{ $ar('المجموع الفرعي') }}</td><td>{{ number_format((float) $invoice->subtotal_excluding_vat, 2) }}</td></tr>
                 <tr class="detail"><td>Total VAT</td><td class="summary-ar {{ $arClass }}">{{ $ar('إجمالي الضريبة') }}</td><td>{{ number_format((float) $invoice->vat_amount, 2) }}</td></tr>
                 <tr class="invoice-total-row"><td colspan="3"><div class="invoice-total-box"><table><tr><td><div class="invoice-total-label" role="group" aria-label="Invoice total (AED)">INVOICE TOTAL<div class="arabic-pdf">{{ $ar('إجمالي الفاتورة') }}</div></div></td><td class="invoice-total-amount">AED {{ number_format((float) $invoice->grand_total, 2) }}</td></tr></table></div></td></tr>

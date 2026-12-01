@@ -9,6 +9,7 @@ enum WebSalesPermission: string
     case Create = 'web_sales.create';
     case Update = 'web_sales.update';
     case SupplierDirectShip = 'web_sales.supplier_direct_ship';
+    case RenewedDirectShip = 'web_sales.renewed_direct_ship_without_qc';
     case ViewAll = 'web_sales.view_all';
     case ViewRevenue = 'web_sales.view_revenue';
     case ViewCost = 'web_sales.view_cost';

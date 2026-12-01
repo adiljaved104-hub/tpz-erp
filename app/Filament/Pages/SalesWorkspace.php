@@ -60,6 +60,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\WithPagination;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -108,6 +109,11 @@ class SalesWorkspace extends Page
     public ?string $pendingWebSaleOperation = null;
 
     public string $webSaleCancellationReason = '';
+
+    public string $webSaleQcOverrideReason = '';
+
+    #[Locked]
+    public ?string $webSaleQcOverrideKey = null;
 
     /**
      * Reuses the exact full Sales Order form fields, product search and
@@ -631,6 +637,8 @@ class SalesWorkspace extends Page
         $this->confirmQuickViewReserve = false;
         $this->pendingWebSaleOperation = null;
         $this->webSaleCancellationReason = '';
+        $this->webSaleQcOverrideReason = '';
+        $this->webSaleQcOverrideKey = null;
     }
 
     public function closeOrderQuickView(): void
@@ -640,6 +648,8 @@ class SalesWorkspace extends Page
         $this->confirmQuickViewReserve = false;
         $this->pendingWebSaleOperation = null;
         $this->webSaleCancellationReason = '';
+        $this->webSaleQcOverrideReason = '';
+        $this->webSaleQcOverrideKey = null;
     }
 
     /**
@@ -699,9 +709,11 @@ class SalesWorkspace extends Page
      */
     public function prepareQuickViewWebSale(string $operation): void
     {
-        abort_unless(in_array($operation, ['ship', 'deliver', 'cancel'], true), 403);
+        abort_unless(in_array($operation, ['ship', 'direct_ship_qc_override', 'deliver', 'cancel'], true), 403);
         $this->authorizedWebSaleOperation($operation);
         $this->webSaleCancellationReason = '';
+        $this->webSaleQcOverrideReason = '';
+        $this->webSaleQcOverrideKey = $operation === 'direct_ship_qc_override' ? (string) str()->uuid() : null;
         $this->pendingWebSaleOperation = $operation;
     }
 
@@ -709,30 +721,44 @@ class SalesWorkspace extends Page
     {
         $this->pendingWebSaleOperation = null;
         $this->webSaleCancellationReason = '';
+        $this->webSaleQcOverrideReason = '';
+        $this->webSaleQcOverrideKey = null;
     }
 
     public function submitQuickViewWebSale(): void
     {
-        abort_unless(in_array($this->pendingWebSaleOperation, ['ship', 'deliver', 'cancel'], true), 403);
+        abort_unless(in_array($this->pendingWebSaleOperation, ['ship', 'direct_ship_qc_override', 'deliver', 'cancel'], true), 403);
         $operation = $this->pendingWebSaleOperation;
         $order = $this->authorizedWebSaleOperation($operation);
-        $reason = $this->webSaleCancellationReason;
+        $reason = $operation === 'direct_ship_qc_override' ? $this->webSaleQcOverrideReason : $this->webSaleCancellationReason;
+        $overrideKey = $this->webSaleQcOverrideKey;
         if ($operation === 'cancel') {
             $this->validate(['webSaleCancellationReason' => ['required', 'string', 'max:2000']]);
         }
+        if ($operation === 'direct_ship_qc_override') {
+            $this->validate([
+                'webSaleQcOverrideReason' => ['required', 'string', 'min:5', 'max:2000'],
+                'webSaleQcOverrideKey' => ['required', 'uuid'],
+            ]);
+        }
         $this->pendingWebSaleOperation = null;
         $this->webSaleCancellationReason = '';
+        $this->webSaleQcOverrideReason = '';
+        $this->webSaleQcOverrideKey = null;
 
         try {
             if ($operation === 'ship') {
                 app(WebSalesService::class)->ship($order, (string) str()->uuid(), auth()->user());
+            } elseif ($operation === 'direct_ship_qc_override') {
+                $order = app(WebSalesService::class)->directShipRenewed($order, $overrideKey, $reason, auth()->user());
             } elseif ($operation === 'deliver') {
                 app(WebSalesService::class)->deliver($order, auth()->user());
             } else {
                 app(WebSalesService::class)->cancel($order, $reason, (string) str()->uuid(), auth()->user());
             }
-            Notification::make()->success()->title(match ($operation) {
+            Notification::make()->success()->body($order->reference)->title(match ($operation) {
                 'ship' => 'Web Sale marked Shipped',
+                'direct_ship_qc_override' => 'Shipped — QC Override',
                 'deliver' => 'Web Sale marked Delivered',
                 'cancel' => 'Web Sale cancelled',
             })->send();
@@ -766,6 +792,8 @@ class SalesWorkspace extends Page
 
         if ($operation === 'ship') {
             abort_unless($this->webSaleCanShip($order, $user), 403);
+        } elseif ($operation === 'direct_ship_qc_override') {
+            abort_unless(app(WebSalesService::class)->canDirectShipRenewed($order, $user), 403);
         } elseif ($operation === 'deliver') {
             abort_unless($this->webSaleCanDeliver($order, $user), 403);
         } elseif ($operation === 'cancel') {
@@ -849,6 +877,7 @@ class SalesWorkspace extends Page
             'canRelease' => $type === 'orders' && app(OrderReservationReleaseService::class)->allows($user, $order->fresh()),
             'canCorrectShipped' => $type === 'orders' && $this->workspaceCanCorrectShipped($order),
             'canShip' => $type === 'webSales' && $this->webSaleCanShip($order, $user),
+            'canDirectShipRenewed' => $type === 'webSales' && app(WebSalesService::class)->canDirectShipRenewed($order, $user),
             'canDeliver' => $type === 'webSales' && $this->webSaleCanDeliver($order, $user),
             'canCancel' => $type === 'webSales' && app(WebSalesService::class)->canCancel($order, $user),
             'qcReady' => $type !== 'webSales' || ! in_array($order->status, [OrderStatus::Reserved, OrderStatus::PendingReview], true) || $this->webSaleQcReady($order, $user),

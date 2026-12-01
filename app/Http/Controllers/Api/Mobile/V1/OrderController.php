@@ -21,6 +21,7 @@ use App\Services\Orders\OrderAmendmentService;
 use App\Services\Orders\OrderFulfillmentLocationService;
 use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Orders\OrderService;
+use App\Services\Orders\WebSalesService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -95,6 +96,12 @@ class OrderController extends MobileController
         }
         if ($order->status === OrderStatus::Reserved && $auth->allows($user, OrderPermission::Fulfill, $order)) {
             $actions[] = $this->action('fulfill', 'Confirm shipment');
+        }
+        if (app(WebSalesService::class)->canDirectShipRenewed($order, $user)) {
+            $actions[] = $this->action('direct-ship-qc-override', 'Direct Ship — QC Override', [
+                $this->field('reason', 'Mandatory QC override reason', 'multiline', true),
+                $this->field('confirmed', 'I confirm QC/QR requirements are waived and physical stock will be deducted', 'boolean', true, false),
+            ], true, 'QC readiness, device assignment and QR checks may be incomplete. Stock, reservations, current responsibilities and sourcing safeguards remain enforced. This does not create an invoice or record payment.');
         }
         if (in_array($order->status, [OrderStatus::Draft, OrderStatus::Reserved], true) && $auth->allows($user, OrderPermission::Cancel, $order)) {
             $actions[] = $this->action('cancel', 'Cancel / release reservation', [$this->field('reason', 'Cancellation reason', 'multiline', true)]);
@@ -209,6 +216,15 @@ class OrderController extends MobileController
     public function act(Request $request, Order $order, string $action): JsonResponse
     {
         app(OrderAuthorization::class)->authorize($request->user(), OrderPermission::View, $order);
+        if ($action === 'direct-ship-qc-override') {
+            $data = $request->validate([
+                'idempotency_key' => ['required', 'uuid'], 'reason' => ['required', 'string', 'min:5', 'max:2000'],
+                'confirmed' => ['required', 'accepted'],
+            ]);
+            $result = app(WebSalesService::class)->directShipRenewed($order, $data['idempotency_key'], $data['reason'], $request->user(), 'mobile');
+
+            return $this->show($request, $result);
+        }
         if (in_array($action, ['amend', 'correct-shipped'], true)) {
             $data = $request->validate([
                 'idempotency_key' => 'required|uuid', 'reason' => 'required|string|min:5|max:2000',

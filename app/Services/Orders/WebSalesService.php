@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\DefaultWarehouseService;
+use App\Services\Qc\RenewedQcRequirement;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -78,10 +79,39 @@ class WebSalesService
 
     public function ship(Order $order, string $idempotencyKey, User $actor): Order
     {
+        return $this->shipCore($order, $idempotencyKey, $actor);
+    }
+
+    public function canDirectShipRenewed(Order $order, User $actor): bool
+    {
+        return in_array($order->status, [OrderStatus::Reserved, OrderStatus::PendingReview], true)
+            && $this->authorization->allows($actor, WebSalesPermission::RenewedDirectShip, $order)
+            && app(RenewedQcRequirement::class)->orderHasRequiredLine($order);
+    }
+
+    public function directShipRenewed(Order $order, string $idempotencyKey, string $reason, User $actor, string $source = 'web'): Order
+    {
+        $this->authorization->authorize($actor, WebSalesPermission::RenewedDirectShip, $order);
+        $override = Validator::make(['reason' => trim($reason), 'source' => $source], [
+            'reason' => ['required', 'string', 'min:5', 'max:2000'], 'source' => ['required', 'in:web,mobile'],
+        ])->validate();
+
+        return $this->shipCore($order, $idempotencyKey, $actor, $override);
+    }
+
+    private function fulfillShipment(Order $order, string $idempotencyKey, User $actor, ?array $references, ?array $override): Order
+    {
+        return $override === null
+            ? $this->orders->fulfill($order, $idempotencyKey, $actor, $references)
+            : $this->orders->fulfillRenewedDirect($order, $idempotencyKey, $actor, $override['reason'], $override['source'], $references);
+    }
+
+    private function shipCore(Order $order, string $idempotencyKey, User $actor, ?array $qcOverride = null): Order
+    {
         $this->authorization->authorize($actor, WebSalesPermission::Update, $order);
 
         if ($order->status === OrderStatus::Fulfilled) {
-            return $this->orders->fulfill($order, $idempotencyKey, $actor);
+            return $this->fulfillShipment($order, $idempotencyKey, $actor, null, $qcOverride);
         }
 
         $this->manualShipment->assertCanShip($order, $actor);
@@ -96,13 +126,13 @@ class WebSalesService
             ? $this->orders->preallocateReservationReferences($order)
             : null;
 
-        return DB::transaction(function () use ($order, $idempotencyKey, $actor, $fulfillmentReferences, $manualReferences, $reservationReferences): Order {
+        return DB::transaction(function () use ($order, $idempotencyKey, $actor, $fulfillmentReferences, $manualReferences, $reservationReferences, $qcOverride): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
             $this->authorization->authorize($actor, WebSalesPermission::Update, $order);
             if ($order->status === OrderStatus::Fulfilled) {
                 // Delegate replay-key ownership checks to the existing fulfillment ledger.
                 // Never materialize or revalidate already fulfilled manual sourcing lines.
-                return $this->orders->fulfill($order, $idempotencyKey, $actor, $fulfillmentReferences);
+                return $this->fulfillShipment($order, $idempotencyKey, $actor, $fulfillmentReferences, $qcOverride);
             }
             if ($order->manualSourcingLines()->exists()) {
                 $this->manualShipment->materialize($order, $idempotencyKey, $actor, $manualReferences);
@@ -112,7 +142,7 @@ class WebSalesService
                     $order = $this->orders->reserveDraft($order, $actor, preallocatedReferences: $reservationReferences);
                 }
             }
-            $order = $this->orders->fulfill($order, $idempotencyKey, $actor, $fulfillmentReferences);
+            $order = $this->fulfillShipment($order, $idempotencyKey, $actor, $fulfillmentReferences, $qcOverride);
             if ($order->manualSourcingLines()->exists()) {
                 $this->manualSourcing->markFulfilled($order, $actor);
             }

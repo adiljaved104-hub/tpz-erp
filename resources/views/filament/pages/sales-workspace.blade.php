@@ -510,7 +510,7 @@
                         @endif
                     </div>
                 @endif
-                @if($quickViewOrder['type'] === 'webSales' && ($pendingWebSaleOperation !== null || $quickViewOrder['canShip'] || $quickViewOrder['canDirectShipRenewed'] || $quickViewOrder['canDeliver'] || $quickViewOrder['canCancel'] || $quickViewOrder['showQcWarning']))
+                @if($quickViewOrder['canDirectShipRenewed'] || $pendingWebSaleOperation === 'direct_ship_qc_override' || ($quickViewOrder['type'] === 'webSales' && ($pendingWebSaleOperation !== null || $quickViewOrder['canShip'] || $quickViewOrder['canDeliver'] || $quickViewOrder['canCancel'] || $quickViewOrder['showQcWarning'])))
                     <div class="mt-6 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-800">
                         @if($pendingWebSaleOperation !== null)
                             <p class="font-semibold text-gray-950 dark:text-white">

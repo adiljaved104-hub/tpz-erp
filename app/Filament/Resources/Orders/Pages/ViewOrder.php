@@ -17,6 +17,7 @@ use App\Services\Authorization\OrderAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Orders\OrderAmendmentService;
 use App\Services\Orders\OrderFulfillmentLocationService;
+use App\Services\Orders\OrderService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
@@ -235,6 +236,25 @@ class ViewOrder extends ViewRecord
                     $result = $this->runWithActionFeedback(fn () => app(FulfillOrder::class)->handle($this->record, (string) str()->uuid(), auth()->user()), 'Order could not be shipped');
                     if ($result !== null) {
                         $this->record->refresh();
+                    }
+                }),
+            Action::make('directShipRenewed')->label('Direct Ship — QC Override')->color('warning')->requiresConfirmation()
+                ->modalHeading('Direct Ship — QC Override')
+                ->modalDescription('QC readiness, device assignment and QR scan requirements will be waived for this shipment. Physical stock will be deducted. Failed/rework QC, unavailable stock, reservations and responsibility restrictions remain enforced. No invoice or payment is generated.')
+                ->modalSubmitActionLabel('Confirm Direct Shipment')
+                ->schema([
+                    Hidden::make('idempotency_key')->default(fn (): string => (string) Str::uuid())->rules(['required', 'uuid']),
+                    Textarea::make('reason')->label('Mandatory QC override reason')->required()->minLength(5)->maxLength(2000),
+                ])
+                ->visible(fn (): bool => app(OrderService::class)->canDirectShipRenewedPlatform($this->record, auth()->user()))
+                ->action(function (array $data): void {
+                    $result = $this->runWithActionFeedback(fn () => app(OrderService::class)->fulfillRenewedDirect(
+                        $this->record, $data['idempotency_key'], auth()->user(), $data['reason'], 'web',
+                    ), 'Order could not be direct shipped');
+                    if ($result !== null) {
+                        $this->record = $result;
+                        Notification::make()->success()->title('Shipped — QC Override')->body($this->record->reference)
+                            ->actions([Action::make('openOrder')->label('Open Sales Order')->url(OrderResource::getUrl('view', ['record' => $this->record]))])->send();
                     }
                 }),
             Action::make('cancel')

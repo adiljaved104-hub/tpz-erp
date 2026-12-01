@@ -551,6 +551,8 @@ class TaxInvoiceDocumentParityTest extends TestCase
             $this->assertSame($includeStamp, $data['stampDataUri'] !== null);
             $this->assertSame($status === 'unpaid', str_contains($html, '>Balance due<'));
             $this->assertStringNotContainsString('Unit prices include 5.00% VAT', $html);
+            $this->assertStringNotContainsString('VAT included (AED)', $html);
+            $this->assertStringContainsString('Total VAT', $html);
             if ($marketplace) {
                 $this->assertStringContainsString('AMZ-SAMPLE-224-000123', $html);
             }

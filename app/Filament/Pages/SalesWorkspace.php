@@ -107,6 +107,8 @@ class SalesWorkspace extends Page
 
     public ?string $pendingWebSaleOperation = null;
 
+    public string $webSaleCancellationReason = '';
+
     /**
      * Reuses the exact full Sales Order form fields, product search and
      * existing draft and shipped order services; stock reservation is separate.
@@ -628,6 +630,7 @@ class SalesWorkspace extends Page
         $this->quickViewOrderType = $type;
         $this->confirmQuickViewReserve = false;
         $this->pendingWebSaleOperation = null;
+        $this->webSaleCancellationReason = '';
     }
 
     public function closeOrderQuickView(): void
@@ -636,6 +639,7 @@ class SalesWorkspace extends Page
         $this->quickViewOrderType = null;
         $this->confirmQuickViewReserve = false;
         $this->pendingWebSaleOperation = null;
+        $this->webSaleCancellationReason = '';
     }
 
     /**
@@ -695,32 +699,43 @@ class SalesWorkspace extends Page
      */
     public function prepareQuickViewWebSale(string $operation): void
     {
-        abort_unless(in_array($operation, ['ship', 'deliver'], true), 403);
+        abort_unless(in_array($operation, ['ship', 'deliver', 'cancel'], true), 403);
         $this->authorizedWebSaleOperation($operation);
+        $this->webSaleCancellationReason = '';
         $this->pendingWebSaleOperation = $operation;
     }
 
     public function cancelQuickViewWebSale(): void
     {
         $this->pendingWebSaleOperation = null;
+        $this->webSaleCancellationReason = '';
     }
 
     public function submitQuickViewWebSale(): void
     {
-        abort_unless(in_array($this->pendingWebSaleOperation, ['ship', 'deliver'], true), 403);
+        abort_unless(in_array($this->pendingWebSaleOperation, ['ship', 'deliver', 'cancel'], true), 403);
         $operation = $this->pendingWebSaleOperation;
         $order = $this->authorizedWebSaleOperation($operation);
+        $reason = $this->webSaleCancellationReason;
+        if ($operation === 'cancel') {
+            $this->validate(['webSaleCancellationReason' => ['required', 'string', 'max:2000']]);
+        }
         $this->pendingWebSaleOperation = null;
+        $this->webSaleCancellationReason = '';
 
         try {
             if ($operation === 'ship') {
                 app(WebSalesService::class)->ship($order, (string) str()->uuid(), auth()->user());
-            } else {
+            } elseif ($operation === 'deliver') {
                 app(WebSalesService::class)->deliver($order, auth()->user());
+            } else {
+                app(WebSalesService::class)->cancel($order, $reason, (string) str()->uuid(), auth()->user());
             }
-            Notification::make()->success()->title(
-                $operation === 'ship' ? 'Web Sale marked Shipped' : 'Web Sale marked Delivered'
-            )->send();
+            Notification::make()->success()->title(match ($operation) {
+                'ship' => 'Web Sale marked Shipped',
+                'deliver' => 'Web Sale marked Delivered',
+                'cancel' => 'Web Sale cancelled',
+            })->send();
         } catch (SupplierDirectShippingAuthorizationException $e) {
             Notification::make()->warning()->title('Cannot ship Web Sale')->body($e->getMessage())->send();
         } catch (AuthorizationException $e) {
@@ -753,6 +768,8 @@ class SalesWorkspace extends Page
             abort_unless($this->webSaleCanShip($order, $user), 403);
         } elseif ($operation === 'deliver') {
             abort_unless($this->webSaleCanDeliver($order, $user), 403);
+        } elseif ($operation === 'cancel') {
+            abort_unless(app(WebSalesService::class)->canCancel($order, $user), 403);
         } else {
             abort(403);
         }
@@ -833,6 +850,7 @@ class SalesWorkspace extends Page
             'canCorrectShipped' => $type === 'orders' && $this->workspaceCanCorrectShipped($order),
             'canShip' => $type === 'webSales' && $this->webSaleCanShip($order, $user),
             'canDeliver' => $type === 'webSales' && $this->webSaleCanDeliver($order, $user),
+            'canCancel' => $type === 'webSales' && app(WebSalesService::class)->canCancel($order, $user),
             'qcReady' => $type !== 'webSales' || ! in_array($order->status, [OrderStatus::Reserved, OrderStatus::PendingReview], true) || $this->webSaleQcReady($order, $user),
             'showQcWarning' => $type === 'webSales'
                 && in_array($order->status, [OrderStatus::Reserved, OrderStatus::PendingReview], true)

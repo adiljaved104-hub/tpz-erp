@@ -10,6 +10,7 @@ use App\Enums\OrderStatus;
 use App\Enums\WebSalesChannel;
 use App\Enums\WebSalesDeliveryType;
 use App\Enums\WebSalesPermission;
+use App\Exceptions\InvalidOrderTransitionException;
 use App\Filament\Pages\SalesWorkspace;
 use App\Filament\Pages\WebSalesDashboard;
 use App\Filament\Resources\WebSalesOrders\Pages\CreateWebSalesOrder;
@@ -29,6 +30,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Navigation\NavigationPreferenceService;
+use App\Services\Orders\ManualSourcingService;
 use App\Services\Orders\WebSalesDashboardService;
 use App\Services\Orders\WebSalesReadService;
 use App\Services\Orders\WebSalesService;
@@ -156,6 +158,107 @@ class WebSalesWorkflowTest extends TestCase
         $this->assertSame(OrderStatus::Cancelled, $order->refresh()->status);
         $this->assertSame(6, $inventory->refresh()->available_quantity);
         $this->assertSame(0, $inventory->reserved_quantity);
+    }
+
+    public function test_cancellation_releases_pending_manual_sourcing_without_stock_or_purchase_posting(): void
+    {
+        [$owner, , $product, $inventory] = $this->foundation(6);
+        $service = app(WebSalesService::class);
+        $order = $service->createConfirmed($this->data($product, items: [
+            new OrderItemData($product->id, 2, '1500.00', sourceType: 'manual_sourced', sourceMode: 'supplier_direct', actualUnitCost: '1000.0000', purchaseCurrency: 'AED', purchasedOn: today()->toDateString()),
+        ]), $owner);
+        $this->assertSame(OrderStatus::PendingReview, $order->status);
+        $this->assertTrue($service->canCancel($order, $owner));
+        $key = (string) Str::uuid();
+        $service->cancel($order, 'Customer cancelled', $key, $owner);
+        $service->cancel($order->refresh(), 'Customer cancelled', $key, $owner);
+
+        $this->assertSame(OrderStatus::Cancelled, $order->refresh()->status);
+        $this->assertSame('cancelled', $order->manualSourcingLines()->sole()->status->value);
+        $this->assertSame('Customer cancelled', $order->cancellation_reason);
+        $this->assertSame(6, $inventory->refresh()->available_quantity);
+        $this->assertSame(0, $inventory->reserved_quantity);
+        $this->assertDatabaseCount('purchases', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertFalse($service->canCancel($order, $owner));
+
+        try {
+            app(ManualSourcingService::class)->markSupplierDirectFulfilled($order->manualSourcingLines()->sole(), $owner, 1);
+            $this->fail('Cancelled sourcing cannot accept delivery.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('line', $exception->errors());
+        }
+    }
+
+    public function test_cancellation_releases_pending_web_sale_created_by_authorized_staff_only(): void
+    {
+        [$owner, , $product, $inventory] = $this->foundation();
+        $staff = $this->user(EmployeeRole::Staff);
+        $other = $this->user(EmployeeRole::Staff);
+        $this->assignProduct($staff, $product, $owner);
+        $service = app(WebSalesService::class);
+        $order = $service->createConfirmed($this->data($product, items: [
+            new OrderItemData($product->id, 1, '1500.00', sourceType: 'manual_sourced', sourceMode: 'warehouse_receipt'),
+        ]), $staff);
+        $this->assertSame(OrderStatus::PendingReview, $order->status);
+        $this->assertTrue($service->canCancel($order, $staff));
+        $this->assertFalse($service->canCancel($order, $other));
+        try {
+            $service->cancel($order, 'Unauthorized attempt', (string) Str::uuid(), $other);
+            $this->fail('Unassigned staff must not cancel this Web Sale.');
+        } catch (AuthorizationException) {
+            $this->assertSame(OrderStatus::PendingReview, $order->refresh()->status);
+        }
+        $service->cancel($order, 'Customer cancelled', (string) Str::uuid(), $staff);
+        $this->assertSame(OrderStatus::Cancelled, $order->refresh()->status);
+        $this->assertSame(20, $inventory->refresh()->available_quantity);
+        $this->assertSame(0, $inventory->reserved_quantity);
+    }
+
+    public function test_cancellation_releases_confirmed_web_sale_and_workspace_requires_reason(): void
+    {
+        [$owner, , $product, $inventory] = $this->foundation(6);
+        $service = app(WebSalesService::class);
+        $order = $service->createConfirmed($this->data($product, quantity: 2), $owner);
+        $order->forceFill(['status' => OrderStatus::Confirmed])->save();
+        $this->actingAs($owner);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, true);
+
+        Livewire::test(SalesWorkspace::class)
+            ->call('openOrderQuickView', 'webSales', $order->id)
+            ->assertSee('Cancel Order')
+            ->call('prepareQuickViewWebSale', 'cancel')
+            ->call('submitQuickViewWebSale')
+            ->assertHasErrors(['webSaleCancellationReason' => 'required'])
+            ->set('webSaleCancellationReason', 'Customer cancelled')
+            ->call('submitQuickViewWebSale')
+            ->assertHasNoErrors();
+
+        $this->assertSame(OrderStatus::Cancelled, $order->refresh()->status);
+        $this->assertSame(6, $inventory->refresh()->available_quantity);
+        $this->assertSame(0, $inventory->reserved_quantity);
+    }
+
+    public function test_cancellation_releases_only_unposted_sourcing_and_preserves_posted_state(): void
+    {
+        [$owner, , $product] = $this->foundation();
+        $service = app(WebSalesService::class);
+        $order = $service->createConfirmed($this->data($product, items: [
+            new OrderItemData($product->id, 1, '1500.00', sourceType: 'manual_sourced', sourceMode: 'warehouse_receipt'),
+        ]), $owner);
+        $line = $order->manualSourcingLines()->sole();
+        $line->forceFill(['status' => 'ready_for_allocation'])->save();
+        $this->assertFalse($service->canCancel($order, $owner));
+
+        try {
+            $service->cancel($order, 'Customer cancelled', (string) Str::uuid(), $owner);
+            $this->fail('Sourcing with receipt state cannot be silently cancelled.');
+        } catch (InvalidOrderTransitionException $exception) {
+            $this->assertStringContainsString('separate review', $exception->getMessage());
+        }
+        $this->assertSame(OrderStatus::PendingReview, $order->refresh()->status);
+        $this->assertSame('ready_for_allocation', $line->refresh()->status->value);
     }
 
     public function test_walk_in_complete_sale_uses_direct_fulfilment_and_never_reserves(): void

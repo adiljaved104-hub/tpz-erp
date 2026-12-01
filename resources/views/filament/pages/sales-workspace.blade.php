@@ -510,19 +510,24 @@
                         @endif
                     </div>
                 @endif
-                @if($quickViewOrder['type'] === 'webSales' && ($pendingWebSaleOperation !== null || $quickViewOrder['canShip'] || $quickViewOrder['canDeliver'] || $quickViewOrder['showQcWarning']))
+                @if($quickViewOrder['type'] === 'webSales' && ($pendingWebSaleOperation !== null || $quickViewOrder['canShip'] || $quickViewOrder['canDeliver'] || $quickViewOrder['canCancel'] || $quickViewOrder['showQcWarning']))
                     <div class="mt-6 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-800">
                         @if($pendingWebSaleOperation !== null)
                             <p class="font-semibold text-gray-950 dark:text-white">
-                                {{ $pendingWebSaleOperation === 'ship' ? 'Confirm Mark Shipped?' : 'Confirm Mark Delivered?' }}
+                                {{ match ($pendingWebSaleOperation) { 'ship' => 'Confirm Mark Shipped?', 'deliver' => 'Confirm Mark Delivered?', 'cancel' => 'Confirm Cancel Order?', default => 'Confirm action?' } }}
                             </p>
                             <p class="mt-1 text-gray-600 dark:text-gray-300">
                                 {{ $pendingWebSaleOperation === 'ship'
                                     ? 'This posts the actual fulfillment and stock movements. QC and all fulfillment permissions are checked again before processing.'
-                                    : 'This records delivery on the already shipped order.' }}
+                                    : ($pendingWebSaleOperation === 'cancel' ? 'This cancels the unshipped order and releases its active reservations. Posted purchases and invoices will not be changed.' : 'This records delivery on the already shipped order.') }}
                             </p>
+                            @if($pendingWebSaleOperation === 'cancel')
+                                <label class="mt-3 block font-medium" for="web-sale-cancellation-reason">Cancellation reason</label>
+                                <textarea id="web-sale-cancellation-reason" wire:model="webSaleCancellationReason" maxlength="2000" rows="3" class="mt-1 w-full rounded-lg border border-gray-300 bg-white p-2 dark:border-gray-600 dark:bg-gray-900"></textarea>
+                                @error('webSaleCancellationReason') <p class="text-danger-600">{{ $message }}</p> @enderror
+                            @endif
                             <div class="mt-3 flex flex-wrap gap-2">
-                                <x-filament::button color="success" size="sm" wire:click="submitQuickViewWebSale"
+                                <x-filament::button :color="$pendingWebSaleOperation === 'cancel' ? 'danger' : 'success'" size="sm" wire:click="submitQuickViewWebSale"
                                     wire:loading.attr="disabled" wire:target="submitQuickViewWebSale">Confirm action</x-filament::button>
                                 <x-filament::button color="gray" size="sm" wire:click="cancelQuickViewWebSale">Cancel</x-filament::button>
                             </div>
@@ -532,6 +537,9 @@
                                     <x-filament::button color="success" size="sm" wire:click="prepareQuickViewWebSale('ship')">Mark Shipped</x-filament::button>
                                 @elseif($quickViewOrder['showQcWarning'])
                                     <p class="text-amber-800 dark:text-amber-200">Shipment requires current QC readiness and QC Dispatch Ship permission. Open the full order to complete QC.</p>
+                                @endif
+                                @if($quickViewOrder['canCancel'])
+                                    <x-filament::button color="danger" size="sm" wire:click="prepareQuickViewWebSale('cancel')">Cancel Order</x-filament::button>
                                 @endif
                                 @if($quickViewOrder['canDeliver'])
                                     <x-filament::button color="success" size="sm" wire:click="prepareQuickViewWebSale('deliver')">Mark Delivered</x-filament::button>

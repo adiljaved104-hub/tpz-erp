@@ -89,6 +89,7 @@ class OrderForm
                         $get('external_order_number'), auth()->user(), $record?->id,
                     )),
                 Placeholder::make('duplicate_order_notice')->hiddenLabel()->columnSpanFull()
+                    ->extraAttributes(['class' => 'tpz-b61-duplicate-notice'])
                     ->content(fn (Get $get, ?Order $record) => view('filament.orders.duplicate-order-notice', [
                         'notice' => app(ExternalOrderIdentityService::class)->duplicateNotice(
                             filled($get('marketplace_platform_id')) ? (int) $get('marketplace_platform_id') : null,
@@ -107,8 +108,9 @@ class OrderForm
             ])->columns(['default' => 1, 'lg' => 3])->compact(),
             Section::make('Products')->icon('heroicon-o-cube')->extraAttributes(['class' => 'tpz-b6-order-section'])->schema([
                 Repeater::make('items')
+                    ->hiddenLabel()->extraAttributes(['class' => 'tpz-b61-items'])
                     ->schema([
-                        Grid::make(['default' => 1, 'lg' => 12])->schema([
+                        Grid::make(['default' => 1, 'lg' => 12])->extraAttributes(['class' => 'tpz-b61-product-row'])->schema([
                             Select::make('product_id')
                                 ->label('Product')
                                 ->placeholder('Search by SKU or product name')
@@ -131,7 +133,7 @@ class OrderForm
                             TextInput::make('selling_price')->label('Selling Price')->prefix('AED')
                                 ->rule('regex:/^\d{1,13}(?:\.\d{1,2})?$/')->required()->live(onBlur: true)
                                 ->disabled(fn (): bool => ! self::allowed(OrderPermission::EditSellingPrice))->columnSpan(['default' => 1, 'lg' => 2]),
-                            Placeholder::make('line_total')->label('Line Total')->content(fn (Get $get): string => self::lineTotal($get))->columnSpan(['default' => 1, 'lg' => 2]),
+                            Placeholder::make('line_total')->label('Line Total')->extraAttributes(['class' => 'tpz-b61-line-total'])->content(fn (Get $get): string => self::lineTotal($get))->columnSpan(['default' => 1, 'lg' => 2]),
                         ])->columnSpanFull(),
                         Hidden::make('invoice_description')->rules(['nullable', 'string', 'max:2000']),
                         View::make('filament.orders.marketplace-invoice-inputs')->columnSpanFull()
@@ -166,8 +168,10 @@ class OrderForm
                             ->columns(2)
                             ->defaultItems(0)
                             ->addActionLabel('Split Across Another Source')
-                            ->columnSpanFull(),
+                            ->addAction(fn ($action) => $action->icon('heroicon-o-share'))
+                            ->columnSpan(['default' => 1, 'md' => 1, 'xl' => 3]),
                         Toggle::make('upgraded_configuration')->label('Upgraded Configuration')->live()
+                            ->columnSpan(['default' => 1, 'md' => 1, 'xl' => 1])
                             ->afterStateUpdated(function ($state, Get $get, Set $set): void {
                                 if (! $state) {
                                     $set('target_ram_mb', null);
@@ -231,7 +235,8 @@ class OrderForm
                         Hidden::make('stock_context')->dehydrated(false),
                     ])
                     ->columns(['default' => 1, 'md' => 2, 'xl' => 4])
-                    ->compact()->reorderable(false)->minItems(1)->defaultItems(1)->addActionLabel('Add Product / Configuration')->columnSpanFull()
+                    ->compact()->reorderable(false)->minItems(1)->defaultItems(1)->addActionLabel('Add Product / Configuration')
+                    ->addAction(fn ($action) => $action->icon('heroicon-o-plus'))->columnSpanFull()
                     ->live()->afterStateUpdated(fn (Get $get, Set $set) => self::clearIneligibleOverride($get, $set)),
                 Hidden::make('invoice_customer_name')->rules(['nullable', 'string', 'max:255']),
                 Hidden::make('invoice_customer_address')->rules(['nullable', 'string', 'max:2000']),

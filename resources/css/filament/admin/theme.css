@@ -1,7 +1,6 @@
 @import '../../../../vendor/filament/filament/resources/css/theme.css';
 
 /* B6: scoped native Sales entry layout; no changes to other modal designs. */
-.fi-modal-window.tpz-sales-entry-modal { width: min(96vw, 100rem); max-width: 96vw; }
 .tpz-sales-entry-modal .fi-modal-header { padding: .85rem 1.15rem; }
 .tpz-sales-entry-modal .fi-modal-content { padding: .65rem 1.15rem; }
 .tpz-sales-entry-modal .fi-modal-footer { padding: .75rem 1.15rem; }
@@ -16,7 +15,6 @@
 .dark .tpz-b6-order-section .fi-section-header { background: #17283d; }
 .dark .tpz-b6-order-section .fi-section-header-heading { color: #e2e8f0; }
 @media (max-width: 767px) {
-    .fi-modal-window.tpz-sales-entry-modal { width: 100%; max-width: 100%; }
     .tpz-sales-entry-modal .fi-modal-content { padding: .65rem; }
 }
 @import './workspace-stock.css';
@@ -3676,3 +3674,82 @@ html.tpz-native-workspace .tpz-reference-inventory > .tpz-workspace-tabs .tpz-na
     white-space: normal;
     overflow-wrap: anywhere;
 }
+
+/* B6.1: shared centered ERP form dialogs. Preserve alerts, drawers,
+   click-through and intentional full-screen workflows. Native focus/scroll
+   locking and modal events remain owned by Filament. */
+.fi-modal[role="dialog"]:not(.fi-modal-slide-over,.fi-width-screen,.fi-modal-click-through):has(> .fi-modal-window-ctn > .fi-modal-window > .fi-modal-content .fi-sc) > .fi-modal-window-ctn {
+    grid-template-rows: minmax(0,1fr) auto minmax(0,1fr);
+    overflow-y: auto;
+}
+.fi-modal[role="dialog"]:not(.fi-modal-slide-over,.fi-width-screen,.fi-modal-click-through) > .fi-modal-window-ctn > .fi-modal-window:has(> .fi-modal-content .fi-sc) {
+    width: 60vw;
+    max-width: calc(100vw - 2rem);
+    max-height: 90dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+}
+.fi-modal[role="dialog"]:not(.fi-modal-slide-over,.fi-width-screen,.fi-modal-click-through) > .fi-modal-window-ctn > .fi-modal-window:has(> .fi-modal-content .fi-sc) > :is(.fi-modal-header,.fi-modal-footer) {
+    position: sticky;
+    flex-shrink: 0;
+    z-index: 10;
+    background: white;
+    padding: .8rem 1rem;
+}
+.fi-modal[role="dialog"]:not(.fi-modal-slide-over,.fi-width-screen,.fi-modal-click-through) > .fi-modal-window-ctn > .fi-modal-window:has(> .fi-modal-content .fi-sc) > .fi-modal-header {
+    top: 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+.fi-modal[role="dialog"]:not(.fi-modal-slide-over,.fi-width-screen,.fi-modal-click-through) > .fi-modal-window-ctn > .fi-modal-window:has(> .fi-modal-content .fi-sc) > .fi-modal-footer {
+    bottom: 0;
+    border-top: 1px solid #e2e8f0;
+}
+.dark .fi-modal[role="dialog"]:not(.fi-modal-slide-over,.fi-width-screen,.fi-modal-click-through) > .fi-modal-window-ctn > .fi-modal-window:has(> .fi-modal-content .fi-sc) > :is(.fi-modal-header,.fi-modal-footer) {
+    background: #111827;
+    border-color: #334155;
+}
+@media (max-width: 1023px) {
+    .fi-modal[role="dialog"]:not(.fi-modal-slide-over,.fi-width-screen,.fi-modal-click-through) > .fi-modal-window-ctn > .fi-modal-window:has(> .fi-modal-content .fi-sc) {
+        width: calc(100vw - 2rem);
+    }
+}
+@media (max-width: 639px) {
+    .fi-modal[role="dialog"]:not(.fi-modal-slide-over,.fi-width-screen,.fi-modal-click-through) > .fi-modal-window-ctn > .fi-modal-window:has(> .fi-modal-content .fi-sc) {
+        max-height: 94dvh;
+    }
+}
+/* Sales entry: use the actual schema and repeater selectors in Filament 4. */
+.tpz-sales-entry-modal .fi-modal-content { gap: .5rem; }
+.tpz-sales-entry-modal .fi-modal-content > .fi-sc { gap: .55rem; }
+.tpz-sales-entry-modal .tpz-b6-order-section .fi-section-header { padding: .4rem .7rem; }
+.tpz-sales-entry-modal .tpz-b6-order-section .fi-section-content { padding: .55rem .7rem; }
+.tpz-sales-entry-modal .tpz-b6-order-section .fi-sc { row-gap: .45rem; column-gap: .65rem; }
+.tpz-sales-entry-modal .tpz-b61-items .fi-fo-repeater { gap: .45rem; }
+.tpz-sales-entry-modal .tpz-b61-items .fi-fo-repeater-items { gap: .45rem; }
+.tpz-sales-entry-modal .tpz-b61-items .fi-fo-repeater-item-content { padding: .5rem; }
+.tpz-sales-entry-modal .tpz-b61-items .fi-fo-repeater-item-header { padding: .25rem .5rem; }
+.tpz-sales-entry-modal .tpz-b61-items .fi-fo-repeater-item-has-header > .fi-fo-repeater-item-content { border-top: 0; }
+.tpz-sales-entry-modal .tpz-b61-line-total { background: #f1f5f9; border-radius: .4rem; padding: .35rem .5rem; font-weight: 700; }
+.dark .tpz-sales-entry-modal .tpz-b61-line-total { background: #26364a; }
+.tpz-sales-entry-modal .tpz-b6-invoice-inputs { gap: .4rem .6rem; }
+.tpz-sales-entry-modal .tpz-b61-items .fi-fo-repeater-add .fi-btn { background: #eff6ff; color: #164e80; border-color: #bfdbfe; }
+.dark .tpz-sales-entry-modal .tpz-b61-items .fi-fo-repeater-add .fi-btn { background: #1e3a5f; color: #dbeafe; }
+.tpz-sales-entry-modal .tpz-b61-duplicate-notice:not(:has([data-testid="duplicate-order-notice"])) { display: none; }
+@media (min-width: 1280px) {
+    .tpz-sales-entry-modal .tpz-b61-items > .fi-fo-repeater > .fi-fo-repeater-items > .fi-fo-repeater-item { position: relative; }
+    .tpz-sales-entry-modal .tpz-b61-items > .fi-fo-repeater > .fi-fo-repeater-items > .fi-fo-repeater-item > .fi-fo-repeater-item-header {
+        position: absolute; inset-inline-end: .45rem; top: 1.4rem; z-index: 2; padding: 0; overflow: visible;
+    }
+    .tpz-sales-entry-modal .tpz-b61-product-row { padding-inline-end: 2rem; }
+}
+html.tpz-native-workspace .tpz-b61-sales-table { min-width: 960px; table-layout: auto; }
+html.tpz-native-workspace .tpz-b61-sales-table :is(th,td) { padding: .5rem .55rem; }
+.tpz-b61-sales-table :is(.tpz-b61-reference,.tpz-b61-status,.tpz-b61-action,.tpz-b61-date,.tpz-b61-tax) { white-space: nowrap; }
+.tpz-b61-sales-table .tpz-b61-external { min-width: 8rem; max-width: 12rem; overflow-wrap: anywhere; word-break: normal; }
+.tpz-b61-sales-table .tpz-b61-status .fi-badge { max-width: none; }
+.tpz-b61-sales-table .tpz-b61-status .fi-badge-label { overflow: visible; text-overflow: clip; white-space: nowrap; }
+.tpz-b61-invoice-status { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; min-width: max-content; }
+.tpz-b61-invoice-status :is(a,button) { white-space: nowrap; }
+.tpz-b61-invoice-status button { padding: .2rem .4rem; border: 1px solid #cbddeb; border-radius: .3rem; background: #f0f7ff; }
+.dark .tpz-b61-invoice-status button { background: #1e3a5f; border-color: #334e68; }

@@ -2,7 +2,7 @@ name: B6 Marketplace automatic invoice QA
 
 on:
   push:
-    branches: [codex/b6-marketplace-automatic-invoices-20261202]
+    branches: [codex/b6-marketplace-automatic-invoices-20261202, chatgpt/b61-global-popup-polish-20261202]
   workflow_dispatch:
 
 permissions:

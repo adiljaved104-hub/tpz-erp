@@ -350,21 +350,21 @@
                     <a class="text-sm font-medium text-primary-600 hover:underline dark:text-primary-400" href="{{ $links['orders'] }}">Open full module →</a>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="tpz-workspace-table">
+                    <table class="tpz-workspace-table tpz-b61-sales-table">
                         <thead><tr><th>Reference</th><th>External Order ID</th><th>Product Name</th><th>Order date</th><th>Source</th><th class="text-right">Items / Units</th>@if($canSeeOrderValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Tax Invoice</th><th>Action</th></tr></thead>
                         <tbody>
                             @forelse($orders as $order)
                                 <tr wire:key="sales-order-{{ $order->id }}">
-                                    <td class="font-semibold text-gray-950 dark:text-white">{{ $order->reference }}</td>
-                                    <td class="max-w-40 break-all text-xs text-gray-700 dark:text-gray-300" title="{{ $order->external_order_number }}">{{ $order->external_order_number ?: "—" }}</td>
+                                    <td class="tpz-b61-reference font-semibold text-gray-950 dark:text-white">{{ $order->reference }}</td>
+                                    <td class="tpz-b61-external text-xs text-gray-700 dark:text-gray-300" title="{{ $order->external_order_number }}">{{ $order->external_order_number ?: "—" }}</td>
                                     <td class="max-w-xs"><span class="block truncate" title="{{ $order->items->pluck('product_name')->filter()->unique()->implode(' / ') }}">{{ $order->items->pluck('product_name')->filter()->unique()->take(2)->implode(' / ') ?: '—' }}@if($order->items->pluck('product_name')->filter()->unique()->count() > 2) +{{ $order->items->pluck('product_name')->filter()->unique()->count() - 2 }} more @endif</span></td>
                                     <td>{{ $order->order_date?->format('d M Y') ?? '—' }}</td>
                                     <td>{{ $order->source ? str($order->source->value)->headline() : '—' }}</td>
                                     <td class="text-right tabular-nums">{{ number_format($order->items_count ?? 0) }} / {{ number_format($order->total_units ?? 0) }}</td>
                                     @if($canSeeOrderValues)<td class="text-right font-semibold tabular-nums">{{ number_format((float) ($order->grand_total ?? 0), 2) }}</td>@endif
-                                    <td><x-filament::badge :color="$order->status?->getColor() ?? 'gray'">{{ $order->status?->getLabel() ?? 'Unknown' }}</x-filament::badge></td>
-                                    <td>@include('filament.orders.marketplace-invoice-status', ['order' => $order])</td>
-                                    <td><x-filament::button type="button" size="xs" color="gray" wire:click="openOrderQuickView('orders', {{ $order->id }})">Quick View</x-filament::button></td>
+                                    <td class="tpz-b61-status"><x-filament::badge :color="$order->status?->getColor() ?? 'gray'">{{ $order->status?->getLabel() ?? 'Unknown' }}</x-filament::badge></td>
+                                    <td class="tpz-b61-tax">@include('filament.orders.marketplace-invoice-status', ['order' => $order])</td>
+                                    <td class="tpz-b61-action"><x-filament::button type="button" size="xs" color="gray" wire:click="openOrderQuickView('orders', {{ $order->id }})">Quick View</x-filament::button></td>
                                 </tr>
                             @empty
                                 <tr><td colspan="{{ $canSeeOrderValues ? 10 : 9 }}" class="py-8 text-center text-sm text-gray-500">No Sales Orders match these filters.</td></tr>

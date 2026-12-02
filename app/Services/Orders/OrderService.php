@@ -41,6 +41,7 @@ use App\Services\Authorization\QcOrderDispatchAuthorization;
 use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\InventoryService;
+use App\Services\Invoices\MarketplaceInvoiceMetadata;
 use App\Services\Qc\RenewedQcDispatchService;
 use App\Services\Qc\RenewedQcRequirement;
 use App\Services\ReferenceSequenceService;
@@ -122,7 +123,7 @@ class OrderService
             $order->order_date = $validated['order_date'];
             $order->handled_by_employee_id = $validated['handled_by_employee_id'];
             $order->notes = $validated['notes'];
-            foreach (['web_sales_channel', 'customer_name', 'customer_phone', 'customer_address', 'delivery_type', 'courier_name', 'tracking_number'] as $field) {
+            foreach (['web_sales_channel', 'customer_name', 'customer_phone', 'customer_address', 'delivery_type', 'courier_name', 'tracking_number', 'invoice_customer_name', 'invoice_customer_address'] as $field) {
                 $order->{$field} = $validated[$field];
             }
             foreach (['subtotal', 'discount_total', 'vat_total', 'grand_total'] as $field) {
@@ -142,7 +143,8 @@ class OrderService
             foreach ($calculated['lines'] as $index => $line) {
                 $product = $products->get($line['product_id']);
                 $item = $order->items()->create([...$line, 'line_number' => $index + 1, 'line_key' => (string) Str::uuid(),
-                    'product_name' => $product->name, 'sku' => $product->sku, 'brand_name' => $product->displayBrandName()]);
+                    'product_name' => $product->name, 'sku' => $product->sku, 'brand_name' => $product->displayBrandName(),
+                    'invoice_description' => $validated['invoice_descriptions'][$index] ?? null]);
                 if ($upgradePlans[$index] instanceof OrderUpgradePlan) {
                     $this->upgradePlanning->lockAndCreateSelection($item, $upgradePlans[$index], $actor);
                 }
@@ -366,6 +368,8 @@ class OrderService
             'customer_name' => $validated['customer_name'],
             'customer_phone' => $validated['customer_phone'],
             'customer_address' => $validated['customer_address'],
+            'invoice_customer_name' => $validated['invoice_customer_name'],
+            'invoice_customer_address' => $validated['invoice_customer_address'],
             'delivery_type' => $validated['delivery_type'],
             'courier_name' => $validated['courier_name'],
             'tracking_number' => $validated['tracking_number'],
@@ -391,6 +395,7 @@ class OrderService
                 'line_number' => $index + 1,
                 'line_key' => $lineKeys[$index],
                 'product_name' => $product->name,
+                'invoice_description' => $validated['invoice_descriptions'][$index] ?? null,
                 'sku' => $product->sku,
                 'brand_name' => $product->displayBrandName(),
             ]);
@@ -628,6 +633,8 @@ class OrderService
                     'customer_name' => $validated['customer_name'],
                     'customer_phone' => $validated['customer_phone'],
                     'customer_address' => $validated['customer_address'],
+                    'invoice_customer_name' => $validated['invoice_customer_name'],
+                    'invoice_customer_address' => $validated['invoice_customer_address'],
                     'delivery_type' => $validated['delivery_type'],
                     'courier_name' => $validated['courier_name'],
                     'tracking_number' => $validated['tracking_number'],
@@ -650,6 +657,7 @@ class OrderService
                         'line_number' => $index + 1,
                         'line_key' => $lineKeys[$index],
                         'product_name' => $product->name,
+                        'invoice_description' => $validated['invoice_descriptions'][$index] ?? null,
                         'sku' => $product->sku,
                         'brand_name' => $product->displayBrandName(),
                     ]);
@@ -1359,6 +1367,7 @@ class OrderService
         $externalHash = $this->externalIdentity->hash($data->platformId, $externalNumber);
         $handledBy = $data->handledByEmployeeId ?? $existing?->handled_by_employee_id ?? $actor->employee?->id;
         $validated = Validator::make([
+            ...app(MarketplaceInvoiceMetadata::class)->forOrder($data),
             'warehouse_id' => $data->warehouseId,
             'marketplace_platform_id' => $data->platformId,
             'external_order_number' => $externalNumber === '' ? null : $externalNumber,
@@ -1384,6 +1393,10 @@ class OrderService
             'customer_name' => ['nullable', 'required_with:web_sales_channel', 'string', 'max:255'],
             'customer_phone' => ['nullable', 'required_with:web_sales_channel', 'string', 'max:40', 'regex:/^\+?[0-9][0-9\s().-]{5,39}$/'],
             'customer_address' => ['nullable', 'string', 'max:2000'],
+            'invoice_customer_name' => ['nullable', 'string', 'max:255'],
+            'invoice_customer_address' => ['nullable', 'string', 'max:2000'],
+            'invoice_descriptions' => ['array'],
+            'invoice_descriptions.*' => ['nullable', 'string', 'max:2000'],
             'delivery_type' => ['nullable', 'required_with:web_sales_channel', 'in:courier,shop_pickup'],
             'courier_name' => ['nullable', 'required_if:delivery_type,courier', 'string', 'max:100'],
             'tracking_number' => ['nullable', 'string', 'max:100'],

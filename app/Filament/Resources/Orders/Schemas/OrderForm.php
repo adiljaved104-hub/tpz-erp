@@ -16,6 +16,7 @@ use App\Models\UpgradeRecipe;
 use App\Models\User;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
+use App\Services\Invoices\MarketplaceInvoiceMetadata;
 use App\Services\Orders\ExternalOrderIdentityService;
 use App\Services\Orders\OrderFulfillmentLocationService;
 use App\Services\Orders\OrderResponsibilityScopeService;
@@ -33,9 +34,11 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Validation\ValidationException;
 
@@ -50,7 +53,7 @@ class OrderForm
     public static function components(): array
     {
         return [
-            Section::make('Order')->schema([
+            Section::make('Order Details')->icon('heroicon-o-document-text')->extraAttributes(['class' => 'tpz-b6-order-section'])->schema([
                 Select::make('marketplace_platform_id')
                     ->label('Platform')
                     ->placeholder('Manual / No Platform')
@@ -86,6 +89,7 @@ class OrderForm
                         $get('external_order_number'), auth()->user(), $record?->id,
                     )),
                 Placeholder::make('duplicate_order_notice')->hiddenLabel()->columnSpanFull()
+                    ->extraAttributes(['class' => 'tpz-b61-duplicate-notice'])
                     ->content(fn (Get $get, ?Order $record) => view('filament.orders.duplicate-order-notice', [
                         'notice' => app(ExternalOrderIdentityService::class)->duplicateNotice(
                             filled($get('marketplace_platform_id')) ? (int) $get('marketplace_platform_id') : null,
@@ -101,33 +105,49 @@ class OrderForm
                     ->dehydrated()
                     ->required()->searchable(),
                 Hidden::make('idempotency_key')->default(fn (): string => (string) str()->uuid()),
-            ])->columns(2)->compact(),
-            Section::make('Products')->schema([
+            ])->columns(['default' => 1, 'lg' => 3])->compact(),
+            Section::make('Products')->icon('heroicon-o-cube')->extraAttributes(['class' => 'tpz-b6-order-section'])->schema([
                 Repeater::make('items')
+                    ->hiddenLabel()->extraAttributes(['class' => 'tpz-b61-items'])
                     ->schema([
-                        Select::make('product_id')
-                            ->label('Product')
-                            ->placeholder('Search by SKU or product name')
-                            ->searchable()
-                            ->allowHtml()
-                            ->wrapOptionLabels()
-                            ->searchPrompt('Type at least 2 characters to search active Products in your authorized scope.')
-                            ->noSearchResultsMessage('No active Products found within your authorized Responsibility and fulfilment scope.')
-                            ->required()->live()
-                            ->getSearchResultsUsing(fn (string $search, Get $get): array => self::productOptions($search, $get))
-                            ->getOptionLabelUsing(fn ($value, Get $get): ?string => self::productLabel((int) $value, $get))
-                            ->afterStateUpdated(fn ($state, Get $get, Set $set): mixed => self::productChanged($state, $get, $set))
-                            ->columnSpanFull()
-                            ->helperText(function (Get $get): string {
-                                $stockContext = $get->string('stock_context', isNullable: true);
+                        Grid::make(['default' => 1, 'lg' => 12])->extraAttributes(['class' => 'tpz-b61-product-row'])->schema([
+                            Select::make('product_id')
+                                ->label('Product')
+                                ->placeholder('Search by SKU or product name')
+                                ->searchable()
+                                ->allowHtml()
+                                ->wrapOptionLabels()
+                                ->searchPrompt('Type at least 2 characters to search active Products in your authorized scope.')
+                                ->noSearchResultsMessage('No active Products found within your authorized Responsibility and fulfilment scope.')
+                                ->required()->live()
+                                ->getSearchResultsUsing(fn (string $search, Get $get): array => self::productOptions($search, $get))
+                                ->getOptionLabelUsing(fn ($value, Get $get): ?string => self::productLabel((int) $value, $get))
+                                ->afterStateUpdated(fn ($state, Get $get, Set $set): mixed => self::productChanged($state, $get, $set))
+                                ->columnSpan(['default' => 1, 'lg' => 6])
+                                ->helperText(function (Get $get): string {
+                                    $stockContext = $get->string('stock_context', isNullable: true);
 
-                                return $stockContext ?? '';
+                                    return $stockContext ?? '';
+                                }),
+                            TextInput::make('quantity')->numeric()->integer()->minValue(1)->default(1)->required()->live(onBlur: true)->columnSpan(['default' => 1, 'lg' => 2]),
+                            TextInput::make('selling_price')->label('Selling Price')->prefix('AED')
+                                ->rule('regex:/^\d{1,13}(?:\.\d{1,2})?$/')->required()->live(onBlur: true)
+                                ->disabled(fn (): bool => ! self::allowed(OrderPermission::EditSellingPrice))->columnSpan(['default' => 1, 'lg' => 2]),
+                            Placeholder::make('line_total')->label('Line Total')->extraAttributes(['class' => 'tpz-b61-line-total'])->content(fn (Get $get): string => self::lineTotal($get))->columnSpan(['default' => 1, 'lg' => 2]),
+                        ])->columnSpanFull(),
+                        Hidden::make('invoice_description')->rules(['nullable', 'string', 'max:2000']),
+                        View::make('filament.orders.marketplace-invoice-inputs')->columnSpanFull()
+                            ->visible(fn (Get $get): bool => app(MarketplaceInvoiceMetadata::class)->enabled(filled($get('../../marketplace_platform_id')) ? (int) $get('../../marketplace_platform_id') : null))
+                            ->viewData(function (Get $get, $component): array {
+                                $items = $get('../../items') ?? [];
+                                $path = explode('.', $component->getContainer()->getStatePath());
+                                $key = end($path);
+
+                                return ['invoiceStatePath' => $component->getContainer()->getParentComponent()->getContainer()->getStatePath(),
+                                    'invoiceItems' => [$key => $items[$key] ?? []],
+                                    'showCustomerFields' => (string) $key === (string) array_key_first($items),
+                                    'invoiceItemNumber' => (int) array_search($key, array_keys($items)) + 1];
                             }),
-                        TextInput::make('quantity')->numeric()->integer()->minValue(1)->default(1)->required()->live(onBlur: true),
-                        TextInput::make('selling_price')->label('Selling Price')->prefix('AED')
-                            ->rule('regex:/^\d{1,13}(?:\.\d{1,2})?$/')->required()->live(onBlur: true)
-                            ->disabled(fn (): bool => ! self::allowed(OrderPermission::EditSellingPrice)),
-                        Placeholder::make('line_total')->label('Line Total')->content(fn (Get $get): string => self::lineTotal($get)),
                         Repeater::make('allocation_sources')
                             ->label('Stock Source / Consume From')
                             ->visible(fn (): bool => auth()->user() instanceof User && app(InventoryAllocationService::class)->canSelectOrderSources(auth()->user()))
@@ -148,8 +168,10 @@ class OrderForm
                             ->columns(2)
                             ->defaultItems(0)
                             ->addActionLabel('Split Across Another Source')
-                            ->columnSpanFull(),
+                            ->addAction(fn ($action) => $action->icon('heroicon-o-share'))
+                            ->columnSpan(['default' => 1, 'md' => 1, 'xl' => 3]),
                         Toggle::make('upgraded_configuration')->label('Upgraded Configuration')->live()
+                            ->columnSpan(['default' => 1, 'md' => 1, 'xl' => 1])
                             ->afterStateUpdated(function ($state, Get $get, Set $set): void {
                                 if (! $state) {
                                     $set('target_ram_mb', null);
@@ -213,12 +235,15 @@ class OrderForm
                         Hidden::make('stock_context')->dehydrated(false),
                     ])
                     ->columns(['default' => 1, 'md' => 2, 'xl' => 4])
-                    ->compact()->reorderable(false)->minItems(1)->defaultItems(1)->addActionLabel('Add Product / Configuration')->columnSpanFull()
+                    ->compact()->reorderable(false)->minItems(1)->defaultItems(1)->addActionLabel('Add Product / Configuration')
+                    ->addAction(fn ($action) => $action->icon('heroicon-o-plus'))->columnSpanFull()
                     ->live()->afterStateUpdated(fn (Get $get, Set $set) => self::clearIneligibleOverride($get, $set)),
+                Hidden::make('invoice_customer_name')->rules(['nullable', 'string', 'max:255']),
+                Hidden::make('invoice_customer_address')->rules(['nullable', 'string', 'max:2000']),
             ]),
             Section::make('Notes')->schema([
-                Textarea::make('notes')->maxLength(5000),
-            ])->collapsed()->collapsible(),
+                Textarea::make('notes')->hiddenLabel()->placeholder('Enter notes (optional)')->maxLength(5000)->rows(2),
+            ])->icon('heroicon-o-pencil-square')->extraAttributes(['class' => 'tpz-b6-order-section'])->compact(),
             Section::make('QC Override')
                 ->visible(fn (Get $get, Set $set): bool => self::clearIneligibleOverride($get, $set))
                 ->schema([
@@ -411,6 +436,9 @@ class OrderForm
         $set('sales_configuration_id', null);
         $set('upgrade_recipe_id', null);
         $set('allocation_sources', []);
+        $platformId = filled($get('../../marketplace_platform_id')) ? (int) $get('../../marketplace_platform_id') : null;
+        $set('invoice_description', app(MarketplaceInvoiceMetadata::class)->enabled($platformId)
+            ? app(OrderResponsibilityScopeService::class)->applyProducts(Product::query()->active()->products()->whereKey((int) $state), auth()->user(), $platformId, (int) $get('../../warehouse_id'))->value('name') : null);
 
         if ((bool) $get('upgraded_configuration')) {
             self::refreshConfigurationSelection($get, $set);
@@ -605,6 +633,15 @@ class OrderForm
     {
         self::clearIneligibleOverride($get, $set);
         $platformId = filled($state) ? (int) $state : null;
+        $set('invoice_customer_name', null);
+        $set('invoice_customer_address', null);
+        $enabled = app(MarketplaceInvoiceMetadata::class)->enabled($platformId);
+        foreach (($get('items') ?? []) as $key => $item) {
+            $title = $enabled ? app(OrderResponsibilityScopeService::class)->applyProducts(
+                Product::query()->active()->products()->whereKey((int) ($item['product_id'] ?? 0)), auth()->user(), $platformId, (int) $get('warehouse_id'),
+            )->value('name') : null;
+            $set('items.'.$key.'.invoice_description', $title);
+        }
         $locations = app(OrderFulfillmentLocationService::class)->options($platformId);
         $currentLocation = (int) $get('warehouse_id');
 

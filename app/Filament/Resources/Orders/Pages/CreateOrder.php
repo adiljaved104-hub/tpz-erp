@@ -54,8 +54,11 @@ class CreateOrder extends CreateRecord
                     salesConfigurationId: filled($item['sales_configuration_id'] ?? null) ? (int) $item['sales_configuration_id'] : null,
                     upgradeRecipeId: filled($item['upgrade_recipe_id'] ?? null) ? (int) $item['upgrade_recipe_id'] : null,
                     allocationSources: $this->shipDirectly ? self::allocationSources($item['allocation_sources'] ?? []) : null,
+                    invoiceDescription: $item['invoice_description'] ?? null,
                 ), array_values($data['items'])),
                 idempotencyKey: (string) $data['idempotency_key'],
+                invoiceCustomerName: $data['invoice_customer_name'] ?? null,
+                invoiceCustomerAddress: $data['invoice_customer_address'] ?? null,
             );
 
             OrderForm::validateCreationStockSources($dto, auth()->user(), $this->shipDirectly);
@@ -90,7 +93,7 @@ class CreateOrder extends CreateRecord
     {
         return [
             Action::make('saveDirectShipQcOverride')->label('Save as Shipped (QC Override)')->color('warning')
-                ->requiresConfirmation()->modalDescription('This waives QC assignment and QR scanning and deducts physical stock. Failed/rework QC and all stock and responsibility safeguards remain enforced. Enter a reason and confirm shipment in the form. No invoice or payment is created.')
+                ->requiresConfirmation()->modalDescription('This waives QC assignment and QR scanning and deducts physical stock. Failed/rework QC and all stock and responsibility safeguards remain enforced. Enter a reason and confirm shipment in the form. Configured marketplace invoices may be issued separately after shipment. No bank receipt or accounting posting is created.')
                 ->visible(fn (): bool => OrderForm::eligibleQcOverride((array) $this->form->getRawState(), auth()->user()))
                 ->action(function (): void {
                     $this->shipDirectly = true;

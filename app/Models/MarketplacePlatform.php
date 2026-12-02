@@ -21,6 +21,7 @@ class MarketplacePlatform extends Model
     {
         return [
             'status' => 'boolean',
+            'automatic_tax_invoice_enabled' => 'boolean',
             'return_handling_mode' => MarketplaceReturnHandlingMode::class,
             'customer_return_claims_enabled' => 'boolean',
         ];

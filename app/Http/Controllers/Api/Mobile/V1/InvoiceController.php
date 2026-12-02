@@ -49,11 +49,7 @@ class InvoiceController extends MobileController
     {
         $invoice = TaxInvoice::query()->findOrFail($invoice);
 
-        app(InvoiceAuthorization::class)->authorize(
-            $request->user(),
-            InvoicePermission::DownloadPdf,
-            $invoice,
-        );
+        app(InvoiceAuthorization::class)->authorizePdf($request->user(), $invoice);
 
         $documents = app(TaxInvoiceDocumentService::class);
 

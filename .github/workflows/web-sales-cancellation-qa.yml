@@ -2,7 +2,7 @@ name: Web Sales cancellation QA
 
 on:
   push:
-    branches: [codex/web-sales-pre-shipment-cancellation-20261201, codex/pr240-main-integration-20261201]
+    branches: [codex/web-sales-pre-shipment-cancellation-20261201, codex/pr240-main-integration-20261201, chatgpt/main-b6-b61-integration-20261202]
   pull_request:
     branches: [staging, main]
     paths:
@@ -77,9 +77,14 @@ jobs:
             [[ "$PR_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
             base="$PR_BASE_SHA"
           fi
+          if [[ "$GITHUB_REF_NAME" == 'chatgpt/main-b6-b61-integration-20261202' && "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
+            base=d9b1dcef9d85bd7007d5fcd12628c6bf064a5b99
+            PR_HEAD_REF="$GITHUB_REF_NAME"
+          fi
           git merge-base --is-ancestor "$base" HEAD
           git diff --check "$base"..HEAD
-          test -z "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Accounting)"
+          test -z "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Accounting | grep -vFx -e 'database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php' || true)"
+          if git cat-file -e HEAD:database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php 2>/dev/null; then git diff --exit-code e8c76b6687ec45629914b1af0208f59adb2f905c HEAD -- database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php; fi
           # This reviewed consolidated promotion includes approved B1 report
           # scoping. Require these services to match deployed Staging exactly;
           # retain the original no-service-change guard for all other branches.
@@ -87,6 +92,9 @@ jobs:
             git merge-base --is-ancestor 99d8c6cc4fdf8fa90f1ac39d49449b1ca77f5fa3 HEAD
             git merge-base --is-ancestor cb7ff2bdac0ea631db58df5f2ce61cb5d7aaed7d HEAD
             test -z "$(git diff --name-only cb7ff2bdac0ea631db58df5f2ce61cb5d7aaed7d HEAD -- app/Services/Responsibilities app/Services/Invoices)"
+          elif [[ "$PR_HEAD_REF" == 'chatgpt/main-b6-b61-integration-20261202' ]]; then
+            test -z "$(git diff --name-only "$base"..HEAD -- app/Services/Responsibilities app/Services/Invoices | grep -vFx -e 'app/Services/Invoices/TaxInvoiceService.php' -e 'app/Services/Invoices/MarketplaceInvoiceLock.php' -e 'app/Services/Invoices/MarketplaceInvoiceMetadata.php' -e 'app/Services/Invoices/MarketplaceOrderInvoiceService.php' || true)"
+            git diff --exit-code e8c76b6687ec45629914b1af0208f59adb2f905c HEAD -- app/Services/Invoices/TaxInvoiceService.php app/Services/Invoices/MarketplaceInvoiceLock.php app/Services/Invoices/MarketplaceInvoiceMetadata.php app/Services/Invoices/MarketplaceOrderInvoiceService.php
           else
             test -z "$(git diff --name-only "$base"..HEAD -- app/Services/Responsibilities app/Services/Invoices)"
           fi

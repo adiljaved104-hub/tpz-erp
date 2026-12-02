@@ -14,6 +14,7 @@ enum OrderPermission: string
     case Reserve = 'order.reserve';
     case Process = 'order.process';
     case Fulfill = 'order.fulfill';
+    case RenewedDirectShip = 'order.renewed_direct_ship_without_qc';
     case Cancel = 'order.cancel';
     case ViewSellingPrice = 'order.view_selling_price';
     case EditSellingPrice = 'order.edit_selling_price';

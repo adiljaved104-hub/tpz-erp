@@ -23,7 +23,7 @@ class WarrantyController extends MobileController
 
         $query = $auth->scopeQuery(WarrantyRepair::query(), $request->user())
             ->with(['product:id,sku,name', 'platform:id,name', 'assignedTo:id,name'])
-            ->orderByDesc('id');
+            ->orderByDesc('created_at')->orderByDesc('id');
         if ($request->input('type') === 'external') {
             $query->externalService();
         }
@@ -41,7 +41,7 @@ class WarrantyController extends MobileController
         $query = $auth->scopeQuery(WarrantyRepair::query(), $request->user())
             ->internalCompanyOwned()
             ->with(['product:id,sku,name', 'platform:id,name', 'assignedTo:id,name'])
-            ->orderByDesc('id');
+            ->orderByDesc('created_at')->orderByDesc('id');
         if ($request->input('filter') === 'open') {
             $query->whereNotIn('status', ['completed', 'cancelled']);
         }

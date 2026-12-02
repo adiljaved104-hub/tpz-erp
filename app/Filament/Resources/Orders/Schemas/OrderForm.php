@@ -20,8 +20,10 @@ use App\Services\Orders\ExternalOrderIdentityService;
 use App\Services\Orders\OrderFulfillmentLocationService;
 use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\ProductIntelligence\ProductSearchOptions;
+use App\Services\Qc\RenewedQcRequirement;
 use App\Services\Upgrades\UpgradeRecipeValidationService;
 use App\Support\AedMoney;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
@@ -30,6 +32,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -63,7 +66,10 @@ class OrderForm
                     ->required()
                     ->searchable()
                     ->live()
-                    ->afterStateUpdated(fn ($state, Get $get, Set $set): mixed => self::refreshStockContexts($get, $set)),
+                    ->afterStateUpdated(function ($state, Get $get, Set $set): void {
+                        self::refreshStockContexts($get, $set);
+                        self::clearIneligibleOverride($get, $set);
+                    }),
                 TextInput::make('external_order_number')->label('External / Marketplace Order Number')->maxLength(255)
                     ->live(debounce: 500)
                     ->rules(fn (Get $get, ?Order $record): array => [function (string $attribute, mixed $value, \Closure $fail) use ($get, $record): void {
@@ -115,7 +121,7 @@ class OrderForm
                             ->helperText(function (Get $get): string {
                                 $stockContext = $get->string('stock_context', isNullable: true);
 
-                                return 'Save Draft does not reserve stock. Shipment or separate order reservation requires sellable stock.'.($stockContext === null ? '' : " {$stockContext}");
+                                return $stockContext ?? '';
                             }),
                         TextInput::make('quantity')->numeric()->integer()->minValue(1)->default(1)->required()->live(onBlur: true),
                         TextInput::make('selling_price')->label('Selling Price')->prefix('AED')
@@ -126,7 +132,7 @@ class OrderForm
                             ->label('Stock Source / Consume From')
                             ->visible(fn (): bool => auth()->user() instanceof User && app(InventoryAllocationService::class)->canSelectOrderSources(auth()->user()))
                             ->dehydrated(fn (): bool => auth()->user() instanceof User && app(InventoryAllocationService::class)->canSelectOrderSources(auth()->user()))
-                            ->helperText('For Save as Shipped only. Leave empty for Save Draft; select sources when reserving the saved order.')
+                            ->helperText('Select the allocation source for shipment.')
                             ->schema([
                                 Select::make('account_id')
                                     ->label('Allocation Source')
@@ -207,22 +213,97 @@ class OrderForm
                         Hidden::make('stock_context')->dehydrated(false),
                     ])
                     ->columns(['default' => 1, 'md' => 2, 'xl' => 4])
-                    ->compact()->reorderable(false)->minItems(1)->defaultItems(1)->addActionLabel('Add Product / Configuration')->columnSpanFull(),
+                    ->compact()->reorderable(false)->minItems(1)->defaultItems(1)->addActionLabel('Add Product / Configuration')->columnSpanFull()
+                    ->live()->afterStateUpdated(fn (Get $get, Set $set) => self::clearIneligibleOverride($get, $set)),
             ]),
             Section::make('Notes')->schema([
                 Textarea::make('notes')->maxLength(5000),
             ])->collapsed()->collapsible(),
+            Section::make('QC Override')
+                ->visible(fn (Get $get, Set $set): bool => self::clearIneligibleOverride($get, $set))
+                ->schema([
+                    Textarea::make('qc_override_reason')->label('QC Override Reason')->maxLength(2000),
+                    Checkbox::make('confirm_qc_override')->label('I confirm QC assignment / QR requirements are waived and physical stock will be deducted'),
+                ]),
+            Checkbox::make('confirm_physical_shipment')->label('I confirm the products have physically left the warehouse')
+                ->visible(fn (Get $get): bool => ! self::containsRenewed($get('items') ?? [])),
+            Placeholder::make('normal_qc_route')->hiddenLabel()->content('Renewed stock: use Stock Reservations, then QC Pending Dispatch.')
+                ->visible(fn (Get $get): bool => self::containsRenewed($get('items') ?? []) && ! self::eligibleQcOverride(self::creationState($get), auth()->user())),
         ];
     }
 
-    /** Keep allocation choices explicit: a draft cannot silently discard a stock-source split. */
+    private static function creationState(Get $get): array
+    {
+        return ['items' => $get('items') ?? [], 'marketplace_platform_id' => $get('marketplace_platform_id'), 'warehouse_id' => $get('warehouse_id')];
+    }
+
+    public static function containsRenewed(array $items): bool
+    {
+        return Product::query()->whereKey(collect($items)->pluck('product_id')->filter())->get(['condition'])
+            ->contains(fn (Product $product): bool => app(RenewedQcRequirement::class)->conditionRequires($product->condition));
+    }
+
+    public static function eligibleQcOverride(array $state, ?User $user): bool
+    {
+        if ($user === null || ! self::canCreateQcOverride($user) || ! self::containsRenewed($state['items'] ?? [])
+            || ! MarketplacePlatform::query()->active()->whereKey((int) ($state['marketplace_platform_id'] ?? 0))->exists()) {
+            return false;
+        }
+        $ids = collect($state['items'] ?? [])->pluck('product_id')->filter()->unique();
+        $products = app(OrderResponsibilityScopeService::class)->applyProducts(Product::query()->products()->active()->whereKey($ids), $user,
+            (int) $state['marketplace_platform_id'], (int) ($state['warehouse_id'] ?? 0));
+
+        return (int) ($state['warehouse_id'] ?? 0) > 0 && $products->count() === $ids->count();
+    }
+
+    private static function clearIneligibleOverride(Get $get, Set $set): bool
+    {
+        $eligible = self::eligibleQcOverride(self::creationState($get), auth()->user());
+        if (! $eligible) {
+            $set('qc_override_reason', null);
+            $set('confirm_qc_override', false);
+        }
+
+        return $eligible;
+    }
+
+    public static function canCreateQcOverride(User $user): bool
+    {
+        return app(OrderAuthorization::class)->allowsCreateRenewedDirectShip($user);
+    }
+
+    /** Map domain indexes back to Filament repeater UUIDs, in either form state path. */
+    public static function surfaceCreationValidation($component, Schema $schema, ValidationException $exception): void
+    {
+        $raw = $schema->getRawState();
+        $itemKeys = array_keys($raw['items'] ?? []);
+        $prefix = $schema->getStatePath();
+        foreach ($exception->errors() as $key => $messages) {
+            $key = $key === 'external_identity_hash' ? 'external_order_number' : $key;
+            $key = $key === 'reason' ? 'qc_override_reason' : ($key === 'confirmed' ? 'confirm_qc_override' : $key);
+            if (preg_match('/^items\.(\d+)(.*)$/', $key, $match)) {
+                $itemKey = $itemKeys[(int) $match[1]] ?? $match[1];
+                $suffix = $match[2];
+                if (preg_match('/^\.allocation_sources\.(\d+)(.*)$/', $suffix, $source)) {
+                    $sourceKeys = array_keys($raw['items'][$itemKey]['allocation_sources'] ?? []);
+                    $suffix = '.allocation_sources.'.($sourceKeys[(int) $source[1]] ?? $source[1]).$source[2];
+                }
+                $key = 'items.'.$itemKey.$suffix;
+            }
+            foreach ($messages as $message) {
+                $component->addError($prefix.'.'.$key, $message);
+            }
+        }
+        $component->dispatch('form-validation-error', livewireId: $component->getId());
+        Notification::make()->danger()->title('Order could not be saved')
+            ->body(collect($exception->errors())->flatten()->unique()->implode(' '))->send();
+    }
+
+    /** Drafts never persist or consume source choices; the form explains the discard. */
     public static function validateCreationStockSources(SaveAndReserveOrderData $data, User $actor, bool $shipping): void
     {
         $allocations = app(InventoryAllocationService::class);
         foreach ($data->items as $index => $item) {
-            if (! $shipping && $item->allocationSources !== null) {
-                throw ValidationException::withMessages(["items.{$index}.allocation_sources" => 'Clear the Stock Source rows to save a Draft. Select them when reserving the saved Order.']);
-            }
             if ($shipping && $allocations->canSelectOrderSources($actor)
                 && $allocations->orderSourceOptions($item->productId, $data->warehouseId, $actor) !== []
                 && $item->allocationSources === null) {
@@ -522,6 +603,7 @@ class OrderForm
 
     private static function platformChanged(mixed $state, Get $get, Set $set): void
     {
+        self::clearIneligibleOverride($get, $set);
         $platformId = filled($state) ? (int) $state : null;
         $locations = app(OrderFulfillmentLocationService::class)->options($platformId);
         $currentLocation = (int) $get('warehouse_id');

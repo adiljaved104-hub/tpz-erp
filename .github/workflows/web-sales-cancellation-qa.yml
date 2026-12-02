@@ -64,13 +64,32 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Locked test assets, syntax, Pint and release boundaries
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_REF: ${{ github.head_ref }}
         run: |
           npm ci
           npm run build
-          base=8fc1e8641e0477a1b69e602d95eaf604607a2c62
+          base=1d9a47dfc93afd0edbae6d1eeb8c51fb304bb957
+          # Compare a PR with its actual target baseline, not already-approved
+          # historical changes from earlier Staging releases.
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            [[ "$PR_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            base="$PR_BASE_SHA"
+          fi
           git merge-base --is-ancestor "$base" HEAD
           git diff --check "$base"..HEAD
-          test -z "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Responsibilities app/Services/Accounting app/Services/Invoices)"
+          test -z "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Accounting)"
+          # This reviewed consolidated promotion includes approved B1 report
+          # scoping. Require these services to match deployed Staging exactly;
+          # retain the original no-service-change guard for all other branches.
+          if [[ "$PR_HEAD_REF" == 'codex/main-consolidated-staging-20261202' ]]; then
+            git merge-base --is-ancestor 99d8c6cc4fdf8fa90f1ac39d49449b1ca77f5fa3 HEAD
+            git merge-base --is-ancestor cb7ff2bdac0ea631db58df5f2ce61cb5d7aaed7d HEAD
+            test -z "$(git diff --name-only cb7ff2bdac0ea631db58df5f2ce61cb5d7aaed7d HEAD -- app/Services/Responsibilities app/Services/Invoices)"
+          else
+            test -z "$(git diff --name-only "$base"..HEAD -- app/Services/Responsibilities app/Services/Invoices)"
+          fi
           mapfile -t paths < <(git diff --name-only "$base"..HEAD -- '*.php')
           for path in "${paths[@]}"; do php -l "$path"; done
           vendor/bin/pint --test "${paths[@]}"

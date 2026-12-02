@@ -47,6 +47,7 @@ use App\Services\Authorization\EmployeePermissionCatalog;
 use App\Services\Authorization\EmployeePermissionOverrideService;
 use App\Services\Authorization\PeopleAuthorization;
 use App\Services\Authorization\PurchaseAuthorization;
+use App\Services\Authorization\ReportAuthorization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -72,6 +73,7 @@ class PermissionCatalogCompletenessTest extends TestCase
             ComponentPermission::class, UpgradePermission::class, QcPermission::class,
         ];
         $expected = collect($enumClasses)->flatMap(fn (string $enum): array => array_column($enum::cases(), 'value'))->values()->all();
+        $expected = [...$expected, ...array_column(ReportAuthorization::definitions(), 'key')];
         $actual = collect(app(EmployeePermissionCatalog::class)->groups())->flatten(1)->pluck('key')->values()->all();
 
         $this->assertEqualsCanonicalizing($expected, $actual);

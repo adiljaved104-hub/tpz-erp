@@ -9,6 +9,20 @@ use Filament\Resources\Pages\ListRecords;
 
 class ListOrders extends ListRecords
 {
+    public function removeTableFilters(): void
+    {
+        parent::removeTableFilters();
+        $this->resetTableSearch();
+        $this->sortTable(null);
+    }
+
+    public function resetTableFiltersForm(): void
+    {
+        parent::resetTableFiltersForm();
+        $this->resetTableSearch();
+        $this->sortTable(null);
+    }
+
     protected static string $resource = OrderResource::class;
 
     protected function getHeaderActions(): array

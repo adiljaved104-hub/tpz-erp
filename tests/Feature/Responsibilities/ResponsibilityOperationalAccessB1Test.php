@@ -257,9 +257,13 @@ class ResponsibilityOperationalAccessB1Test extends TestCase
         $staff = $f['employee']->user;
         $assignment = $this->assign($f);
         $order = $this->draft($f, $staff);
+        // Each resource now has its own channel boundary. Keep the full B1
+        // revocation coverage using matching records rather than opening a Web
+        // order through the standard Sales resource.
+        $standard = $this->draft($f, $staff, ['webSalesChannel' => null]);
         $this->actingAs($staff);
         $productPage = Livewire::test(ViewProduct::class, ['record' => $f['product']->id])->assertOk();
-        $orderPage = Livewire::test(ViewOrder::class, ['record' => $order->id])->assertOk();
+        $orderPage = Livewire::test(ViewOrder::class, ['record' => $standard->id])->assertOk();
         $webPage = Livewire::test(ViewWebSalesOrder::class, ['record' => $order->id])->assertOk();
         $search = app(ProductSearchOptions::class);
         $this->assertContains($f['product']->id, array_keys($search->search($f['product']->sku, ProductMatchContext::OrderDraft, $staff, $f['inventory']->warehouse_id, $f['platform']->id)));
@@ -269,7 +273,7 @@ class ResponsibilityOperationalAccessB1Test extends TestCase
             $page->call('$refresh')->assertForbidden();
         }
         $this->get(ProductResource::getUrl('view', ['record' => $f['product']]))->assertNotFound();
-        $this->get(OrderResource::getUrl('view', ['record' => $order]))->assertNotFound();
+        $this->get(OrderResource::getUrl('view', ['record' => $standard]))->assertNotFound();
         $this->get(WebSalesOrderResource::getUrl('view', ['record' => $order]))->assertNotFound();
     }
 

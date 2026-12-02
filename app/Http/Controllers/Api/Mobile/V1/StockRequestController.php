@@ -20,7 +20,7 @@ class StockRequestController extends MobileController
     public function index(Request $request): JsonResponse
     {
         $service = app(StockRequestService::class);
-        $query = $service->visibleQuery($request->user())->orderByDesc('id');
+        $query = $service->visibleQuery($request->user())->orderByDesc('created_at')->orderByDesc('id');
 
         return $this->page($request, $query, ['reference', 'reason'], fn (StockRequest $stockRequest) => $this->present($request, $stockRequest));
     }

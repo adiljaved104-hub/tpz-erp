@@ -63,7 +63,7 @@ class AccessControlModuleRegistry
             'returns_service' => ['label' => 'Returns / Claims / Warranty', 'description' => 'Returns, claims, complaints, warranty, and internal repairs.'],
             'finance' => ['label' => 'Finance', 'description' => 'AED business expenses and PKR Pakistan Office Finance remain separate.'],
             'tasks_chat' => ['label' => 'Tasks & Chat', 'description' => 'Tasks, My Work, assignments, and Internal Chat.'],
-            'reports' => ['label' => 'Reports', 'description' => 'Report access is derived from report and source-module authorization.'],
+            'reports' => ['label' => 'Reports & Exports', 'description' => 'Individual report access, responsibility scope, exports and protected financial fields.'],
             'administration' => ['label' => 'Administration & Settings', 'description' => 'Company, email, notifications, login security, backups, and audit logs.'],
         ];
     }
@@ -92,18 +92,18 @@ class AccessControlModuleRegistry
             $this->module('brands', 'Product Brands', 'products_inventory', [CatalogPermission::BrandView], [CatalogPermission::BrandManage]),
             $this->module('categories', 'Product Categories', 'products_inventory', [CatalogPermission::CategoryView], [CatalogPermission::CategoryManage]),
             $this->module('inventory', 'Inventory & Opening Stock', 'products_inventory', [InventoryPermission::View], [InventoryPermission::PostOpeningStock, InventoryPermission::ReverseOpeningStock, InventoryPermission::Reserve, InventoryPermission::ReleaseReservation, InventoryPermission::MarkDamaged, InventoryPermission::RestoreDamaged, InventoryPermission::AdjustStock], [InventoryPermission::ViewMovements, InventoryPermission::Export, InventoryPermission::ViewFinancials, InventoryPermission::ViewAllocations, InventoryPermission::ManageAllocations, InventoryPermission::ManageAllocationSettings, InventoryPermission::ViewStockRequests, InventoryPermission::CreateStockRequests, InventoryPermission::DecideOwnStockRequestSources, InventoryPermission::DecideAllStockRequestSources, InventoryPermission::ExecuteStockRequests, InventoryPermission::ConsumeFromAllAllocations]),
-            $this->module('location_balances', 'My Inventory', 'products_inventory', [InventoryPermission::ViewLocationBalances], [], [], 'Requires My Inventory access and normal Inventory View authorization. Employees see their own ledger balances unless an active Warehouse Responsibility Assignment authorizes physical stock and ledger allocation breakdown within that warehouse. This does not grant stock actions; financial fields remain separately protected.'),
+            $this->module('location_balances', 'My Inventory', 'products_inventory', [InventoryPermission::ViewLocationBalances], [], [], 'Requires My Inventory access and normal Inventory View authorization. Employees see their own ledger balances unless an active Warehouse Responsibility Assignment authorizes physical stock and ledger allocation breakdown within that warehouse. Sellable quantities are operational, not financial. Average Cost and Inventory Value require Inventory & Opening Stock > Advanced > View Average Cost. Latest Cost and Purchase History require Purchasing > Purchases & Receipts > Advanced > View Product Purchase Cost History. These grants do not authorize stock actions or purchase editing.'),
             $this->module('locations', 'Warehouses & Inventory Locations', 'products_inventory', [InventoryLocationPermission::View], [InventoryLocationPermission::Manage]),
             $this->module('transfers', 'Stock Transfers', 'products_inventory', [StockTransferPermission::View], [StockTransferPermission::Create, StockTransferPermission::Dispatch, StockTransferPermission::Receive, StockTransferPermission::Cancel], [StockTransferPermission::ViewCost]),
             $this->module('responsibilities', 'Responsibility Assignments', 'products_inventory', [ResponsibilityPermission::ViewOwn], [ResponsibilityPermission::Assign, ResponsibilityPermission::Reassign, ResponsibilityPermission::Deactivate], [ResponsibilityPermission::ViewTeam, ResponsibilityPermission::ViewAll, ResponsibilityPermission::ViewHistory, ResponsibilityPermission::ManagePlatforms]),
             $this->module('damaged', 'Damaged Items', 'products_inventory', [DamagedStockPermission::View]),
 
             $this->module('suppliers', 'Suppliers', 'purchasing', [PurchasePermission::SupplierView], [PurchasePermission::SupplierManage]),
-            $this->module('purchases', 'Purchases & Receipts', 'purchasing', [PurchasePermission::View], [PurchasePermission::Create, PurchasePermission::UpdateDraft], [PurchasePermission::ViewFinancials, PurchasePermission::ViewCostHistory, PurchasePermission::Approve, PurchasePermission::Cancel, PurchasePermission::Receive, PurchasePermission::Close, PurchasePermission::ViewReceipts, PurchasePermission::CorrectReceipt, PurchasePermission::Export, PurchasePermission::QuickReceive]),
+            $this->module('purchases', 'Purchases & Receipts', 'purchasing', [PurchasePermission::View], [PurchasePermission::Create, PurchasePermission::UpdateDraft], [PurchasePermission::ViewFinancials, PurchasePermission::ViewCostHistory, PurchasePermission::Approve, PurchasePermission::Cancel, PurchasePermission::Receive, PurchasePermission::Close, PurchasePermission::ViewReceipts, PurchasePermission::CorrectReceipt, PurchasePermission::Export, PurchasePermission::QuickReceive], 'View Product Purchase Cost History controls Latest Cost and Purchase History in inventory, independently of View Average Cost. It does not grant purchase creation, editing, approval, receiving or cancellation. Only the Owner may change financial grants, with an audit reason.'),
 
-            $this->module('orders', 'Orders', 'sales_orders', [OrderPermission::View], [OrderPermission::Create, OrderPermission::UpdateDraft], [OrderPermission::Amend, OrderPermission::AmendAfterWindow, OrderPermission::ManageAmendmentSettings, OrderPermission::Confirm, OrderPermission::Reserve, OrderPermission::Process, OrderPermission::Fulfill, OrderPermission::Cancel, OrderPermission::ViewSellingPrice, OrderPermission::EditSellingPrice, OrderPermission::ViewCost, OrderPermission::ViewProfit, OrderPermission::Export]),
+            $this->module('orders', 'Orders', 'sales_orders', [OrderPermission::View], [OrderPermission::Create, OrderPermission::UpdateDraft], [OrderPermission::Amend, OrderPermission::AmendAfterWindow, OrderPermission::ManageAmendmentSettings, OrderPermission::Confirm, OrderPermission::Reserve, OrderPermission::Process, OrderPermission::Fulfill, OrderPermission::RenewedDirectShip, OrderPermission::Cancel, OrderPermission::ViewSellingPrice, OrderPermission::EditSellingPrice, OrderPermission::ViewCost, OrderPermission::ViewProfit, OrderPermission::Export]),
 
-            $this->module('web_sales', 'Web Sales', 'web_sales', [WebSalesPermission::View], [WebSalesPermission::Create, WebSalesPermission::Update], [WebSalesPermission::ViewAll, WebSalesPermission::ViewRevenue, WebSalesPermission::ViewCost, WebSalesPermission::ViewGrossProfit, WebSalesPermission::Cancel, WebSalesPermission::SupplierDirectShip], 'Supplier-Direct Shipping authorizes only purchases and direct receipts within an eligible Web Sale shipment; it does not grant Quick Receive. Cost and profit remain independent financial permissions.'),
+            $this->module('web_sales', 'Web Sales', 'web_sales', [WebSalesPermission::View], [WebSalesPermission::Create, WebSalesPermission::Update], [WebSalesPermission::ViewAll, WebSalesPermission::ViewRevenue, WebSalesPermission::ViewCost, WebSalesPermission::ViewGrossProfit, WebSalesPermission::Cancel, WebSalesPermission::SupplierDirectShip, WebSalesPermission::RenewedDirectShip], 'Supplier-Direct Shipping does not grant Quick Receive. Renewed Direct Ship is a separate default-off QC dispatch override; fulfillment, stock and responsibility checks still apply. Cost and profit remain independent financial permissions.'),
             $this->module('web_sales_dashboard', 'Web Sales Dashboard', 'web_sales', [WebSalesPermission::Dashboard], [], [], 'Dashboard access is independent from Web Sales order permissions and retains the existing employee responsibility scope.'),
 
             $this->module('quotations', 'Quotations / Proforma', 'quotations_invoices', [QuotationPermission::View], [QuotationPermission::Create, QuotationPermission::Update], [QuotationPermission::ViewAll, QuotationPermission::Send, QuotationPermission::Accept, QuotationPermission::Reject, QuotationPermission::ConvertOrder, QuotationPermission::ConvertInvoice, QuotationPermission::Cancel, QuotationPermission::Export, QuotationPermission::SourceInventory, QuotationPermission::ViewSourceCost]),
@@ -146,7 +146,7 @@ class AccessControlModuleRegistry
             $this->derived('my_work', 'My Work', 'tasks_chat', 'Personal work access derives from Task access and each source module’s permission and Responsibility scope.'),
             $this->module('chat', 'Internal Chat & Channels', 'tasks_chat', [ChatPermission::View], [ChatPermission::Direct, ChatPermission::Team, ChatPermission::Context, ChatPermission::Thread, ChatPermission::React, ChatPermission::Search], [ChatPermission::Manage, ChatPermission::ChannelCreate, ChatPermission::ChannelManage, ChatPermission::ChannelArchive, ChatPermission::ChannelJoin, ChatPermission::Pin]),
 
-            $this->derived('reports', 'Reports & Exports', 'reports', 'There is no standalone report permission. A report requires the existing source-module view/export permission and its normal scope; financial projections require their financial permission.'),
+            ...$this->reportModules(),
 
             $this->module('email_settings', 'Email Settings', 'administration', [EmailSettingsPermission::View], [EmailSettingsPermission::Manage], [EmailSettingsPermission::Test]),
             $this->module('notification_rules', 'Notification Rules', 'administration', [NotificationRulePermission::View], [NotificationRulePermission::Manage]),
@@ -154,7 +154,7 @@ class AccessControlModuleRegistry
             $this->module('company_profile', 'Company Profile', 'administration', [CompanyProfilePermission::View], [CompanyProfilePermission::Manage]),
             $this->module('login_security', 'Login & Security', 'administration', [AuthSecurityPermission::View], [AuthSecurityPermission::Manage], [AuthSecurityPermission::ManageTwoFactor]),
             $this->module('backup_settings', 'Backup Settings', 'administration', [BackupSettingsPermission::View], [BackupSettingsPermission::Manage], [BackupSettingsPermission::Run, BackupSettingsPermission::Verify, BackupSettingsPermission::Download]),
-            $this->module('ai_assistant', 'TPZ AI Assistant', 'administration', [AiAssistantPermission::Use]),
+            $this->module('ai_assistant', 'TPZ AI Assistant', 'administration', [AiAssistantPermission::Use], [], [AiAssistantPermission::ManageSettings], 'AI settings remain Owner-only; this sensitive permission is listed independently of AI usage.'),
             $this->module('activity_logs', 'Activity Logs', 'administration', [PeoplePermission::ActivityLogView]),
         ];
 
@@ -216,6 +216,27 @@ class AccessControlModuleRegistry
             'advanced_keys' => [],
             'derived' => true,
         ];
+    }
+
+    private function reportModules(): array
+    {
+        $modules = [];
+        foreach (ReportAuthorization::REPORTS as $key => $label) {
+            $modules[] = [
+                'key' => 'report_'.$key, 'label' => $label, 'group' => 'reports',
+                'description' => 'Current responsibility scope. Team, all records and exports are separate grants; source financial permissions remain mandatory.',
+                'view_keys' => ["reports.{$key}.view"], 'edit_keys' => [],
+                'advanced_keys' => ["reports.{$key}.team", "reports.{$key}.all", "reports.{$key}.export"], 'derived' => false,
+            ];
+        }
+        $modules[] = [
+            'key' => 'report_financials', 'label' => 'Report Financial Fields', 'group' => 'reports',
+            'description' => 'Additional field restrictions. These grants never replace existing financial permissions.',
+            'view_keys' => [], 'edit_keys' => [], 'derived' => false,
+            'advanced_keys' => array_map(fn (string $key): string => 'reports.financial.'.$key, array_keys(ReportAuthorization::FINANCIALS)),
+        ];
+
+        return $modules;
     }
 
     /** @param array<string, mixed> $module */

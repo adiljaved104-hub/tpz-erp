@@ -158,6 +158,9 @@
     };
     $termsEn = $termParagraphs($quotation->terms_en_snapshot);
     $termsAr = $termParagraphs($quotation->terms_ar_snapshot);
+    // The shared invoice partial also supports tax-invoice-only heavy terms.
+    // Quotations and proformas retain their approved balanced columns.
+    $englishTermsHeavy = false;
     $termsEnglishWidth = 50;
     $usesExtendedTerms = collect([...$termsEn, ...$termsAr])
         ->sum(fn ($line): int => max(1, (int) ceil(mb_strlen($line) / 50))) > 24;

@@ -11,6 +11,8 @@ class PurchaseReceiptsTable
 {
     public static function configure(Table $table): Table
     {
+        $table->defaultSort('received_at', 'desc');
+
         return $table->columns([
             TextColumn::make('reference')->label('GRN')->searchable()->sortable(), TextColumn::make('purchase.reference')->label('Purchase')->searchable(),
             TextColumn::make('purchase.supplier.name')->label('Supplier')->placeholder('No Supplier'), TextColumn::make('warehouse.code')->label('Location'),

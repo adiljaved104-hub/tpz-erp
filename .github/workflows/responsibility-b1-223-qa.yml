@@ -112,7 +112,7 @@ jobs:
             tests/Feature/Orders/OrderFilamentTest.php \
             tests/Feature/Inventory/Workspace209Test.php
           vendor/bin/phpunit --bootstrap tests/Support/ResponsibilityB1MysqlBootstrap.php \
-            --filter 'test_draft_order_demand_is_aggregate_only_and_does_not_reserve_or_double_count_qc_pending|test_sales_order_create_draft_adds_qc_pending_demand_to_the_technician_queue' \
+            --filter 'test_draft_order_demand_is_aggregate_only_and_does_not_reserve_or_double_count_qc_pending|test_internal_sales_draft_adds_qc_pending_demand_without_restoring_removed_creation_action' \
             --log-junit responsibility-b1-sales-qc-results.xml tests/Feature/Qc/RecordedRenewedStockQcIntakeTest.php
       - name: Full QC suite on its native disposable SQLite test harness
         env:

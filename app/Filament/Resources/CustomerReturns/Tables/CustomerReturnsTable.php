@@ -21,6 +21,7 @@ class CustomerReturnsTable
 {
     public static function configure(Table $table): Table
     {
+        $table->defaultSort('reported_at', 'desc');
         $columns = [
             TextColumn::make('reference')->label('Return Ref')->searchable(query: fn (Builder $query, string $search): Builder => self::applySearch($query, $search))->sortable(),
             TextColumn::make('order.reference')->label('Order'),

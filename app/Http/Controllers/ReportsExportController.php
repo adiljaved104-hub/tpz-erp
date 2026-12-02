@@ -19,6 +19,7 @@ class ReportsExportController extends Controller
             'product_id', 'brand_id', 'warehouse_id', 'supplier_id',
             'category', 'cost_center', 'channel',
             'office_account_id',
+            'responsibility_scope',
         ]));
     }
 }

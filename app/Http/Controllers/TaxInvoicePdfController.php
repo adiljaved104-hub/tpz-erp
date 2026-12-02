@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\InvoicePermission;
 use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use App\Models\TaxInvoice;
 use App\Models\User;
@@ -19,7 +18,8 @@ class TaxInvoicePdfController extends Controller
     {
         $user = $request->user();
         abort_unless($user instanceof User, 403);
-        app(InvoiceAuthorization::class)->authorize($user, InvoicePermission::DownloadPdf, $invoice);
+        $source = $invoice->sourceOrder;
+        app(InvoiceAuthorization::class)->authorizePdf($user, $invoice);
 
         try {
             $documents = app(TaxInvoiceDocumentService::class);

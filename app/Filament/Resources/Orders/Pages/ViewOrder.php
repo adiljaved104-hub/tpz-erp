@@ -10,11 +10,13 @@ use App\Enums\OrderPermission;
 use App\Enums\OrderStatus;
 use App\Enums\TaskLinkedType;
 use App\Filament\Actions\CreateTaskFromSourceAction;
+use App\Filament\Actions\GenerateMarketplaceInvoiceAction;
 use App\Filament\Actions\OpenChatDiscussionAction;
 use App\Filament\Concerns\InteractsWithQcOrderAssignments;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
+use App\Services\Invoices\MarketplaceOrderInvoiceService;
 use App\Services\Orders\OrderAmendmentService;
 use App\Services\Orders\OrderFulfillmentLocationService;
 use App\Services\Orders\OrderService;
@@ -42,6 +44,10 @@ class ViewOrder extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            GenerateMarketplaceInvoiceAction::make(),
+            Action::make('downloadMarketplaceInvoice')->label('Download Tax Invoice')->icon('heroicon-o-arrow-down-tray')
+                ->visible(fn (): bool => app(MarketplaceOrderInvoiceService::class)->summary($this->record, auth()->user())['can_download'])
+                ->url(fn (): ?string => app(MarketplaceOrderInvoiceService::class)->summary($this->record, auth()->user())['pdf_url']),
             ...$this->qcOrderActions(),
             OpenChatDiscussionAction::make($this->record),
             CreateTaskFromSourceAction::make(TaskLinkedType::Order, $this->record),
@@ -240,7 +246,7 @@ class ViewOrder extends ViewRecord
                 }),
             Action::make('directShipRenewed')->label('Ship with QC Override')->color('warning')->requiresConfirmation()
                 ->modalHeading('Ship with QC Override')
-                ->modalDescription('QC readiness, device assignment and QR scan requirements will be waived for this shipment. Physical stock will be deducted. Failed/rework QC, unavailable stock, reservations and responsibility restrictions remain enforced. No invoice or payment is generated.')
+                ->modalDescription('QC readiness, device assignment and QR scan requirements will be waived for this shipment. Physical stock will be deducted. Failed/rework QC, unavailable stock, reservations and responsibility restrictions remain enforced. Configured marketplace invoices may be issued separately after shipment. No bank receipt or accounting posting is created.')
                 ->modalSubmitActionLabel('Confirm Direct Shipment')
                 ->schema([
                     Hidden::make('idempotency_key')->default(fn (): string => (string) Str::uuid())->rules(['required', 'uuid']),

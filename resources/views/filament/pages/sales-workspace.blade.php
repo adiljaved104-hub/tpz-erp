@@ -351,7 +351,7 @@
                 </div>
                 <div class="overflow-x-auto">
                     <table class="tpz-workspace-table">
-                        <thead><tr><th>Reference</th><th>External Order ID</th><th>Product Name</th><th>Order date</th><th>Source</th><th class="text-right">Items / Units</th>@if($canSeeOrderValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Action</th></tr></thead>
+                        <thead><tr><th>Reference</th><th>External Order ID</th><th>Product Name</th><th>Order date</th><th>Source</th><th class="text-right">Items / Units</th>@if($canSeeOrderValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Tax Invoice</th><th>Action</th></tr></thead>
                         <tbody>
                             @forelse($orders as $order)
                                 <tr wire:key="sales-order-{{ $order->id }}">
@@ -363,10 +363,11 @@
                                     <td class="text-right tabular-nums">{{ number_format($order->items_count ?? 0) }} / {{ number_format($order->total_units ?? 0) }}</td>
                                     @if($canSeeOrderValues)<td class="text-right font-semibold tabular-nums">{{ number_format((float) ($order->grand_total ?? 0), 2) }}</td>@endif
                                     <td><x-filament::badge :color="$order->status?->getColor() ?? 'gray'">{{ $order->status?->getLabel() ?? 'Unknown' }}</x-filament::badge></td>
+                                    <td>@include('filament.orders.marketplace-invoice-status', ['order' => $order])</td>
                                     <td><x-filament::button type="button" size="xs" color="gray" wire:click="openOrderQuickView('orders', {{ $order->id }})">Quick View</x-filament::button></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="{{ $canSeeOrderValues ? 9 : 8 }}" class="py-8 text-center text-sm text-gray-500">No Sales Orders match these filters.</td></tr>
+                                <tr><td colspan="{{ $canSeeOrderValues ? 10 : 9 }}" class="py-8 text-center text-sm text-gray-500">No Sales Orders match these filters.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -467,6 +468,13 @@
                     <x-filament::button color="gray" size="sm" wire:click="closeOrderQuickView">Close</x-filament::button>
                 </div>
                 <dl class="mt-5 grid grid-cols-2 gap-4 text-sm">
+                    @if($quickViewOrder['marketplaceInvoice'] ?? null)
+                        <div class="col-span-2"><dt class="text-gray-500">Tax Invoice</dt><dd class="mt-1 flex flex-wrap items-center gap-2">
+                            <span>{{ $quickViewOrder['marketplaceInvoice']['label'] }}</span>
+                            @if($quickViewOrder['marketplaceInvoice']['can_download'])<a class="text-primary-600 hover:underline" href="{{ $quickViewOrder['marketplaceInvoice']['pdf_url'] }}">{{ $quickViewOrder['marketplaceInvoice']['invoice_number'] }} · Download PDF</a>@endif
+                            @if($quickViewOrder['marketplaceInvoice']['can_generate'])<button type="button" class="text-primary-600 hover:underline" wire:click="mountAction('generateMarketplaceInvoice', { orderId: {{ $quickViewOrder['orderId'] }} })">Generate Invoice</button>@endif
+                        </dd></div>
+                    @endif
                     <div><dt class="text-gray-500">Status</dt><dd class="font-semibold text-gray-950 dark:text-white">{{ $quickViewOrder['status'] }}</dd></div>
                     <div><dt class="text-gray-500">QC Status</dt><dd>{{ $quickViewOrder['qcPresentation']['label'] }} · {{ $quickViewOrder['qcPresentation']['assigned'] }}/{{ $quickViewOrder['qcPresentation']['required'] }} assigned</dd></div>
                     @if($quickViewOrder['type'] === 'webSales' && $quickViewOrder['deliveredAt'])

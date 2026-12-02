@@ -21,5 +21,7 @@ final readonly class SaveAndReserveOrderData
         public ?string $courierName = null,
         public ?string $trackingNumber = null,
         public ?string $customerAddress = null,
+        public ?string $invoiceCustomerName = null,
+        public ?string $invoiceCustomerAddress = null,
     ) {}
 }

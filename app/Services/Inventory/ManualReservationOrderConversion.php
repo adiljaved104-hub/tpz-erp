@@ -60,8 +60,13 @@ class ManualReservationOrderConversion
                 ->every(fn ($permission) => $orders->allows($actor, $permission));
     }
 
-    public function convert(int $id, User $actor, ?string $externalOrderNumber = null, ?string $sellingPrice = null, bool $ship = false): Order
+    public function convert(int $id, User $actor, ?string $externalOrderNumber = null, ?string $sellingPrice = null, bool $ship = false, array $invoiceMetadata = []): Order
     {
+        $invoiceMetadata = Validator::make($invoiceMetadata, [
+            'invoice_customer_name' => ['nullable', 'string', 'max:255'],
+            'invoice_customer_address' => ['nullable', 'string', 'max:2000'],
+            'invoice_description' => ['nullable', 'string', 'max:2000'],
+        ])->validate();
         $reservation = InventoryReservation::query()->findOrFail($id);
         throw_unless($this->authorized($actor, $reservation), AuthorizationException::class);
         if ($ship) {
@@ -77,7 +82,7 @@ class ManualReservationOrderConversion
             ? app(OrderService::class)->preallocatePlainItemFulfillmentReferences($date) : null;
 
         try {
-            return DB::transaction(function () use ($id, $actor, $externalOrderNumber, $sellingPrice, $reference, $key, $date, $ship, $shipmentKey, $shipmentReferences): Order {
+            return DB::transaction(function () use ($id, $actor, $externalOrderNumber, $sellingPrice, $reference, $key, $date, $ship, $shipmentKey, $shipmentReferences, $invoiceMetadata): Order {
                 $locked = InventoryReservation::query()->lockForUpdate()->findOrFail($id);
                 throw_unless($this->authorized($actor, $locked), AuthorizationException::class);
                 if ($locked->converted_order_id !== null) {
@@ -108,7 +113,8 @@ class ManualReservationOrderConversion
                 }
                 $data = new SaveAndReserveOrderData($locked->warehouse_id, $locked->marketplace_platform_id, $externalNumber,
                     $date, $actor->employee->id, 'Converted from reservation '.$locked->reference,
-                    [new OrderItemData($locked->product_id, $locked->quantity, $price)], $key);
+                    [new OrderItemData($locked->product_id, $locked->quantity, $price, invoiceDescription: $invoiceMetadata['invoice_description'] ?? null)], $key,
+                    invoiceCustomerName: $invoiceMetadata['invoice_customer_name'] ?? null, invoiceCustomerAddress: $invoiceMetadata['invoice_customer_address'] ?? null);
                 // Reuse the exact Sales draft validation, numbering, snapshots and VAT
                 // calculator, but supply the already committed sequence reference.
                 $order = app(OrderService::class)->saveDraft($data, $actor, preallocatedReference: $reference);

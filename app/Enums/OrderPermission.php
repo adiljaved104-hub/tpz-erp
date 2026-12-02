@@ -21,4 +21,6 @@ enum OrderPermission: string
     case ViewCost = 'order.view_cost';
     case ViewProfit = 'order.view_profit';
     case Export = 'order.export';
+    case GenerateMarketplaceInvoice = 'order.marketplace_invoice.generate';
+    case DownloadMarketplaceInvoice = 'order.marketplace_invoice.download';
 }

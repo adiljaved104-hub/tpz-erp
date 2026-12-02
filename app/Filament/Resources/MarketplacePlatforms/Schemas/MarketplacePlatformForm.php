@@ -18,6 +18,9 @@ class MarketplacePlatformForm
         return $schema->components([
             Section::make('Marketplace Platform')->schema([
                 TextInput::make('name')->required()->maxLength(255),
+                Toggle::make('automatic_tax_invoice_enabled')->label('Automatically issue Tax Invoice after shipment')
+                    ->default(false)->rules(['boolean'])
+                    ->helperText('Opt-in only. Requires complete invoice details and the employee’s scoped invoice-generation grant. Does not process historical orders or create payment/settlement entries.'),
                 TextInput::make('code')
                     ->rules(fn (string $operation): array => $operation === 'create'
                         ? ['required', 'max:100', 'regex:/^[a-z0-9]+(?:_[a-z0-9]+)*$/']

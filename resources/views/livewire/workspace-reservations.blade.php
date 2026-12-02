@@ -50,6 +50,14 @@
                 <h2 class="text-lg font-bold">Convert {{ $convertPending->reference }} to Order</h2>
                 <p class="my-3 text-sm">{{ $convertPending->product?->name }} · {{ $convertPending->quantity }} units · {{ $convertPending->warehouse?->name }}. Adopt the existing hold without another reservation, movement or allocation transfer.</p>
                 <label class="block text-sm">External / Marketplace Order ID<x-filament::input.wrapper><x-filament::input wire:model="convertExternalId" maxlength="255"/></x-filament::input.wrapper></label>
+                @if(app(\App\Services\Invoices\MarketplaceInvoiceMetadata::class)->enabled($convertPending->marketplace_platform_id))
+                    <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+                        <label class="text-sm">Customer Name (optional)<x-filament::input.wrapper><x-filament::input wire:model="convertInvoiceName" maxlength="255" /></x-filament::input.wrapper></label>
+                        <label class="text-sm">Customer Address (optional)<x-filament::input.wrapper><x-filament::input wire:model="convertInvoiceAddress" maxlength="2000" /></x-filament::input.wrapper></label>
+                        <label class="text-sm">Product Title for Tax Invoice<x-filament::input.wrapper><x-filament::input wire:model="convertInvoiceTitle" maxlength="2000" /></x-filament::input.wrapper></label>
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500">Complete invoice details are optional. Only successful shipment can trigger the configured Invoice workflow. Conversion alone does not issue an Invoice.</p>
+                @endif
                 @if($convertPending->selling_price === null)<label class="mt-3 block text-sm">Selling price per unit (AED)<x-filament::input.wrapper><x-filament::input wire:model="convertSellingPrice" inputmode="decimal" required/></x-filament::input.wrapper></label>@endif
                 @if($conversion->eligibleForShipment(auth()->user(), $convertPending))
                     <label class="mt-4 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100"><input type="checkbox" wire:model="confirmShipment" class="mt-1"/><span>I confirm that Mark Shipped will immediately deduct {{ $convertPending->quantity }} physical units through the existing fulfillment workflow. Mandatory QC still applies. To retain stock or complete QC first, choose Convert to Order only.</span></label>

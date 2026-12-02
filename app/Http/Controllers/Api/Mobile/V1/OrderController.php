@@ -16,17 +16,23 @@ use App\Models\OrderAmendment;
 use App\Models\Product;
 use App\Models\ResponsibilityAssignment;
 use App\Services\Authorization\CustomerReturnAuthorization;
+use App\Services\Authorization\MarketplaceInvoiceAuthorization;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
+use App\Services\Invoices\MarketplaceOrderInvoiceService;
+use App\Services\Invoices\TaxInvoiceDocumentService;
 use App\Services\Orders\OrderAmendmentService;
 use App\Services\Orders\OrderFulfillmentLocationService;
 use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Orders\OrderService;
 use App\Services\Orders\WebSalesService;
 use App\Services\Qc\RenewedQcDispatchService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 
 class OrderController extends MobileController
 {
@@ -81,6 +87,10 @@ class OrderController extends MobileController
             : $auth->allows($user, OrderPermission::ViewSellingPrice, $order);
         $data = ['id' => $order->id, 'title' => $order->reference ?? 'Order #'.$order->id, 'subtitle' => $order->platform?->name,
             'meta' => $order->order_date?->format('Y-m-d').($price ? ' · AED '.$order->grand_total : ''), 'status' => $order->status->value];
+        $data['marketplace_invoice'] = app(MarketplaceOrderInvoiceService::class)->summary($order, $user);
+        if ($data['marketplace_invoice']['can_download']) {
+            $data['marketplace_invoice']['pdf_url'] = url('/api/mobile/v1/workspace/orders/'.$order->id.'/tax-invoice/pdf');
+        }
         if (! $detail) {
             return $data;
         }
@@ -111,7 +121,7 @@ class OrderController extends MobileController
             $actions[] = $this->action('direct-ship-qc-override', 'Ship with QC Override', [
                 $this->field('reason', 'QC Override Reason', 'multiline', true),
                 $this->field('confirmed', 'I confirm QC/QR requirements are waived and physical stock will be deducted', 'boolean', true, false),
-            ], true, 'QC readiness, device assignment and QR checks may be incomplete. Stock, reservations, current responsibilities and sourcing safeguards remain enforced. This does not create an invoice or record payment.');
+            ], true, 'QC readiness, device assignment and QR checks may be incomplete. Stock, reservations, current responsibilities and sourcing safeguards remain enforced. Configured marketplace invoices may be issued separately after shipment. This does not create a bank receipt or accounting posting.');
         }
         if (in_array($order->status, [OrderStatus::Draft, OrderStatus::Reserved], true) && $auth->allowsWebMutation($user, $order, WebSalesPermission::Cancel) && $auth->allows($user, OrderPermission::Cancel, $order)) {
             $actions[] = $this->action('cancel', 'Cancel / release reservation', [$this->field('reason', 'Cancellation reason', 'multiline', true)]);
@@ -156,7 +166,7 @@ class OrderController extends MobileController
         if (filled($input['q'] ?? null)) {
             $products->where(fn ($q) => $q->where('name', 'like', '%'.$input['q'].'%')->orWhere('sku', 'like', '%'.$input['q'].'%'));
         }
-        $platforms = MarketplacePlatform::query()->where('status', true)->get(['id', 'name']);
+        $platforms = MarketplacePlatform::query()->where('status', true)->get(['id', 'name', 'automatic_tax_invoice_enabled']);
         if (app(OrderResponsibilityScopeService::class)->requiresScope($user)) {
             $assignments = ResponsibilityAssignment::query()->active()->where('employee_id', $user->employee->id);
             if (! (clone $assignments)->whereDoesntHave('platformScope')->exists()) {
@@ -184,13 +194,43 @@ class OrderController extends MobileController
             'web_sales_channel' => 'nullable|in:website,whatsapp,walk_in,other', 'customer_name' => 'nullable|string|max:255',
             'customer_phone' => 'nullable|string|max:40', 'delivery_type' => 'nullable|in:courier,shop_pickup',
             'courier_name' => 'nullable|string|max:100', 'tracking_number' => 'nullable|string|max:100',
+            'invoice_customer_name' => 'nullable|string|max:255', 'invoice_customer_address' => 'nullable|string|max:2000',
+            'items.*.invoice_description' => 'nullable|string|max:2000',
         ]);
 
         return new SaveAndReserveOrderData(warehouseId: $d['warehouse_id'], platformId: $d['marketplace_platform_id'] ?? null,
             externalOrderNumber: $d['external_order_number'] ?? null, orderDate: $d['order_date'], handledByEmployeeId: $request->user()->employee->id,
-            notes: $d['notes'] ?? null, items: array_map(fn ($i) => new OrderItemData($i['product_id'], $i['quantity'], (string) $i['selling_price'], (string) ($i['discount_total'] ?? '0.00'), (string) ($i['vat_rate'] ?? '0.0000')), $d['items']),
+            notes: $d['notes'] ?? null, items: array_map(fn ($i) => new OrderItemData($i['product_id'], $i['quantity'], (string) $i['selling_price'], (string) ($i['discount_total'] ?? '0.00'), (string) ($i['vat_rate'] ?? '0.0000'), invoiceDescription: $i['invoice_description'] ?? null), $d['items']),
             idempotencyKey: $d['idempotency_key'], webSalesChannel: array_key_exists('web_sales_channel', $d) ? $d['web_sales_channel'] : $existing?->web_sales_channel?->value, customerName: $d['customer_name'] ?? null,
-            customerPhone: $d['customer_phone'] ?? null, deliveryType: $d['delivery_type'] ?? null, courierName: $d['courier_name'] ?? null, trackingNumber: $d['tracking_number'] ?? null);
+            customerPhone: $d['customer_phone'] ?? null, deliveryType: $d['delivery_type'] ?? null, courierName: $d['courier_name'] ?? null, trackingNumber: $d['tracking_number'] ?? null,
+            invoiceCustomerName: $d['invoice_customer_name'] ?? null, invoiceCustomerAddress: $d['invoice_customer_address'] ?? null);
+    }
+
+    public function generateInvoice(Request $request, Order $order): JsonResponse
+    {
+        app(MarketplaceInvoiceAuthorization::class)->authorize($request->user(), $order);
+        try {
+            app(MarketplaceOrderInvoiceService::class)->generate($order, $request->user(),
+                $request->only(['invoice_customer_name', 'invoice_customer_address', 'items']));
+        } catch (ValidationException|AuthorizationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json(['message' => 'Invoice generation failed. Shipment remains completed; retry the invoice only.',
+                'code' => 'marketplace_invoice_generation_failed'], 503);
+        }
+
+        return response()->json(['data' => app(MarketplaceOrderInvoiceService::class)->summary($order->fresh(), $request->user())]);
+    }
+
+    public function invoicePdf(Request $request, Order $order): Response
+    {
+        app(MarketplaceInvoiceAuthorization::class)->authorize($request->user(), $order, true);
+        $invoice = $order->taxInvoices()->where('status', 'issued')->sole();
+        $documents = app(TaxInvoiceDocumentService::class);
+
+        return $documents->pdf($invoice)->download($documents->filename($invoice));
     }
 
     public function store(Request $request): JsonResponse

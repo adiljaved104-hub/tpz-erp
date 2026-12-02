@@ -34,6 +34,11 @@ class OrderItem extends Model
             $item->line_number ??= ((int) self::query()->where('order_id', $item->order_id)->max('line_number')) + 1;
         });
         static::updating(function (self $item): void {
+            // Invoice-only presentation metadata is not the immutable product,
+            // quantity, price or inventory snapshot. Issued PDFs keep their copy.
+            if (array_diff(array_keys($item->getDirty()), ['invoice_description', 'updated_at']) === []) {
+                return;
+            }
             if ($item->order()->where('status', '!=', OrderStatus::Draft->value)->exists()) {
                 throw new ImmutableOrderException('Reserved Order Items cannot be changed.');
             }

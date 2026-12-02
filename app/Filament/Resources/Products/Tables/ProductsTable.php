@@ -27,6 +27,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 
 class ProductsTable
 {
@@ -38,9 +39,12 @@ class ProductsTable
                 TextColumn::make('name')->label('Product')->searchable(query: fn (Builder $query, string $search): Builder => SearchQuery::matchModel($query, [
                     'products.sku', 'products.name', 'products.brand', 'products.category',
                     'products.accounting_title_override', 'products.website_title_override',
+                    'products.internal_display_title', 'products.manufacturer_part_number', 'products.upc',
                     'products.model', 'products.processor', 'products.processor_class', 'products.processor_model',
                     'products.processor_generation', 'products.ram', 'products.storage', 'products.graphics', 'products.color',
-                ], $search))->sortable()->toggleable(),
+                ], $search))->formatStateUsing(fn (Product $record): HtmlString => new HtmlString(
+                    view('components.products.operational-display', ['product' => $record])->render()
+                ))->sortable()->toggleable(),
                 TextColumn::make('brandRelation.name')->label('Brand')->badge()->searchable()->sortable()
                     ->formatStateUsing(fn ($state, Product $record): string => $state ?? $record->brand)->toggleable(),
                 TextColumn::make('categoryRelation.name')->label('Category')->badge()->searchable()->sortable()
@@ -125,6 +129,23 @@ class ProductsTable
                     )),
             ])
             ->toolbarActions([
+                Action::make('previewOperationalDisplays')
+                    ->label('Preview Internal Displays')
+                    ->icon('heroicon-o-eye')
+                    ->modalHeading('Product display dry run — no records changed')
+                    ->modalWidth('6xl')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Close')
+                    ->authorize(fn (): bool => self::allowed(ProductPermission::View))
+                    ->visible(fn (): bool => self::allowed(ProductPermission::View))
+                    ->modalContent(function ($livewire) {
+                        abort_unless(self::allowed(ProductPermission::View), 403);
+
+                        return view('components.products.display-review', [
+                            'products' => $livewire->getFilteredTableQuery()->reorder()->orderBy('products.id')->limit(50)->get()
+                                ->filter(fn (Product $product): bool => app(ProductAuthorization::class)->allows(auth()->user(), ProductPermission::View, $product)),
+                        ]);
+                    }),
                 Action::make('exportProducts')
                     ->label('Export Products')
                     ->icon('heroicon-o-arrow-down-tray')

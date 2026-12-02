@@ -41,6 +41,8 @@ use App\Services\Inventory\StockRequestService;
 use App\Services\Mobile\StockStatus;
 use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\Navigation\WorkspaceRecordPreviewService;
+use App\Services\Products\OperationalProductDisplay;
+use App\Services\Search\SearchQuery;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -328,11 +330,8 @@ class InventoryWorkspace extends Page
             });
         }
         if ($this->activeTab === 'products' && $moduleQuery !== null && trim($this->productSearch) !== '') {
-            $needle = addcslashes(trim($this->productSearch), '%_\\\\');
-            $moduleQuery->where(function ($query) use ($needle): void {
-                $query->where('sku', 'like', '%'.$needle.'%')
-                    ->orWhere('name', 'like', '%'.$needle.'%');
-            });
+            SearchQuery::matchModel($moduleQuery,
+                OperationalProductDisplay::SEARCH_COLUMNS, $this->productSearch);
         }
 
         $moduleRecords = $moduleQuery?->latest()->orderByDesc($moduleQuery->getModel()->getQualifiedKeyName())->paginate(10, pageName: 'module-page') ?? collect();

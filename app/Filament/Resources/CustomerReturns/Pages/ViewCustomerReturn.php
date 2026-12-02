@@ -2,10 +2,6 @@
 
 namespace App\Filament\Resources\CustomerReturns\Pages;
 
-use App\Actions\Returns\CancelCustomerReturn;
-use App\Actions\Returns\InspectCustomerReturnItem;
-use App\Actions\Returns\ReceiveCustomerReturn;
-use App\DTOs\Returns\InspectCustomerReturnItemData;
 use App\Enums\CustomerReturnStatus;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryLocationType;
@@ -13,8 +9,10 @@ use App\Enums\TaskLinkedType;
 use App\Exceptions\CustomerReturnException;
 use App\Exceptions\ReturnRefundException;
 use App\Filament\Actions\CreateTaskFromSourceAction;
+use App\Filament\Actions\CustomerReturnOperationalActions;
 use App\Filament\Actions\OpenChatDiscussionAction;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
+use App\Models\CustomerReturn;
 use App\Models\CustomerReturnExceptionCase;
 use App\Models\CustomerReturnItem;
 use App\Models\Warehouse;
@@ -152,45 +150,8 @@ class ViewCustomerReturn extends ViewRecord
                 Select::make('destination_id')->label('Company Receiving Location')->options(fn () => Warehouse::query()->active()->whereNotIn('location_type', [InventoryLocationType::Transit, InventoryLocationType::MarketplaceFulfilment])->pluck('name', 'id'))->default(fn () => $this->record->platform?->default_return_receiving_warehouse_id)->required(),
                 TextInput::make('external_reference')->label('External Removal Reference')->maxLength(255), Textarea::make('notes')->maxLength(2000),
             ])->visible(fn () => auth()->user()->can('marketplace_return.request_removal'))->action(fn (array $data) => $this->run('Cannot request marketplace removal', fn () => app(MarketplaceReturnService::class)->requestRemoval(CustomerReturnItem::findOrFail($data['item_id']), (int) $data['quantity'], (int) $data['destination_id'], (string) str()->uuid(), auth()->user(), $data['external_reference'] ?? null, $data['notes'] ?? null))),
-            Action::make('receive')->label('Receive Return')->color('warning')->requiresConfirmation()->visible(fn () => $this->record->status === CustomerReturnStatus::Draft && auth()->user()->can('return.receive', $this->record))->action(fn () => $this->run('Cannot receive return', fn () => app(ReceiveCustomerReturn::class)->handle($this->record, auth()->user()))),
-            Action::make('inspect')->label('Continue QC')->color('success')->schema([
-                Select::make('item_id')->label('Return Item')->options(fn (): array => $this->qcRemainingItems())->required(),
-                TextInput::make('sellable_quantity')->label('Sellable Qty')->integer()->minValue(0)->default(0)->required(),
-                TextInput::make('damaged_quantity')->label('Damaged Qty')->integer()->minValue(0)->default(0)->live()->required(),
-                Select::make('problem_type')->label('Recorded problem')->options([
-                    'damaged' => 'Damaged', 'defective' => 'Defective',
-                    'missing_accessories' => 'Missing Accessories', 'other' => 'Other',
-                ])->visible(fn (Get $get): bool => (int) $get('damaged_quantity') > 0),
-                Textarea::make('notes')->label('QC remarks')->maxLength(2000),
-            ])->visible(fn (): bool => $this->record->status === CustomerReturnStatus::QcPending
-                && auth()->user()->can('return.inspect', $this->record)
-                && $this->qcRemainingItems() !== [])->action(fn (array $data) => $this->run('Cannot inspect return', function () use ($data): void {
-                    if (! array_key_exists((int) $data['item_id'], $this->qcRemainingItems())) {
-                        throw new CustomerReturnException('This item has no ordinary QC quantity remaining.');
-                    }
-                    app(InspectCustomerReturnItem::class)->handle(CustomerReturnItem::findOrFail($data['item_id']), new InspectCustomerReturnItemData((int) $data['sellable_quantity'], (int) $data['damaged_quantity'], (string) str()->uuid(), $data['notes'] ?? null, $data['problem_type'] ?? null), auth()->user());
-                })),
-            Action::make('cancel')->label('Cancel Draft')->color('danger')->requiresConfirmation()->schema([Textarea::make('reason')->required()->maxLength(2000)])->visible(fn () => $this->record->status === CustomerReturnStatus::Draft && auth()->user()->can('return.cancel', $this->record))->action(fn (array $data) => $this->run('Cannot cancel return', fn () => app(CancelCustomerReturn::class)->handle($this->record, $data['reason'], auth()->user()))),
+            ...CustomerReturnOperationalActions::make(fn (): CustomerReturn => $this->record),
         ];
-    }
-
-    /** @return array<int, string> */
-    private function qcRemainingItems(): array
-    {
-        return $this->record->items()->with('quarantine:id,customer_return_item_id')
-            ->get()->filter(function (CustomerReturnItem $item): bool {
-                if ($item->quarantine !== null || $item->hasIdentityDiscrepancy()) {
-                    return false;
-                }
-                $marketplaceDispositioned = (int) $item->marketplaceDispositions()->sum('quantity');
-                $ceiling = $marketplaceDispositioned > 0
-                    ? (int) $item->removalItems()->sum('received_quantity')
-                    : $item->return_quantity;
-
-                return $ceiling > $item->inspectedQuantity();
-            })->mapWithKeys(fn (CustomerReturnItem $item): array => [
-                $item->id => "{$item->sku_snapshot} — {$item->product_name_snapshot}",
-            ])->all();
     }
 
     private function run(string $title, callable $operation): void

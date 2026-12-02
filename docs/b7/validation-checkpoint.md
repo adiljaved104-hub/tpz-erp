@@ -1,0 +1,46 @@
+# B7 foundation checkpoint — 3 December 2026
+
+## Status
+
+In progress, not a consolidated release candidate. No GitHub PR/CI run, merge or deployment has been performed for this checkpoint. Main/UAT and live records remain unchanged. See `workspace-gap-matrix.md` for outstanding modules and processing actions.
+
+## Implemented and exercised
+
+- Shared four-line operational product formatter/component, original-title hover/fallback, all-manufacturer graphics strings, nullable touch handling, recorded identifiers, manual internal heading override and category-aware omissions.
+- Product Create/Edit preview, Product list/details, Purchasing Products and consolidated stock rows. Existing images, SKU and condition remain available; original document-title service unchanged.
+- Approved additive metadata fields; existing actions validate/save them. Old DTO/import callers preserve stored metadata unless explicitly submitting it. Before/after metadata changes are audited.
+- Scoped product search in Product, Purchasing and Inventory lists; filtered dry-run preview (up to 50 products), missing fields and conservative RAM/storage suggestions requiring human verification.
+- Generic operational resource previews paginate instead of silently truncating to 8/20 records.
+- Returns/QC embedded resource tables reuse existing scopes, filters and Quick View schemas. Module/user preferences remain isolated. Quick Views do not serialize raw record attributes into editable form state.
+- Ordinary Return Receive/QC/Cancel UI actions extracted once for full-page and embedded use. Existing services, reference allocation, QC ceilings, source protections and transactions remain authoritative. Parent counters refresh without resetting child table state.
+- Custom reservation forms opt into B6.1 sizing while retaining focus/background scroll locking. Small confirmations remain compact.
+
+## Local QA evidence
+
+| Check | Result |
+|---|---|
+| Locked Composer and npm installation | PASS; Owner-approved B7 checkout only; lockfiles unchanged |
+| PHP syntax | PASS for changed/new PHP files in initial slice; final action-factory files checked again before commit |
+| Pint | PASS after formatting |
+| Blade compilation | PASS |
+| Frontend production build | PASS; existing optional fontaine warning only; no package added |
+| Pure formatter tests | 6 tests / 38 assertions PASS |
+| New MySQL B7 workspace + metadata tests | 8 tests / 85 assertions PASS |
+| Existing product title/import regressions | 10 tests / 43 assertions PASS |
+| Focused existing native workspace regressions | 6 tests / 75 assertions PASS |
+| Responsibility and financial isolation regressions | 3 tests / 22 assertions PASS |
+| Reservation confirmation/rollback/QC regressions | 3 tests / 23 assertions PASS |
+| Canonical Return receiving/rollback/cancellation regressions | 3 tests / 37 assertions PASS |
+| SQLite full migration chain + metadata/audit tests | PASS, 3 tests / 14 assertions |
+| Browser screenshots / 100% zoom visual QA | NOT VERIFIED; advertised updated Browser skill instruction file is absent on this host |
+| GitHub CI / full consolidated release gates | NOT RUN; B7 scope remains incomplete |
+
+The focused groups above were run incrementally, not as a full historical suite. Failures found in the new tests were corrected (fresh-row comparison and record-aware/lazy Filament modal assertions); no failing business behavior was hidden or disabled.
+
+MySQL QA used only `tpz_b7_workspace_qa_test` on local MySQL 8.4. The first disposable schema, `tpz_b7_workspace_test`, was interrupted by the desktop update inside an old migration and retained unchanged as evidence. A new empty schema completed the chain successfully. No historical migration edits, destructive reset commands or operational database changes were used.
+
+## Migration and deployment boundary
+
+One Owner-approved additive migration: `2026_12_02_230000_add_operational_display_metadata_to_products` (three nullable text fields, no backfill). Dependency changes: zero.
+
+Do not deploy this checkpoint as completed B7. Remaining work includes richer product selector/search integration, other workspace modules, remaining appropriate create/edit/process dialogs, QC operational refinements, browser/performance review, final consolidated CI and guarded Staging release preparation. No Main/UAT deployment is authorized.

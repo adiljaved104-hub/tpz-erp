@@ -18,8 +18,10 @@ use App\Services\BusinessTimezone;
 use App\Services\Inventory\EmployeeOwnedInventoryReadService;
 use App\Services\Inventory\InventoryAllocationBreakdownReadService;
 use App\Services\Inventory\ManualStockReservationService;
+use App\Services\Products\OperationalProductDisplay;
 use App\Services\Purchases\PurchaseCostHistoryService;
 use App\Services\Responsibilities\ResponsibilityReadService;
+use App\Services\Search\SearchQuery;
 use Filament\Notifications\Notification;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -109,8 +111,9 @@ class WorkspaceStockTable extends Component
         if ($filters) {
             $f = $this->applied;
             if (filled($f['search'] ?? null)) {
-                $needle = '%'.addcslashes(trim($f['search']), '%_\\').'%';
-                $query->whereHas('product', fn ($q) => $q->where(fn ($q) => $q->where('name', 'like', $needle)->orWhere('sku', 'like', $needle)));
+                $query->whereHas('product', fn ($product) => SearchQuery::matchModel(
+                    $product, OperationalProductDisplay::SEARCH_COLUMNS, trim($f['search']),
+                ));
             }
             if (filled($f['location'] ?? null)) {
                 $query->where('product_inventories.warehouse_id', $f['location']);
@@ -152,7 +155,10 @@ class WorkspaceStockTable extends Component
             }
         }
 
-        return $query->with(['product:id,sku,name,status,brand,brand_id,category,condition,model', 'warehouse:id,name,code']);
+        return $query->with([
+            'product' => fn ($product) => $product->select(OperationalProductDisplay::COLUMNS),
+            'warehouse:id,name,code',
+        ]);
     }
 
     public function updatedLocation(): void

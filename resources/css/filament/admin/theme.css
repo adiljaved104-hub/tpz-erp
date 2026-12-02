@@ -1,5 +1,33 @@
 @import '../../../../vendor/filament/filament/resources/css/theme.css';
 
+/* B7 operational product information: no document/PDF selectors. */
+.tpz-product-display { display: block; max-width: 34rem; min-width: 12rem; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+.tpz-product-display > * { display: block; }
+.tpz-product-display-heading { font-weight: 650; }
+.tpz-product-display > span { font-size: .75rem; font-weight: 400; color: #475569; }
+.tpz-product-display > small { font-size: .7rem; font-weight: 400; color: #64748b; }
+.dark .tpz-product-display > span { color: #cbd5e1; }
+.dark .tpz-product-display > small { color: #94a3b8; }
+
+/* Opt-in custom form dialogs use the B6.1 shell; Alpine owns focus/scroll lock. */
+.tpz-operational-form-dialog,
+.tpz-stock-dialog.tpz-operational-form-dialog {
+    display: flex; flex-direction: column; width: 60vw; max-width: calc(100vw - 2rem);
+    max-height: 90dvh; overflow: hidden; overscroll-behavior: contain;
+}
+.tpz-dialog-body,
+.tpz-operational-form-dialog > .tpz-stock-dialog-main { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.tpz-dialog-header, .tpz-dialog-footer,
+.tpz-operational-form-dialog > .tpz-stock-dialog-header { flex-shrink: 0; }
+.tpz-dialog-body { padding-block: .75rem; }
+.tpz-dialog-footer { border-top: 1px solid #e2e8f0; padding-top: .75rem; }
+.tpz-dialog-form-actions { position: sticky; bottom: 0; padding-block: .6rem; background: white; }
+.dark .tpz-dialog-footer { border-color: #334155; }
+.dark .tpz-dialog-form-actions { background: #111827; }
+@media (max-width: 1023px) {
+    .tpz-operational-form-dialog, .tpz-stock-dialog.tpz-operational-form-dialog { width: calc(100vw - 2rem); }
+}
+
 /* B6: scoped native Sales entry layout; no changes to other modal designs. */
 .tpz-sales-entry-modal .fi-modal-header { padding: .85rem 1.15rem; }
 .tpz-sales-entry-modal .fi-modal-content { padding: .65rem 1.15rem; }

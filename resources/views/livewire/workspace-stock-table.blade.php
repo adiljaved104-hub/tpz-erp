@@ -81,7 +81,7 @@
     <div class="p-3">{{ $rows->links() }}</div>
     @if($details)
         <div role="dialog" aria-modal="true" aria-label="Stock breakdown" class="tpz-stock-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50" x-data x-trap.noscroll="true">
-            <div class="tpz-stock-details tpz-stock-dialog bg-white text-gray-950 dark:bg-gray-900 dark:text-white" @if($detailTab === 'reserve') style="width:94vw;max-width:94vw;max-height:92dvh" @endif>
+            <div class="tpz-stock-details tpz-stock-dialog {{ $detailTab === 'reserve' ? 'tpz-operational-form-dialog' : '' }} bg-white text-gray-950 dark:bg-gray-900 dark:text-white">
                 <div class="tpz-stock-dialog-header flex items-center justify-between gap-4">
                     <div class="min-w-0"><h2 class="tpz-stock-dialog-title"><x-filament::icon icon="heroicon-o-cube" class="size-5"/> Product Details</h2><p class="mt-1 whitespace-normal break-words text-sm font-semibold" aria-label="Product summary title">{{ $details->product?->name }}</p></div>
                     <x-filament::button color="gray" wire:click="closeDetails">Close</x-filament::button>
@@ -149,7 +149,7 @@
                             <label class="md:col-span-2">Reason<textarea class="w-full rounded-lg border border-gray-300 bg-transparent p-2 mt-1" rows="3" wire:model="reserveReason" required></textarea>@error('reserveReason')<small class="text-red-600">{{ $message }}</small>@enderror</label>
                         </div>
                         @if($reserveLocations->isEmpty())<p class="tpz-stock-note">No eligible stock is available to reserve from your authorized allocation sources.</p>@endif
-                        <div class="flex gap-2 mt-4"><x-filament::button type="submit" color="success" wire:loading.attr="disabled" :disabled="$reserveLocations->isEmpty()">Confirm Reservation</x-filament::button><x-filament::button color="gray" type="button" wire:click="detailSection('allocation')">Cancel</x-filament::button></div>
+                        <div class="tpz-dialog-form-actions flex flex-wrap gap-2 mt-4"><x-filament::button type="submit" color="success" wire:loading.attr="disabled" :disabled="$reserveLocations->isEmpty()">Confirm Reservation</x-filament::button><x-filament::button color="gray" type="button" wire:click="detailSection('allocation')">Cancel</x-filament::button></div>
                     </form>
                 @endif
                 @if($detailTab === 'info')

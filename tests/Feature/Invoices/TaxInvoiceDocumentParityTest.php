@@ -57,7 +57,7 @@ class TaxInvoiceDocumentParityTest extends TestCase
             ->assertSee('Supply date')
             ->assertSee('27 Nov 2026')
             ->assertDontSee('Full customer payment was confirmed when this invoice was issued.')
-            ->assertSee('Unit prices include 5.00% VAT');
+            ->assertDontSee('Unit prices include 5.00% VAT');
 
         $download = $this->actingAs($owner)->get(route('tax-invoices.pdf', ['invoice' => $invoice]));
         $download->assertOk()->assertHeader('content-type', 'application/pdf');
@@ -117,7 +117,7 @@ class TaxInvoiceDocumentParityTest extends TestCase
             ->assertDontSee('Not verified')
             ->assertDontSee('Not recorded')
             ->assertDontSee('Customer payment is not recorded on this invoice.')
-            ->assertSee('Unit prices include 5.00% VAT');
+            ->assertDontSee('Unit prices include 5.00% VAT');
     }
 
     public function test_marketplace_orders_default_to_paid_and_manual_invoices_accept_both_statuses(): void
@@ -203,9 +203,10 @@ class TaxInvoiceDocumentParityTest extends TestCase
 
         $printed = view('invoices.tax-invoice', $includedData)->render();
         $this->assertStringContainsString('class="stamp"', $printed);
-        $this->assertStringContainsString('max-width: 40mm', $printed);
-        $this->assertStringContainsString('max-height: 26mm', $printed);
+        $this->assertStringContainsString('max-width: 25mm', $printed);
+        $this->assertStringContainsString('max-height: 16mm', $printed);
         $this->assertStringContainsString('object-fit: contain', $printed);
+        $this->assertStringContainsString('border-left: 1.5mm solid #fff', $printed);
         $this->assertStringNotContainsString('class="stamp"', view('invoices.tax-invoice', $excludedData)->render());
         $download = app(TaxInvoiceDocumentService::class)->pdf($included->fresh())->output();
         $this->assertStringStartsWith('%PDF-', $download);
@@ -415,7 +416,7 @@ class TaxInvoiceDocumentParityTest extends TestCase
 
         $print = $this->actingAs($owner)->get(route('tax-invoices.pdf', ['invoice' => $invoice, 'print' => 1]));
         $print->assertOk()
-            ->assertSeeInOrder(['class="stamp"', 'Invoice total (AED)', 'class="footer"'], false)
+            ->assertSeeInOrder(['Invoice total (AED)', 'Payment received', 'class="stamp"', 'class="footer"'], false)
             ->assertSee('class="document-page bottom-footer"', false)
             ->assertDontSee('class="footer-spacer"', false)
             ->assertSee(base64_encode($firstStamp), false)
@@ -549,7 +550,9 @@ class TaxInvoiceDocumentParityTest extends TestCase
             $html = view('invoices.tax-invoice', $data)->render();
             $this->assertSame($includeStamp, $data['stampDataUri'] !== null);
             $this->assertSame($status === 'unpaid', str_contains($html, '>Balance due<'));
-            $this->assertStringContainsString('Unit prices include 5.00% VAT', $html);
+            $this->assertStringNotContainsString('Unit prices include 5.00% VAT', $html);
+            $this->assertStringNotContainsString('VAT included (AED)', $html);
+            $this->assertStringContainsString('Total VAT', $html);
             if ($marketplace) {
                 $this->assertStringContainsString('AMZ-SAMPLE-224-000123', $html);
             }

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <title>{{ $invoice->invoice_number }}</title>
     <style>
-        @page { size: A4 portrait; margin: 5.5mm 5.5mm 6mm; }
+        @page { size: A4 portrait; margin: 6mm; }
         * { box-sizing: border-box; }
         body { margin: 0; background: #fff; color: #171715; font-family: "DejaVu Sans", sans-serif; font-size: 10.5pt; line-height: 1.3; }
         table { border-collapse: collapse; width: 100%; }
@@ -15,7 +15,7 @@
         .document-header { table-layout: fixed; }
         .document-header td { vertical-align: middle; padding: 0 1mm .5mm; }
         .logo { height: auto; max-height: 25mm; max-width: 44mm; width: auto; }
-        .company-name { color: #171715; font-size: 13.5pt; font-weight: bold; line-height: 1.12; text-transform: uppercase; }
+        .company-name { color: #171715; font-size: 13.5pt; font-weight: normal; line-height: 1.12; text-transform: uppercase; }
         .company-name-ar { color: #171715; font-size: 10.5pt; font-weight: normal; margin-top: 1mm; }
         .copy-label { font-size: 8.5pt; font-weight: bold; margin: 0 0 1mm; text-align: right; }
         .title { color: #171715; font-size: 28pt; font-weight: bold; text-align: right; line-height: 1; white-space: nowrap; }
@@ -29,7 +29,7 @@
         .registration .label-en { width: 39%; text-align: left; }
         .registration .label-ar { text-align: right; width: 22%; padding-right: 1mm; }
         .registration .value { padding-left: 1mm; width: 39%; white-space: nowrap; }
-        .registration .value { font-weight: bold; text-align: right; }
+        .registration .value { font-weight: normal; text-align: right; }
         .contact-label { color: #3e3b35; display: inline-block; width: 19mm; }
         .rule { border-top: 1px solid #ad915d; margin: 1.5mm 0; }
         .details-shell { table-layout: fixed; margin-bottom: .5mm; }
@@ -68,10 +68,14 @@
         .totals .detail .summary-ar, .totals .payment .summary-ar, .totals .balance .summary-ar { width: 25%; padding-right: 2.5mm; }
         .totals .detail td:last-child, .totals .payment td:last-child, .totals .balance td:last-child { width: 37%; padding-left: 2.5mm; }
         .totals .payment td:first-child, .totals .balance td:first-child { white-space: nowrap; }
-        .totals .vat-note td { font-size: 9pt; color: #34312b; font-weight: normal; text-align: left; white-space: normal; padding: .5mm .6mm; }
+        .totals .payment td:first-child, .totals .balance td:first-child { width: 40%; padding-right: 1.5mm; white-space: normal; }
+        .totals .payment td.summary-ar, .totals .balance td.summary-ar { width: 32%; font-size: 9.5pt; padding-left: 2.5mm; padding-right: 2mm; }
+        .totals .payment td.summary-ar, .totals .balance td.summary-ar { border-left: 1.5mm solid #fff; }
+        .totals .payment td:last-child, .totals .balance td:last-child { width: 28%; padding-left: 2mm; }
+        .totals .vat-note td { height: 4mm; font-size: 0; line-height: 4mm; padding: 0; border: 0; }
         .items .continuation-reference { font-size: 7pt; font-weight: normal; margin-bottom: .5mm; }
-        .totals td:last-child { text-align: right; white-space: nowrap; font-weight: bold; }
-        .totals td.invoice-total-amount { font-size: 15pt; padding-left: 2mm; width: 50%; }
+        .totals td:last-child { text-align: right; white-space: nowrap; font-weight: normal; }
+        .totals td.invoice-total-amount { font-size: 15pt; font-weight: bold; padding-left: 2mm; width: 50%; }
         .totals .detail td { border-bottom: .5px solid #d6c9aa; }
         .summary-ar { color: #34312b; font-size: 10pt; text-align: right; }
         .invoice-total-box { background: #f1e4c2; border: 1px solid #b59d6a; margin: 1.5mm 0; padding: 2mm; }
@@ -81,7 +85,7 @@
         .invoice-total-label .arabic-pdf { font-size: 11pt; margin-top: 1mm; }
         .invoice-total-amount { color: #171715; font-size: 16pt; font-weight: bold; text-align: right; white-space: nowrap; }
         .totals .payment td { border-bottom: .5px solid #d6c9aa; padding: .6mm .6mm; }
-        .totals .balance td { font-weight: bold; padding-top: .7mm; }
+        .totals .balance td { font-weight: normal; padding-top: .7mm; }
         .stamp-slot { margin-top: .5mm; padding-top: 0; text-align: left; page-break-inside: avoid; }
         .compact-layout .document-header td { padding-bottom: .5mm; }
         .compact-layout .seller-details td { padding-top: .1mm; padding-bottom: .1mm; }
@@ -127,7 +131,7 @@
         .compact-layout .brand-art, .compact-layout .brand-art img { max-height: 6mm; }
         .compact-layout .brand-caption { font-size: 6.5pt; }
         .compact-layout .branding-statement { font-size: 7.5pt; }
-        .stamp { height: auto; max-height: 26mm; max-width: 40mm; object-fit: contain; width: auto; }
+        .stamp { height: auto; max-height: 16mm; max-width: 25mm; object-fit: contain; width: auto; }
         .verification { margin-top: 3mm; text-align: left; }
         .verification img { height: 14mm; width: 14mm; }
         .verification-caption { font-size: 8.5pt; margin-bottom: 1mm; }
@@ -136,6 +140,7 @@
         .document-page.bottom-footer .closing-section.bottom-layout { margin-top: 4mm; }
         .document-page.bottom-footer[data-with-balance="true"] .closing-section.bottom-layout { margin-top: 1mm; }
         .document-page.bottom-footer .footer { margin-top: 3mm; position: static; width: 100%; }
+        .document-page.bottom-footer[data-with-balance="true"] .footer { margin-top: 0; }
         .footer { color: #25241f; font-size: 8.5pt; margin-top: .5mm; page-break-inside: avoid; }
         .footer.has-branding { page-break-inside: auto; }
         .footer .multi-page-footer { margin-top: 2mm; }
@@ -308,6 +313,7 @@
         && $paymentReceivedAmount !== null
         && bccomp($paymentReceivedAmount, (string) $invoice->grand_total, 2) === 0
         && $balanceDueAmount !== null && bccomp($balanceDueAmount, '0.00', 2) === 0;
+    $stampWithTotals = $paidInFull || ($usesBottomFooter && ! $usesExtendedTerms);
 @endphp
 <div class="document-page{{ $usesBottomFooter ? ' bottom-footer' : '' }}{{ $compactLayout ? ' compact-layout' : '' }}{{ $compactLayout && $usesExtendedTerms ? ' compact-extended' : '' }}"{{ $usesBottomFooter && ! $paidInFull ? ' data-with-balance="true"' : '' }}>
 @if($invoice->status === 'void')<div class="void">VOID</div>@endif
@@ -359,7 +365,6 @@
                 <tr><td class="label">Invoice #:</td><td class="value"><strong>{{ $invoice->invoice_number }}</strong></td></tr>
                 <tr><td class="label">Invoice date</td><td class="value">{{ $invoice->invoice_date->format('d M Y') }}</td></tr>
                 <tr><td class="label">Supply date</td><td class="value">@if(filled($seller['supply_date_snapshot'] ?? null)){{ \Illuminate\Support\Carbon::parse($seller['supply_date_snapshot'])->format('d M Y') }}@else Not recorded @endif</td></tr>
-                <tr><td class="label">VAT included (AED)</td><td class="value">{{ number_format((float) $invoice->vat_amount, 2) }}</td></tr>
             </table>
         </td>
     </tr>
@@ -394,12 +399,12 @@
         <td class="terms-column">
             @unless($usesExtendedTerms)
                 @include('invoices.partials.tax-invoice-terms')
+                @if(($stampDataUri ?? null) && ! $stampWithTotals)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif
             @endunless
-            @if($stampDataUri ?? null)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif
         </td>
         <td class="totals-column">
             <table class="totals">
-                <tr class="vat-note"><td colspan="3">Unit prices include {{ number_format((float) $invoice->vat_rate, 2) }}% VAT</td></tr>
+                <tr class="vat-note" aria-hidden="true"><td colspan="3">&#8203;</td></tr>
                 <tr class="detail"><td>Subtotal (excl. VAT)</td><td class="summary-ar {{ $arClass }}">{{ $ar('المجموع الفرعي') }}</td><td>{{ number_format((float) $invoice->subtotal_excluding_vat, 2) }}</td></tr>
                 <tr class="detail"><td>Total VAT</td><td class="summary-ar {{ $arClass }}">{{ $ar('إجمالي الضريبة') }}</td><td>{{ number_format((float) $invoice->vat_amount, 2) }}</td></tr>
                 <tr class="invoice-total-row"><td colspan="3"><div class="invoice-total-box"><table><tr><td><div class="invoice-total-label" role="group" aria-label="Invoice total (AED)">INVOICE TOTAL<div class="arabic-pdf">{{ $ar('إجمالي الفاتورة') }}</div></div></td><td class="invoice-total-amount">AED {{ number_format((float) $invoice->grand_total, 2) }}</td></tr></table></div></td></tr>
@@ -408,14 +413,15 @@
                     <tr class="balance"><td>Balance due</td><td class="summary-ar {{ $arClass }}">{{ $ar('الرصيد المستحق') }}</td><td>AED {{ $paymentRecorded ? number_format((float) $balanceDueAmount, 2) : 'Not verified' }}</td></tr>
                 @endunless
             </table>
+            @if(($stampDataUri ?? null) && $stampWithTotals)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif
             {{-- Payment records and reasons remain in ERP audit history;
                  the customer-facing PDF shows only amounts and balances. --}}
         </td>
     </tr>
 </table>
-@if($usesExtendedTerms)<div class="extended-terms">@include('invoices.partials.tax-invoice-terms')</div>@endif
+@if($usesExtendedTerms)<div class="extended-terms">@include('invoices.partials.tax-invoice-terms')@if(($stampDataUri ?? null) && ! $paidInFull)<div class="stamp-slot"><img class="stamp" src="{{ $stampDataUri }}" alt="Company stamp"></div>@endif</div>@endif
 </div>
-<div class="footer">
+<div class="footer{{ ! empty($footerBranding['entries']) ? ' has-branding' : '' }}">
     @if($usesMultiPageFooter)<div class="multi-page-footer">@endif
     @include('invoices.partials.tax-invoice-branding')
     @if((filled($seller['legal_statement_en'] ?? null) && trim((string) ($seller['legal_statement_en'] ?? '')) !== trim((string) ($footerBranding['statement_en'] ?? ''))) || (filled($seller['legal_statement_ar'] ?? null) && trim((string) ($seller['legal_statement_ar'] ?? '')) !== trim((string) ($footerBranding['statement_ar'] ?? ''))))

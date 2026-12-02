@@ -238,13 +238,13 @@ class ViewOrder extends ViewRecord
                         $this->record->refresh();
                     }
                 }),
-            Action::make('directShipRenewed')->label('Direct Ship — QC Override')->color('warning')->requiresConfirmation()
-                ->modalHeading('Direct Ship — QC Override')
+            Action::make('directShipRenewed')->label('Ship with QC Override')->color('warning')->requiresConfirmation()
+                ->modalHeading('Ship with QC Override')
                 ->modalDescription('QC readiness, device assignment and QR scan requirements will be waived for this shipment. Physical stock will be deducted. Failed/rework QC, unavailable stock, reservations and responsibility restrictions remain enforced. No invoice or payment is generated.')
                 ->modalSubmitActionLabel('Confirm Direct Shipment')
                 ->schema([
                     Hidden::make('idempotency_key')->default(fn (): string => (string) Str::uuid())->rules(['required', 'uuid']),
-                    Textarea::make('reason')->label('Mandatory QC override reason')->required()->minLength(5)->maxLength(2000),
+                    Textarea::make('reason')->label('QC Override Reason')->required()->minLength(5)->maxLength(2000),
                 ])
                 ->visible(fn (): bool => app(OrderService::class)->canDirectShipRenewedPlatform($this->record, auth()->user()))
                 ->action(function (array $data): void {
@@ -253,7 +253,7 @@ class ViewOrder extends ViewRecord
                     ), 'Order could not be direct shipped');
                     if ($result !== null) {
                         $this->record = $result;
-                        Notification::make()->success()->title('Shipped — QC Override')->body($this->record->reference)
+                        Notification::make()->success()->title('Shipped (QC Override)')->body($this->record->reference)
                             ->actions([Action::make('openOrder')->label('Open Sales Order')->url(OrderResource::getUrl('view', ['record' => $this->record]))])->send();
                     }
                 }),

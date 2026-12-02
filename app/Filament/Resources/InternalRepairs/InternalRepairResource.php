@@ -102,6 +102,8 @@ class InternalRepairResource extends Resource
 
     public static function table(Table $table): Table
     {
+        $table->defaultSort('created_at', 'desc');
+
         return $table
             ->columns([
                 TextColumn::make('reference')->label('Repair Ref')->searchable()->url(fn (WarrantyRepair $record): string => self::getUrl('view', ['record' => $record])),

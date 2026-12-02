@@ -276,17 +276,17 @@ class PlatformRenewedDirectShipmentTest extends TestCase
         Livewire::actingAs($f['actor'])->test(ViewOrder::class, ['record' => $f['order']->id])
             ->assertActionVisible('directShipRenewed')->callAction('directShipRenewed', data: [
                 'idempotency_key' => (string) Str::uuid(), 'reason' => 'Authorized synthetic Platform detail shipment',
-            ])->assertHasNoActionErrors()->assertNotified('Shipped — QC Override');
+            ])->assertHasNoActionErrors()->assertNotified('Shipped (QC Override)');
         $this->assertSame(OrderStatus::Fulfilled, $f['order']->fresh()->status);
         $next = $this->fixture();
         $this->actingAs($next['actor']);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         app(NavigationPreferenceService::class)->setWorkspaceMode($next['actor'], true);
         Livewire::test(SalesWorkspace::class)->call('openOrderQuickView', 'orders', $next['order']->id)
-            ->assertSee('Direct Ship — QC Override')->call('prepareQuickViewWebSale', 'direct_ship_qc_override')
+            ->assertSee('Ship with QC Override')->call('prepareQuickViewWebSale', 'direct_ship_qc_override')
             ->call('submitQuickViewWebSale')->assertHasErrors(['webSaleQcOverrideReason' => 'required'])
             ->set('webSaleQcOverrideReason', 'Authorized synthetic Platform Workspace shipment')
-            ->call('submitQuickViewWebSale')->assertHasNoErrors()->assertNotified('Shipped — QC Override');
+            ->call('submitQuickViewWebSale')->assertHasNoErrors()->assertNotified('Shipped (QC Override)');
         $this->assertSame(OrderStatus::Fulfilled, $next['order']->fresh()->status);
     }
 
@@ -344,7 +344,7 @@ class PlatformRenewedDirectShipmentTest extends TestCase
     private function user(EmployeeRole $role): User
     {
         $user = User::factory()->create(['email' => Str::uuid().'@techpointzone.com']);
-        Employee::factory()->for($user)->role($role)->create(['email' => $user->email, 'status' => true]);
+        Employee::factory()->for($user)->role($role)->create(['employee_id' => 'QA-B3-'.Str::random(16), 'email' => $user->email, 'status' => true]);
 
         return $user->refresh();
     }

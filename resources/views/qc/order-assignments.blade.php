@@ -3,6 +3,7 @@
     $items = $canDetails ? app(\App\Services\Qc\QcOrderAssignmentService::class)->history($getRecord(), auth()->user()) : $getRecord()->items()->get();
     $readiness = app(\App\Services\Qc\RenewedQcDispatchService::class)->readiness($getRecord());
     $outcome = app(\App\Services\Qc\RenewedQcDispatchService::class)->shipmentOutcome($getRecord(), auth()->user());
+    $presentation = app(\App\Services\Qc\RenewedQcDispatchService::class)->presentation($getRecord(), auth()->user());
     $authorization = app(\App\Services\Authorization\QcAuthorization::class);
 @endphp
 <div class="space-y-5">
@@ -22,10 +23,10 @@
         @php($line = collect($readiness['lines'])->firstWhere('order_item_id', $item->id))
         <div>
             <h3 class="font-semibold">{{ $item->sku }} · {{ $item->product_name }}</h3>
-            <p>{{ $line['condition'] }} · Ordered: {{ $line['quantity'] }} · QC Required: {{ $line['required'] }} · QC Assigned: {{ $line['assigned'] }} · {{ $outcome['label'] ?? str($line['status'])->headline() }}</p>
+            <p>{{ $line['condition'] }} · Ordered: {{ $line['quantity'] }} · QC Required: {{ $line['required'] }} · QC Assigned: {{ $line['assigned'] }} · {{ $presentation['label'] }}</p>
             @if($line['errors'] && $canDetails)
                 @foreach($line['errors'] as $error)<p class="text-warning-600">{{ $error }}</p>@endforeach
-            @elseif(!$outcome && $line['status'] === 'attention_required')
+            @elseif(!$outcome && $presentation['status'] === 'attention_required')
                 <p class="text-warning-600">A QC unit needs attention before dispatch. Re-QC or reassign it through the authorized QC workflow.</p>
             @endif
             @if($canDetails)<p class="mb-3">QC Devices: {{ $active->count() }} / {{ $item->ordered_quantity }} Assigned @if($active->count() === $item->ordered_quantity && $active->every(fn ($a) => $a->certificate->isCurrent())) ✓ @endif</p>@endif

@@ -22,6 +22,8 @@ class PurchasesTable
 {
     public static function configure(Table $table): Table
     {
+        $table->defaultSort('purchase_date', 'desc');
+
         return $table->columns([
             TextColumn::make('reference')->label('PO Ref')->searchable(query: fn (Builder $query, string $search): Builder => self::applySearch($query, $search))->sortable(), TextColumn::make('supplier.name')->label('Supplier')->placeholder('No Supplier')->searchable(),
             TextColumn::make('warehouse.code')->label('Location'), TextColumn::make('purchase_date')->label('Purchased')->date('d M Y')->sortable(),

@@ -310,7 +310,15 @@
                 <x-filament::button size="sm" color="gray" wire:click="clearFilters">Clear filters</x-filament::button>
             </div>
             <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-                <x-filament::input.wrapper><x-filament::input type="search" wire:model.live.debounce.300ms="search" placeholder="Reference, External Order ID, SKU or product" aria-label="Search reference, external order ID, SKU or product" /></x-filament::input.wrapper>
+                @if($activeTab === 'orders')
+                    @foreach(['platformFilter' => ['platform', 'Marketplace / Platform'], 'handlerFilter' => ['handler', 'Handled By'], 'brandFilter' => ['brand', 'Brand'], 'conditionFilter' => ['condition', 'Condition'], 'qcFilter' => ['qc', 'QC Status']] as $property => [$key, $label])
+                        <x-filament::input.wrapper><x-filament::input.select wire:model.live="{{ $property }}" aria-label="{{ $label }}">
+                            <option value="">All {{ $label }}</option>
+                            @foreach($orderFilterOptions[$key] ?? [] as $value => $name)<option value="{{ $value }}">{{ $name }}</option>@endforeach
+                        </x-filament::input.select></x-filament::input.wrapper>
+                    @endforeach
+                @endif
+                <x-filament::input.wrapper><x-filament::input type="search" wire:model.live.debounce.300ms="search" placeholder="Order, SKU, product, brand, platform or employee" aria-label="Search orders by reference, external order ID, SKU, product, model, brand, platform or employee" /></x-filament::input.wrapper>
                 <x-filament::input.wrapper><x-filament::input type="search" wire:model.live.debounce.300ms="customer" placeholder="Web Sales customer" aria-label="Search Web Sales customer" /></x-filament::input.wrapper>
                 <x-filament::input.wrapper>
                     <x-filament::input.select wire:model.live="status" aria-label="Order status">
@@ -460,6 +468,7 @@
                 </div>
                 <dl class="mt-5 grid grid-cols-2 gap-4 text-sm">
                     <div><dt class="text-gray-500">Status</dt><dd class="font-semibold text-gray-950 dark:text-white">{{ $quickViewOrder['status'] }}</dd></div>
+                    <div><dt class="text-gray-500">QC Status</dt><dd>{{ $quickViewOrder['qcPresentation']['label'] }} · {{ $quickViewOrder['qcPresentation']['assigned'] }}/{{ $quickViewOrder['qcPresentation']['required'] }} assigned</dd></div>
                     @if($quickViewOrder['type'] === 'webSales' && $quickViewOrder['deliveredAt'])
                         <div><dt class="text-gray-500">Delivered at</dt><dd class="font-semibold text-gray-950 dark:text-white">{{ $quickViewOrder['deliveredAt'] }}</dd></div>
                     @endif
@@ -514,7 +523,7 @@
                     <div class="mt-6 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-800">
                         @if($pendingWebSaleOperation !== null)
                             <p class="font-semibold text-gray-950 dark:text-white">
-                                {{ match ($pendingWebSaleOperation) { 'ship' => 'Confirm Mark Shipped?', 'direct_ship_qc_override' => 'Confirm Direct Ship — QC Override?', 'deliver' => 'Confirm Mark Delivered?', 'cancel' => 'Confirm Cancel Order?', default => 'Confirm action?' } }}
+                                {{ match ($pendingWebSaleOperation) { 'ship' => 'Confirm Mark Shipped?', 'direct_ship_qc_override' => 'Confirm Ship with QC Override?', 'deliver' => 'Confirm Mark Delivered?', 'cancel' => 'Confirm Cancel Order?', default => 'Confirm action?' } }}
                             </p>
                             <p class="mt-1 text-gray-600 dark:text-gray-300">
                                 {{ match ($pendingWebSaleOperation) {
@@ -526,7 +535,7 @@
                             </p>
                             @if($pendingWebSaleOperation === 'direct_ship_qc_override')
                                 <p class="mt-2 font-semibold text-amber-800 dark:text-amber-200">QC readiness, device assignments and QR scans will be waived. Physical stock will be deducted. Failed/rework QC, stock, reservations, responsibility and sourcing safeguards still apply. No invoice or payment is generated.</p>
-                                <label class="mt-3 block font-medium" for="web-sale-qc-override-reason">Mandatory QC override reason</label>
+                                <label class="mt-3 block font-medium" for="web-sale-qc-override-reason">QC Override Reason</label>
                                 <textarea id="web-sale-qc-override-reason" wire:model="webSaleQcOverrideReason" minlength="5" maxlength="2000" rows="3" class="mt-1 w-full rounded-lg border border-gray-300 bg-white p-2 dark:border-gray-600 dark:bg-gray-900"></textarea>
                                 @error('webSaleQcOverrideReason') <p class="text-danger-600">{{ $message }}</p> @enderror
                             @endif
@@ -551,7 +560,7 @@
                                     <x-filament::button color="danger" size="sm" wire:click="prepareQuickViewWebSale('cancel')">Cancel Order</x-filament::button>
                                 @endif
                                 @if($quickViewOrder['canDirectShipRenewed'])
-                                    <x-filament::button color="warning" size="sm" wire:click="prepareQuickViewWebSale('direct_ship_qc_override')">Direct Ship — QC Override</x-filament::button>
+                                    <x-filament::button color="warning" size="sm" wire:click="prepareQuickViewWebSale('direct_ship_qc_override')">Ship with QC Override</x-filament::button>
                                 @endif
                                 @if($quickViewOrder['canDeliver'])
                                     <x-filament::button color="success" size="sm" wire:click="prepareQuickViewWebSale('deliver')">Mark Delivered</x-filament::button>

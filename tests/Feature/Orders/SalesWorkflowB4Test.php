@@ -20,7 +20,10 @@ use App\Enums\WebSalesPermission;
 use App\Filament\Pages\SalesWorkspace;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Orders\Pages\CreateOrder;
+use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
+use App\Filament\Resources\Orders\Schemas\OrderForm;
+use App\Filament\Resources\TaxInvoices\Pages\ListTaxInvoices;
 use App\Filament\Resources\WebSalesOrders\Pages\ViewWebSalesOrder;
 use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
 use App\Models\ActivityLog;
@@ -39,6 +42,7 @@ use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\Orders\OrderAmendmentService;
 use App\Services\Orders\OrderReadService;
 use App\Services\Orders\OrderService;
+use App\Services\Orders\SalesOrderQueryService;
 use App\Services\Orders\WebSalesReadService;
 use App\Services\Orders\WebSalesService;
 use App\Services\Qc\RenewedQcDispatchService;
@@ -169,7 +173,7 @@ class SalesWorkflowB4Test extends TestCase
         if ($form === 'popup') {
             app(NavigationPreferenceService::class)->setWorkspaceMode($f['actor'], true);
             $this->popup($f)
-                ->callMountedAction(arguments: ['mode' => 'qc_override'])->assertHasNoActionErrors()->assertNotified('Shipped — QC Override');
+                ->callMountedAction(arguments: ['mode' => 'qc_override'])->assertHasNoActionErrors()->assertNotified('Shipped (QC Override)');
         } else {
             $action = ['name' => 'saveDirectShipQcOverride', 'context' => ['schemaComponent' => 'content.form-actions']];
             Livewire::test(CreateOrder::class)->fillForm($this->formData($f))->mountAction($action)->callMountedAction()->assertHasNoFormErrors();
@@ -187,13 +191,13 @@ class SalesWorkflowB4Test extends TestCase
         $this->popup($f)
             ->callMountedAction(arguments: ['mode' => 'shipped'])
             ->assertActionMounted('createSalesOrder')->assertHasActionErrors(['items'])->assertNotified('Order could not be saved')
-            ->assertMountedActionModalSee('Renewed products must be reserved first')
+            ->assertMountedActionModalSee('Stock Reservations')
             ->assertSet('mountedActions.0.data.items.b4-line.product_id', $f['product']->id);
         $this->assertSame($before, $this->snapshot($f));
     }
 
     #[DataProvider('creationForms')]
-    public function test_draft_discards_selected_stock_sources_without_any_stock_mutation(string $form): void
+    public function test_creation_ui_removes_drafts_while_internal_drafts_remain_stock_neutral(string $form): void
     {
         $f = $this->fixture();
         $this->actingAs($f['owner']);
@@ -204,10 +208,12 @@ class SalesWorkflowB4Test extends TestCase
         if ($form === 'popup') {
             app(NavigationPreferenceService::class)->setWorkspaceMode($f['owner'], true);
             $this->popup($f, $data)->set('activeTab', 'orders')
-                ->callMountedAction()->assertHasNoActionErrors()->assertNotified('Sales Order draft saved');
+                ->assertMountedActionModalDontSee('Save Draft');
         } else {
-            Livewire::test(CreateOrder::class)->fillForm($data)->call('create')->assertHasNoFormErrors()->assertNotified('Draft is stock-neutral');
+            Livewire::test(CreateOrder::class)->fillForm($data)->assertDontSee('Save Draft');
         }
+        $this->assertFalse(Order::query()->where('idempotency_key', $f['key'])->exists());
+        app(OrderService::class)->saveDraft($this->dto($f), $f['actor']);
         $order = Order::query()->where('idempotency_key', $f['key'])->sole();
         $this->assertSame(OrderStatus::Draft, $order->status);
         $this->assertSame(0, $order->items()->sole()->reservations()->count());
@@ -230,10 +236,12 @@ class SalesWorkflowB4Test extends TestCase
             $dispatch = app(RenewedQcDispatchService::class);
             $this->assertSame('pending_qc', $dispatch->readiness($order)['status']);
             $this->assertSame(0, $dispatch->readiness($order)['assigned']);
-            $this->assertSame('Shipped — QC Override', $dispatch->shipmentOutcome($order->fresh(), $f['actor'])['label']);
+            $this->assertSame('Shipped (QC Override)', $dispatch->shipmentOutcome($order->fresh(), $f['actor'])['label']);
+            $this->assertSame('shipped_qc_override', $dispatch->presentation($order, $f['actor'])['status']);
+            $this->assertSame(0, $dispatch->presentation($order, $f['actor'])['assigned']);
             $this->assertNotEmpty($dispatch->shipmentOutcome($order, $f['actor'])['reason']);
             $this->assertFalse($dispatch->queueQuery($f['owner'])->whereKey($order)->exists());
-            Livewire::actingAs($f['actor'])->test($web ? ViewWebSalesOrder::class : ViewOrder::class, ['record' => $order->id])->assertSee('Shipped — QC Override');
+            Livewire::actingAs($f['actor'])->test($web ? ViewWebSalesOrder::class : ViewOrder::class, ['record' => $order->id])->assertSee('Shipped (QC Override)');
             $this->grant($f, $web ? WebSalesPermission::RenewedDirectShip->value : OrderPermission::RenewedDirectShip->value, false);
             $this->assertNull($dispatch->shipmentOutcome($order, $f['actor'])['reason']);
             $this->assertNull($dispatch->shipmentOutcome($order, $this->user(EmployeeRole::Staff)));
@@ -471,6 +479,100 @@ class SalesWorkflowB4Test extends TestCase
         }
     }
 
+    #[DataProvider('creationForms')]
+    public function test_b5_dynamic_override_controls_follow_products_platform_and_clear_stale_state(string $form): void
+    {
+        $f = $this->fixture();
+        $new = Product::factory()->create(['condition' => ProductCondition::New]);
+        app(ResponsibilityAssignmentService::class)->create(new CreateResponsibilityAssignmentData(employeeId: $f['actor']->employee->id, mode: ResponsibilityAssignmentMode::Scope,
+            brandId: null, platformId: null, productId: $new->id, productInventoryId: null, assignedQuantity: null, effectiveAt: now()->subMinute()->toDateTimeString(), reason: 'Synthetic B5 scope', notes: null, idempotencyKey: (string) Str::uuid()), $f['owner']);
+        $this->actingAs($f['actor']);
+        app(NavigationPreferenceService::class)->setWorkspaceMode($f['actor'], true);
+        $component = $form === 'popup' ? $this->popup($f) : Livewire::test(CreateOrder::class)->fillForm($this->formData($f));
+        $prefix = $form === 'popup' ? 'mountedActions.0.data' : 'data';
+        $line = $form === 'popup' ? 'b4-line' : '0';
+        $schema = $form === 'popup' ? $component->instance()->getSchema($component->instance()->getMountedActionSchemaName()) : $component->instance()->form;
+        $this->assertStringContainsString('QC Override Reason', $schema->toHtml());
+        $component->set($prefix.'.qc_override_reason', 'Synthetic stale B5 reason')->set($prefix.'.confirm_qc_override', true)
+            ->set($prefix.'.items.'.$line.'.product_id', $new->id)
+            ->assertSet($prefix.'.qc_override_reason', null)->assertSet($prefix.'.confirm_qc_override', false);
+        $state = $form === 'popup' ? $component->get('mountedActions')[0]['data'] : $component->get('data');
+        $this->assertFalse(OrderForm::eligibleQcOverride($state, $f['actor']));
+        $component->set($prefix.'.items.'.$line.'.product_id', $f['product']->id)->set($prefix.'.qc_override_reason', 'Another synthetic reason')
+            ->set($prefix.'.confirm_qc_override', true)->set($prefix.'.marketplace_platform_id', null)
+            ->assertSet($prefix.'.qc_override_reason', null)->assertSet($prefix.'.confirm_qc_override', false);
+        if ($form === 'popup') {
+            $component->assertMountedActionModalDontSee('Save Draft')->assertMountedActionModalDontSee('Save as Shipped (QC Override)');
+        } else {
+            $component->assertDontSee('Save Draft')->assertDontSee('Save as Shipped (QC Override)');
+        }
+        $this->assertSame(0, Order::query()->where('idempotency_key', $f['key'])->count());
+    }
+
+    public function test_b5_smart_search_and_filters_use_authorized_snapshots_before_pagination(): void
+    {
+        $f = $this->fixture();
+        $f['product']->brandRelation->update(['name' => 'Dell B5 Synthetic']);
+        $f['product']->update(['name' => 'Dell Latitude 5310 Synthetic B5', 'model' => '5310']);
+        $f['platform']->update(['name' => 'Amazon B5 Synthetic']);
+        $order = app(OrderService::class)->saveDraft($this->dto($f), $f['actor']);
+        $f['product']->update(['name' => 'Current catalog title changed']);
+        $service = app(SalesOrderQueryService::class);
+        foreach (['Dell 5310', 'Amazon Dell', 'Dell Renewed', $f['product']->sku, $order->reference] as $term) {
+            $this->assertTrue($service->search(app(OrderReadService::class)->standardOrders($f['actor']), $term)->whereKey($order)->exists(), $term);
+        }
+        $query = $service->search(app(OrderReadService::class)->standardOrders($f['actor']), 'Amazon Dell');
+        $this->assertTrue($service->filters($query, $f['actor'], ['platform' => (string) $f['platform']->id, 'brand' => $f['product']->brand_id, 'condition' => 'renewed', 'handler' => $f['actor']->employee->id, 'qc' => 'pending_qc'])->whereKey($order)->exists());
+        $other = $this->fixture();
+        app(OrderService::class)->saveDraft($this->dto($other), $other['actor']);
+        $options = $service->options($f['actor']);
+        $this->assertArrayHasKey($f['platform']->id, $options['platform']);
+        $this->assertArrayNotHasKey($other['platform']->id, $options['platform']);
+        $this->assertArrayNotHasKey($other['actor']->employee->id, $options['handler']);
+        $this->actingAs($f['actor']);
+        app(NavigationPreferenceService::class)->setWorkspaceMode($f['actor'], true);
+        Livewire::test(ListOrders::class)->searchTable('Amazon Dell')->assertCanSeeTableRecords([$order])
+            ->filterTable('platform', 'manual')->assertCanNotSeeTableRecords([$order])
+            ->call('removeTableFilters')->assertSet('tableSearch', '')->assertCanSeeTableRecords([$order]);
+        Livewire::test(SalesWorkspace::class)->set('activeTab', 'orders')->set('search', 'Amazon Dell')->set('conditionFilter', 'renewed')->assertSee($order->reference)
+            ->set('platformFilter', 'manual')->assertDontSee($order->reference)->call('clearFilters')->assertSet('search', '')->assertSet('conditionFilter', '')->assertSee($order->reference);
+    }
+
+    public function test_b5_default_sort_is_newest_first_and_manual_sort_and_clear_are_preserved(): void
+    {
+        $f = $this->fixture();
+        $first = app(OrderService::class)->saveDraft($this->dto($f), $f['actor']);
+        $f['key'] = (string) Str::uuid();
+        $second = app(OrderService::class)->saveDraft($this->dto($f), $f['actor']);
+        $this->actingAs($f['actor']);
+        Livewire::test(ListOrders::class)->assertCanSeeTableRecords([$second, $first], inOrder: true)
+            ->sortTable('reference', 'asc')->assertCanSeeTableRecords([$first, $second], inOrder: true)
+            ->call('removeTableFilters')->assertCanSeeTableRecords([$second, $first], inOrder: true);
+        app(NavigationPreferenceService::class)->setWorkspaceMode($f['actor'], true);
+        $component = Livewire::test(SalesWorkspace::class)->set('activeTab', 'orders');
+        $rows = $component->viewData('orders');
+        $this->assertSame([$second->id, $first->id], $rows->getCollection()->modelKeys());
+        $this->actingAs($f['owner']);
+        $invoices = Livewire::test(ListTaxInvoices::class)->assertSuccessful();
+        $this->assertSame('invoice_date', $invoices->instance()->getTable()->getDefaultSortColumn());
+        $this->assertSame('desc', $invoices->instance()->getTable()->getDefaultSortDirection());
+    }
+
+    public function test_b5_historical_qc_missing_evidence_never_becomes_pending_dispatch_or_a_fake_pass(): void
+    {
+        $f = $this->fixture();
+        $order = app(OrderService::class)->saveDraft($this->dto($f), $f['actor']);
+        $order->update(['status' => OrderStatus::Fulfilled]); // Synthetic legacy history without a QC audit/certificate.
+        $dispatch = app(RenewedQcDispatchService::class);
+        $this->assertSame('QC Not Recorded', $dispatch->presentation($order->fresh(), $f['actor'])['label']);
+        $this->assertSame(0, $dispatch->presentation($order->fresh(), $f['actor'])['assigned']);
+        $this->assertSame('pending_qc', $dispatch->readiness($order)['status']);
+        $this->assertFalse($dispatch->queueQuery($f['owner'])->whereKey($order)->exists());
+        $this->assertSame(0, ActivityLog::query()->where('subject_type', $order->getMorphClass())->where('subject_id', $order->id)->where('event', 'order.platform_renewed_direct_shipped_qc_override')->count());
+        $f['product']->update(['condition' => ProductCondition::New]);
+        $this->assertSame('Not Required', $dispatch->presentation($order->fresh(), $f['actor'])['label']);
+    }
+
     private function webDraftData(array $f, int $quantity = 1): SaveAndReserveOrderData
     {
         return new SaveAndReserveOrderData($f['inventory']->warehouse_id, $f['platform']->id, 'SYNTHETIC-B4-'.$f['key'], today()->toDateString(),
@@ -502,7 +604,7 @@ class SalesWorkflowB4Test extends TestCase
         $owner = $this->user(EmployeeRole::Owner);
         $actor = $this->user(EmployeeRole::Staff);
         $product = Product::factory()->create(['condition' => ProductCondition::Renewed]);
-        $platform = MarketplacePlatform::factory()->create();
+        $platform = MarketplacePlatform::factory()->create(['code' => 'b5-'.Str::lower(Str::random(16))]);
         $inventory = ProductInventory::factory()->create(['product_id' => $product->id, 'warehouse_id' => Warehouse::query()->where('code', 'MAIN')->sole()->id,
             'available_quantity' => 5, 'reserved_quantity' => 0, 'average_cost' => '1000.0000']);
         $assignment = app(ResponsibilityAssignmentService::class)->create(new CreateResponsibilityAssignmentData(employeeId: $actor->employee->id, mode: ResponsibilityAssignmentMode::Scope,
@@ -529,10 +631,15 @@ class SalesWorkflowB4Test extends TestCase
     {
         $data ??= $this->formData($f);
         $items = $data['items'];
-        unset($data['items']);
+        $reason = $data['qc_override_reason'] ?? null;
+        $confirmed = $data['confirm_qc_override'] ?? false;
+        unset($data['items'], $data['qc_override_reason'], $data['confirm_qc_override']);
 
+        // Match the browser: select eligible products before filling visible QC controls.
         return Livewire::test(SalesWorkspace::class)->mountAction('createSalesOrder')->fillForm($data)
-            ->set('mountedActions.0.data.items', ['b4-line' => $items[0]]);
+            ->set('mountedActions.0.data.items', ['b4-line' => $items[0]])
+            ->set('mountedActions.0.data.qc_override_reason', $reason)
+            ->set('mountedActions.0.data.confirm_qc_override', $confirmed);
     }
 
     private function formData(array $f): array

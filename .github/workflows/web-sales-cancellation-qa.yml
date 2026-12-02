@@ -2,7 +2,7 @@ name: Web Sales cancellation QA
 
 on:
   push:
-    branches: [codex/web-sales-pre-shipment-cancellation-20261201, codex/pr240-main-integration-20261201]
+    branches: [codex/web-sales-pre-shipment-cancellation-20261201, codex/pr240-main-integration-20261201, chatgpt/main-b6-b61-integration-20261202]
   pull_request:
     branches: [staging, main]
     paths:
@@ -76,6 +76,10 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
             [[ "$PR_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
             base="$PR_BASE_SHA"
+          fi
+          if [[ "$GITHUB_REF_NAME" == 'chatgpt/main-b6-b61-integration-20261202' && "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
+            base=d9b1dcef9d85bd7007d5fcd12628c6bf064a5b99
+            PR_HEAD_REF="$GITHUB_REF_NAME"
           fi
           git merge-base --is-ancestor "$base" HEAD
           git diff --check "$base"..HEAD

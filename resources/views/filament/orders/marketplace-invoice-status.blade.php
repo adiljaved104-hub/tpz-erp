@@ -1,5 +1,5 @@
 @php($invoiceStatus = app(\App\Services\Invoices\MarketplaceOrderInvoiceService::class)->summary($order, auth()->user()))
-<div class="flex flex-wrap items-center gap-1 text-xs">
+<div class="tpz-b61-invoice-status text-xs">
     @if($invoiceStatus['status'] === 'not_applicable')
         <span class="text-gray-400">—</span>
     @else

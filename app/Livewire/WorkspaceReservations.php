@@ -192,7 +192,7 @@ class WorkspaceReservations extends Component
     public function render()
     {
         $pending = $this->releaseReservationId ? $this->query()->findOrFail($this->releaseReservationId) : null;
-        $rows = $this->query()->latest('id')->paginate(15, pageName: 'reservation-page');
+        $rows = $this->query()->latest('reserved_at')->orderByDesc('id')->paginate(15, pageName: 'reservation-page');
         $releaseAllowed = $rows->getCollection()->mapWithKeys(fn ($row) => [$row->id => $this->canRelease($row)]);
 
         return view('livewire.workspace-reservations', [

@@ -34,6 +34,30 @@ use Illuminate\Validation\ValidationException;
 
 class RenewedQcDispatchService
 {
+    /** UI history only; never used to authorize dispatch or satisfy operational readiness. */
+    public function presentation(Order $order, User $actor): array
+    {
+        $readiness = $this->readiness($order);
+        $outcome = $this->shipmentOutcome($order, $actor);
+        $status = $readiness['status'];
+        if ($readiness['required'] === 0) {
+            $status = 'not_required';
+        } elseif ($outcome !== null) {
+            $status = 'shipped_qc_override';
+        } elseif (($order->status === OrderStatus::Fulfilled || $order->delivered_at !== null || $order->fulfillment()->exists()) && $status !== 'ready') {
+            $status = 'qc_not_recorded';
+        }
+
+        return ['status' => $status, 'label' => self::presentationLabels()[$status] ?? 'QC Needs Attention',
+            'assigned' => $readiness['assigned'], 'required' => $readiness['required'], 'outcome' => $outcome];
+    }
+
+    public static function presentationLabels(): array
+    {
+        return ['not_required' => 'Not Required', 'pending_qc' => 'Pending QC', 'partially_assigned' => 'Partially Assigned',
+            'ready' => 'QC Ready', 'attention_required' => 'QC Needs Attention', 'shipped_qc_override' => 'Shipped (QC Override)', 'qc_not_recorded' => 'QC Not Recorded'];
+    }
+
     /** Historical presentation only. Never used by readiness() or assertCanShip(). */
     public function shipmentOutcome(Order $order, User $actor): ?array
     {
@@ -54,7 +78,7 @@ class RenewedQcDispatchService
                 ? app(WebSalesAuthorization::class)->allows($actor, WebSalesPermission::RenewedDirectShip, $order)
                 : app(OrderAuthorization::class)->allows($actor, OrderPermission::RenewedDirectShip, $order));
 
-        return ['label' => 'Shipped — QC Override', 'employee' => $details ? User::find($audit->properties['user_id'] ?? null)?->name : null,
+        return ['label' => 'Shipped (QC Override)', 'employee' => $details ? User::find($audit->properties['user_id'] ?? null)?->name : null,
             'reason' => $details ? ($audit->properties['reason'] ?? null) : null,
             'timestamp' => $details ? ($audit->properties['shipped_at'] ?? $audit->created_at->toIso8601String()) : null];
     }

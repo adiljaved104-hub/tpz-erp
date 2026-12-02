@@ -8,6 +8,8 @@ use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\Enums\OrderPermission;
 use App\Exceptions\InvalidOrderTransitionException;
 use App\Exceptions\InventoryInvariantException;
+use App\Filament\Pages\Inventory\RenewedQcWorkQueue;
+use App\Filament\Resources\InventoryReservations\InventoryReservationResource;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Orders\Schemas\OrderForm;
 use App\Models\User;
@@ -63,13 +65,16 @@ class CreateOrder extends CreateRecord
             }
 
             if ($this->shipDirectly) {
+                if (OrderForm::containsRenewed($data['items'])) {
+                    throw ValidationException::withMessages(['items' => 'Use Stock Reservations and QC Pending Dispatch for renewed products.']);
+                }
+                if (! ($data['confirm_physical_shipment'] ?? false)) {
+                    throw ValidationException::withMessages(['confirm_physical_shipment' => 'Confirm physical shipment before saving.']);
+                }
+
                 return app(SaveAsShippedOrder::class)->handle($dto, auth()->user());
             }
-
-            $order = app(OrderService::class)->saveDraft($dto, auth()->user());
-            Notification::make()->info()->title('Draft is stock-neutral')->body('Stock source selections were discarded. Select fresh sources when reserving or shipping.')->send();
-
-            return $order;
+            throw ValidationException::withMessages(['items' => 'Use Stock Reservations for orders awaiting QC.']);
         } catch (ValidationException $exception) {
             OrderForm::surfaceCreationValidation($this, $this->form, $exception);
 
@@ -81,18 +86,12 @@ class CreateOrder extends CreateRecord
         }
     }
 
-    protected function getCreateFormAction(): Action
-    {
-        return parent::getCreateFormAction()->label('Save Draft');
-    }
-
     protected function getFormActions(): array
     {
         return [
-            $this->getCreateFormAction(),
-            Action::make('saveDirectShipQcOverride')->label('Save & Direct Ship — QC Override')->color('warning')
+            Action::make('saveDirectShipQcOverride')->label('Save as Shipped (QC Override)')->color('warning')
                 ->requiresConfirmation()->modalDescription('This waives QC assignment and QR scanning and deducts physical stock. Failed/rework QC and all stock and responsibility safeguards remain enforced. Enter a reason and confirm shipment in the form. No invoice or payment is created.')
-                ->visible(fn (): bool => auth()->user() instanceof User && OrderForm::canCreateQcOverride(auth()->user()))
+                ->visible(fn (): bool => OrderForm::eligibleQcOverride((array) $this->form->getRawState(), auth()->user()))
                 ->action(function (): void {
                     $this->shipDirectly = true;
                     $this->qcOverrideCreation = true;
@@ -103,8 +102,12 @@ class CreateOrder extends CreateRecord
                 ->color('success')
                 ->requiresConfirmation()
                 ->modalDescription('Use this only when all Products have already physically left the Warehouse.')
-                ->visible(fn (): bool => $this->canFulfill())
+                ->visible(fn (): bool => $this->canFulfill() && ! OrderForm::containsRenewed($this->form->getRawState()['items'] ?? []))
                 ->action(fn () => $this->createShipped()),
+            Action::make('stockReservations')->label('Stock Reservations')->url(InventoryReservationResource::getUrl())
+                ->visible(fn (): bool => OrderForm::containsRenewed($this->form->getRawState()['items'] ?? []) && InventoryReservationResource::canViewAny()),
+            Action::make('qcDispatch')->label('QC Pending Dispatch')->url(RenewedQcWorkQueue::getUrl())
+                ->visible(fn (): bool => OrderForm::containsRenewed($this->form->getRawState()['items'] ?? []) && RenewedQcWorkQueue::canAccess()),
             $this->getCancelFormAction(),
         ];
     }
@@ -118,7 +121,7 @@ class CreateOrder extends CreateRecord
 
     public function create(bool $another = false): void
     {
-        $this->shipDirectly = false;
+        $this->shipDirectly = true;
         $this->qcOverrideCreation = false;
         parent::create($another);
     }

@@ -42,7 +42,7 @@ class WebSalesOrdersTable
                 ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('items', fn (Builder $items): Builder => $items->where('sku', 'like', "%{$search}%")->orWhere('product_name', 'like', "%{$search}%"))),
             TextColumn::make('units')->label('Units')->numeric()->sortable(),
             TextColumn::make('web_status')->label('Status')->state(fn (Order $record): string => $record->webSalesStatusLabel())->badge(),
-            TextColumn::make('qc_readiness')->label('Renewed QC')->state(fn (Order $record) => str(app(RenewedQcDispatchService::class)->readiness($record)['status'])->headline())->badge()->toggleable(),
+            TextColumn::make('qc_readiness')->label('QC Status')->state(fn (Order $record) => app(RenewedQcDispatchService::class)->presentation($record, auth()->user())['label'])->badge()->toggleable(),
             TextColumn::make('delivery_type')->label('Delivery')->badge(),
             TextColumn::make('courier_name')->label('Courier')->placeholder('—')->toggleable(),
             TextColumn::make('tracking_number')->label('Tracking / AWB')->placeholder('—')->searchable()->toggleable(),
@@ -121,7 +121,7 @@ class WebSalesOrdersTable
                 ->visible(fn (Order $record): bool => self::canEdit($record))
                 ->action(fn (Order $record, array $data): Order => app(WebSalesService::class)->updateDetails($record, $data, auth()->user())),
         ])
-            ->defaultSort('id', 'desc')->emptyStateHeading('No Web Sales orders found.');
+            ->defaultSort('order_date', 'desc')->emptyStateHeading('No Web Sales orders found.');
     }
 
     private static function canEdit(Order $record): bool

@@ -6,11 +6,17 @@ use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
 class ListTaxInvoices extends ListRecords
 {
     protected static string $resource = TaxInvoiceResource::class;
+
+    public function table(Table $table): Table
+    {
+        return parent::table($table)->defaultSort('invoice_date', 'desc');
+    }
 
     protected function getHeaderActions(): array
     {

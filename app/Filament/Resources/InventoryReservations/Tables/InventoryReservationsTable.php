@@ -25,6 +25,8 @@ class InventoryReservationsTable
 {
     public static function configure(Table $table): Table
     {
+        $table->defaultSort('reserved_at', 'desc');
+
         return $table->columns([
             TextColumn::make('reference')->searchable()->sortable(),
             TextColumn::make('external_order_number')->label('External Order ID')->searchable()->wrap()->placeholder('—'),

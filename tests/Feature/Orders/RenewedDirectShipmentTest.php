@@ -268,7 +268,7 @@ class RenewedDirectShipmentTest extends TestCase
         Livewire::actingAs($f['actor'])->test(ViewWebSalesOrder::class, ['record' => $f['order']->id])
             ->assertActionVisible('directShipRenewed')
             ->callAction('directShipRenewed', data: ['idempotency_key' => (string) Str::uuid(), 'reason' => 'Authorized synthetic Filament shipment'])
-            ->assertHasNoActionErrors()->assertNotified('Shipped — QC Override');
+            ->assertHasNoActionErrors()->assertNotified('Shipped (QC Override)');
         $this->assertSame(OrderStatus::Fulfilled, $f['order']->fresh()->status);
         $this->assertSame(1, $this->snapshot($f)['override_audits']);
     }
@@ -280,10 +280,10 @@ class RenewedDirectShipmentTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         app(NavigationPreferenceService::class)->setWorkspaceMode($f['actor'], true);
         Livewire::test(SalesWorkspace::class)->call('openOrderQuickView', 'webSales', $f['order']->id)
-            ->assertSee('Direct Ship — QC Override')->call('prepareQuickViewWebSale', 'direct_ship_qc_override')
+            ->assertSee('Ship with QC Override')->call('prepareQuickViewWebSale', 'direct_ship_qc_override')
             ->call('submitQuickViewWebSale')->assertHasErrors(['webSaleQcOverrideReason' => 'required'])
             ->set('webSaleQcOverrideReason', 'Authorized synthetic Workspace shipment')
-            ->call('submitQuickViewWebSale')->assertHasNoErrors()->assertNotified('Shipped — QC Override');
+            ->call('submitQuickViewWebSale')->assertHasNoErrors()->assertNotified('Shipped (QC Override)');
         $this->assertSame(OrderStatus::Fulfilled, $f['order']->fresh()->status);
     }
 

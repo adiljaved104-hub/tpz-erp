@@ -392,7 +392,7 @@ class ErpDashboardOverview extends Widget
         return [
             'enabled' => $enabled,
             'movements' => $enabled
-                ? app(InventoryReadService::class)->movements($user)->latest('occurred_at')->limit(5)->get()
+                ? app(InventoryReadService::class)->movements($user)->latest('occurred_at')->orderByDesc('id')->limit(5)->get()
                 : collect(),
         ];
     }

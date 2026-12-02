@@ -28,7 +28,7 @@ class ReturnController extends MobileController
     {
         app(CustomerReturnAuthorization::class)->authorize($request->user(), CustomerReturnPermission::View);
 
-        $query = app(CustomerReturnReadService::class)->query($request->user())->orderByDesc('id');
+        $query = app(CustomerReturnReadService::class)->query($request->user())->orderByDesc('created_at')->orderByDesc('id');
         if ($request->input('filter') === 'open') {
             $query->whereIn('status', [CustomerReturnStatus::Draft, CustomerReturnStatus::QcPending]);
         }
@@ -86,7 +86,7 @@ class ReturnController extends MobileController
             ->whereHas('items.fulfillmentItem', fn ($items) => $items->whereRaw(
                 'order_fulfillment_items.quantity > (SELECT COALESCE(SUM(return_items.return_quantity), 0) FROM customer_return_items return_items JOIN customer_returns return_records ON return_records.id = return_items.customer_return_id WHERE return_items.order_fulfillment_item_id = order_fulfillment_items.id AND return_records.status <> ?)',
                 [CustomerReturnStatus::Cancelled->value]
-            ))->orderByDesc('order_date')->orderByDesc('id');
+            ))->orderByDesc('order_date')->orderByDesc('created_at')->orderByDesc('id');
         app(OrderResponsibilityScopeService::class)->applyOrders($query, $request->user());
         if (app(OrderResponsibilityScopeService::class)->requiresScope($request->user())) {
             $query->whereHas('items');

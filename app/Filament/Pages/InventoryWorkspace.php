@@ -296,7 +296,7 @@ class InventoryWorkspace extends Page
         // and the independent inventory.view_movements Access Control grant.
         $canSeeMovements = $authorization->allows($user, InventoryPermission::ViewMovements);
         $recentMovements = $this->activeTab === 'overview' && $canSeeMovements
-            ? app(InventoryReadService::class)->movements($user)->latest('occurred_at')->limit(6)->get()
+            ? app(InventoryReadService::class)->movements($user)->latest('occurred_at')->orderByDesc('id')->limit(6)->get()
             : collect();
 
         // The same configurable threshold used by ERP stock intelligence;
@@ -335,7 +335,7 @@ class InventoryWorkspace extends Page
             });
         }
 
-        $moduleRecords = $moduleQuery?->latest()->paginate(10, pageName: 'module-page') ?? collect();
+        $moduleRecords = $moduleQuery?->latest()->orderByDesc($moduleQuery->getModel()->getQualifiedKeyName())->paginate(10, pageName: 'module-page') ?? collect();
 
         // Reuse Classic's already permission-filtered operational cards,
         // including independently gated inventory valuation. Only compute
@@ -564,7 +564,7 @@ class InventoryWorkspace extends Page
         $movements = $authorization->allows($user, InventoryPermission::ViewMovements)
             ? app(InventoryReadService::class)->movements($user)
                 ->where('product_inventory_id', $inventory->id)
-                ->latest('occurred_at')->limit(5)->get()
+                ->latest('occurred_at')->orderByDesc('id')->limit(5)->get()
             : collect();
 
         $product = $inventory->product;

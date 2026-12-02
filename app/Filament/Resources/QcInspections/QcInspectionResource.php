@@ -201,7 +201,7 @@ class QcInspectionResource extends Resource
             Filter::make('date')->schema([DatePicker::make('from'), DatePicker::make('until')])->query(fn ($query, array $data) => $query->when($data['from'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '>=', $date))->when($data['until'] ?? null, fn ($q, $date) => $q->whereDate('created_at', '<=', $date))),
         ])->recordActions([ViewAction::make()])->toolbarActions([
             BulkAction::make('printSelectedLabels')->label('Print Selected Labels')->url(fn (Collection $records): string => route('qc.labels', ['ids' => $records->modelKeys()]))->openUrlInNewTab()->visible(fn () => app(QcAuthorization::class)->allows(auth()->user(), QcPermission::PrintLabel)),
-        ])->checkIfRecordIsSelectableUsing(fn (QcInspection $record): bool => $record->status === QcInspectionStatus::Completed && $record->version === (int) $record->latest_certificate_version && $record->active_reinspection_version === null && app(QcAuthorization::class)->allows(auth()->user(), QcPermission::PrintLabel, $record))->maxSelectableRecords(50)->defaultSort('id', 'desc');
+        ])->checkIfRecordIsSelectableUsing(fn (QcInspection $record): bool => $record->status === QcInspectionStatus::Completed && $record->version === (int) $record->latest_certificate_version && $record->active_reinspection_version === null && app(QcAuthorization::class)->allows(auth()->user(), QcPermission::PrintLabel, $record))->maxSelectableRecords(50)->defaultSort('created_at', 'desc');
     }
 
     public static function getPages(): array

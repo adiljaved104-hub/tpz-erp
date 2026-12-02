@@ -24,6 +24,7 @@ use App\Services\Orders\OrderFulfillmentLocationService;
 use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Orders\OrderService;
 use App\Services\Orders\WebSalesService;
+use App\Services\Qc\RenewedQcDispatchService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -95,6 +96,7 @@ class OrderController extends MobileController
             $fields['grand_total'] = $order->grand_total;
         }
         $actions = [];
+        $data['qc'] = app(RenewedQcDispatchService::class)->presentation($order, $user);
         if ($order->status === OrderStatus::Draft && $auth->allowsWebMutation($user, $order) && $auth->allows($user, OrderPermission::UpdateDraft, $order) && $auth->allows($user, OrderPermission::EditSellingPrice, $order)) {
             $actions[] = $this->action('edit', 'Edit draft');
         }
@@ -106,8 +108,8 @@ class OrderController extends MobileController
         }
         if (app(WebSalesService::class)->canDirectShipRenewed($order, $user)
             || app(OrderService::class)->canDirectShipRenewedPlatform($order, $user)) {
-            $actions[] = $this->action('direct-ship-qc-override', 'Direct Ship — QC Override', [
-                $this->field('reason', 'Mandatory QC override reason', 'multiline', true),
+            $actions[] = $this->action('direct-ship-qc-override', 'Ship with QC Override', [
+                $this->field('reason', 'QC Override Reason', 'multiline', true),
                 $this->field('confirmed', 'I confirm QC/QR requirements are waived and physical stock will be deducted', 'boolean', true, false),
             ], true, 'QC readiness, device assignment and QR checks may be incomplete. Stock, reservations, current responsibilities and sourcing safeguards remain enforced. This does not create an invoice or record payment.');
         }

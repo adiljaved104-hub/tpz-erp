@@ -286,12 +286,12 @@ class Workspace209Test extends TestCase
         $notice = $component->instance()->getSchema($component->instance()->getMountedActionSchemaName())->toHtml();
         $this->assertStringContainsString('Duplicate Order Detected', $notice);
         $this->assertStringContainsString($order->reference, $notice);
-        $component->callMountedAction(arguments: ['mode' => 'draft'])->assertHasActionErrors(['external_order_number']);
+        $component->callMountedAction(arguments: ['mode' => 'shipped'])->assertHasActionErrors(['external_order_number']);
         $this->assertDatabaseCount('orders', 1);
         $this->assertSame(2, $f['inventory']->fresh()->reserved_quantity);
     }
 
-    public function test_sales_workspace_creates_inventory_neutral_drafts_with_only_draft_and_shipped_actions(): void
+    public function test_sales_workspace_rejects_removed_draft_creation_without_stock_changes(): void
     {
         $f = $this->responsibilityFoundation(10, 0);
         $this->balance($f['owner']->employee->id, $f['inventory'], 10, 0);
@@ -302,7 +302,8 @@ class Workspace209Test extends TestCase
         Livewire::test(SalesWorkspace::class)
             ->mountAction('createSalesOrder')
             ->assertActionMounted('createSalesOrder')
-            ->assertMountedActionModalSee(['Save Draft', 'Save as Shipped', 'Cancel'])
+            ->assertMountedActionModalSee(['Save as Shipped', 'Cancel'])
+            ->assertMountedActionModalDontSee('Save Draft')
             ->assertMountedActionModalDontSee('Save & Reserve')
             ->fillForm([
                 'warehouse_id' => $f['inventory']->warehouse_id,
@@ -311,10 +312,10 @@ class Workspace209Test extends TestCase
                 'idempotency_key' => (string) Str::uuid(),
             ])
             ->set('mountedActions.0.data.items', ['order-line' => ['product_id' => $f['product']->id, 'quantity' => 2, 'selling_price' => '150.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000', 'allocation_sources' => []]])
-            ->callMountedAction()
-            ->assertHasNoActionErrors();
+            ->callMountedAction(arguments: ['mode' => 'draft'])
+            ->assertForbidden();
 
-        $this->assertSame(OrderStatus::Draft, Order::query()->sole()->status);
+        $this->assertDatabaseCount('orders', 0);
         $this->assertSame(0, $f['inventory']->fresh()->reserved_quantity);
         $this->assertDatabaseCount('inventory_reservations', 0);
         $this->assertDatabaseCount('stock_movements', 0);
@@ -357,7 +358,8 @@ class Workspace209Test extends TestCase
 
         Livewire::test(SalesWorkspace::class)
             ->mountAction('createSalesOrder')
-            ->assertMountedActionModalSee(['Save Draft', 'Save as Shipped', 'Cancel'])
+            ->assertMountedActionModalSee(['Save as Shipped', 'Cancel'])
+            ->assertMountedActionModalDontSee('Save Draft')
             ->fillForm([
                 'warehouse_id' => $f['inventory']->warehouse_id,
                 'order_date' => today()->toDateString(),

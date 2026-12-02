@@ -1,0 +1,39 @@
+# B5 inventory actions and financial visibility audit
+
+Scope: consolidated `WorkspaceStockTable` (unified, personal and location modes), existing Inventory/Product resources, purchase-cost history, reservations and Mobile V1. No live employee grants or role defaults changed. No new permissions, migrations or dependencies.
+
+## Owner configuration path
+
+Administration → Access Control → select employee → Advanced Access. Expand the indicated group/module. Use the individual **Allow / Block / Default** control (these are not ordinary on/off checkboxes), review changes, supply an audit reason for financial changes, then Save. Simple View/Edit does not include advanced financial permissions. Only the Owner may change financial grants; an authorized active employee may use them. Admin can manage operational grants but cannot grant financial access. The isolated Technician allowlist remains intentional and cannot be bypassed by a stored Allow.
+
+| Feature | Exact permission key | Access Control group/module | Exact label | Additional requirements |
+|---|---|---|---|---|
+| Inventory listing, Sellable and inventory Quick View (“View product”) | `inventory.view` + `inventory.view_location_balances` | Products & Inventory → Inventory & Opening Stock; My Inventory | View Inventory; View Stock by Location | Active employee, current matching responsibility/location scope. Sellable is operational and has no financial permission. |
+| Full Product Resource/direct product URL (different from inventory Quick View) | `product.view` | Products & Inventory → Products | View Products | ProductAuthorization and current product responsibility; inventory grants do not grant this resource permission. |
+| Reserve Stock | `inventory.reserve` | Products & Inventory → Inventory & Opening Stock → individual Edit permissions | Reserve Inventory | Both listing grants above; current product/warehouse/platform scope, active product, positive physical AND authorized allocation availability. Zero availability hides the action even with permission. No ownership transfer. Reservation selling price remains independently protected. |
+| View / Release: viewing | `inventory.view` + `inventory.view_location_balances` | Products & Inventory → Inventory & Opening Stock; My Inventory | View Inventory; View Stock by Location | Row action opens scoped reservation details; it does not itself release anything. |
+| Release manual reservation | `inventory.release_reservation` | Products & Inventory → Inventory & Opening Stock → individual Edit permissions | Release Reservations | Current scope, active eligible manual hold. Fulfilled and transfer reservations cannot use this action; locked service revalidation remains authoritative. |
+| Release complete standard Sales Order reservation bundle | `inventory.release_reservation` + `order.view` + `order.reserve` | Inventory & Opening Stock; Sales & Orders → Orders → Advanced | Release Reservations; View Orders; Reserve Stock | Complete order scope and Release permission for every inventory line, Reserved status, no fulfillment. Not a partial-line or Web Sales cancellation bypass. |
+| Avg. Cost | `inventory.view_financials` | Products & Inventory → Inventory & Opening Stock → Advanced | View Average Cost | Listing grants + current location scope. Staff/Manager/Admin default denied; Owner can explicitly Allow. |
+| Inventory Value | `inventory.view_financials` | Products & Inventory → Inventory & Opening Stock → Advanced | View Average Cost | Same independent grant; value uses existing authorized quantities/cost calculations. No new overlapping value permission. |
+| Latest Cost | `purchase.view_cost_history` | Purchasing → Purchases & Receipts → Advanced | View Product Purchase Cost History | Listing grants + current product responsibility. Independent from inventory financial visibility; does not expose product.cost_price or profit by implication. |
+| Purchase History | `purchase.view_cost_history` | Purchasing → Purchases & Receipts → Advanced | View Product Purchase Cost History | Service checks current product responsibility and received-purchase scope; full PO/GRN access remains separately authorized. No create/edit/approve/receive/cancel/delete rights are implied. |
+
+All listed keys already existed in EmployeePermissionCatalog AND AccessControlModuleRegistry, each registered once. No missing permission was found. Financial metadata is a restriction on who may change a grant, not an Owner-only runtime viewing rule. Inventory financial defaults are denied for non-Owners; cost-history role defaults are enabled for Admin/Manager, denied for Staff, and employee Block overrides those defaults. Inactive employees are denied. Explicit grants never replace responsibility.
+
+## Enforcement and findings
+
+- `WorkspaceStockTable::query/details/purchaseHistory/prepareReserve/confirmReserve`: scoped reads are re-run for direct Livewire IDs. Financial data is queried only when its corresponding grant passes. Quick View deliberately uses Inventory permissions; it is not a direct Product Resource page.
+- `RoleBasedInventoryPermissionResolver` and `RoleBasedPurchasePermissionResolver` honor explicit overrides. No administrator-only gate was found for the requested columns/actions. Owner-only responsibility reassignment controls are unrelated and retained.
+- `ManualStockReservationService::available/allowsRelease` and the existing reservation services enforce stock ownership, availability, current responsibility, action grants and locking. Seeing a row does not permit consuming someone else's allocation. `WorkspaceReservations` separately gates Release buttons and rechecks confirmation.
+- `PurchaseCostHistoryColumn` and `PurchaseCostHistoryService` enforce `purchase.view_cost_history`; the service applies `ResponsibilityProductScopeService` before returning received purchase data. Product cost, inventory average/value and purchase totals remain distinct existing grants.
+- Mobile `/api/mobile/v1/workspace/inventory` and `/inventory/{id}` use `MobileInventoryService` responsibility-filtered reads. The existing mobile inventory payload is operational-only and does NOT implement Avg. Cost, Value, Latest Cost, Purchase History or reserve creation UI, even for Owner. No new mobile financial endpoint was added. Product cost in the separate Product API uses `product.view_cost_price`; it is not average cost. Reservation detail/release APIs use their existing scoped read and manual release services; conversion permissions remain separate.
+- B1 report financial/export controls remain independent. No permission defaults, role assignments, stock balances or historical records are modified by this audit.
+
+Correction: clarified the existing My Inventory and Purchases & Receipts Access Control descriptions so the Owner can find the two independent financial grants. Existing keys, labels, defaults and backend authorization are unchanged.
+
+Mobile Product reads also retain the legitimate `responsibility.view_own` alternative, still restricted to current scoped products. Blocking `product.view` alone therefore does not remove that independent read path. Product costs and mutations remain separately authorized. The full Filament Product Resource does require `product.view`. Tests cover both independent read paths denied as well as financial redaction when the responsibility read path is allowed.
+
+## Focused validation
+
+New synthetic Livewire cases exercise all four average/value versus cost-history grant combinations, explicit revocation, positive Reserve visibility, out-of-scope IDs and mobile inventory reads. Existing cost-history scope/popover tests, financial Access Control tests and manual reserve/release/transfer-hold denial tests are included in B5's disposable MySQL 8.4 CI. No production records are used.

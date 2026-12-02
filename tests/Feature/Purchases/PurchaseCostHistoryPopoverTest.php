@@ -100,9 +100,9 @@ class PurchaseCostHistoryPopoverTest extends TestCase
         $inventoryRow = ProductInventoryResource::getEloquentQuery()->firstOrFail();
 
         $this->assertSame('45.1234', $productRow->cost_price);
-        $this->assertEquals('42.5', (string) $productRow->latest_purchase_cost);
+        $this->assertSame('42.5000', bcadd((string) $productRow->latest_purchase_cost, '0', 4));
         $this->assertSame('40.0000', $inventoryRow->average_cost);
-        $this->assertEquals('42.5', (string) $inventoryRow->latest_purchase_cost);
+        $this->assertSame('42.5000', bcadd((string) $inventoryRow->latest_purchase_cost, '0', 4));
 
         $component = Livewire::test(ListProductInventories::class)
             ->assertTableColumnExists('average_cost')
@@ -166,7 +166,7 @@ class PurchaseCostHistoryPopoverTest extends TestCase
 
         $this->assertCount(8, $productRows);
         $this->assertLessThanOrEqual(4, count($productQueries));
-        $productQuery = collect($productQueries)->first(fn (array $query): bool => str_contains($query['query'], 'from "products"'));
+        $productQuery = collect($productQueries)->first(fn (array $query): bool => str_contains($query['query'], 'from '.DB::connection()->getQueryGrammar()->wrapTable('products')));
         $this->assertNotNull($productQuery);
         $this->assertStringContainsString('purchase_receipt_items', $productQuery['query']);
         $this->assertStringNotContainsString('cost_price', $productQuery['query']);

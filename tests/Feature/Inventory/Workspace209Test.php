@@ -13,11 +13,14 @@ use App\DTOs\StockTransfers\CreateStockTransferData;
 use App\DTOs\StockTransfers\StockTransferItemData;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
+use App\Enums\InventoryPermission;
 use App\Enums\OrderStatus;
 use App\Enums\ProductCondition;
+use App\Enums\PurchasePermission;
 use App\Enums\ResponsibilityAssignmentStatus;
 use App\Exceptions\InventoryInvariantException;
 use App\Filament\Pages\SalesWorkspace;
+use App\Filament\Resources\Products\ProductResource;
 use App\Livewire\WorkspaceReservations;
 use App\Livewire\WorkspaceStockTable;
 use App\Models\EmployeePermissionOverride;
@@ -33,6 +36,8 @@ use App\Models\ResponsibilityAssignment;
 use App\Models\StockMovement;
 use App\Models\Warehouse;
 use App\Services\Authorization\EmployeePermissionOverrideService;
+use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Authorization\PurchaseAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\ManualStockReservationService;
 use App\Services\Navigation\NavigationPreferenceService;
@@ -677,6 +682,101 @@ class Workspace209Test extends TestCase
         Livewire::test(WorkspaceReservations::class, ['inventoryId' => $f['inventory']->id, 'manualContext' => true])
             ->call('prepareRelease', $secondHold->id)->assertForbidden();
         $this->assertSame(1, $f['inventory']->fresh()->reserved_quantity);
+    }
+
+    public function test_b5_inventory_financial_columns_are_independent_owner_configurable_grants(): void
+    {
+        $f = $this->responsibilityFoundation(10, 0);
+        $actor = $f['employee']->user;
+        $this->grantInventoryResponsibility($f['employee'], $f['inventory'], $f['owner']);
+        $this->balance($f['employee']->id, $f['inventory'], 4, 0);
+        $overrides = app(EmployeePermissionOverrideService::class);
+        foreach (['inventory.view', 'inventory.view_location_balances'] as $key) {
+            $overrides->change($f['employee'], $key, EmployeePermissionEffect::Allow, 'Synthetic B5 inventory view', $f['owner']);
+        }
+        $this->actingAs($actor);
+        foreach ([[false, false], [true, false], [false, true], [true, true]] as [$financial, $history]) {
+            foreach (['inventory.view_financials' => $financial, 'purchase.view_cost_history' => $history] as $key => $allow) {
+                $overrides->change($f['employee'], $key, $allow ? EmployeePermissionEffect::Allow : EmployeePermissionEffect::Deny, 'Synthetic B5 independent financial grant', $f['owner']);
+            }
+            $component = Livewire::test(WorkspaceStockTable::class, ['mode' => 'unified'])
+                ->assertSee($f['product']->name)->assertSee('Sellable')->assertSee('View product')->assertSee('View / Release')
+                ->assertViewHas('financial', $financial)->assertViewHas('costHistory', $history);
+            if ($financial) {
+                $component->assertSee('Avg. Cost')->assertSee('Inventory Value');
+            } else {
+                $component->assertDontSee('Avg. Cost')->assertDontSee('Inventory Value');
+            }
+            if ($history) {
+                $component->assertSee('Latest Cost')->assertSee('Purchase history')->call('purchaseHistory', $f['inventory']->id)->assertSet('history', true);
+            } else {
+                $component->assertDontSee('Latest Cost')->assertDontSee('Purchase history');
+            }
+            foreach ([PurchasePermission::Create, PurchasePermission::UpdateDraft, PurchasePermission::Cancel, PurchasePermission::Receive] as $permission) {
+                $this->assertFalse(app(PurchaseAuthorization::class)->allows($actor, $permission));
+            }
+            foreach ([InventoryPermission::Reserve, InventoryPermission::ReleaseReservation, InventoryPermission::AdjustStock, InventoryPermission::ManageAllocations, InventoryPermission::PostOpeningStock] as $permission) {
+                $this->assertFalse(app(InventoryAuthorization::class)->allows($actor, $permission, $f['inventory']));
+            }
+        }
+        $overrides->change($f['employee'], 'purchase.view_cost_history', EmployeePermissionEffect::Deny, 'Synthetic cost history revocation', $f['owner']);
+        Livewire::test(WorkspaceStockTable::class, ['mode' => 'unified'])->call('purchaseHistory', $f['inventory']->id)->assertForbidden();
+        $this->assertSame(10, $f['inventory']->fresh()->available_quantity);
+        $this->assertSame(0, $f['inventory']->fresh()->reserved_quantity);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_b5_inventory_action_grants_never_replace_scope_or_release_permissions(): void
+    {
+        $f = $this->responsibilityFoundation(10, 0);
+        $actor = $f['employee']->user;
+        $this->grantInventoryResponsibility($f['employee'], $f['inventory'], $f['owner']);
+        $this->balance($f['employee']->id, $f['inventory'], 4, 0);
+        $overrides = app(EmployeePermissionOverrideService::class);
+        foreach (['inventory.view', 'inventory.view_location_balances', 'inventory.reserve', 'inventory.view_financials', 'purchase.view_cost_history'] as $key) {
+            $overrides->change($f['employee'], $key, EmployeePermissionEffect::Allow, 'Synthetic B5 scoped action grant', $f['owner']);
+        }
+        $hidden = ProductInventory::factory()->create(['available_quantity' => 9]);
+        $this->actingAs($actor);
+        Livewire::test(WorkspaceStockTable::class, ['mode' => 'unified'])->assertSee('Reserve stock')
+            ->assertDontSee($hidden->product->name)->call('prepareReserve', $f['inventory']->id)->assertSet('detailTab', 'reserve');
+        $this->withToken($actor->createToken('Synthetic B5 scope')->plainTextToken);
+        $this->getJson('/api/mobile/v1/workspace/inventory/'.$f['inventory']->id)->assertOk()->assertJsonPath('data.fields.sellable_quantity', 10);
+        $this->getJson('/api/mobile/v1/workspace/inventory/'.$hidden->id)->assertNotFound();
+        // Scope is rechecked at the backend even when financial and action grants remain enabled.
+        $this->expectException(ModelNotFoundException::class);
+        Livewire::test(WorkspaceStockTable::class, ['mode' => 'unified'])->call('purchaseHistory', $hidden->id);
+    }
+
+    public function test_b5_financial_grants_cannot_mutate_reservations_or_open_denied_product_urls(): void
+    {
+        $f = $this->responsibilityFoundation(10, 0);
+        $actor = $f['employee']->user;
+        $this->grantInventoryResponsibility($f['employee'], $f['inventory'], $f['owner']);
+        $this->balance($f['owner']->employee->id, $f['inventory'], 10, 0);
+        $hold = app(ManualStockReservationService::class)->reserve(new ReserveInventoryData($f['inventory']->id, 1, 'Synthetic B5 existing hold', (string) Str::uuid()), $f['owner'])->source;
+        $overrides = app(EmployeePermissionOverrideService::class);
+        foreach (['inventory.view', 'inventory.view_location_balances', 'inventory.view_financials', 'purchase.view_cost_history'] as $key) {
+            $overrides->change($f['employee'], $key, EmployeePermissionEffect::Allow, 'Synthetic B5 financial reader', $f['owner']);
+        }
+        foreach (['inventory.reserve', 'inventory.release_reservation', 'product.view'] as $key) {
+            $overrides->change($f['employee'], $key, EmployeePermissionEffect::Deny, 'Synthetic B5 separate action denial', $f['owner']);
+        }
+        $before = [$f['inventory']->fresh()->getRawOriginal(), InventoryAllocationBalance::query()->get()->toArray(), StockMovement::query()->count()];
+        $this->actingAs($actor)->withToken($actor->createToken('Synthetic B5 reader')->plainTextToken);
+        $this->getJson('/api/mobile/v1/workspace/reservations/'.$hold->id)->assertOk();
+        $this->postJson('/api/mobile/v1/workspace/reservations/'.$hold->id.'/release', ['reason' => 'Forbidden B5 release', 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
+        // Mobile retains its independently authorized My Responsibility read path.
+        $this->getJson('/api/mobile/v1/workspace/products/'.$f['product']->id)->assertOk()->assertJsonMissingPath('data.fields.cost_price');
+        $overrides->change($f['employee'], 'responsibility.view_own', EmployeePermissionEffect::Deny, 'Synthetic B5 independent read-path denial', $f['owner']);
+        $this->getJson('/api/mobile/v1/workspace/products/'.$f['product']->id)->assertForbidden();
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->get(ProductResource::getUrl('view', ['record' => $f['product']]))->assertForbidden();
+        Livewire::test(WorkspaceStockTable::class, ['mode' => 'unified'])->assertSee('View product')
+            ->assertDontSee('Reserve stock')->call('details', $f['inventory']->id)->assertSet('detailsId', $f['inventory']->id);
+        Livewire::test(WorkspaceReservations::class, ['inventoryId' => $f['inventory']->id, 'manualContext' => true])->call('prepareRelease', $hold->id)->assertForbidden();
+        Livewire::test(WorkspaceStockTable::class, ['mode' => 'unified'])->call('prepareReserve', $f['inventory']->id)->assertForbidden();
+        $this->assertSame($before, [$f['inventory']->fresh()->getRawOriginal(), InventoryAllocationBalance::query()->get()->toArray(), StockMovement::query()->count()]);
     }
 
     private function reserved(): array

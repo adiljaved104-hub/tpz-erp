@@ -2,6 +2,8 @@
 
 Baseline: `df779503ab196ecd8b71536ff2c17a4c35a3a004` (approved Staging).
 
+Inventory action/financial follow-up: see [the exact Access Control mapping and enforcement audit](b5-inventory-permission-mapping.md). Existing grants are reused; no role defaults or employee permissions change.
+
 ## Implementation
 
 - Standard creation popup/full page expose shipment, not draft/reserve creation. Internal draft services, existing draft management and reservation workflows are retained. Direct invocation of the removed popup draft mode is denied; full-page submit uses shipment validation.

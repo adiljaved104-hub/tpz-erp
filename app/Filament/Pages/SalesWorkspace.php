@@ -16,6 +16,7 @@ use App\Enums\WebSalesPermission;
 use App\Exceptions\InvalidOrderTransitionException;
 use App\Exceptions\InventoryInvariantException;
 use App\Exceptions\SupplierDirectShippingAuthorizationException;
+use App\Filament\Actions\GenerateMarketplaceInvoiceAction;
 use App\Filament\Pages\Inventory\RenewedQcWorkQueue;
 use App\Filament\Resources\InventoryReservations\InventoryReservationResource;
 use App\Filament\Resources\Orders\OrderResource;
@@ -33,6 +34,7 @@ use App\Services\Authorization\QcAuthorization;
 use App\Services\Authorization\QuotationAuthorization;
 use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\Dashboard\ErpDashboardService;
+use App\Services\Invoices\MarketplaceOrderInvoiceService;
 use App\Services\Invoices\TaxInvoiceDocumentService;
 use App\Services\Invoices\TaxInvoiceService;
 use App\Services\Navigation\NavigationPreferenceService;
@@ -135,6 +137,7 @@ class SalesWorkspace extends Page
     protected function getHeaderActions(): array
     {
         return [
+            GenerateMarketplaceInvoiceAction::make(),
             Action::make('createWorkspaceWebSale')
                 ->label('Create Web Sale')
                 ->modalHeading('Create Web Sale')
@@ -287,7 +290,7 @@ class SalesWorkspace extends Page
             Action::make('createSalesOrder')
                 ->label('Create Sales Order')
                 ->modalHeading('Create Sales Order')
-                ->modalWidth('5xl')
+                ->modalWidth('7xl')
                 ->extraModalWindowAttributes(['class' => 'tpz-sales-entry-modal'])
                 ->schema(OrderForm::components())
                 ->visible(fn (): bool => OrderResource::canCreate())
@@ -334,6 +337,7 @@ class SalesWorkspace extends Page
                             salesConfigurationId: filled($item['sales_configuration_id'] ?? null) ? (int) $item['sales_configuration_id'] : null,
                             upgradeRecipeId: filled($item['upgrade_recipe_id'] ?? null) ? (int) $item['upgrade_recipe_id'] : null,
                             allocationSources: self::workspaceAllocationSources($item['allocation_sources'] ?? []),
+                            invoiceDescription: $item['invoice_description'] ?? null,
                         ))->all();
 
                         $dto = new SaveAndReserveOrderData(
@@ -345,6 +349,8 @@ class SalesWorkspace extends Page
                             notes: $data['notes'] ?? null,
                             items: $items,
                             idempotencyKey: (string) $data['idempotency_key'],
+                            invoiceCustomerName: $data['invoice_customer_name'] ?? null,
+                            invoiceCustomerAddress: $data['invoice_customer_address'] ?? null,
                         );
 
                         OrderForm::validateCreationStockSources($dto, $user, true);
@@ -906,6 +912,7 @@ class SalesWorkspace extends Page
             'type' => $type,
             'qcPresentation' => app(RenewedQcDispatchService::class)->presentation($order->fresh(), $user),
             'orderId' => $order->id,
+            'marketplaceInvoice' => $type === 'orders' ? app(MarketplaceOrderInvoiceService::class)->summary($order, $user) : null,
             'canRelease' => $type === 'orders' && app(OrderReservationReleaseService::class)->allows($user, $order->fresh()),
             'canCorrectShipped' => $type === 'orders' && $this->workspaceCanCorrectShipped($order),
             'canShip' => $type === 'webSales' && $this->webSaleCanShip($order, $user),

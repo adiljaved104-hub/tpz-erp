@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\MarketplacePlatforms\Pages;
 
 use App\Actions\Responsibilities\CreateMarketplacePlatform as CreateMarketplacePlatformAction;
+use App\Actions\Responsibilities\SetMarketplaceAutomaticInvoice;
 use App\DTOs\Responsibilities\CreateMarketplacePlatformData;
 use App\Enums\MarketplaceReturnHandlingMode;
 use App\Filament\Resources\MarketplacePlatforms\MarketplacePlatformResource;
@@ -17,7 +18,7 @@ class CreateMarketplacePlatform extends CreateRecord
     {
         $mode = $data['return_handling_mode'] ?? null;
 
-        return app(CreateMarketplacePlatformAction::class)->handle(new CreateMarketplacePlatformData(
+        $platform = app(CreateMarketplacePlatformAction::class)->handle(new CreateMarketplacePlatformData(
             name: $data['name'],
             code: $data['code'],
             returnHandlingMode: $mode instanceof MarketplaceReturnHandlingMode ? $mode : (filled($mode) ? MarketplaceReturnHandlingMode::from($mode) : null),
@@ -25,5 +26,9 @@ class CreateMarketplacePlatform extends CreateRecord
             customerReturnClaimsEnabled: (bool) ($data['customer_return_claims_enabled'] ?? false),
             claimProgramName: $data['claim_program_name'] ?? null,
         ), auth()->user());
+
+        return app(SetMarketplaceAutomaticInvoice::class)->handle(
+            $platform, (bool) ($data['automatic_tax_invoice_enabled'] ?? false), auth()->user(),
+        );
     }
 }

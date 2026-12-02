@@ -7,11 +7,13 @@ use App\Enums\OrderStatus;
 use App\Enums\WebSalesChannel;
 use App\Enums\WebSalesDeliveryType;
 use App\Exceptions\ImmutableOrderException;
+use App\Services\Invoices\MarketplaceOrderInvoiceService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
 
 class Order extends Model
 {
@@ -37,6 +39,16 @@ class Order extends Model
 
     protected static function booted(): void
     {
+        static::updated(function (Order $order): void {
+            if ($order->wasChanged('status') && $order->status === OrderStatus::Fulfilled) {
+                $id = $order->id;
+                // Runs after the OUTERMOST commit (including reservation conversion
+                // and supplier-direct wrappers). Never put invoicing in stock posting.
+                DB::afterCommit(function () use ($id): void {
+                    app(MarketplaceOrderInvoiceService::class)->afterShipment($id);
+                });
+            }
+        });
         static::deleting(fn (): never => throw new ImmutableOrderException('Orders cannot be deleted.'));
         static::updating(function (Order $order): void {
             if (! $order->isDirty('warehouse_id')) {
@@ -153,6 +165,11 @@ class Order extends Model
     public function taxInvoices(): HasMany
     {
         return $this->hasMany(TaxInvoice::class, 'source_order_id');
+    }
+
+    public function marketplaceInvoice(): HasOne
+    {
+        return $this->hasOne(MarketplaceOrderInvoice::class);
     }
 
     public function manualSourcingLines(): HasMany

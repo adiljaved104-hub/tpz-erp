@@ -48,6 +48,12 @@ class WorkspaceReservations extends Component
 
     public bool $confirmShipment = false;
 
+    public string $convertInvoiceName = '';
+
+    public string $convertInvoiceAddress = '';
+
+    public string $convertInvoiceTitle = '';
+
     public function prepareConvert(int $id): void
     {
         $record = $this->query(false)->findOrFail($id);
@@ -57,6 +63,9 @@ class WorkspaceReservations extends Component
         $this->convertExternalId = $record->external_order_number ?? '';
         $this->convertSellingPrice = '';
         $this->confirmShipment = false;
+        $this->convertInvoiceName = '';
+        $this->convertInvoiceAddress = '';
+        $this->convertInvoiceTitle = $record->product?->name ?? '';
     }
 
     public function confirmConvert(): void
@@ -75,7 +84,8 @@ class WorkspaceReservations extends Component
     {
         $record = $this->query(false)->findOrFail($this->convertReservationId);
         $order = app(ManualReservationOrderConversion::class)->convert($record->id, auth()->user(),
-            $this->convertExternalId, $this->convertSellingPrice === '' ? null : $this->convertSellingPrice, ship: $ship);
+            $this->convertExternalId, $this->convertSellingPrice === '' ? null : $this->convertSellingPrice, ship: $ship,
+            invoiceMetadata: ['invoice_customer_name' => $this->convertInvoiceName, 'invoice_customer_address' => $this->convertInvoiceAddress, 'invoice_description' => $this->convertInvoiceTitle]);
         $this->convertReservationId = null;
         $this->dispatch('workspace-stock-changed');
         Notification::make()->success()->title(($ship ? 'Converted and shipped: ' : 'Converted to ').$order->reference)

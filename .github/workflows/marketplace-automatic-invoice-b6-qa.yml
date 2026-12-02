@@ -1,0 +1,111 @@
+name: B6 Marketplace automatic invoice QA
+
+on:
+  push:
+    branches: [codex/b6-marketplace-automatic-invoices-20261202, chatgpt/b61-global-popup-polish-20261202, chatgpt/main-b6-b61-integration-20261202]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - batch: b6
+            database: tpz_marketplace_invoice_b6_test
+          - batch: b5-regressions
+            database: tpz_platform_direct_ship_test
+          - batch: migration-rehearsal
+            database: tpz_b6_migration_rehearsal_ci
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: ${{ matrix.database }}
+          MYSQL_USER: tpz_test
+          MYSQL_PASSWORD: disposable_ci_only
+          MYSQL_ROOT_PASSWORD: disposable_root_only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdisposable_root_only"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: ${{ matrix.database }}
+      DB_USERNAME: tpz_test
+      DB_PASSWORD: disposable_ci_only
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      ERP_BACKUP_SCHEDULE_ENABLED: 'false'
+      HIKVISION_ENABLED: 'false'
+      MARKETPLACE_BROWSER_WORKER_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, pdo_sqlite, gd
+          coverage: none
+      - name: Locked Composer and temporary test key
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts
+          test -s vendor/autoload.php
+          test -s vendor/filament/filament/resources/css/theme.css
+          echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Source boundaries, exact additive migration, syntax and Pint
+        run: |
+          base=cb7ff2bdac0ea631db58df5f2ce61cb5d7aaed7d
+          if [[ "$GITHUB_REF_NAME" == 'chatgpt/main-b6-b61-integration-20261202' ]]; then base=d9b1dcef9d85bd7007d5fcd12628c6bf064a5b99; fi
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --check "$base" HEAD
+          test -z "$(git diff --name-only "$base" HEAD -- composer.json composer.lock package.json package-lock.json app/Services/Accounting app/Services/Responsibilities app/Services/Invoices/TaxInvoiceDocumentService.php resources/views/invoices scripts/deployment)"
+          expected=database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php
+          test "$(git diff --name-status "$base" HEAD -- database/migrations)" = "$(printf 'A\t%s' "$expected")"
+          mapfile -t paths < <(git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php')
+          for path in "${paths[@]}"; do php -l "$path"; done
+          vendor/bin/pint --test "${paths[@]}"
+      - name: Locked assets and Blade
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          php artisan view:cache
+      - name: Disposable full schema
+        if: matrix.batch != 'migration-rehearsal'
+        run: php artisan migrate --force --no-interaction
+      - name: B6 committed-fixture MySQL production-guard regression tests
+        if: matrix.batch == 'b6'
+        run: vendor/bin/phpunit --bootstrap tests/Support/MarketplaceInvoiceB6MysqlBootstrap.php --log-junit b6-mysql.xml tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php tests/Feature/Authorization/PermissionCatalogCompletenessTest.php
+      - name: Existing B5 shipment, permissions and actual forms
+        if: matrix.batch == 'b5-regressions'
+        run: vendor/bin/phpunit --bootstrap tests/Support/PlatformDirectShipmentMysqlBootstrap.php --log-junit b6-b5.xml tests/Feature/Orders/SalesWorkflowB4Test.php
+      - name: Full MySQL additive migration rehearsal over synthetic historical records
+        if: matrix.batch == 'migration-rehearsal'
+        run: vendor/bin/phpunit --bootstrap tests/Support/MarketplaceInvoiceB6RehearsalBootstrap.php --log-junit b6-mysql-migration.xml tests/Feature/Invoices/MarketplaceInvoiceMigrationCompatibilityTest.php
+      - name: Full disposable SQLite migration compatibility
+        if: matrix.batch == 'migration-rehearsal'
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+        run: vendor/bin/phpunit --log-junit b6-sqlite.xml tests/Feature/Invoices/MarketplaceInvoiceMigrationCompatibilityTest.php
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b6-${{ matrix.batch }}
+          path: b6-*.xml

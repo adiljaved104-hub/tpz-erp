@@ -226,6 +226,8 @@ Route::prefix('mobile/v1')
             Route::get('/orders/options', [OrderController::class, 'options']);
             Route::post('/orders', [OrderController::class, 'store']);
             Route::get('/orders/{order}', [OrderController::class, 'show'])->whereNumber('order');
+            Route::post('/orders/{order}/tax-invoice', [OrderController::class, 'generateInvoice'])->whereNumber('order')->middleware('throttle:30,1');
+            Route::get('/orders/{order}/tax-invoice/pdf', [OrderController::class, 'invoicePdf'])->whereNumber('order');
             Route::put('/orders/{order}', [OrderController::class, 'update'])->whereNumber('order');
             Route::post('/orders/{order}/{action}', [OrderController::class, 'act'])->whereNumber('order');
             Route::get('/responsibilities', [ResponsibilityController::class, 'index']);

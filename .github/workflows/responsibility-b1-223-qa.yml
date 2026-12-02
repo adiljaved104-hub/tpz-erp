@@ -84,9 +84,14 @@ jobs:
           test -z "$(git diff --name-only "$base"..HEAD -- composer.json composer.lock package.json package-lock.json)"
           # PR #233 introduces exactly one additive reservation migration. Reject any other schema change.
           migration_delta="$(git diff --name-only "$base"..HEAD -- database/migrations)"
-          test -z "$(printf '%s\n' "$migration_delta" | grep -vFx -e "" -e "database/migrations/2026_11_30_180000_add_manual_reservation_order_metadata.php" || true)"
+          test -z "$(printf '%s\n' "$migration_delta" | grep -vFx -e "" -e "database/migrations/2026_11_30_180000_add_manual_reservation_order_metadata.php" -e "database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php" || true)"
           if [[ -n "$migration_delta" ]]; then
-            test "$(git diff --name-status "$base"..HEAD -- database/migrations)" = "$(printf 'A\t%s' 'database/migrations/2026_11_30_180000_add_manual_reservation_order_metadata.php')"
+            while IFS= read -r name; do
+              test "$(git diff --name-status "$base"..HEAD -- "$name")" = "$(printf 'A\t%s' "$name")"
+            done <<< "$migration_delta"
+            if grep -Fxq 'database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php' <<< "$migration_delta"; then
+              git diff --exit-code e8c76b6687ec45629914b1af0208f59adb2f905c HEAD -- database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php
+            fi
           fi
           mapfile -t paths < <(git diff --name-only "$base"..HEAD -- '*.php')
           for path in "${paths[@]}"; do php -l "$path"; done

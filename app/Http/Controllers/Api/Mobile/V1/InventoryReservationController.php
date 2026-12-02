@@ -83,8 +83,10 @@ class InventoryReservationController extends MobileController
     private function convertReservation(Request $request, int $reservation, bool $ship): JsonResponse
     {
         $record = $this->readable($request, $reservation);
-        $data = $request->validate(['external_order_number' => ['nullable', 'string', 'max:255'], 'selling_price' => ['nullable', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/']]);
-        $order = app(ManualReservationOrderConversion::class)->convert($record->id, $request->user(), array_key_exists('external_order_number', $data) ? ($data['external_order_number'] ?? '') : null, $data['selling_price'] ?? null, ship: $ship);
+        $data = $request->validate(['external_order_number' => ['nullable', 'string', 'max:255'], 'selling_price' => ['nullable', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/'],
+            'invoice_customer_name' => ['nullable', 'string', 'max:255'], 'invoice_customer_address' => ['nullable', 'string', 'max:2000'], 'invoice_description' => ['nullable', 'string', 'max:2000']]);
+        $order = app(ManualReservationOrderConversion::class)->convert($record->id, $request->user(), array_key_exists('external_order_number', $data) ? ($data['external_order_number'] ?? '') : null, $data['selling_price'] ?? null, ship: $ship,
+            invoiceMetadata: array_intersect_key($data, array_flip(['invoice_customer_name', 'invoice_customer_address', 'invoice_description'])));
 
         return response()->json(['data' => ['order_id' => $order->id, 'order_reference' => $order->reference, 'status' => $order->status->value, 'target' => ['module' => 'orders', 'id' => $order->id]]]);
     }

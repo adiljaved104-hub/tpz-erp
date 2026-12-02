@@ -76,8 +76,10 @@ jobs:
           # PR #233 adds only this approved reservation metadata migration; all other schema changes remain blocked.
           # The old B1 pin also predates the stamp migration already in approved Staging; require its exact unchanged contents.
           git diff --exit-code 8f813906a5771f02f15bfe11a943c700e292c994 HEAD -- database/migrations/2026_11_29_180000_add_tax_invoice_stamp_settings.php
-          unexpected="$(git diff --name-only "$base"..HEAD -- database/migrations | grep -vFx -e 'database/migrations/2026_11_29_180000_add_tax_invoice_stamp_settings.php' -e 'database/migrations/2026_11_30_180000_add_manual_reservation_order_metadata.php' || true)"
+          # B6: allow only the reviewed additive marketplace invoice migration.
+          unexpected="$(git diff --name-only "$base"..HEAD -- database/migrations | grep -vFx -e 'database/migrations/2026_11_29_180000_add_tax_invoice_stamp_settings.php' -e 'database/migrations/2026_11_30_180000_add_manual_reservation_order_metadata.php' -e 'database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php' || true)"
           test -z "$unexpected"
+          if git cat-file -e HEAD:database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php 2>/dev/null; then git diff --exit-code 6dc0cc981c8906ad07658fae454fc40682a1ba5a HEAD -- database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php; fi
           mapfile -t paths < <(git diff --name-only "$base"..HEAD -- '*.php')
           for path in "${paths[@]}"; do php -l "$path"; done
           vendor/bin/pint --test "${paths[@]}"

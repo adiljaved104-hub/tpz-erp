@@ -9,6 +9,7 @@ use App\Models\OrderItem;
 use App\Models\User;
 use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Authorization\OrderAuthorization;
+use App\Services\Invoices\MarketplaceOrderInvoiceService;
 use App\Services\Orders\OrderAmendmentService;
 use App\Services\UserTimezoneResolver;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -45,6 +46,11 @@ class OrderInfolist
             Section::make('Order')->schema([
                 TextEntry::make('reference')->label('Order Reference'),
                 TextEntry::make('status')->badge(),
+                TextEntry::make('marketplace_invoice_status')->label('Tax Invoice')->badge()
+                    ->state(fn (Order $record): string => app(MarketplaceOrderInvoiceService::class)->summary($record, auth()->user())['label']),
+                TextEntry::make('marketplace_invoice_reference')->label('Tax Invoice Reference')
+                    ->state(fn (Order $record): ?string => app(MarketplaceOrderInvoiceService::class)->summary($record, auth()->user())['invoice_number'])
+                    ->url(fn (Order $record): ?string => app(MarketplaceOrderInvoiceService::class)->summary($record, auth()->user())['pdf_url']),
                 TextEntry::make('platform.name')->label('Platform')->placeholder('Manual / No Platform'),
                 TextEntry::make('external_order_number')->label('External Order Number')->placeholder('Not provided'),
                 TextEntry::make('order_date')->date('d M Y'),

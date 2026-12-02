@@ -1,4 +1,24 @@
 @import '../../../../vendor/filament/filament/resources/css/theme.css';
+
+/* B6: scoped native Sales entry layout; no changes to other modal designs. */
+.fi-modal-window.tpz-sales-entry-modal { width: min(96vw, 100rem); max-width: 96vw; }
+.tpz-sales-entry-modal .fi-modal-header { padding: .85rem 1.15rem; }
+.tpz-sales-entry-modal .fi-modal-content { padding: .65rem 1.15rem; }
+.tpz-sales-entry-modal .fi-modal-footer { padding: .75rem 1.15rem; }
+.tpz-sales-entry-modal .fi-modal-footer-actions { justify-content: flex-end; }
+.tpz-b6-order-section .fi-section-header { padding: .5rem .85rem; background: #f1f5f9; border-radius: .65rem .65rem 0 0; }
+.tpz-b6-order-section .fi-section-content { padding: .75rem .85rem; }
+.tpz-b6-order-section .fi-section-header-heading { font-size: .95rem; color: #102641; }
+.tpz-b6-order-section .fi-fo-field { row-gap: .3rem; }
+.tpz-b6-order-section .fi-input-wrp { min-height: 2.25rem; }
+.tpz-b6-order-section .fi-fo-repeater-item-content { padding: .65rem; }
+.tpz-b6-order-section .fi-fo-placeholder-content { min-height: 2.25rem; display: flex; align-items: center; font-weight: 600; }
+.dark .tpz-b6-order-section .fi-section-header { background: #17283d; }
+.dark .tpz-b6-order-section .fi-section-header-heading { color: #e2e8f0; }
+@media (max-width: 767px) {
+    .fi-modal-window.tpz-sales-entry-modal { width: 100%; max-width: 100%; }
+    .tpz-sales-entry-modal .fi-modal-content { padding: .65rem; }
+}
 @import './workspace-stock.css';
 
 @source '../../../../app/Filament/**/*';

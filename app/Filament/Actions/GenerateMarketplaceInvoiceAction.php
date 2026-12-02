@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Filament\Actions;
+
+use App\Models\Order;
+use App\Services\Authorization\MarketplaceInvoiceAuthorization;
+use App\Services\Invoices\MarketplaceOrderInvoiceService;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+class GenerateMarketplaceInvoiceAction
+{
+    public static function make(): Action
+    {
+        $resolve = fn (?Order $record, array $arguments): ?Order => $record
+            ?? (isset($arguments['orderId']) ? Order::query()->find((int) $arguments['orderId']) : null);
+
+        return Action::make('generateMarketplaceInvoice')->label('Generate Invoice')->icon('heroicon-o-document-plus')
+            ->modalHeading('Generate marketplace Tax Invoice')->modalWidth('4xl')->databaseTransaction(false)
+            ->modalDescription('Creates one official, stamped, Paid Tax Invoice. This does not ship again, deduct stock, record a bank receipt or create an accounting posting. The issue date is today; the original supply date is retained.')
+            ->visible(function (?Order $record, array $arguments) use ($resolve): bool {
+                $order = $resolve($record, $arguments);
+
+                return $order && app(MarketplaceInvoiceAuthorization::class)->allows(auth()->user(), $order)
+                    && app(MarketplaceOrderInvoiceService::class)->summary($order, auth()->user())['can_generate'];
+            })
+            ->fillForm(function (?Order $record, array $arguments) use ($resolve): array {
+                $order = $resolve($record, $arguments);
+                abort_unless($order, 404);
+                app(MarketplaceInvoiceAuthorization::class)->authorize(auth()->user(), $order);
+
+                return [
+                    'invoice_customer_name' => $order->invoice_customer_name,
+                    'invoice_customer_address' => $order->invoice_customer_address,
+                    'items' => $order->items->map(fn ($item): array => ['id' => $item->id, 'product' => $item->product_name,
+                        'invoice_description' => $item->invoice_description])->all(),
+                ];
+            })
+            ->schema([
+                TextInput::make('invoice_customer_name')->label('Customer Name')->required()->maxLength(255),
+                Textarea::make('invoice_customer_address')->label('Customer Address')->required()->maxLength(2000)->rows(2),
+                Repeater::make('items')->schema([
+                    Hidden::make('id')->required(),
+                    Placeholder::make('product')->content(fn ($get): string => (string) $get('product')),
+                    Textarea::make('invoice_description')->label('Product Title for Tax Invoice')->required()->maxLength(2000)->rows(2),
+                ])->addable(false)->deletable(false)->reorderable(false),
+            ])
+            ->action(function (array $data, ?Order $record, array $arguments, Action $action) use ($resolve): void {
+                $order = $resolve($record, $arguments);
+                abort_unless($order, 404);
+                try {
+                    $invoice = app(MarketplaceOrderInvoiceService::class)->generate($order, auth()->user(), $data);
+                    Notification::make()->success()->title('Tax Invoice generated')->body($invoice->invoice_number)->send();
+                } catch (ValidationException $e) {
+                    Notification::make()->warning()->title('Invoice details need attention')->body('Review the invoice details and the marketplace Order ID. Shipment has not been repeated.')->send();
+                    throw $e;
+                } catch (AuthorizationException $e) {
+                    throw $e;
+                } catch (Throwable $e) {
+                    report($e);
+                    Notification::make()->danger()->title('Invoice could not be generated')->body('Shipment remains completed. Refresh the Order and retry the Invoice action.')->send();
+                    $action->halt();
+                }
+            });
+    }
+}

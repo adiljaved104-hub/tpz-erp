@@ -4,10 +4,12 @@ namespace App\Filament\Resources\Orders\Tables;
 
 use App\Enums\OrderPermission;
 use App\Enums\OrderStatus;
+use App\Filament\Actions\GenerateMarketplaceInvoiceAction;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Authorization\OrderAuthorization;
+use App\Services\Invoices\MarketplaceOrderInvoiceService;
 use App\Services\Orders\SalesOrderQueryService;
 use App\Services\Qc\RenewedQcDispatchService;
 use Filament\Actions\ViewAction;
@@ -35,6 +37,13 @@ class OrdersTable
             TextColumn::make('order_date')->date('d M Y')->sortable(),
             TextColumn::make('handledBy.name')->label('Handled By')->searchable(),
             TextColumn::make('status')->badge(),
+            TextColumn::make('marketplace_invoice_status')->label('Tax Invoice')->toggleable()->badge()
+                ->state(fn (Order $record): string => app(MarketplaceOrderInvoiceService::class)->summary($record, auth()->user())['label'])
+                ->color(fn (Order $record): string => match (app(MarketplaceOrderInvoiceService::class)->summary($record, auth()->user())['status']) {
+                    'generated' => 'success', 'failed' => 'danger', default => 'gray'
+                })
+                ->description(fn (Order $record): ?string => app(MarketplaceOrderInvoiceService::class)->summary($record, auth()->user())['invoice_number'])
+                ->url(fn (Order $record): ?string => app(MarketplaceOrderInvoiceService::class)->summary($record, auth()->user())['pdf_url']),
             TextColumn::make('qc_readiness')->label('QC Status')->state(fn (Order $record) => app(RenewedQcDispatchService::class)->presentation($record, auth()->user())['label'])->badge()->toggleable(),
         ];
 
@@ -55,7 +64,7 @@ class OrdersTable
                     ->when(filled($data['from'] ?? null), fn (Builder $query): Builder => $query->whereDate('orders.order_date', '>=', $data['from']))
                     ->when(filled($data['through'] ?? null), fn (Builder $query): Builder => $query->whereDate('orders.order_date', '<=', $data['through']))),
             ])
-            ->recordActions([ViewAction::make()])
+            ->recordActions([ViewAction::make(), GenerateMarketplaceInvoiceAction::make()])
             ->emptyStateHeading('No Orders found for the selected filters.');
     }
 

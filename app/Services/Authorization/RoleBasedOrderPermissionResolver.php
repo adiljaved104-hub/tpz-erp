@@ -27,7 +27,7 @@ class RoleBasedOrderPermissionResolver implements OrderPermissionResolver
 
     public function roleDefault(User $user, OrderPermission $permission, ?Order $order = null): bool
     {
-        if ($permission === OrderPermission::RenewedDirectShip) {
+        if (in_array($permission, [OrderPermission::RenewedDirectShip, OrderPermission::GenerateMarketplaceInvoice, OrderPermission::DownloadMarketplaceInvoice], true)) {
             return $user->employee?->role === EmployeeRole::Owner;
         }
 

@@ -131,6 +131,8 @@ class EmployeePermissionCatalog
                 $this->item(OrderPermission::Process, 'Process Orders', true),
                 $this->item(OrderPermission::Fulfill, 'Ship Orders', true),
                 $this->item(OrderPermission::RenewedDirectShip, 'Renewed Platform Orders — Ship Without QC Assignment / QR Scan', true),
+                $this->item(OrderPermission::GenerateMarketplaceInvoice, 'Marketplace Tax Invoice — Generate / Retry for Authorized Orders', true),
+                $this->item(OrderPermission::DownloadMarketplaceInvoice, 'Marketplace Tax Invoice — Download Linked Invoice', true),
                 $this->item(OrderPermission::Cancel, 'Cancel Orders', true),
                 $this->item(OrderPermission::ViewSellingPrice, 'View Selling Price'),
                 $this->item(OrderPermission::EditSellingPrice, 'Edit Selling Price', true),

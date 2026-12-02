@@ -2,18 +2,24 @@
 
 namespace App\Services\Invoices;
 
+use App\Contracts\EmployeePermissionOverrideResolver;
 use App\Enums\InvoicePermission;
 use App\Enums\OrderSource;
+use App\Enums\OrderStatus;
 use App\Enums\ProductCondition;
 use App\Enums\ProductTitleMode;
 use App\Enums\TaxInvoiceTermsProfile;
+use App\Models\MarketplaceOrderInvoice;
+use App\Models\Order;
 use App\Models\TaxInvoice;
 use App\Models\TaxInvoiceAdjustmentDocument;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\Authorization\InvoiceAuthorization;
+use App\Services\Authorization\MarketplaceInvoiceAuthorization;
 use App\Services\CompanyProfileService;
 use App\Services\ReferenceSequenceService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -25,6 +31,71 @@ class TaxInvoiceService
     public function create(array $data, User $actor, ?string $reservedInvoiceNumber = null): TaxInvoice
     {
         $this->authorization->authorize($actor, InvoicePermission::Create);
+        $source = filled($data['source_order_id'] ?? null) ? Order::query()->find((int) $data['source_order_id']) : null;
+        if ($source && app(MarketplaceOrderInvoiceService::class)->managed($source)) {
+            // Existing quotation/invoice callers can own an outer transaction
+            // with a number already allocated through the canonical sequence.
+            // Preserve that API, but never allocate a number inside it.
+            if (DB::transactionLevel() > 0) {
+                if ($reservedInvoiceNumber === null) {
+                    throw new \LogicException('Preallocate the Invoice number before opening a business transaction.');
+                }
+
+                return $this->issue($data, $actor, $reservedInvoiceNumber);
+            }
+
+            return app(MarketplaceInvoiceLock::class)->run($source->id, function () use ($source, $data, $actor, $reservedInvoiceNumber): TaxInvoice {
+                $existing = $source->taxInvoices()->where('status', 'issued')->first();
+                if ($existing && $existing->idempotency_key !== ($data['idempotency_key'] ?? null)) {
+                    throw ValidationException::withMessages(['source_order_id' => 'This Order already has an issued Tax Invoice. Open its existing Invoice.']);
+                }
+
+                return $this->issue($data, $actor, $reservedInvoiceNumber);
+            });
+        }
+
+        return $this->issue($data, $actor, $reservedInvoiceNumber);
+    }
+
+    /** Narrow order capability: never grants general invoice-module access. */
+    public function createForMarketplaceOrder(Order $order, User $actor, string $key, string $number): TaxInvoice
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new \LogicException('Marketplace invoice posting requires its order transaction.');
+        }
+        $order = Order::query()->with(['items', 'platform', 'fulfillment'])->lockForUpdate()->findOrFail($order->id);
+        app(MarketplaceInvoiceAuthorization::class)->authorize($actor, $order);
+        $workflow = app(MarketplaceOrderInvoiceService::class);
+        if ($order->status !== OrderStatus::Fulfilled || ! $order->fulfillment
+            || ! $workflow->eligible($order) || ! $workflow->complete($order)
+            || ! MarketplaceOrderInvoice::query()->where('order_id', $order->id)
+                ->where('idempotency_key', $key)->where('reserved_invoice_number', $number)->exists()) {
+            throw ValidationException::withMessages(['invoice' => 'The shipped Order and its reserved invoice identity must remain valid.']);
+        }
+        $data = $this->orderImport->prefill($actor, $order->id);
+        if ($data === null) {
+            throw ValidationException::withMessages(['invoice' => 'This Order is no longer available for invoicing.']);
+        }
+        foreach ($data['items'] as &$item) {
+            $item['description'] = $order->items->find($item['source_order_item_id'])->invoice_description;
+        }
+        unset($item);
+        $data = array_merge($data, [
+            'customer_name' => $order->invoice_customer_name, 'customer_address' => $order->invoice_customer_address,
+            'invoice_date' => now()->toDateString(), 'supply_date' => $order->fulfillment->fulfilled_at->toDateString(),
+            'include_stamp' => true, 'payment_status' => 'paid', 'idempotency_key' => $key,
+        ]);
+
+        return $this->issue($data, $actor, $number, $order);
+    }
+
+    private function issue(array $data, User $actor, ?string $reservedInvoiceNumber, ?Order $marketplaceOrder = null): TaxInvoice
+    {
+        if ($marketplaceOrder !== null) {
+            app(MarketplaceInvoiceAuthorization::class)->authorize($actor, $marketplaceOrder);
+        } else {
+            $this->authorization->authorize($actor, InvoicePermission::Create);
+        }
         $data['title_mode'] ??= ProductTitleMode::Auto->value;
         $data['terms_profile'] ??= TaxInvoiceTermsProfile::Auto->value;
         $validated = validator($data, [
@@ -63,7 +134,7 @@ class TaxInvoiceService
         $requestedPaymentStatus = $validated['payment_status'] ?? (array_key_exists('payment_received_in_full', $validated)
             ? ((bool) $validated['payment_received_in_full'] ? 'paid' : 'unpaid')
             : null);
-        $canManagePayment = $this->authorization->allows($actor, InvoicePermission::ManagePaymentStatus);
+        $canManagePayment = $marketplaceOrder !== null || $this->authorization->allows($actor, InvoicePermission::ManagePaymentStatus);
         $paymentConfirmed = $requestedPaymentStatus !== null
             ? $requestedPaymentStatus === 'paid'
             : ($source?->source === OrderSource::Marketplace && $canManagePayment);
@@ -91,11 +162,12 @@ class TaxInvoiceService
         $totals = $this->calculateTotals($validated['items'], (string) $settings->vat_rate);
         ['vat_rate' => $vatRate, 'divisor' => $divisor, 'grand_total' => $gross, 'subtotal' => $net, 'vat' => $vat] = $totals;
 
-        $paymentEvidenceReference = $paymentConfirmed && $source?->source === OrderSource::Marketplace
+        $paymentEvidenceReference = $paymentConfirmed && ($marketplaceOrder !== null || $source?->source === OrderSource::Marketplace)
             ? (filled($source->external_order_number) ? trim((string) $source->external_order_number) : 'Marketplace order '.$source->reference)
             : ($paymentConfirmed ? 'Confirmed paid at issuance' : null);
 
-        return DB::transaction(function () use ($validated, $actor, $source, $settings, $profile, $number, $vatRate, $gross, $net, $vat, $divisor, $includesStandardTerms, $includesRenewedTerms, $paymentConfirmed, $paymentEvidenceReference): TaxInvoice {
+        return DB::transaction(function () use ($validated, $actor, $source, $settings, $profile, $number, $vatRate, $gross, $net, $vat, $divisor, $includesStandardTerms, $includesRenewedTerms, $paymentConfirmed, $paymentEvidenceReference, $marketplaceOrder): TaxInvoice {
+            $managedSource = false;
             // Financial disclosure, not an accounting posting. Only the authorized
             // actor's affirmative confirmation can produce a paid-in-full invoice.
             // Old issued invoice snapshots remain unchanged.
@@ -116,6 +188,18 @@ class TaxInvoiceService
                     ->lockForUpdate()->first(['reference', 'external_order_number', 'marketplace_platform_id']);
                 if ($orderAtIssue === null) {
                     throw ValidationException::withMessages(['source_order_id' => 'The selected Order is no longer available.']);
+                }
+                $sourceOrder = Order::query()->findOrFail($source->id);
+                $managedSource = app(MarketplaceOrderInvoiceService::class)->managed($sourceOrder);
+                if ($managedSource) {
+                    $actor->load('employee');
+                    if ($actor->employee) {
+                        app(EmployeePermissionOverrideResolver::class)->forgetEmployee($actor->employee->id);
+                    }
+                    throw_unless(app(MarketplaceInvoiceAuthorization::class)->canReadOrder($actor, $sourceOrder), AuthorizationException::class);
+                }
+                if ($managedSource && $sourceOrder->taxInvoices()->where('status', 'issued')->exists()) {
+                    throw ValidationException::withMessages(['source_order_id' => 'This marketplace Order already has an issued Tax Invoice. Open its existing Invoice.']);
                 }
                 $platformName = $orderAtIssue->marketplace_platform_id === null
                     ? null
@@ -152,7 +236,7 @@ class TaxInvoiceService
                 'status' => $paymentConfirmed ? 'paid' : 'unpaid',
                 'payment_received_aed' => $paymentConfirmed ? $gross : '0.00',
                 'balance_due_aed' => $paymentConfirmed ? '0.00' : $gross,
-                'source' => $paymentConfirmed && $source?->source === OrderSource::Marketplace
+                'source' => $paymentConfirmed && ($marketplaceOrder !== null || $source?->source === OrderSource::Marketplace)
                     ? 'marketplace_order' : 'invoice_issuance',
                 'evidence_reference' => $paymentEvidenceReference,
             ]);
@@ -160,6 +244,14 @@ class TaxInvoiceService
                 'invoice_id' => $invoice->id, 'item_count' => count($validated['items']),
                 'actor_id' => $actor->id, 'full_payment_confirmed' => $paymentConfirmed,
             ]);
+            if ($managedSource && $marketplaceOrder === null) {
+                $link = MarketplaceOrderInvoice::query()->firstOrCreate(['order_id' => $source->id], [
+                    'idempotency_key' => $validated['idempotency_key'], 'reserved_invoice_number' => $invoice->invoice_number,
+                    'requested_by_user_id' => $actor->id,
+                ]);
+                $link->update(['tax_invoice_id' => $invoice->id, 'status' => 'generated', 'last_error_code' => null]);
+                $this->activity->log('order.marketplace_invoice.manual_link_recorded', $actor, $source, ['invoice_id' => $invoice->id]);
+            }
 
             return $invoice->load(['items', 'createdBy']);
         });

@@ -14,7 +14,10 @@ use App\Enums\QuotationPermission;
 use App\Enums\WebSalesChannel;
 use App\Enums\WebSalesPermission;
 use App\Exceptions\InvalidOrderTransitionException;
+use App\Exceptions\InventoryInvariantException;
 use App\Exceptions\SupplierDirectShippingAuthorizationException;
+use App\Filament\Pages\Inventory\RenewedQcWorkQueue;
+use App\Filament\Resources\InventoryReservations\InventoryReservationResource;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Orders\Schemas\OrderForm;
 use App\Filament\Resources\Quotations\QuotationResource;
@@ -39,11 +42,11 @@ use App\Services\Orders\OrderFulfillmentLocationService;
 use App\Services\Orders\OrderReadService;
 use App\Services\Orders\OrderReservationReleaseService;
 use App\Services\Orders\OrderService;
+use App\Services\Orders\SalesOrderQueryService;
 use App\Services\Orders\WebSalesReadService;
 use App\Services\Orders\WebSalesService;
 use App\Services\Qc\RenewedQcDispatchService;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -60,6 +63,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\WithPagination;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -96,6 +100,16 @@ class SalesWorkspace extends Page
 
     public string $to = '';
 
+    public string $platformFilter = '';
+
+    public string $handlerFilter = '';
+
+    public string $brandFilter = '';
+
+    public string $conditionFilter = '';
+
+    public string $qcFilter = '';
+
     // Only an ID and a module type live in Livewire state. Every render
     // reloads the requested record through its existing responsibility-scoped
     // read service, so stale or tampered IDs cannot disclose data.
@@ -108,6 +122,11 @@ class SalesWorkspace extends Page
     public ?string $pendingWebSaleOperation = null;
 
     public string $webSaleCancellationReason = '';
+
+    public string $webSaleQcOverrideReason = '';
+
+    #[Locked]
+    public ?string $webSaleQcOverrideKey = null;
 
     /**
      * Reuses the exact full Sales Order form fields, product search and
@@ -270,77 +289,89 @@ class SalesWorkspace extends Page
                 ->modalHeading('Create Sales Order')
                 ->modalWidth('5xl')
                 ->extraModalWindowAttributes(['class' => 'tpz-sales-entry-modal'])
-                ->schema([...OrderForm::components(),
-                    Checkbox::make('confirm_physical_shipment')
-                        ->label('I confirm every item has physically left the warehouse')
-                        ->helperText('Required only for Save as Shipped. This action immediately posts fulfillment and stock movements.')
-                        ->visible(fn (): bool => auth()->user() instanceof User
-                            && app(OrderAuthorization::class)->allows(auth()->user(), OrderPermission::Fulfill))
-                        ->dehydrated(),
-                ])
+                ->schema(OrderForm::components())
                 ->visible(fn (): bool => OrderResource::canCreate())
-                ->modalSubmitActionLabel('Save Draft')
+                ->modalSubmitAction(false)
                 ->extraModalFooterActions(fn (Action $action): array => [
                     ...(auth()->user() instanceof User
                         && app(OrderAuthorization::class)->allows(auth()->user(), OrderPermission::Fulfill)
+                        && ! OrderForm::containsRenewed($this->getMountedActionSchema()?->getRawState()['items'] ?? [])
                             ? [$action->makeModalSubmitAction('saveAsShipped', arguments: ['mode' => 'shipped'])
                                 ->label('Save as Shipped')->color('success')]
                             : []),
+                    ...(OrderForm::eligibleQcOverride((array) ($this->getMountedActionSchema()?->getRawState() ?? []), auth()->user())
+                        ? [$action->makeModalSubmitAction('saveDirectShipQcOverride', arguments: ['mode' => 'qc_override'])
+                            ->label('Save as Shipped (QC Override)')->color('warning')] : []),
+                    ...(OrderForm::containsRenewed($this->getMountedActionSchema()?->getRawState()['items'] ?? []) && InventoryReservationResource::canViewAny()
+                        ? [Action::make('stockReservations')->label('Stock Reservations')->url(InventoryReservationResource::getUrl())] : []),
+                    ...(OrderForm::containsRenewed($this->getMountedActionSchema()?->getRawState()['items'] ?? []) && RenewedQcWorkQueue::canAccess()
+                        ? [Action::make('qcDispatch')->label('QC Pending Dispatch')->url(RenewedQcWorkQueue::getUrl())] : []),
                 ])
-                ->action(function (array $data, array $arguments): void {
-                    abort_unless(OrderResource::canCreate(), 403);
-                    $user = auth()->user();
-                    abort_unless($user instanceof User, 403);
-                    $mode = $arguments['mode'] ?? 'draft';
-                    abort_unless(in_array($mode, ['draft', 'shipped'], true), 403);
-                    $permission = $mode === 'shipped' ? OrderPermission::Fulfill : OrderPermission::Create;
-                    abort_unless(app(OrderAuthorization::class)->allows($user, $permission), 403);
-                    if ($mode === 'shipped' && ! ($data['confirm_physical_shipment'] ?? false)) {
-                        throw ValidationException::withMessages([
-                            'confirm_physical_shipment' => 'Confirm that all products have physically left the warehouse before posting shipment.',
-                        ]);
+                ->action(function (array $data, array $arguments, Schema $schema): void {
+                    try {
+                        abort_unless(OrderResource::canCreate(), 403);
+                        $user = auth()->user();
+                        abort_unless($user instanceof User, 403);
+                        $mode = $arguments['mode'] ?? 'shipped';
+                        abort_unless(in_array($mode, ['shipped', 'qc_override'], true), 403);
+                        abort_unless(app(OrderAuthorization::class)->allows($user, OrderPermission::Fulfill), 403);
+                        if ($mode === 'shipped' && OrderForm::containsRenewed($data['items'] ?? [])) {
+                            throw ValidationException::withMessages(['items' => 'Use Stock Reservations and QC Pending Dispatch for renewed products.']);
+                        }
+                        if ($mode === 'shipped' && ! ($data['confirm_physical_shipment'] ?? false)) {
+                            throw ValidationException::withMessages([
+                                'confirm_physical_shipment' => 'Confirm that all products have physically left the warehouse before posting shipment.',
+                            ]);
+                        }
+
+                        $items = collect($data['items'] ?? [])->values()->map(fn (array $item): OrderItemData => new OrderItemData(
+                            productId: (int) $item['product_id'],
+                            quantity: (int) $item['quantity'],
+                            sellingPrice: (string) $item['selling_price'],
+                            discountTotal: (string) ($item['discount_total'] ?? '0.00'),
+                            vatRate: (string) ($item['vat_rate'] ?? '0.0000'),
+                            notes: $item['notes'] ?? null,
+                            salesConfigurationId: filled($item['sales_configuration_id'] ?? null) ? (int) $item['sales_configuration_id'] : null,
+                            upgradeRecipeId: filled($item['upgrade_recipe_id'] ?? null) ? (int) $item['upgrade_recipe_id'] : null,
+                            allocationSources: self::workspaceAllocationSources($item['allocation_sources'] ?? []),
+                        ))->all();
+
+                        $dto = new SaveAndReserveOrderData(
+                            warehouseId: (int) $data['warehouse_id'],
+                            platformId: filled($data['marketplace_platform_id'] ?? null) ? (int) $data['marketplace_platform_id'] : null,
+                            externalOrderNumber: $data['external_order_number'] ?? null,
+                            orderDate: (string) $data['order_date'],
+                            handledByEmployeeId: filled($data['handled_by_employee_id'] ?? null) ? (int) $data['handled_by_employee_id'] : null,
+                            notes: $data['notes'] ?? null,
+                            items: $items,
+                            idempotencyKey: (string) $data['idempotency_key'],
+                        );
+
+                        OrderForm::validateCreationStockSources($dto, $user, true);
+
+                        $order = match ($mode) {
+                            'shipped' => app(SaveAsShippedOrder::class)->handle($dto, $user),
+                            'qc_override' => app(OrderService::class)->saveAndDirectShipRenewed($dto, $user, (string) ($data['qc_override_reason'] ?? ''), (bool) ($data['confirm_qc_override'] ?? false)),
+                        };
+
+                        // Stay in the current Sales Workspace section after saving.
+                        // Do not force employees into the complete Sales Orders list.
+                        // Refresh the orders pagination only when already viewing that tab.
+                        if ($this->activeTab === 'orders') {
+                            $this->resetPage('sales-page');
+                        }
+                        Notification::make()->success()->title(match ($mode) {
+                            'shipped' => 'Sales Order created and shipped',
+                            'qc_override' => 'Shipped (QC Override)',
+                        })->body($order->reference)
+                            ->actions([Action::make('openOrder')->label('Open Sales Order')->url(OrderResource::getUrl('view', ['record' => $order]))])->send();
+                    } catch (ValidationException $exception) {
+                        OrderForm::surfaceCreationValidation($this, $schema, $exception);
+                        throw (new Halt)->rollBackDatabaseTransaction();
+                    } catch (InvalidOrderTransitionException|InventoryInvariantException $exception) {
+                        OrderForm::surfaceCreationValidation($this, $schema, ValidationException::withMessages(['items' => $exception->getMessage()]));
+                        throw (new Halt)->rollBackDatabaseTransaction();
                     }
-
-                    $items = collect($data['items'] ?? [])->values()->map(fn (array $item): OrderItemData => new OrderItemData(
-                        productId: (int) $item['product_id'],
-                        quantity: (int) $item['quantity'],
-                        sellingPrice: (string) $item['selling_price'],
-                        discountTotal: (string) ($item['discount_total'] ?? '0.00'),
-                        vatRate: (string) ($item['vat_rate'] ?? '0.0000'),
-                        notes: $item['notes'] ?? null,
-                        salesConfigurationId: filled($item['sales_configuration_id'] ?? null) ? (int) $item['sales_configuration_id'] : null,
-                        upgradeRecipeId: filled($item['upgrade_recipe_id'] ?? null) ? (int) $item['upgrade_recipe_id'] : null,
-                        allocationSources: self::workspaceAllocationSources($item['allocation_sources'] ?? []),
-                    ))->all();
-
-                    $dto = new SaveAndReserveOrderData(
-                        warehouseId: (int) $data['warehouse_id'],
-                        platformId: filled($data['marketplace_platform_id'] ?? null) ? (int) $data['marketplace_platform_id'] : null,
-                        externalOrderNumber: $data['external_order_number'] ?? null,
-                        orderDate: (string) $data['order_date'],
-                        handledByEmployeeId: filled($data['handled_by_employee_id'] ?? null) ? (int) $data['handled_by_employee_id'] : null,
-                        notes: $data['notes'] ?? null,
-                        items: $items,
-                        idempotencyKey: (string) $data['idempotency_key'],
-                    );
-
-                    OrderForm::validateCreationStockSources($dto, $user, $mode === 'shipped');
-
-                    match ($mode) {
-                        'draft' => app(OrderService::class)->saveDraft($dto, $user),
-                        'shipped' => app(SaveAsShippedOrder::class)->handle($dto, $user),
-                    };
-
-                    // Stay in the current Sales Workspace section after saving.
-                    // Do not force employees into the complete Sales Orders list.
-                    // Refresh the orders pagination only when already viewing that tab.
-                    if ($this->activeTab === 'orders') {
-                        $this->resetPage('sales-page');
-                    }
-                    Notification::make()->success()->title(match ($mode) {
-                        'draft' => 'Sales Order draft saved',
-                        'shipped' => 'Sales Order created and shipped',
-                    })->send();
                 }),
         ];
     }
@@ -367,7 +398,7 @@ class SalesWorkspace extends Page
         $user = auth()->user();
         abort_unless($user instanceof User
             && app(OrderAuthorization::class)->allows($user, OrderPermission::View), 403);
-        $order = app(OrderReadService::class)->orders($user)->whereKey($id)->first();
+        $order = app(OrderReadService::class)->standardOrders($user)->whereKey($id)->first();
         abort_unless($order instanceof Order, 404);
         abort_unless(app(OrderAmendmentService::class)->canCorrectShipped($order, $user), 403);
 
@@ -415,7 +446,7 @@ class SalesWorkspace extends Page
         $canDashboard = app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::Dashboard);
 
         // Always start with the existing responsibility-scoped read services.
-        $ordersQuery = $canOrders ? app(OrderReadService::class)->orders($user) : null;
+        $ordersQuery = $canOrders ? app(OrderReadService::class)->standardOrders($user) : null;
         $webSalesQuery = $canWebSales ? app(WebSalesReadService::class)->orders($user) : null;
 
         // Quantities are operational data; selling amounts retain their
@@ -437,15 +468,13 @@ class SalesWorkspace extends Page
                 $query->whereDate('orders.order_date', '<=', $this->to);
             }
             if (trim($this->search) !== '') {
-                $needle = addcslashes(trim($this->search), '%_\\\\');
-                $query->where(function ($searchQuery) use ($needle): void {
-                    $searchQuery->where('orders.reference', 'like', '%'.$needle.'%')
-                        ->orWhere('orders.external_order_number', 'like', '%'.$needle.'%')
-                        ->orWhereHas('items', fn ($items) => $items
-                            ->where('sku', 'like', '%'.$needle.'%')
-                            ->orWhere('product_name', 'like', '%'.$needle.'%'));
-                });
+                app(SalesOrderQueryService::class)->search($query, $this->search);
             }
+        }
+
+        if ($ordersQuery !== null) {
+            app(SalesOrderQueryService::class)->filters($ordersQuery, $user, ['platform' => $this->platformFilter, 'handler' => $this->handlerFilter,
+                'brand' => $this->brandFilter, 'condition' => $this->conditionFilter, 'qc' => $this->qcFilter]);
         }
 
         if ($webSalesQuery !== null && $this->channel !== '' && in_array($this->channel, array_column(WebSalesChannel::cases(), 'value'), true)) {
@@ -466,14 +495,14 @@ class SalesWorkspace extends Page
         // which uses their first rows for recent updates). Inactive modules
         // retain permission-scoped counts without loading their record pages.
         $orders = $ordersQuery !== null && in_array($this->activeTab, ['overview', 'orders'], true)
-            ? $ordersQuery->with('items:id,order_id,product_name,sku')->latest('orders.order_date')->paginate(10, pageName: 'sales-page')
+            ? $ordersQuery->with('items:id,order_id,product_name,sku')->latest('orders.order_date')->orderByDesc('orders.id')->paginate(10, pageName: 'sales-page')
             : collect();
         $webSales = $webSalesQuery !== null && in_array($this->activeTab, ['overview', 'webSales'], true)
-            ? $webSalesQuery->latest('orders.order_date')->paginate(10, pageName: 'web-sales-page')
+            ? $webSalesQuery->latest('orders.order_date')->orderByDesc('orders.id')->paginate(10, pageName: 'web-sales-page')
             : collect();
 
         $quotations = ($canQuotations && $this->activeTab === 'quotations')
-            ? QuotationResource::getEloquentQuery()->latest('created_at')->paginate(10, pageName: 'quotation-page')
+            ? QuotationResource::getEloquentQuery()->latest('created_at')->orderByDesc('id')->paginate(10, pageName: 'quotation-page')
             : collect();
 
         $salesCounts = [];
@@ -512,7 +541,7 @@ class SalesWorkspace extends Page
                     OrderStatus::PendingReview->value => 'Sales orders pending review',
                     OrderStatus::Processing->value => 'Sales orders processing',
                 ] as $status => $label) {
-                    $count = app(OrderReadService::class)->orders($user)
+                    $count = app(OrderReadService::class)->standardOrders($user)
                         ->where('orders.status', $status)->count();
                     if ($count > 0) {
                         $salesAttention->prepend([
@@ -540,6 +569,7 @@ class SalesWorkspace extends Page
             if ($canOrders) {
                 $salesRecentUpdates = $salesRecentUpdates->concat(
                     $orders->getCollection()->take(5)->map(fn ($order): array => [
+                        'id' => $order->id,
                         'reference' => $order->reference,
                         'external_order_id' => $order->external_order_number ?: '—',
                         'date' => $order->order_date?->format('d M Y') ?? '—',
@@ -555,6 +585,7 @@ class SalesWorkspace extends Page
             if ($canWebSales) {
                 $salesRecentUpdates = $salesRecentUpdates->concat(
                     $webSales->getCollection()->take(5)->map(fn ($order): array => [
+                        'id' => $order->id,
                         'reference' => $order->reference,
                         'external_order_id' => $order->external_order_number ?: '—',
                         'date' => $order->order_date?->format('d M Y') ?? '—',
@@ -568,7 +599,7 @@ class SalesWorkspace extends Page
                 );
             }
             $salesRecentUpdates = $salesRecentUpdates
-                ->sortByDesc('timestamp')->take(8)->values();
+                ->sortBy([['timestamp', 'desc'], ['id', 'desc']])->take(8)->values();
         }
 
         $selectedExtra = $this->activeTab === 'extra' && $this->activeExtraModule !== null
@@ -582,6 +613,7 @@ class SalesWorkspace extends Page
 
         return [
             'quickViewOrder' => $quickViewOrder,
+            'orderFilterOptions' => $canOrders ? app(SalesOrderQueryService::class)->options($user) : [],
             'canViewReservations' => app(InventoryAuthorization::class)->allows($user, InventoryPermission::View)
                 && app(OrderAuthorization::class)->allows($user, OrderPermission::View),
             'extraPreview' => $extraPreview,
@@ -621,7 +653,7 @@ class SalesWorkspace extends Page
         // Do not use Order::find(): existing read services enforce record
         // visibility and select only permitted commercial fields.
         $query = $type === 'orders'
-            ? app(OrderReadService::class)->orders($user)
+            ? app(OrderReadService::class)->standardOrders($user)
             : app(WebSalesReadService::class)->orders($user);
 
         abort_unless($query->whereKey($id)->exists(), 404);
@@ -631,6 +663,8 @@ class SalesWorkspace extends Page
         $this->confirmQuickViewReserve = false;
         $this->pendingWebSaleOperation = null;
         $this->webSaleCancellationReason = '';
+        $this->webSaleQcOverrideReason = '';
+        $this->webSaleQcOverrideKey = null;
     }
 
     public function closeOrderQuickView(): void
@@ -640,6 +674,8 @@ class SalesWorkspace extends Page
         $this->confirmQuickViewReserve = false;
         $this->pendingWebSaleOperation = null;
         $this->webSaleCancellationReason = '';
+        $this->webSaleQcOverrideReason = '';
+        $this->webSaleQcOverrideKey = null;
     }
 
     /**
@@ -684,7 +720,7 @@ class SalesWorkspace extends Page
         $user = auth()->user();
         abort_unless($user instanceof User
             && app(OrderAuthorization::class)->allows($user, OrderPermission::View), 403);
-        $order = app(OrderReadService::class)->orders($user)
+        $order = app(OrderReadService::class)->standardOrders($user)
             ->whereKey($this->quickViewOrderId)->firstOrFail();
         abort_unless($order->status === OrderStatus::Draft
             && app(OrderAuthorization::class)->allows($user, OrderPermission::Reserve, $order), 403);
@@ -699,9 +735,11 @@ class SalesWorkspace extends Page
      */
     public function prepareQuickViewWebSale(string $operation): void
     {
-        abort_unless(in_array($operation, ['ship', 'deliver', 'cancel'], true), 403);
+        abort_unless(in_array($operation, ['ship', 'direct_ship_qc_override', 'deliver', 'cancel'], true), 403);
         $this->authorizedWebSaleOperation($operation);
         $this->webSaleCancellationReason = '';
+        $this->webSaleQcOverrideReason = '';
+        $this->webSaleQcOverrideKey = $operation === 'direct_ship_qc_override' ? (string) str()->uuid() : null;
         $this->pendingWebSaleOperation = $operation;
     }
 
@@ -709,30 +747,46 @@ class SalesWorkspace extends Page
     {
         $this->pendingWebSaleOperation = null;
         $this->webSaleCancellationReason = '';
+        $this->webSaleQcOverrideReason = '';
+        $this->webSaleQcOverrideKey = null;
     }
 
     public function submitQuickViewWebSale(): void
     {
-        abort_unless(in_array($this->pendingWebSaleOperation, ['ship', 'deliver', 'cancel'], true), 403);
+        abort_unless(in_array($this->pendingWebSaleOperation, ['ship', 'direct_ship_qc_override', 'deliver', 'cancel'], true), 403);
         $operation = $this->pendingWebSaleOperation;
         $order = $this->authorizedWebSaleOperation($operation);
-        $reason = $this->webSaleCancellationReason;
+        $reason = $operation === 'direct_ship_qc_override' ? $this->webSaleQcOverrideReason : $this->webSaleCancellationReason;
+        $overrideKey = $this->webSaleQcOverrideKey;
         if ($operation === 'cancel') {
             $this->validate(['webSaleCancellationReason' => ['required', 'string', 'max:2000']]);
         }
+        if ($operation === 'direct_ship_qc_override') {
+            $this->validate([
+                'webSaleQcOverrideReason' => ['required', 'string', 'min:5', 'max:2000'],
+                'webSaleQcOverrideKey' => ['required', 'uuid'],
+            ]);
+        }
         $this->pendingWebSaleOperation = null;
         $this->webSaleCancellationReason = '';
+        $this->webSaleQcOverrideReason = '';
+        $this->webSaleQcOverrideKey = null;
 
         try {
             if ($operation === 'ship') {
                 app(WebSalesService::class)->ship($order, (string) str()->uuid(), auth()->user());
+            } elseif ($operation === 'direct_ship_qc_override') {
+                $order = $order->web_sales_channel !== null
+                    ? app(WebSalesService::class)->directShipRenewed($order, $overrideKey, $reason, auth()->user())
+                    : app(OrderService::class)->fulfillRenewedDirect($order, $overrideKey, auth()->user(), $reason, 'web');
             } elseif ($operation === 'deliver') {
                 app(WebSalesService::class)->deliver($order, auth()->user());
             } else {
                 app(WebSalesService::class)->cancel($order, $reason, (string) str()->uuid(), auth()->user());
             }
-            Notification::make()->success()->title(match ($operation) {
+            Notification::make()->success()->body($order->reference)->title(match ($operation) {
                 'ship' => 'Web Sale marked Shipped',
+                'direct_ship_qc_override' => 'Shipped (QC Override)',
                 'deliver' => 'Web Sale marked Delivered',
                 'cancel' => 'Web Sale cancelled',
             })->send();
@@ -754,18 +808,23 @@ class SalesWorkspace extends Page
 
     private function authorizedWebSaleOperation(string $operation): Order
     {
-        abort_unless(static::canAccess() && $this->quickViewOrderType === 'webSales'
+        $web = $this->quickViewOrderType === 'webSales';
+        abort_unless(static::canAccess() && ($web || ($this->quickViewOrderType === 'orders' && $operation === 'direct_ship_qc_override'))
             && $this->quickViewOrderId !== null && $this->quickViewOrderId > 0, 403);
         $user = auth()->user();
         abort_unless($user instanceof User
-            && app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::View), 403);
+            && ($web ? app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::View)
+                : app(OrderAuthorization::class)->allows($user, OrderPermission::View)), 403);
 
-        $order = app(WebSalesReadService::class)->orders($user)
+        $order = ($web ? app(WebSalesReadService::class)->orders($user) : app(OrderReadService::class)->standardOrders($user))
             ->whereKey($this->quickViewOrderId)->first();
         abort_unless($order instanceof Order, 404);
 
         if ($operation === 'ship') {
             abort_unless($this->webSaleCanShip($order, $user), 403);
+        } elseif ($operation === 'direct_ship_qc_override') {
+            abort_unless($web ? app(WebSalesService::class)->canDirectShipRenewed($order, $user)
+                : app(OrderService::class)->canDirectShipRenewedPlatform($order, $user), 403);
         } elseif ($operation === 'deliver') {
             abort_unless($this->webSaleCanDeliver($order, $user), 403);
         } elseif ($operation === 'cancel') {
@@ -826,7 +885,7 @@ class SalesWorkspace extends Page
         }
 
         $query = $type === 'orders'
-            ? app(OrderReadService::class)->orders($user)
+            ? app(OrderReadService::class)->standardOrders($user)
             : app(WebSalesReadService::class)->orders($user);
 
         $order = $query->with([
@@ -845,10 +904,14 @@ class SalesWorkspace extends Page
 
         return [
             'type' => $type,
+            'qcPresentation' => app(RenewedQcDispatchService::class)->presentation($order->fresh(), $user),
             'orderId' => $order->id,
             'canRelease' => $type === 'orders' && app(OrderReservationReleaseService::class)->allows($user, $order->fresh()),
             'canCorrectShipped' => $type === 'orders' && $this->workspaceCanCorrectShipped($order),
             'canShip' => $type === 'webSales' && $this->webSaleCanShip($order, $user),
+            'canDirectShipRenewed' => $type === 'webSales'
+                ? app(WebSalesService::class)->canDirectShipRenewed($order, $user)
+                : app(OrderService::class)->canDirectShipRenewedPlatform($order, $user),
             'canDeliver' => $type === 'webSales' && $this->webSaleCanDeliver($order, $user),
             'canCancel' => $type === 'webSales' && app(WebSalesService::class)->canCancel($order, $user),
             'qcReady' => $type !== 'webSales' || ! in_array($order->status, [OrderStatus::Reserved, OrderStatus::PendingReview], true) || $this->webSaleQcReady($order, $user),
@@ -922,14 +985,14 @@ class SalesWorkspace extends Page
 
     public function clearFilters(): void
     {
-        $this->reset(['status', 'search', 'customer', 'channel', 'from', 'to']);
+        $this->reset(['status', 'search', 'customer', 'channel', 'from', 'to', 'platformFilter', 'handlerFilter', 'brandFilter', 'conditionFilter', 'qcFilter']);
         $this->resetPage('sales-page');
         $this->resetPage('web-sales-page');
     }
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['status', 'search', 'customer', 'channel', 'from', 'to'], true)) {
+        if (in_array($property, ['status', 'search', 'customer', 'channel', 'from', 'to', 'platformFilter', 'handlerFilter', 'brandFilter', 'conditionFilter', 'qcFilter'], true)) {
             $this->resetPage('sales-page');
             $this->resetPage('web-sales-page');
         }

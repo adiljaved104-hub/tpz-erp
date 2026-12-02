@@ -2,9 +2,14 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\CustomerReturnStatus;
+use App\Enums\MarketplaceReturnRemovalStatus;
+use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
+use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource;
+use App\Models\CustomerReturn;
 use App\Models\User;
-use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\Dashboard\ErpDashboardService;
+use App\Services\Navigation\NavigationPreferenceService;
 use Filament\Pages\Page;
 use Filament\Resources\Resource;
 use Illuminate\Support\Collection;
@@ -171,15 +176,15 @@ abstract class BaseOperationalWorkspace extends Page
         $scoped = $resource::getEloquentQuery();
         $data['total'] = (clone $scoped)->count();
         $searchable = $this instanceof ReturnsQcWorkspace && in_array($resource, [
-            \App\Filament\Resources\CustomerReturns\CustomerReturnResource::class,
-            \App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource::class,
+            CustomerReturnResource::class,
+            MarketplaceReturnRemovalResource::class,
         ], true);
         // Apply filters to the resource's permission-scoped query only.
         if ($searchable && trim($this->recordSearch) !== '') {
             $needle = addcslashes(trim($this->recordSearch), '%_\\\\');
             $scoped->where(function ($query) use ($needle, $resource): void {
                 $query->where('reference', 'like', '%'.$needle.'%');
-                if ($resource === \App\Filament\Resources\CustomerReturns\CustomerReturnResource::class) {
+                if ($resource === CustomerReturnResource::class) {
                     $query->orWhereHas('displayItems', fn ($items) => $items
                         ->where('sku_snapshot', 'like', '%'.$needle.'%')
                         ->orWhere('product_name_snapshot', 'like', '%'.$needle.'%'));
@@ -192,9 +197,9 @@ abstract class BaseOperationalWorkspace extends Page
             });
         }
         if ($searchable && $this->recordStatus !== '') {
-            $statusClass = $resource === \App\Filament\Resources\CustomerReturns\CustomerReturnResource::class
-                ? \App\Enums\CustomerReturnStatus::class
-                : \App\Enums\MarketplaceReturnRemovalStatus::class;
+            $statusClass = $resource === CustomerReturnResource::class
+                ? CustomerReturnStatus::class
+                : MarketplaceReturnRemovalStatus::class;
             // Whitelist enum-backed statuses rather than passing arbitrary input to the query.
             if (in_array($this->recordStatus, array_column($statusClass::cases(), 'value'), true)) {
                 $scoped->where('status', $this->recordStatus);
@@ -207,8 +212,9 @@ abstract class BaseOperationalWorkspace extends Page
         }
 
         $modelClass = $resource::getModel();
-        $keyName = (new $modelClass())->getQualifiedKeyName();
+        $keyName = (new $modelClass)->getQualifiedKeyName();
         $data['records'] = (clone $scoped)
+            ->orderByDesc($scoped->getModel()->qualifyColumn('created_at'))
             ->orderByDesc($keyName)
             ->limit($searchable ? 20 : 8)
             ->get()
@@ -225,7 +231,7 @@ abstract class BaseOperationalWorkspace extends Page
                         ?? $record->title ?? ('Record #'.$record->getKey())),
                     'date' => $record->created_at?->format('d M Y') ?? '—',
                     'status' => is_string($status) ? str($status)->headline()->toString() : null,
-                    'products' => $record instanceof \App\Models\CustomerReturn
+                    'products' => $record instanceof CustomerReturn
                         ? $record->displayItems->map(fn ($item): string => trim(($item->sku_snapshot ?? '').' — '.($item->product_name_snapshot ?? '')))->filter()->implode(' / ')
                         : null,
                     'url' => $resource::getUrl('view', ['record' => $record]),
@@ -243,6 +249,7 @@ abstract class BaseOperationalWorkspace extends Page
         $this->recordStatus = '';
         if ($index === 'overview') {
             $this->activeModule = 'overview';
+
             return;
         }
 
@@ -268,8 +275,10 @@ abstract class BaseOperationalWorkspace extends Page
                 && array_key_exists('view', $resource::getPages()))
             ->take(3)
             ->flatMap(function (string $resource): array {
-                return $resource::getEloquentQuery()
-                    ->latest()
+                $query = $resource::getEloquentQuery();
+
+                return $query
+                    ->latest($query->getModel()->qualifyColumn('created_at'))->orderByDesc($query->getModel()->getQualifiedKeyName())
                     ->limit(3)
                     ->get()
                     ->filter(fn ($record): bool => $resource::canView($record))

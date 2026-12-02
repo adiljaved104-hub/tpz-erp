@@ -13,7 +13,7 @@ use Illuminate\Support\Collection;
 class WorkspaceRecordPreviewService
 {
     /**
-     * @param array{label:string,url:string,icon?:string,class?:class-string} $link
+     * @param  array{label:string,url:string,icon?:string,class?:class-string}  $link
      * @return array{label:string,url:string,icon:string,total:int|null,records:Collection}
      */
     public function forLink(array $link): array
@@ -40,8 +40,8 @@ class WorkspaceRecordPreviewService
         }
 
         $modelClass = $resource::getModel();
-        $qualifiedKey = (new $modelClass())->getQualifiedKeyName();
-        $data['records'] = (clone $query)->orderByDesc($qualifiedKey)->limit(8)
+        $qualifiedKey = (new $modelClass)->getQualifiedKeyName();
+        $data['records'] = (clone $query)->orderByDesc($query->getModel()->qualifyColumn('created_at'))->orderByDesc($qualifiedKey)->limit(8)
             ->get()
             ->filter(fn ($record): bool => $resource::canView($record))
             ->map(function ($record) use ($resource): array {

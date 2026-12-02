@@ -15,11 +15,17 @@ class OrderReadService
         private readonly OrderAuthorization $authorization,
     ) {}
 
+    /** Channel-specific UI; orders() deliberately remains combined for shared workflows. */
+    public function standardOrders(User $user): Builder
+    {
+        return $this->orders($user)->standardSales();
+    }
+
     public function orders(User $user): Builder
     {
         $this->authorization->authorize($user, OrderPermission::View);
         $fields = [
-            'id', 'reference', 'source', 'status', 'warehouse_id', 'marketplace_platform_id',
+            'id', 'reference', 'source', 'web_sales_channel', 'status', 'warehouse_id', 'marketplace_platform_id',
             'external_order_number', 'order_date', 'handled_by_employee_id', 'notes',
             'created_by_user_id', 'reserved_by_user_id', 'cancelled_by_user_id',
             'reserved_at', 'cancelled_at', 'cancellation_reason', 'created_at', 'updated_at',

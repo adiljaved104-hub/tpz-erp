@@ -65,7 +65,7 @@ class DamagedItemsQueueService
     /** @param array{search?:?string,warehouse_id?:?int,source?:?string,platform_id?:?int,status?:?string} $filters */
     public function paginate(User $user, array $filters, int $perPage = 25): LengthAwarePaginator
     {
-        $paginator = $this->query($user, $filters)->orderByDesc('occurred_at')->orderBy('product_name')->paginate($perPage);
+        $paginator = $this->query($user, $filters)->orderByDesc('occurred_at')->orderByDesc('id')->orderBy('row_kind')->paginate($perPage);
         $paginator->setCollection($paginator->getCollection()->map(fn (object $row): array => $this->present($row)));
 
         return $paginator;

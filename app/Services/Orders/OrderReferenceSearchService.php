@@ -23,7 +23,7 @@ class OrderReferenceSearchService
      * @param  array<int, OrderStatus|string>  $statuses
      * @return Collection<int, Order>
      */
-    public function search(User $user, string $term, array $statuses = [], int $limit = 50): Collection
+    public function search(User $user, string $term, array $statuses = [], int $limit = 50, bool $standardOnly = false): Collection
     {
         $term = trim($term);
         if ($term === '' || $limit < 1) {
@@ -32,6 +32,7 @@ class OrderReferenceSearchService
 
         try {
             $query = $this->applyStatuses($this->query($user), $statuses)
+                ->when($standardOnly, fn (Builder $query): Builder => $query->standardSales())
                 ->with('platform:id,name');
         } catch (AuthorizationException) {
             return new Collection;

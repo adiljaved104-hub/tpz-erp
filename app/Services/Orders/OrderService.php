@@ -16,6 +16,7 @@ use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
 use App\Enums\WebSalesPermission;
 use App\Exceptions\InvalidOrderTransitionException;
+use App\Models\ActivityLog;
 use App\Models\Employee;
 use App\Models\InventoryReservation;
 use App\Models\ManualSourcingShipmentPosting;
@@ -24,6 +25,7 @@ use App\Models\Order;
 use App\Models\OrderFulfillment;
 use App\Models\OrderFulfillmentItem;
 use App\Models\OrderItem;
+use App\Models\OrderItemUpgradeSelection;
 use App\Models\OrderLineFulfillment;
 use App\Models\OrderStatusEvent;
 use App\Models\Product;
@@ -75,12 +77,17 @@ class OrderService
     {
         $this->authorization->authorize($actor, $existing ? OrderPermission::UpdateDraft : OrderPermission::Create, $existing);
         $this->authorization->authorize($actor, OrderPermission::EditSellingPrice, $existing);
+        if ($existing !== null) {
+            $this->assertDraftChannel($existing, $data);
+        }
         $reference = $existing?->reference ?? $preallocatedReference ?? $this->references->nextSalesOrderReference((int) substr($data->orderDate, 0, 4));
 
         return DB::transaction(function () use ($data, $actor, $existing, $reference): Order {
             User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
             if ($existing === null && ($retry = Order::query()->where('idempotency_key', $data->idempotencyKey)->first())) {
                 $this->authorization->authorize($actor, OrderPermission::View, $retry);
+                $this->authorization->authorizeWebMutation($actor, $retry);
+                $this->assertDraftChannel($retry, $data);
                 if ($retry->created_by_user_id !== $actor->id) {
                     throw new AuthorizationException;
                 }
@@ -90,6 +97,7 @@ class OrderService
             $order = $existing === null ? new Order : Order::query()->lockForUpdate()->findOrFail($existing->id);
             if ($existing !== null) {
                 $this->authorization->authorize($actor, OrderPermission::UpdateDraft, $order);
+                $this->assertDraftChannel($order, $data);
                 if ($order->status !== OrderStatus::Draft || $order->items()->whereHas('reservations')->exists()
                     || $order->items()->whereHas('upgradeSelection')->exists()) {
                     throw new InvalidOrderTransitionException('Only plain-product drafts without reservations can be edited here.');
@@ -144,6 +152,13 @@ class OrderService
 
             return $order->refresh();
         }, 5);
+    }
+
+    private function assertDraftChannel(Order $order, SaveAndReserveOrderData $data): void
+    {
+        if (($order->web_sales_channel === null) !== ($data->webSalesChannel === null)) {
+            throw ValidationException::withMessages(['web_sales_channel' => 'An existing Order cannot be converted between standard Sales and Web Sales by editing its channel.']);
+        }
     }
 
     public function saveAndReserve(SaveAndReserveOrderData $data, User $actor): Order
@@ -439,6 +454,68 @@ class OrderService
         return $order->load(['items.reservations', 'items.upgradeSelection', 'statusEvents', 'warehouse', 'platform', 'handledBy']);
     }
 
+    /** Explicit creation-time exception, never an implicit change to saveAsShipped(). */
+    public function saveAndDirectShipRenewed(SaveAndReserveOrderData $data, User $actor, string $reason, bool $confirmed, string $source = 'web'): Order
+    {
+        $this->authorization->authorize($actor, OrderPermission::Create);
+        $this->authorization->authorize($actor, OrderPermission::RenewedDirectShip);
+        Validator::make(['reason' => trim($reason), 'confirmed' => $confirmed, 'source' => $source], [
+            'reason' => ['required', 'string', 'min:5', 'max:2000'], 'confirmed' => ['accepted'], 'source' => ['in:web,mobile'],
+        ])->validate();
+        if ($data->webSalesChannel !== null || $data->platformId === null) {
+            throw ValidationException::withMessages(['marketplace_platform_id' => 'Select a Platform for this explicit Renewed Platform shipment.']);
+        }
+        if ($retry = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
+            $this->authorization->authorizeRenewedDirectShip($actor, $retry);
+            abort_unless($retry->created_by_user_id === $actor->id, 403);
+            if ($retry->status !== OrderStatus::Fulfilled || ! $retry->fulfillment) {
+                throw ValidationException::withMessages(['idempotency_key' => 'This submission already belongs to another Order workflow.']);
+            }
+            $this->assertQcOverrideReplay(['reason' => $reason], $retry->fulfillment);
+
+            return $retry;
+        }
+        $prepared = $this->prepareReservation($data, $actor);
+        // Synthetic identities only map line-index references to the real item IDs
+        // after posting. No draft, reservation or stock is persisted here.
+        $plannedItems = new Collection;
+        foreach ($prepared->upgradePlans as $index => $plan) {
+            $item = new OrderItem(['id' => $index + 1]);
+            $item->setRelation('upgradeSelection', $plan === null ? null : new OrderItemUpgradeSelection(['recipe_snapshot' => $plan->recipeSnapshot]));
+            $plannedItems->push($item);
+        }
+        $references = $this->allocateFulfillmentReferences(new Order(['order_date' => $data->orderDate]), $plannedItems);
+        try {
+            return DB::transaction(function () use ($prepared, $actor, $references, $data, $reason, $source): Order {
+                User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
+                if ($retry = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
+                    $this->authorization->authorizeRenewedDirectShip($actor, $retry);
+                    abort_unless($retry->created_by_user_id === $actor->id, 403);
+                    if ($retry->status !== OrderStatus::Fulfilled || ! $retry->fulfillment) {
+                        throw ValidationException::withMessages(['idempotency_key' => 'This submission already belongs to another Order workflow.']);
+                    }
+                    $this->assertQcOverrideReplay(['reason' => $reason], $retry->fulfillment);
+
+                    return $retry;
+                }
+                $order = $this->postPreparedReservation($prepared, $actor);
+                $mapped = $references;
+                foreach (['movement_references', 'posting_keys', 'upgrade_movement_references', 'upgrade_posting_keys', 'upgrade_execution_keys'] as $key) {
+                    $mapped[$key] = [];
+                    foreach ($order->items()->orderBy('line_number')->get() as $index => $item) {
+                        if (array_key_exists($index + 1, $references[$key])) {
+                            $mapped[$key][$item->id] = $references[$key][$index + 1];
+                        }
+                    }
+                }
+
+                return $this->fulfillRenewedDirect($order, $data->idempotencyKey, $actor, $reason, $source, $mapped);
+            }, 5);
+        } catch (UniqueConstraintViolationException $exception) {
+            throw ValidationException::withMessages(['external_order_number' => 'This submission or Platform Order number already exists. Review the existing Order before retrying.']);
+        }
+    }
+
     public function saveAsShipped(SaveAndReserveOrderData $data, User $actor): Order
     {
         $this->authorization->authorize($actor, OrderPermission::Create);
@@ -694,8 +771,44 @@ class OrderService
             fn (Order $candidate) => $dispatchAuthorization->authorizeShip($actor, $candidate));
     }
 
+    public function canDirectShipRenewedPlatform(Order $order, User $actor): bool
+    {
+        return $order->isPlatformSale() && $order->status === OrderStatus::Reserved
+            && $this->authorization->allows($actor, OrderPermission::RenewedDirectShip, $order)
+            && app(RenewedQcRequirement::class)->orderHasRequiredLine($order);
+    }
+
+    private function qcOverrideEvent(Order $order): string
+    {
+        return $order->web_sales_channel !== null
+            ? 'web_sales.renewed_direct_shipped_qc_override'
+            : 'order.platform_renewed_direct_shipped_qc_override';
+    }
+
+    /** A distinct capability; normal fulfillment never receives an implicit QC exception. */
+    public function fulfillRenewedDirect(Order $order, string $idempotencyKey, User $actor, string $reason, string $source, ?array $preallocatedReferences = null): Order
+    {
+        $override = Validator::make(['reason' => trim($reason), 'source' => $source], [
+            'reason' => ['required', 'string', 'min:5', 'max:2000'], 'source' => ['required', 'in:web,mobile'],
+        ])->validate();
+
+        return $this->fulfillCore($order, $idempotencyKey, $actor, function (Order $candidate) use ($actor): void {
+            $this->authorization->authorize($actor, OrderPermission::Fulfill, $candidate);
+            $this->authorization->authorizeRenewedDirectShip($actor, $candidate);
+        }, $preallocatedReferences, $override);
+    }
+
+    private function assertQcOverrideReplay(?array $override, OrderFulfillment $fulfillment): void
+    {
+        if ($override !== null && ! ActivityLog::query()->where('event', $this->qcOverrideEvent($fulfillment->order))
+            ->where('subject_type', (new Order)->getMorphClass())->where('subject_id', $fulfillment->order_id)
+            ->where('properties->idempotency_key', $fulfillment->idempotency_key)->exists()) {
+            throw ValidationException::withMessages(['idempotency_key' => 'This Order was already shipped through a different workflow. Open the existing shipment; it cannot be recorded as a QC override.']);
+        }
+    }
+
     /** @param  \Closure(Order): void  $authorize */
-    private function fulfillCore(Order $order, string $idempotencyKey, User $actor, \Closure $authorize, ?array $preallocatedReferences = null): Order
+    private function fulfillCore(Order $order, string $idempotencyKey, User $actor, \Closure $authorize, ?array $preallocatedReferences = null, ?array $qcOverride = null): Order
     {
         $authorize($order);
 
@@ -703,6 +816,8 @@ class OrderService
             if ($existing->order_id !== $order->id) {
                 throw ValidationException::withMessages(['idempotency_key' => 'This shipment key belongs to a different Order.']);
             }
+
+            $this->assertQcOverrideReplay($qcOverride, $existing);
 
             return $existing->order->load(['items.reservations', 'items.upgradeSelection.execution', 'items.fulfillmentItem.upgradeExecution', 'fulfillment.items', 'statusEvents']);
         }
@@ -718,18 +833,19 @@ class OrderService
         $upgradeExecutionKeys = $refs['upgrade_execution_keys'];
 
         try {
-            return DB::transaction(function () use ($order, $idempotencyKey, $actor, $fulfillmentReference, $movementReferences, $postingKeys, $upgradeMovementReferences, $upgradePostingKeys, $upgradeExecutionKeys, $authorize): Order {
+            return DB::transaction(function () use ($order, $idempotencyKey, $actor, $fulfillmentReference, $movementReferences, $postingKeys, $upgradeMovementReferences, $upgradePostingKeys, $upgradeExecutionKeys, $authorize, $qcOverride): Order {
                 $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+                $authorize($order);
 
                 if ($existing = OrderFulfillment::query()->where('idempotency_key', $idempotencyKey)->first()) {
                     if ($existing->order_id !== $order->id) {
                         throw ValidationException::withMessages(['idempotency_key' => 'This shipment key belongs to a different Order.']);
                     }
 
+                    $this->assertQcOverrideReplay($qcOverride, $existing);
+
                     return $existing->order->load(['items.reservations', 'items.upgradeSelection.execution', 'items.fulfillmentItem.upgradeExecution', 'fulfillment.items', 'statusEvents']);
                 }
-
-                $authorize($order);
 
                 if ($order->status !== OrderStatus::Reserved) {
                     throw new InvalidOrderTransitionException('Only a fully Reserved Order can be shipped.');
@@ -759,7 +875,7 @@ class OrderService
                     }
                 }
 
-                app(RenewedQcDispatchService::class)->assertCanShip($order, $actor);
+                $qcReadiness = app(RenewedQcDispatchService::class)->assertCanShip($order, $actor, directOverride: $qcOverride !== null);
                 $this->upgrades->lockFulfillmentInventories($order->setRelation('items', $items));
 
                 $fulfillment = OrderFulfillment::query()->create([
@@ -840,6 +956,22 @@ class OrderService
                     'fulfilled_quantity' => $quantity,
                     'used_reservations' => true,
                 ]);
+                if ($qcOverride !== null) {
+                    $this->activity->log($this->qcOverrideEvent($order), $actor, $order, [
+                        'order_id' => $order->id, 'order_reference' => $order->reference,
+                        'fulfillment_id' => $fulfillment->id, 'fulfillment_reference' => $fulfillment->reference,
+                        'idempotency_key' => $idempotencyKey, 'employee_id' => $actor->employee->id,
+                        'user_id' => $actor->id, 'reason' => $qcOverride['reason'], 'source' => $qcOverride['source'],
+                        'shipped_at' => now()->utc()->toIso8601String(), 'qc_readiness' => $qcReadiness,
+                        'items' => $items->map(fn (OrderItem $item): array => [
+                            'order_item_id' => $item->id, 'product_id' => $item->product_id,
+                            'sku' => $item->sku, 'product' => $item->product_name, 'quantity' => $item->ordered_quantity,
+                        ])->values()->all(),
+                    ] + ($order->isPlatformSale() ? [
+                        'marketplace_platform_id' => $platform->id, 'marketplace_name' => $platform->name,
+                        'marketplace_code' => $platform->code,
+                    ] : []));
+                }
 
                 return $order->load(['items.reservations', 'items.upgradeSelection.execution', 'items.fulfillmentItem.upgradeExecution', 'fulfillment.items', 'statusEvents']);
             }, 5);
@@ -870,6 +1002,8 @@ class OrderService
             if ($existing->order_id !== $order->id) {
                 throw ValidationException::withMessages(['idempotency_key' => 'This shipment key belongs to a different Order.']);
             }
+
+            $this->assertQcOverrideReplay($qcOverride, $existing);
 
             return $existing->order->load(['items.reservations', 'items.upgradeSelection.execution', 'items.fulfillmentItem.upgradeExecution', 'fulfillment.items', 'statusEvents']);
         }
@@ -946,6 +1080,7 @@ class OrderService
 
     public function cancel(Order $order, CancelOrderData $data, User $actor): Order
     {
+        $this->authorization->authorizeWebMutation($actor, $order, WebSalesPermission::View);
         if ($order->status === OrderStatus::Cancelled && $order->cancellation_idempotency_key === $data->idempotencyKey) {
             $this->authorization->authorize($actor, OrderPermission::View, $order);
 
@@ -969,6 +1104,7 @@ class OrderService
 
         return DB::transaction(function () use ($order, $data, $actor, $reason, $movementReferences, $releaseKeys): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+            $this->authorization->authorizeWebMutation($actor, $order, WebSalesPermission::View);
 
             if ($order->status === OrderStatus::Cancelled && $order->cancellation_idempotency_key === $data->idempotencyKey) {
                 $this->authorization->authorize($actor, OrderPermission::View, $order);

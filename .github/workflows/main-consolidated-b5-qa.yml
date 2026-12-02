@@ -1,0 +1,101 @@
+name: Consolidated Main integration QA
+
+on:
+  push:
+    branches: [codex/main-consolidated-staging-20261202]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - batch: documents-and-main-permissions
+            database: tpz_invoice_design_ci_test
+            bootstrap: TaxInvoiceDesignMysqlBootstrap.php
+          - batch: shipping-and-mobile
+            database: tpz_platform_direct_ship_test
+            bootstrap: PlatformDirectShipmentMysqlBootstrap.php
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: ${{ matrix.database }}
+          MYSQL_USER: tpz_test
+          MYSQL_PASSWORD: disposable_ci_only
+          MYSQL_ROOT_PASSWORD: disposable_root_only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdisposable_root_only"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: ${{ matrix.database }}
+      DB_USERNAME: tpz_test
+      DB_PASSWORD: disposable_ci_only
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      ERP_BACKUP_SCHEDULE_ENABLED: 'false'
+      HIKVISION_ENABLED: 'false'
+      MARKETPLACE_BROWSER_WORKER_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, pdo_sqlite, gd
+          coverage: none
+      - name: Locked Composer preparation before Vite
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts
+          test -s vendor/autoload.php
+          test -s vendor/filament/filament/resources/css/theme.css
+          echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Pinned ancestry, unchanged schema and dependencies, syntax and Pint
+        run: |
+          base=99d8c6cc4fdf8fa90f1ac39d49449b1ca77f5fa3
+          git merge-base --is-ancestor "$base" HEAD
+          git merge-base --is-ancestor cb7ff2bdac0ea631db58df5f2ce61cb5d7aaed7d HEAD
+          git diff --check "$base"..HEAD
+          test -z "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json config routes)"
+          mapfile -t paths < <(git diff --name-only --diff-filter=ACMR "$base"..HEAD -- '*.php')
+          for path in "${paths[@]}"; do php -l "$path"; done
+          vendor/bin/pint --test "${paths[@]}"
+      - name: Locked frontend build and Blade
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          php artisan view:cache
+      - name: Migrate isolated disposable schema only
+        run: php artisan migrate --force --no-interaction
+      - name: Main-specific permissions and approved document regression checks
+        if: matrix.batch == 'documents-and-main-permissions'
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/${{ matrix.bootstrap }} --log-junit main-documents.xml tests/Feature/AiAssistant/AiAssistantSettingsPermissionTest.php tests/Feature/Invoices/TaxInvoiceDocumentParityTest.php tests/Feature/Invoices/QuotationWorkflowTest.php
+      - name: Atomic shipment, channel authorization, mobile and B5 compatibility
+        if: matrix.batch == 'shipping-and-mobile'
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/${{ matrix.bootstrap }} --log-junit main-shipping.xml tests/Feature/Orders/SalesWorkflowB4Test.php
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: main-integration-${{ matrix.batch }}
+          path: main-*.xml

@@ -257,6 +257,16 @@ class ViewWebSalesOrder extends ViewRecord
             Action::make('deliver')->label('Mark Delivered')->color('success')->requiresConfirmation()
                 ->visible(fn (): bool => $this->record->status === OrderStatus::Fulfilled && $this->record->delivered_at === null && $this->allowed(WebSalesPermission::Update))
                 ->action(fn () => $this->run('Cannot mark Delivered', fn () => app(WebSalesService::class)->deliver($this->record, auth()->user()))),
+            Action::make('directShipRenewed')->label('Ship with QC Override')->color('warning')->requiresConfirmation()
+                ->modalHeading('Ship with QC Override')
+                ->modalDescription('QC readiness, device assignment and QR scan requirements will be waived for this shipment. Physical stock will be deducted. Failed/rework QC, unavailable stock, reservations, sourcing and responsibility restrictions remain enforced. No invoice or payment is generated.')
+                ->modalSubmitActionLabel('Confirm Direct Shipment')
+                ->schema([
+                    Hidden::make('idempotency_key')->default(fn (): string => (string) str()->uuid())->rules(['required', 'uuid']),
+                    Textarea::make('reason')->label('QC Override Reason')->required()->minLength(5)->maxLength(2000),
+                ])
+                ->visible(fn (): bool => app(WebSalesService::class)->canDirectShipRenewed($this->record, auth()->user()))
+                ->action(fn (array $data) => $this->run('Cannot direct ship Web Sale', fn () => app(WebSalesService::class)->directShipRenewed($this->record, $data['idempotency_key'], $data['reason'], auth()->user()), qcOverride: true)),
             Action::make('createReturn')->label('Create Return')->url(fn (): string => CustomerReturnResource::getUrl('create', ['order_id' => $this->record->id]))
                 ->visible(fn (): bool => $this->record->status === OrderStatus::Fulfilled && auth()->user()?->can('create', CustomerReturn::class) === true),
             Action::make('cancel')->label('Cancel Order')->color('danger')->requiresConfirmation()
@@ -266,11 +276,17 @@ class ViewWebSalesOrder extends ViewRecord
         ];
     }
 
-    private function run(string $title, callable $callback): void
+    private function run(string $title, callable $callback, bool $qcOverride = false): void
     {
         try {
             $this->record = $callback();
-            Notification::make()->success()->title('Web Sale updated')->send();
+            $notification = Notification::make()->success()->title($qcOverride ? 'Shipped (QC Override)' : 'Web Sale updated');
+            if ($qcOverride) {
+                $notification->body($this->record->reference)->actions([
+                    Action::make('openSalesOrder')->label('Open Sales Order')->url(WebSalesOrderResource::getUrl('view', ['record' => $this->record])),
+                ]);
+            }
+            $notification->send();
         } catch (SupplierDirectShippingAuthorizationException $exception) {
             Notification::make()->warning()->title($title)->body($exception->getMessage())->send();
             throw new Halt;

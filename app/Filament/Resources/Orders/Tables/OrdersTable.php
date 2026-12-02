@@ -8,8 +8,8 @@ use App\Filament\Resources\Orders\OrderResource;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Authorization\OrderAuthorization;
+use App\Services\Orders\SalesOrderQueryService;
 use App\Services\Qc\RenewedQcDispatchService;
-use App\Services\Search\SearchQuery;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\TextColumn;
@@ -22,6 +22,7 @@ class OrdersTable
 {
     public static function configure(Table $table): Table
     {
+        $table->defaultSort('order_date', 'desc');
         $columns = [
             TextColumn::make('reference')->label('Order')->searchable(query: fn (Builder $query, string $search): Builder => self::applySearch($query, $search))->sortable()
                 ->url(fn (Order $record): string => OrderResource::getUrl('view', ['record' => $record])),
@@ -34,7 +35,7 @@ class OrdersTable
             TextColumn::make('order_date')->date('d M Y')->sortable(),
             TextColumn::make('handledBy.name')->label('Handled By')->searchable(),
             TextColumn::make('status')->badge(),
-            TextColumn::make('qc_readiness')->label('Renewed QC')->state(fn (Order $record) => str(app(RenewedQcDispatchService::class)->readiness($record)['status'])->headline())->badge()->toggleable(),
+            TextColumn::make('qc_readiness')->label('QC Status')->state(fn (Order $record) => app(RenewedQcDispatchService::class)->presentation($record, auth()->user())['label'])->badge()->toggleable(),
         ];
 
         if (self::allowed(OrderPermission::ViewSellingPrice)) {
@@ -43,6 +44,9 @@ class OrdersTable
 
         return $table->columns($columns)
             ->filters([
+                ...collect(['platform' => 'Marketplace / Platform', 'handler' => 'Handled By', 'brand' => 'Brand', 'condition' => 'Condition', 'qc' => 'QC Status'])->map(fn ($label, $key) => SelectFilter::make($key)->label($label)
+                    ->options(fn () => app(SalesOrderQueryService::class)->options(auth()->user())[$key])
+                    ->query(fn (Builder $query, array $data) => app(SalesOrderQueryService::class)->filters($query, auth()->user(), [$key => $data['value'] ?? null])))->values()->all(),
                 SelectFilter::make('status')->options(collect(OrderStatus::cases())->mapWithKeys(fn (OrderStatus $status): array => [$status->value => $status->getLabel()])->all()),
                 Filter::make('order_date_range')->label('Order Date Range')->schema([
                     DatePicker::make('from')->label('From'),
@@ -64,13 +68,6 @@ class OrdersTable
 
     private static function applySearch(Builder $query, string $search): Builder
     {
-        foreach (SearchQuery::tokens($search) as $token) {
-            $query->where(fn (Builder $match): Builder => $match
-                ->where(fn (Builder $order): Builder => SearchQuery::matchModel($order, ['orders.reference', 'orders.external_order_number'], $token))
-                ->orWhereHas('items.product', fn (Builder $product): Builder => SearchQuery::matchModel($product, ['products.sku', 'products.name', 'products.model'], $token))
-                ->orWhereHas('handledBy', fn (Builder $employee): Builder => SearchQuery::matchModel($employee, ['employees.name', 'employees.employee_id'], $token)));
-        }
-
-        return $query;
+        return app(SalesOrderQueryService::class)->search($query, $search);
     }
 }

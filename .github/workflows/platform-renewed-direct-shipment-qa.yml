@@ -1,0 +1,107 @@
+name: Platform Renewed Direct Shipment QA
+
+on:
+  push:
+    branches: [codex/platform-renewed-direct-shipment-b3-20261201]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  focused-mysql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - batch: b1-reports
+            database: tpz_employee_reports_test
+            bootstrap: EmployeeReportsMysqlBootstrap.php
+          - batch: b2-web-and-qr
+            database: tpz_renewed_direct_ship_test
+            bootstrap: RenewedDirectShipmentMysqlBootstrap.php
+          - batch: b3-platform
+            database: tpz_platform_direct_ship_test
+            bootstrap: PlatformDirectShipmentMysqlBootstrap.php
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: ${{ matrix.database }}
+          MYSQL_USER: tpz_test
+          MYSQL_PASSWORD: disposable_ci_only
+          MYSQL_ROOT_PASSWORD: disposable_root_only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdisposable_root_only"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: ${{ matrix.database }}
+      DB_USERNAME: tpz_test
+      DB_PASSWORD: disposable_ci_only
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      ERP_BACKUP_SCHEDULE_ENABLED: 'false'
+      HIKVISION_ENABLED: 'false'
+      MARKETPLACE_BROWSER_WORKER_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, gd
+          coverage: none
+      - name: Locked dependencies and disposable key
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts
+          echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Assets, syntax, Pint and isolated release boundaries
+        run: |
+          npm ci
+          npm run build
+          base=0ae089fba7286405af22e67b26b99e8ddcc641f0
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --check "$base"..HEAD
+          test -z "$(git diff --name-only "$base"..HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Accounting app/Services/Invoices app/Services/Responsibilities app/Services/Reports)"
+          mapfile -t paths < <(git diff --name-only "$base"..HEAD -- '*.php')
+          for path in "${paths[@]}"; do php -l "$path"; done
+          vendor/bin/pint --test "${paths[@]}"
+      - name: Disposable schema and Blade
+        run: |
+          php artisan migrate --force --no-interaction
+          php artisan view:cache
+      - name: B1 Reports and export permissions
+        if: matrix.batch == 'b1-reports'
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/${{ matrix.bootstrap }} --log-junit b1-reports.xml tests/Feature/Reports tests/Feature/Authorization/PermissionCatalogCompletenessTest.php tests/Feature/Responsibilities/ResponsibilityOperationalAccessB1Test.php
+          vendor/bin/phpunit --bootstrap tests/Support/${{ matrix.bootstrap }} --filter 'test_registry_covers_every_active_catalog_permission_once|test_all_required_current_modules_render_in_grouped_cards|test_report_read_only_controls_show_scope_and_preserve_export_grant' --log-junit b1-access.xml tests/Feature/AccessControl/AccessControlMatrixTest.php
+      - name: B2 Web, sourcing and normal QR regressions
+        if: matrix.batch == 'b2-web-and-qr'
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/${{ matrix.bootstrap }} --filter 'test_non_renewed_orders_keep_existing_fulfilment|test_missing_qc_blocks_central_fulfilment|test_one_current_scanned_unit_ships_and_retry_does_not_consume_twice|test_verified_mobile_scan_auto_matches_first_remaining_equivalent_line_then_next_line' --log-junit b2-normal-qr.xml tests/Feature/Qc/RenewedQcDispatchTest.php
+          vendor/bin/phpunit --bootstrap tests/Support/${{ matrix.bootstrap }} --filter 'test_cancellation_releases|test_walk_in_complete_sale|test_all_channels_delivery_types' --log-junit b2-existing-web.xml tests/Feature/Orders/WebSalesWorkflowTest.php
+          vendor/bin/phpunit --bootstrap tests/Support/${{ matrix.bootstrap }} --log-junit b2-sourcing.xml tests/Feature/Orders/ManualSourcingShipmentIntegrationTest.php tests/Feature/Orders/ManualSourcingShipmentProvenanceTest.php
+          vendor/bin/phpunit --bootstrap tests/Support/${{ matrix.bootstrap }} --log-junit b2-production-guard.xml tests/Feature/Orders/RenewedDirectShipmentTest.php
+      - name: B3 Platform production guard, authorization, UI, Mobile, rollback and concurrency
+        if: matrix.batch == 'b3-platform'
+        run: vendor/bin/phpunit --bootstrap tests/Support/${{ matrix.bootstrap }} --log-junit b3-platform.xml tests/Feature/Orders/PlatformRenewedDirectShipmentTest.php
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.batch }}-results
+          path: b*.xml

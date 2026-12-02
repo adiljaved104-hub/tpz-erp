@@ -6,6 +6,10 @@ use App\Actions\Orders\SaveAsShippedOrder;
 use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\Enums\OrderPermission;
+use App\Exceptions\InvalidOrderTransitionException;
+use App\Exceptions\InventoryInvariantException;
+use App\Filament\Pages\Inventory\RenewedQcWorkQueue;
+use App\Filament\Resources\InventoryReservations\InventoryReservationResource;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Orders\Schemas\OrderForm;
 use App\Models\User;
@@ -17,6 +21,7 @@ use Filament\Resources\Pages\CreateRecord;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 
 class CreateOrder extends CreateRecord
 {
@@ -25,6 +30,9 @@ class CreateOrder extends CreateRecord
     protected static bool $canCreateAnother = false;
 
     public bool $shipDirectly = false;
+
+    #[Locked]
+    public bool $qcOverrideCreation = false;
 
     protected function handleRecordCreation(array $data): Model
     {
@@ -45,41 +53,61 @@ class CreateOrder extends CreateRecord
                     notes: $item['notes'] ?? null,
                     salesConfigurationId: filled($item['sales_configuration_id'] ?? null) ? (int) $item['sales_configuration_id'] : null,
                     upgradeRecipeId: filled($item['upgrade_recipe_id'] ?? null) ? (int) $item['upgrade_recipe_id'] : null,
-                    allocationSources: self::allocationSources($item['allocation_sources'] ?? []),
+                    allocationSources: $this->shipDirectly ? self::allocationSources($item['allocation_sources'] ?? []) : null,
                 ), array_values($data['items'])),
                 idempotencyKey: (string) $data['idempotency_key'],
             );
 
             OrderForm::validateCreationStockSources($dto, auth()->user(), $this->shipDirectly);
 
-            if ($this->shipDirectly) {
-                return app(SaveAsShippedOrder::class)->handle($dto, auth()->user());
+            if ($this->qcOverrideCreation) {
+                return app(OrderService::class)->saveAndDirectShipRenewed($dto, auth()->user(), (string) ($data['qc_override_reason'] ?? ''), (bool) ($data['confirm_qc_override'] ?? false));
             }
 
-            return app(OrderService::class)->saveDraft($dto, auth()->user());
+            if ($this->shipDirectly) {
+                if (OrderForm::containsRenewed($data['items'])) {
+                    throw ValidationException::withMessages(['items' => 'Use Stock Reservations and QC Pending Dispatch for renewed products.']);
+                }
+                if (! ($data['confirm_physical_shipment'] ?? false)) {
+                    throw ValidationException::withMessages(['confirm_physical_shipment' => 'Confirm physical shipment before saving.']);
+                }
+
+                return app(SaveAsShippedOrder::class)->handle($dto, auth()->user());
+            }
+            throw ValidationException::withMessages(['items' => 'Use Stock Reservations for orders awaiting QC.']);
         } catch (ValidationException $exception) {
-            $this->surfaceDomainValidation($exception);
+            OrderForm::surfaceCreationValidation($this, $this->form, $exception);
+
+            throw (new Halt)->rollBackDatabaseTransaction();
+        } catch (InvalidOrderTransitionException|InventoryInvariantException $exception) {
+            OrderForm::surfaceCreationValidation($this, $this->form, ValidationException::withMessages(['items' => $exception->getMessage()]));
 
             throw (new Halt)->rollBackDatabaseTransaction();
         }
     }
 
-    protected function getCreateFormAction(): Action
-    {
-        return parent::getCreateFormAction()->label('Save Draft');
-    }
-
     protected function getFormActions(): array
     {
         return [
-            $this->getCreateFormAction(),
+            Action::make('saveDirectShipQcOverride')->label('Save as Shipped (QC Override)')->color('warning')
+                ->requiresConfirmation()->modalDescription('This waives QC assignment and QR scanning and deducts physical stock. Failed/rework QC and all stock and responsibility safeguards remain enforced. Enter a reason and confirm shipment in the form. No invoice or payment is created.')
+                ->visible(fn (): bool => OrderForm::eligibleQcOverride((array) $this->form->getRawState(), auth()->user()))
+                ->action(function (): void {
+                    $this->shipDirectly = true;
+                    $this->qcOverrideCreation = true;
+                    parent::create();
+                }),
             Action::make('saveAsShipped')
                 ->label('Save as Shipped')
                 ->color('success')
                 ->requiresConfirmation()
                 ->modalDescription('Use this only when all Products have already physically left the Warehouse.')
-                ->visible(fn (): bool => $this->canFulfill())
+                ->visible(fn (): bool => $this->canFulfill() && ! OrderForm::containsRenewed($this->form->getRawState()['items'] ?? []))
                 ->action(fn () => $this->createShipped()),
+            Action::make('stockReservations')->label('Stock Reservations')->url(InventoryReservationResource::getUrl())
+                ->visible(fn (): bool => OrderForm::containsRenewed($this->form->getRawState()['items'] ?? []) && InventoryReservationResource::canViewAny()),
+            Action::make('qcDispatch')->label('QC Pending Dispatch')->url(RenewedQcWorkQueue::getUrl())
+                ->visible(fn (): bool => OrderForm::containsRenewed($this->form->getRawState()['items'] ?? []) && RenewedQcWorkQueue::canAccess()),
             $this->getCancelFormAction(),
         ];
     }
@@ -87,77 +115,20 @@ class CreateOrder extends CreateRecord
     protected function createShipped(): void
     {
         $this->shipDirectly = true;
+        $this->qcOverrideCreation = false;
         parent::create();
     }
 
     public function create(bool $another = false): void
     {
-        $this->shipDirectly = false;
+        $this->shipDirectly = true;
+        $this->qcOverrideCreation = false;
         parent::create($another);
     }
 
-    private function surfaceDomainValidation(ValidationException $exception): void
+    protected function getCreatedNotification(): ?Notification
     {
-        $itemKeys = array_keys($this->form->getRawState()['items'] ?? []);
-        $notificationMessages = [];
-        $hasInlineErrors = false;
-
-        foreach ($exception->errors() as $key => $messages) {
-            $path = $this->visibleFormErrorPath($key, $itemKeys);
-
-            foreach ($messages as $message) {
-                if ($path !== null) {
-                    $this->addError($path, $message);
-                    $hasInlineErrors = true;
-
-                    continue;
-                }
-
-                $notificationMessages[] = $message;
-            }
-        }
-
-        if ($hasInlineErrors) {
-            $this->dispatch('form-validation-error', livewireId: $this->getId());
-        }
-
-        if ($notificationMessages !== []) {
-            Notification::make()
-                ->danger()
-                ->title('Order could not be saved')
-                ->body(implode(' ', array_unique($notificationMessages)))
-                ->send();
-        }
-    }
-
-    /** @param array<int, int|string> $itemKeys */
-    private function visibleFormErrorPath(string $key, array $itemKeys): ?string
-    {
-        $topLevelFields = [
-            'marketplace_platform_id',
-            'warehouse_id',
-            'external_order_number',
-            'order_date',
-            'handled_by_employee_id',
-            'notes',
-        ];
-
-        if ($key === 'external_identity_hash') {
-            return 'data.external_order_number';
-        }
-
-        if (in_array($key, $topLevelFields, true)) {
-            return "data.{$key}";
-        }
-
-        if (! preg_match('/^items\.(\d+)\.(product_id|quantity|selling_price|allocation_sources)$/', $key, $matches)) {
-            return null;
-        }
-
-        $index = (int) $matches[1];
-        $itemKey = $itemKeys[$index] ?? $index;
-
-        return "data.items.{$itemKey}.{$matches[2]}";
+        return parent::getCreatedNotification()?->body($this->record->reference);
     }
 
     private function canFulfill(): bool

@@ -10,6 +10,7 @@ use App\Enums\InvoicePermission;
 use App\Enums\QuotationPermission;
 use App\Enums\SafetClaimPermission;
 use App\Enums\WarrantyRepairPermission;
+use App\Enums\WebSalesPermission;
 use App\Filament\Resources\Complaints\ComplaintResource;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
 use App\Filament\Resources\InternalRepairs\InternalRepairResource;
@@ -18,6 +19,7 @@ use App\Filament\Resources\Quotations\QuotationResource;
 use App\Filament\Resources\SafetClaims\SafetClaimResource;
 use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use App\Filament\Resources\WarrantyRepairs\WarrantyRepairResource;
+use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
 use App\Models\Complaint;
 use App\Models\Quotation;
 use App\Models\SafetClaim;
@@ -30,7 +32,9 @@ use App\Services\Authorization\InvoiceAuthorization;
 use App\Services\Authorization\QuotationAuthorization;
 use App\Services\Authorization\SafetClaimAuthorization;
 use App\Services\Authorization\WarrantyRepairAuthorization;
+use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\Orders\OrderReferenceSearchService;
+use App\Services\Orders\WebSalesReadService;
 use App\Services\Returns\CustomerReturnReadService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
@@ -84,7 +88,7 @@ class SalesServiceSearchProvider implements GlobalSearchProvider
         $references = app(OrderReferenceSearchService::class);
 
         try {
-            return $references->search($user, $term, limit: $limit)
+            $standard = $references->search($user, $term, limit: $limit, standardOnly: true)
                 ->map(fn ($order) => new GlobalSearchResult(
                     'Orders',
                     $references->label($order),
@@ -93,6 +97,18 @@ class SalesServiceSearchProvider implements GlobalSearchProvider
                     'heroicon-o-shopping-bag',
                     ['module' => 'orders', 'id' => $order->id],
                 ));
+            $web = collect();
+            if (app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::View)) {
+                $query = app(WebSalesReadService::class)->orders($user);
+                SearchQuery::match($query->getQuery(), ['orders.reference', 'orders.external_order_number'], $term);
+                SearchQuery::rank($query->getQuery(), 'orders.reference', $term);
+                $web = $query->limit($limit)->get()->map(fn ($order) => new GlobalSearchResult(
+                    'Web Sales', $order->reference, $order->status->getLabel(), WebSalesOrderResource::getUrl('view', ['record' => $order->id]),
+                    'heroicon-o-shopping-bag', ['module' => 'orders', 'id' => $order->id],
+                ));
+            }
+
+            return $standard->concat($web);
         } catch (AuthorizationException) {
             return collect();
         }

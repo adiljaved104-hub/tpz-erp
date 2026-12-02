@@ -49,6 +49,6 @@ class StockRequestsTable
                     ->when($data['to'] ?? null, fn (Builder $query, $date): Builder => $query->whereDate('created_at', '<=', $date))),
             Filter::make('product')->schema([TextInput::make('search')->label('Product / SKU')])
                 ->query(fn (Builder $query, array $data): Builder => $query->when(filled($data['search'] ?? null), fn (Builder $query) => $query->whereHas('items.inventory.product', fn (Builder $product) => $product->where('sku', 'like', '%'.$data['search'].'%')->orWhere('name', 'like', '%'.$data['search'].'%')))),
-        ])->recordActions([ViewAction::make()])->persistColumnsInSession()->defaultSort('id', 'desc')->emptyStateHeading('No Stock Requests found.');
+        ])->recordActions([ViewAction::make()])->persistColumnsInSession()->defaultSort('created_at', 'desc')->emptyStateHeading('No Stock Requests found.');
     }
 }

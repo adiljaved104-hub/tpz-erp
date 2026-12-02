@@ -10,6 +10,7 @@ use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Filament\Resources\Orders\Schemas\OrderForm;
 use App\Filament\Resources\Orders\Schemas\OrderInfolist;
 use App\Filament\Resources\Orders\Tables\OrdersTable;
+use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
 use App\Models\Order;
 use App\Models\SafetClaim;
 use App\Models\User;
@@ -21,6 +22,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class OrderResource extends Resource
 {
@@ -34,6 +36,27 @@ class OrderResource extends Resource
 
     protected static ?string $navigationLabel = 'Sales Orders';
 
+    public static function canView(Model $record): bool
+    {
+        return $record->web_sales_channel === null && parent::canView($record);
+    }
+
+    /** Existing shared-document links must reach the correct channel resource. */
+    public static function getUrl(?string $name = null, array $parameters = [], bool $isAbsolute = true, ?string $panel = null, ?Model $tenant = null, bool $shouldGuessMissingParameters = false, ?string $configuration = null): string
+    {
+        if ($name === 'view' && isset($parameters['record'])) {
+            $record = $parameters['record'] instanceof Order ? $parameters['record']
+                : Order::query()->select(['id', 'web_sales_channel'])->find($parameters['record']);
+            if ($record?->web_sales_channel !== null) {
+                // URL selection is not authorization: the Web resource still
+                // enforces its own module, financial and responsibility checks.
+                return WebSalesOrderResource::getUrl($name, $parameters, $isAbsolute, $panel, $tenant, $shouldGuessMissingParameters, $configuration);
+            }
+        }
+
+        return parent::getUrl($name, $parameters, $isAbsolute, $panel, $tenant, $shouldGuessMissingParameters, $configuration);
+    }
+
     public static function getEloquentQuery(): Builder
     {
         $user = auth()->user();
@@ -42,7 +65,7 @@ class OrderResource extends Resource
             return parent::getEloquentQuery()->whereRaw('1 = 0');
         }
 
-        $query = app(OrderReadService::class)->orders($user)
+        $query = app(OrderReadService::class)->standardOrders($user)
             ->with(['platform:id,name,code', 'warehouse:id,name,code', 'handledBy:id,name'])
             ->withCount(['customerReturns as returns_count', 'warrantyRepairs as warranty_cases_count'])
             ->withExists(['customerReturns as is_refunded' => fn ($returns) => $returns->whereHas('refund')]);

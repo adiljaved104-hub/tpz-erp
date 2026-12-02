@@ -41,7 +41,6 @@ use App\Models\EmployeeWarning;
 use App\Models\HrNotice;
 use App\Models\LeaveRequest;
 use App\Models\Order;
-use App\Models\ProductInventory;
 use App\Models\Purchase;
 use App\Models\SafetClaim;
 use App\Models\User;
@@ -201,7 +200,7 @@ class ErpDashboardService
             return;
         }
 
-        $query = Order::query()
+        $query = Order::query()->standardSales()
             ->whereDate('order_date', '>=', $from->toDateString())
             ->whereDate('order_date', '<=', $to->toDateString());
         if ($this->orderScope->requiresScope($user)) {

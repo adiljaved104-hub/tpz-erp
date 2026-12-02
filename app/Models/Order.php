@@ -62,6 +62,16 @@ class Order extends Model
         return $query->whereNotNull('web_sales_channel');
     }
 
+    public function isPlatformSale(): bool
+    {
+        return $this->web_sales_channel === null && $this->marketplace_platform_id !== null;
+    }
+
+    public function scopeStandardSales(Builder $query): Builder
+    {
+        return $query->whereNull('orders.web_sales_channel');
+    }
+
     public function webSalesStatusLabel(): string
     {
         if ($this->status === OrderStatus::Cancelled) {

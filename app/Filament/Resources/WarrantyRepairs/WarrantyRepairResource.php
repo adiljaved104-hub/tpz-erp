@@ -195,6 +195,8 @@ class WarrantyRepairResource extends Resource
 
     public static function table(Table $table): Table
     {
+        $table->defaultSort('created_at', 'desc');
+
         return $table->columns([
             TextColumn::make('reference')->searchable(),
             TextColumn::make('product.name')->label('Product'),

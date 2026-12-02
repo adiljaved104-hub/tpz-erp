@@ -57,7 +57,8 @@ class TaxInvoiceDocumentParityTest extends TestCase
             ->assertSee('Supply date')
             ->assertSee('27 Nov 2026')
             ->assertDontSee('Full customer payment was confirmed when this invoice was issued.')
-            ->assertSee('Unit prices include 5.00% VAT');
+            ->assertDontSee('Unit prices include 5.00% VAT')
+            ->assertSee('Total VAT');
 
         $download = $this->actingAs($owner)->get(route('tax-invoices.pdf', ['invoice' => $invoice]));
         $download->assertOk()->assertHeader('content-type', 'application/pdf');
@@ -298,9 +299,9 @@ class TaxInvoiceDocumentParityTest extends TestCase
 
         $response->assertOk()
             ->assertSeeInOrder([
-                'Tech Point Zone',
+                'Sample Tech Zone',
                 'Electronics Trading L.L.C',
-                'تك بوينت زون لتجارة الالكترونيات ذ.م.م',
+                'منطقة التقنية النموذجية للتجارة الإلكترونية ذ.م.م',
                 'TAX INVOICE',
                 'فاتورة ضريبية',
                 'Trade License No:',

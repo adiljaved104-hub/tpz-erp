@@ -794,7 +794,7 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
         $this->assertDatabaseCount('qc_order_assignments', 0);
     }
 
-    public function test_sales_order_create_draft_adds_qc_pending_demand_to_the_technician_queue(): void
+    public function test_internal_sales_draft_adds_qc_pending_demand_without_restoring_removed_creation_action(): void
     {
         $owner = $this->actor(EmployeeRole::Owner);
         $technician = $this->actor(EmployeeRole::Technician);
@@ -826,9 +826,20 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
             ->first(fn ($field): bool => $field->getName() === 'product_id');
         $this->assertArrayHasKey($product->id, $productField->getSearchResults($product->sku));
 
-        $component->assertSeeHtml('wire:submit="create"')
-            ->call('create')
-            ->assertHasNoFormErrors();
+        // B5 removed Draft from creation, not historical/internal draft support.
+        // Keep the real catalog-search check above, but do not invoke the new
+        // shipment creation action as though it still created a draft.
+        $component->assertDontSee('Save Draft');
+        app(OrderService::class)->saveDraft(new SaveAndReserveOrderData(
+            warehouseId: $warehouse->id,
+            platformId: null,
+            externalOrderNumber: null,
+            orderDate: now()->toDateString(),
+            handledByEmployeeId: $owner->employee->id,
+            notes: 'Historical/internal draft awaiting QC; not a stock reservation.',
+            items: [new OrderItemData($product->id, 1, '500.00')],
+            idempotencyKey: (string) Str::uuid(),
+        ), $owner);
 
         $order = Order::query()->sole();
         $this->assertSame(OrderStatus::Draft, $order->status);

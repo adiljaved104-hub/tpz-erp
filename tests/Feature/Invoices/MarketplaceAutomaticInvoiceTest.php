@@ -416,8 +416,10 @@ class MarketplaceAutomaticInvoiceTest extends TestCase
     public function test_manual_reservation_conversion_and_shipment_invoices_without_recreating_hold(): void
     {
         $f = $this->fixture();
-        app(EmployeePermissionOverrideService::class)->change($f['actor']->employee, InventoryPermission::Reserve->value,
-            EmployeePermissionEffect::Allow, 'Synthetic B6 reservation permission', $f['owner']);
+        foreach ([InventoryPermission::View, InventoryPermission::Reserve] as $permission) {
+            app(EmployeePermissionOverrideService::class)->change($f['actor']->employee, $permission->value,
+                EmployeePermissionEffect::Allow, 'Synthetic B6 reservation permission', $f['owner']);
+        }
         $hold = app(ManualStockReservationService::class)->reserve(new ReserveInventoryData(
             $f['inventory']->id, 1, 'Synthetic B6 hold', (string) Str::uuid(), platformId: $f['platform']->id,
             sellingPrice: '1500.00', externalOrderNumber: 'B6-HOLD-'.$f['key'],

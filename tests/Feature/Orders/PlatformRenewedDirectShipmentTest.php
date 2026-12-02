@@ -344,7 +344,7 @@ class PlatformRenewedDirectShipmentTest extends TestCase
     private function user(EmployeeRole $role): User
     {
         $user = User::factory()->create(['email' => Str::uuid().'@techpointzone.com']);
-        Employee::factory()->for($user)->role($role)->create(['email' => $user->email, 'status' => true]);
+        Employee::factory()->for($user)->role($role)->create(['employee_id' => 'QA-B3-'.Str::random(16), 'email' => $user->email, 'status' => true]);
 
         return $user->refresh();
     }

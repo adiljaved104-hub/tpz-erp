@@ -631,10 +631,15 @@ class SalesWorkflowB4Test extends TestCase
     {
         $data ??= $this->formData($f);
         $items = $data['items'];
-        unset($data['items']);
+        $reason = $data['qc_override_reason'] ?? null;
+        $confirmed = $data['confirm_qc_override'] ?? false;
+        unset($data['items'], $data['qc_override_reason'], $data['confirm_qc_override']);
 
+        // Match the browser: select eligible products before filling visible QC controls.
         return Livewire::test(SalesWorkspace::class)->mountAction('createSalesOrder')->fillForm($data)
-            ->set('mountedActions.0.data.items', ['b4-line' => $items[0]]);
+            ->set('mountedActions.0.data.items', ['b4-line' => $items[0]])
+            ->set('mountedActions.0.data.qc_override_reason', $reason)
+            ->set('mountedActions.0.data.confirm_qc_override', $confirmed);
     }
 
     private function formData(array $f): array

@@ -17,6 +17,14 @@ Read-only inspection of mobile source `48840e408a94423b2552bcb6dd5ecfcb33706275`
 
 ## Focused QA / release gates
 
+### PR246 mobile mutation security follow-up
+
+Existing Web drafts require Web View and Update as well as standard draft/price permissions, before processing and again under the Order lock. Submitted channel values cannot change an existing order between standard and Web Sales; an omitted mobile update channel preserves the original value. Authorized edits between Web subchannels remain supported. Shared draft retries also enforce the channel boundary and current Web authorization.
+
+The central authorization boundary additionally checks Web View/Update for Web reservation, fulfillment and amendment/correction mutations. Mobile action metadata hides denied actions; ordinary Web shipment is delegated to the existing Web Sales shipment service so sourcing prerequisites are not skipped. Cancellation retains its independent Web Cancel checks before actual mutation and under lock, adds current Web View checks and preserves already-completed, read-only cancellation retries. Normal standard Sales permissions, independent technician QC dispatch and responsibility checks remain unchanged.
+
+Targeted negative tests cover Web View/Update denial despite explicit standard UpdateDraft grants, both channel conversion directions, locked permission revocation, and Web reserve/ship/cancel/amend/correct actions through Mobile and shared services. Snapshots verify original order/channel/items/product/totals/stock/fulfillment/amendment/audit state is unchanged. Authorized-success controls and omitted-channel behavior are also exercised.
+
 Initial combined CI passed B4/B3 and B2, and identified one obsolete B1 fixture opening the same Web order in both resources. That test now creates separate standard/Web records and retains every direct URL, previously-opened-page revocation and product search assertion; no authorization expectation was relaxed. The focused corrected B1 case passed locally on MySQL 8.4.
 
 Synthetic records only on isolated MySQL 8.4. B4 non-transactional tests enable production reference enforcement and cover actual Filament/Livewire popup/full-page submissions, stock-neutral drafts with selected sources, visible/preserved failed forms, normal and override creation, authorization/scope/ownership denial, historical QC presentation, channel/direct-URL/financial isolation, Mobile API, atomic failure after real stock posting, idempotency and concurrent PHP workers.

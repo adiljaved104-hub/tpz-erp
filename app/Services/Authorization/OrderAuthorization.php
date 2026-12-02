@@ -38,6 +38,34 @@ class OrderAuthorization
         if (! $this->allows($user, $permission, $order)) {
             throw new AuthorizationException;
         }
+        if ($order !== null && in_array($permission, [OrderPermission::UpdateDraft, OrderPermission::Reserve, OrderPermission::Fulfill, OrderPermission::Amend], true)) {
+            $this->authorizeWebMutation($user, $order);
+        }
+    }
+
+    /** Standard module grants never substitute for the Web Sales action grant. */
+    public function allowsWebMutation(User $user, Order $order, WebSalesPermission $permission = WebSalesPermission::Update): bool
+    {
+        if ($order->web_sales_channel === null) {
+            return true;
+        }
+        $web = app(WebSalesAuthorization::class);
+
+        return $web->allows($user, WebSalesPermission::View, $order) && $web->allows($user, $permission, $order);
+    }
+
+    public function authorizeWebMutation(User $user, Order $order, WebSalesPermission $permission = WebSalesPermission::Update): void
+    {
+        if ($order->web_sales_channel === null) {
+            return;
+        }
+        $user->load('employee');
+        if ($user->employee !== null) {
+            app(EmployeePermissionOverrideResolver::class)->forgetEmployee($user->employee->id);
+        }
+        if (! $this->allowsWebMutation($user, $order, $permission)) {
+            throw new AuthorizationException;
+        }
     }
 
     public function allowsCreateRenewedDirectShip(User $user): bool

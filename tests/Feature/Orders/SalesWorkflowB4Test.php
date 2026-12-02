@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Orders;
 
+use App\DTOs\Orders\CancelOrderData;
 use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\DTOs\Orders\WebSalesOrderData;
@@ -31,9 +32,11 @@ use App\Models\ProductInventory;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Authorization\EmployeePermissionOverrideService;
+use App\Services\Authorization\OrderAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\InventoryService;
 use App\Services\Navigation\NavigationPreferenceService;
+use App\Services\Orders\OrderAmendmentService;
 use App\Services\Orders\OrderReadService;
 use App\Services\Orders\OrderService;
 use App\Services\Orders\WebSalesReadService;
@@ -314,6 +317,184 @@ class SalesWorkflowB4Test extends TestCase
         $this->assertSame(json_decode($first->getOutput(), true)['id'], json_decode($second->getOutput(), true)['id']);
         $this->assertSame(1, Order::query()->where('idempotency_key', $f['key'])->count());
         $this->assertSame(4, $f['inventory']->fresh()->available_quantity);
+    }
+
+    public static function deniedWebDraftPermissions(): array
+    {
+        return [[WebSalesPermission::View->value], [WebSalesPermission::Update->value]];
+    }
+
+    #[DataProvider('deniedWebDraftPermissions')]
+    public function test_web_draft_update_requires_web_permissions_in_mobile_and_shared_service(string $denied): void
+    {
+        $f = $this->fixture();
+        $order = $this->webDraft($f);
+        $this->grant($f, OrderPermission::UpdateDraft->value);
+        $this->grant($f, $denied, false);
+        $this->assertTrue(app(OrderAuthorization::class)->allows($f['actor'], OrderPermission::UpdateDraft, $order));
+        $before = $this->orderSnapshot($f, $order);
+        $this->withToken($f['actor']->createToken('B4 draft denial')->plainTextToken);
+        $payload = $this->webUpdatePayload($f);
+        $payload['items'][0]['product_id'] = Product::factory()->create()->id;
+        $payload['items'][0]['quantity'] = 3;
+        $payload['items'][0]['selling_price'] = '999.00';
+        $this->putJson('/api/mobile/v1/workspace/orders/'.$order->id, $payload)->assertForbidden();
+        $this->assertSame($before, $this->orderSnapshot($f, $order));
+        $this->reject(fn () => app(OrderService::class)->saveDraft($this->webDraftData($f, quantity: 3), $f['actor'], $order), AuthorizationException::class);
+        $this->assertSame($before, $this->orderSnapshot($f, $order));
+    }
+
+    public static function crossChannelUpdates(): array
+    {
+        return [[false], [true]];
+    }
+
+    #[DataProvider('crossChannelUpdates')]
+    public function test_existing_drafts_cannot_change_between_standard_and_web_channels(bool $web): void
+    {
+        $f = $this->fixture();
+        $order = $web ? $this->webDraft($f) : app(OrderService::class)->saveDraft($this->dto($f), $f['actor']);
+        $before = $this->orderSnapshot($f, $order);
+        $this->withToken($f['actor']->createToken('B4 channel edit denial')->plainTextToken);
+        $payload = $this->webUpdatePayload($f);
+        $payload['web_sales_channel'] = $web ? null : WebSalesChannel::Website->value;
+        $payload['items'][0]['quantity'] = 2;
+        $this->putJson('/api/mobile/v1/workspace/orders/'.$order->id, $payload)->assertUnprocessable()->assertJsonValidationErrors(['web_sales_channel']);
+        $this->assertSame($before, $this->orderSnapshot($f, $order));
+        $data = $web ? $this->dto($f) : $this->webDraftData($f);
+        $this->reject(fn () => app(OrderService::class)->saveDraft($data, $f['actor'], $order), ValidationException::class);
+        $this->assertSame($before, $this->orderSnapshot($f, $order));
+    }
+
+    public function test_web_update_omitted_channel_is_preserved_and_authorized_web_channel_edits_work(): void
+    {
+        $f = $this->fixture();
+        $order = $this->webDraft($f);
+        $stock = $this->snapshot($f);
+        $this->withToken($f['actor']->createToken('B4 authorized draft edit')->plainTextToken);
+        $payload = $this->webUpdatePayload($f);
+        unset($payload['web_sales_channel']);
+        $payload['items'][0]['quantity'] = 2;
+        $this->putJson('/api/mobile/v1/workspace/orders/'.$order->id, $payload)->assertOk();
+        $this->assertSame(WebSalesChannel::Website, $order->fresh()->web_sales_channel);
+        $this->assertSame(2, $order->items()->sole()->ordered_quantity);
+        $payload['web_sales_channel'] = WebSalesChannel::WhatsApp->value;
+        $this->putJson('/api/mobile/v1/workspace/orders/'.$order->id, $payload)->assertOk();
+        $this->assertSame(WebSalesChannel::WhatsApp, $order->fresh()->web_sales_channel);
+        $this->assertSame($stock, $this->snapshot($f));
+    }
+
+    public function test_standard_draft_update_is_independent_of_web_denials(): void
+    {
+        $f = $this->fixture();
+        $order = app(OrderService::class)->saveDraft($this->dto($f), $f['actor']);
+        $this->grant($f, WebSalesPermission::View->value, false);
+        $this->grant($f, WebSalesPermission::Update->value, false);
+        $before = $this->snapshot($f);
+        $this->withToken($f['actor']->createToken('B4 standard draft edit')->plainTextToken);
+        $payload = $this->formData($f);
+        $payload['items'][0]['quantity'] = 2;
+        $this->putJson('/api/mobile/v1/workspace/orders/'.$order->id, $payload)->assertOk();
+        $this->assertNull($order->fresh()->web_sales_channel);
+        $this->assertSame(2, $order->items()->sole()->ordered_quantity);
+        $this->assertSame($before, $this->snapshot($f));
+    }
+
+    public function test_web_update_revalidates_revoked_permission_under_the_order_lock(): void
+    {
+        $f = $this->fixture();
+        $order = $this->webDraft($f);
+        $this->grant($f, WebSalesPermission::Update->value);
+        $before = $this->orderSnapshot($f, $order);
+        $revoked = false;
+        DB::listen(function ($query) use ($f, &$revoked): void {
+            if (! $revoked && str_contains(strtolower($query->sql), 'from `orders`') && str_contains(strtolower($query->sql), 'for update')) {
+                $revoked = true;
+                DB::table('employee_permission_overrides')->where('employee_id', $f['actor']->employee->id)
+                    ->where('permission_key', WebSalesPermission::Update->value)->update(['effect' => EmployeePermissionEffect::Deny->value]);
+            }
+        });
+        $this->reject(fn () => app(OrderService::class)->saveDraft($this->webDraftData($f, quantity: 2), $f['actor'], $order), AuthorizationException::class);
+        $this->assertTrue($revoked);
+        $this->assertSame($before, $this->orderSnapshot($f, $order));
+    }
+
+    public static function webMutationActions(): array
+    {
+        $cases = [];
+        foreach (['reserve', 'fulfill', 'cancel', 'amend', 'correct-shipped'] as $action) {
+            $cases[$action.' view denied'] = [$action, WebSalesPermission::View->value];
+            $cases[$action.' action denied'] = [$action, $action === 'cancel' ? WebSalesPermission::Cancel->value : WebSalesPermission::Update->value];
+        }
+
+        return $cases;
+    }
+
+    #[DataProvider('webMutationActions')]
+    public function test_mobile_web_mutations_require_channel_permissions_before_any_changes(string $action, string $denied): void
+    {
+        $f = $this->fixture();
+        $f['product']->update(['condition' => ProductCondition::New]);
+        $order = $this->webDraft($f);
+        if ($action !== 'reserve') {
+            $order = app(OrderService::class)->reserveDraft($order, $f['actor']);
+        }
+        if ($action === 'correct-shipped') {
+            $order = app(WebSalesService::class)->ship($order, (string) Str::uuid(), $f['actor']);
+        }
+        $this->grant($f, $denied, false);
+        $before = $this->orderSnapshot($f, $order);
+        $this->withToken($f['actor']->createToken('B4 Web action denial')->plainTextToken);
+        $payload = ['idempotency_key' => (string) Str::uuid(), 'reason' => 'Synthetic B4 action review', 'external_order_number' => 'SYNTHETIC-ACTION-'.Str::uuid()];
+        $this->postJson('/api/mobile/v1/workspace/orders/'.$order->id.'/'.$action, $payload)->assertForbidden();
+        $this->assertSame($before, $this->orderSnapshot($f, $order));
+        $this->reject(fn () => match ($action) {
+            'reserve' => app(OrderService::class)->reserveDraft($order, $f['actor']),
+            'fulfill' => app(OrderService::class)->fulfill($order, $payload['idempotency_key'], $f['actor']),
+            'cancel' => app(OrderService::class)->cancel($order, new CancelOrderData($payload['reason'], $payload['idempotency_key']), $f['actor']),
+            'amend' => app(OrderAmendmentService::class)->amend($order, $payload, $f['actor']),
+            'correct-shipped' => app(OrderAmendmentService::class)->correctShipped($order, $payload, $f['actor']),
+        }, AuthorizationException::class);
+        $this->assertSame($before, $this->orderSnapshot($f, $order));
+        if ($denied !== WebSalesPermission::View->value) {
+            $keys = array_column($this->getJson('/api/mobile/v1/workspace/orders/'.$order->id)->assertOk()->json('data.actions'), 'key');
+            $this->assertNotContains($action, $keys);
+        }
+        // The same valid request succeeds once the independent permission is restored.
+        $this->grant($f, $denied);
+        $url = '/api/mobile/v1/workspace/orders/'.$order->id.'/'.$action;
+        $this->postJson($url, $payload)->assertOk();
+        if ($action === 'cancel') {
+            $after = $this->orderSnapshot($f, $order);
+            $this->postJson($url, $payload)->assertOk();
+            $this->assertSame($after, $this->orderSnapshot($f, $order));
+        }
+    }
+
+    private function webDraftData(array $f, int $quantity = 1): SaveAndReserveOrderData
+    {
+        return new SaveAndReserveOrderData($f['inventory']->warehouse_id, $f['platform']->id, 'SYNTHETIC-B4-'.$f['key'], today()->toDateString(),
+            $f['actor']->employee->id, 'Synthetic Web draft', [new OrderItemData($f['product']->id, $quantity, '1500.00')], $f['key'],
+            webSalesChannel: WebSalesChannel::Website->value, customerName: 'Synthetic Web customer', customerPhone: '+971500000000', deliveryType: WebSalesDeliveryType::ShopPickup->value);
+    }
+
+    private function webDraft(array $f): Order
+    {
+        return app(OrderService::class)->saveDraft($this->webDraftData($f), $f['actor']);
+    }
+
+    private function webUpdatePayload(array $f): array
+    {
+        return $this->formData($f) + ['web_sales_channel' => WebSalesChannel::Website->value,
+            'customer_name' => 'Synthetic Web customer', 'customer_phone' => '+971500000000', 'delivery_type' => WebSalesDeliveryType::ShopPickup->value];
+    }
+
+    private function orderSnapshot(array $f, Order $order): array
+    {
+        return ['order' => $order->fresh()->getRawOriginal(), 'items' => $order->items()->orderBy('id')->get()->map(fn ($item) => $item->getRawOriginal())->all(),
+            'product' => $f['product']->fresh()->getRawOriginal(), 'stock' => $this->snapshot($f),
+            'fulfillments' => $order->fulfillment()->count(), 'amendments' => DB::table('order_amendments')->where('order_id', $order->id)->count(),
+            'audit' => ActivityLog::query()->where('subject_type', $order->getMorphClass())->where('subject_id', $order->id)->count()];
     }
 
     private function fixture(): array

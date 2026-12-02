@@ -77,12 +77,17 @@ class OrderService
     {
         $this->authorization->authorize($actor, $existing ? OrderPermission::UpdateDraft : OrderPermission::Create, $existing);
         $this->authorization->authorize($actor, OrderPermission::EditSellingPrice, $existing);
+        if ($existing !== null) {
+            $this->assertDraftChannel($existing, $data);
+        }
         $reference = $existing?->reference ?? $preallocatedReference ?? $this->references->nextSalesOrderReference((int) substr($data->orderDate, 0, 4));
 
         return DB::transaction(function () use ($data, $actor, $existing, $reference): Order {
             User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
             if ($existing === null && ($retry = Order::query()->where('idempotency_key', $data->idempotencyKey)->first())) {
                 $this->authorization->authorize($actor, OrderPermission::View, $retry);
+                $this->authorization->authorizeWebMutation($actor, $retry);
+                $this->assertDraftChannel($retry, $data);
                 if ($retry->created_by_user_id !== $actor->id) {
                     throw new AuthorizationException;
                 }
@@ -92,6 +97,7 @@ class OrderService
             $order = $existing === null ? new Order : Order::query()->lockForUpdate()->findOrFail($existing->id);
             if ($existing !== null) {
                 $this->authorization->authorize($actor, OrderPermission::UpdateDraft, $order);
+                $this->assertDraftChannel($order, $data);
                 if ($order->status !== OrderStatus::Draft || $order->items()->whereHas('reservations')->exists()
                     || $order->items()->whereHas('upgradeSelection')->exists()) {
                     throw new InvalidOrderTransitionException('Only plain-product drafts without reservations can be edited here.');
@@ -146,6 +152,13 @@ class OrderService
 
             return $order->refresh();
         }, 5);
+    }
+
+    private function assertDraftChannel(Order $order, SaveAndReserveOrderData $data): void
+    {
+        if (($order->web_sales_channel === null) !== ($data->webSalesChannel === null)) {
+            throw ValidationException::withMessages(['web_sales_channel' => 'An existing Order cannot be converted between standard Sales and Web Sales by editing its channel.']);
+        }
     }
 
     public function saveAndReserve(SaveAndReserveOrderData $data, User $actor): Order
@@ -1067,6 +1080,7 @@ class OrderService
 
     public function cancel(Order $order, CancelOrderData $data, User $actor): Order
     {
+        $this->authorization->authorizeWebMutation($actor, $order, WebSalesPermission::View);
         if ($order->status === OrderStatus::Cancelled && $order->cancellation_idempotency_key === $data->idempotencyKey) {
             $this->authorization->authorize($actor, OrderPermission::View, $order);
 
@@ -1090,6 +1104,7 @@ class OrderService
 
         return DB::transaction(function () use ($order, $data, $actor, $reason, $movementReferences, $releaseKeys): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($order->id);
+            $this->authorization->authorizeWebMutation($actor, $order, WebSalesPermission::View);
 
             if ($order->status === OrderStatus::Cancelled && $order->cancellation_idempotency_key === $data->idempotencyKey) {
                 $this->authorization->authorize($actor, OrderPermission::View, $order);

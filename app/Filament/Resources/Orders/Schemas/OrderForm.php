@@ -169,8 +169,9 @@ class OrderForm
                             ->defaultItems(0)
                             ->addActionLabel('Split Across Another Source')
                             ->addAction(fn ($action) => $action->icon('heroicon-o-share'))
-                            ->columnSpanFull(),
+                            ->columnSpan(['default' => 1, 'md' => 1, 'xl' => 3]),
                         Toggle::make('upgraded_configuration')->label('Upgraded Configuration')->live()
+                            ->columnSpan(['default' => 1, 'md' => 1, 'xl' => 1])
                             ->afterStateUpdated(function ($state, Get $get, Set $set): void {
                                 if (! $state) {
                                     $set('target_ram_mb', null);

@@ -9,6 +9,7 @@ use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\Enums\CustomerReturnPermission;
 use App\Enums\OrderPermission;
 use App\Enums\OrderStatus;
+use App\Enums\WebSalesPermission;
 use App\Models\MarketplacePlatform;
 use App\Models\Order;
 use App\Models\OrderAmendment;
@@ -16,6 +17,7 @@ use App\Models\Product;
 use App\Models\ResponsibilityAssignment;
 use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Authorization\OrderAuthorization;
+use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Orders\OrderAmendmentService;
 use App\Services\Orders\OrderFulfillmentLocationService;
@@ -37,11 +39,11 @@ class OrderController extends MobileController
         }
 
         $filters = $request->validate(['sale_type' => 'nullable|in:standard,web', 'period' => 'nullable|in:today,week,month', 'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d|after_or_equal:from']);
-        if (($filters['sale_type'] ?? null) === 'web') {
-            $query->whereNotNull('web_sales_channel');
-        }
-        if (($filters['sale_type'] ?? null) === 'standard') {
-            $query->whereNull('web_sales_channel');
+        if (($filters['sale_type'] ?? 'standard') === 'web') {
+            app(WebSalesAuthorization::class)->authorize($request->user(), WebSalesPermission::View);
+            $query->webSales();
+        } else {
+            $query->standardSales();
         }
         if (isset($filters['period'])) {
             $start = match ($filters['period']) {
@@ -62,6 +64,9 @@ class OrderController extends MobileController
     public function show(Request $request, Order $order): JsonResponse
     {
         app(OrderAuthorization::class)->authorize($request->user(), OrderPermission::View, $order);
+        if ($order->web_sales_channel !== null) {
+            app(WebSalesAuthorization::class)->authorize($request->user(), WebSalesPermission::View, $order);
+        }
 
         return response()->json(['data' => $this->present($request, $order, true)]);
     }
@@ -70,7 +75,9 @@ class OrderController extends MobileController
     {
         $auth = app(OrderAuthorization::class);
         $user = $request->user();
-        $price = $auth->allows($user, OrderPermission::ViewSellingPrice, $order);
+        $price = $order->web_sales_channel !== null
+            ? app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::ViewRevenue, $order)
+            : $auth->allows($user, OrderPermission::ViewSellingPrice, $order);
         $data = ['id' => $order->id, 'title' => $order->reference ?? 'Order #'.$order->id, 'subtitle' => $order->platform?->name,
             'meta' => $order->order_date?->format('Y-m-d').($price ? ' · AED '.$order->grand_total : ''), 'status' => $order->status->value];
         if (! $detail) {
@@ -88,13 +95,13 @@ class OrderController extends MobileController
             $fields['grand_total'] = $order->grand_total;
         }
         $actions = [];
-        if ($order->status === OrderStatus::Draft && $auth->allows($user, OrderPermission::UpdateDraft, $order) && $auth->allows($user, OrderPermission::EditSellingPrice, $order)) {
+        if ($order->status === OrderStatus::Draft && $auth->allowsWebMutation($user, $order) && $auth->allows($user, OrderPermission::UpdateDraft, $order) && $auth->allows($user, OrderPermission::EditSellingPrice, $order)) {
             $actions[] = $this->action('edit', 'Edit draft');
         }
-        if ($order->status === OrderStatus::Draft && $auth->allows($user, OrderPermission::Reserve, $order)) {
+        if ($order->status === OrderStatus::Draft && $auth->allowsWebMutation($user, $order) && $auth->allows($user, OrderPermission::Reserve, $order)) {
             $actions[] = $this->action('reserve', 'Reserve stock');
         }
-        if ($order->status === OrderStatus::Reserved && $auth->allows($user, OrderPermission::Fulfill, $order)) {
+        if ($order->status === OrderStatus::Reserved && $auth->allowsWebMutation($user, $order) && $auth->allows($user, OrderPermission::Fulfill, $order)) {
             $actions[] = $this->action('fulfill', 'Confirm shipment');
         }
         if (app(WebSalesService::class)->canDirectShipRenewed($order, $user)
@@ -104,17 +111,17 @@ class OrderController extends MobileController
                 $this->field('confirmed', 'I confirm QC/QR requirements are waived and physical stock will be deducted', 'boolean', true, false),
             ], true, 'QC readiness, device assignment and QR checks may be incomplete. Stock, reservations, current responsibilities and sourcing safeguards remain enforced. This does not create an invoice or record payment.');
         }
-        if (in_array($order->status, [OrderStatus::Draft, OrderStatus::Reserved], true) && $auth->allows($user, OrderPermission::Cancel, $order)) {
+        if (in_array($order->status, [OrderStatus::Draft, OrderStatus::Reserved], true) && $auth->allowsWebMutation($user, $order, WebSalesPermission::Cancel) && $auth->allows($user, OrderPermission::Cancel, $order)) {
             $actions[] = $this->action('cancel', 'Cancel / release reservation', [$this->field('reason', 'Cancellation reason', 'multiline', true)]);
         }
         if ($order->status === OrderStatus::Fulfilled && app(CustomerReturnAuthorization::class)->allows($user, CustomerReturnPermission::Create)) {
             $actions[] = $this->action('return', 'Initiate return');
         }
         $amendments = app(OrderAmendmentService::class);
-        if ($amendments->canAmend($order, $user)) {
+        if ($auth->allowsWebMutation($user, $order) && $amendments->canAmend($order, $user)) {
             $actions[] = $this->action('amend', 'Amend reserved order');
         }
-        if ($amendments->canCorrectShipped($order, $user)) {
+        if ($auth->allowsWebMutation($user, $order) && $amendments->canCorrectShipped($order, $user)) {
             $actions[] = $this->action('correct-shipped', 'Correct shipped order');
         }
 
@@ -159,12 +166,13 @@ class OrderController extends MobileController
             'can_create' => $auth->allows($user, OrderPermission::Create) && $auth->allows($user, OrderPermission::EditSellingPrice),
             'can_reserve' => $auth->allows($user, OrderPermission::Reserve),
             'can_fulfill' => $auth->allows($user, OrderPermission::Fulfill),
+            'can_create_qc_override' => $auth->allowsCreateRenewedDirectShip($user),
             'platforms' => $platforms, 'warehouses' => collect(app(OrderFulfillmentLocationService::class)->options($platform))->map(fn ($label, $id) => ['id' => $id, 'name' => $label])->values(),
             'products' => $products->orderBy('name')->paginate(25)->through(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'sku' => $p->sku]),
         ]]);
     }
 
-    private function dto(Request $request): SaveAndReserveOrderData
+    private function dto(Request $request, ?Order $existing = null): SaveAndReserveOrderData
     {
         $d = $request->validate([
             'warehouse_id' => 'required|integer', 'marketplace_platform_id' => 'nullable|integer', 'external_order_number' => 'nullable|string|max:255',
@@ -179,18 +187,26 @@ class OrderController extends MobileController
         return new SaveAndReserveOrderData(warehouseId: $d['warehouse_id'], platformId: $d['marketplace_platform_id'] ?? null,
             externalOrderNumber: $d['external_order_number'] ?? null, orderDate: $d['order_date'], handledByEmployeeId: $request->user()->employee->id,
             notes: $d['notes'] ?? null, items: array_map(fn ($i) => new OrderItemData($i['product_id'], $i['quantity'], (string) $i['selling_price'], (string) ($i['discount_total'] ?? '0.00'), (string) ($i['vat_rate'] ?? '0.0000')), $d['items']),
-            idempotencyKey: $d['idempotency_key'], webSalesChannel: $d['web_sales_channel'] ?? null, customerName: $d['customer_name'] ?? null,
+            idempotencyKey: $d['idempotency_key'], webSalesChannel: array_key_exists('web_sales_channel', $d) ? $d['web_sales_channel'] : $existing?->web_sales_channel?->value, customerName: $d['customer_name'] ?? null,
             customerPhone: $d['customer_phone'] ?? null, deliveryType: $d['delivery_type'] ?? null, courierName: $d['courier_name'] ?? null, trackingNumber: $d['tracking_number'] ?? null);
     }
 
     public function store(Request $request): JsonResponse
     {
-        $request->validate(['mode' => 'required|in:draft,reserve,shipped']);
+        $request->validate(['mode' => 'required|in:draft,reserve,shipped,qc_override']);
         $auth = app(OrderAuthorization::class);
         $user = $request->user();
         $auth->authorize($user, OrderPermission::Create);
         $auth->authorize($user, OrderPermission::EditSellingPrice);
         $dto = $this->dto($request);
+        if ($request->input('mode') === 'qc_override') {
+            $confirmation = $request->validate(['reason' => 'required|string|min:5|max:2000', 'confirmed' => 'required|accepted']);
+
+            return $this->show($request, app(OrderService::class)->saveAndDirectShipRenewed($dto, $user, $confirmation['reason'], true, 'mobile'));
+        }
+        if ($dto->webSalesChannel !== null) {
+            app(WebSalesAuthorization::class)->authorize($user, WebSalesPermission::Create);
+        }
         // Scope retries before the ERP service's global idempotency lookup.
         if ($retry = Order::query()->where('idempotency_key', $dto->idempotencyKey)->first()) {
             abort_unless($retry->created_by_user_id === $user->id, 403);
@@ -211,12 +227,20 @@ class OrderController extends MobileController
     {
         app(OrderAuthorization::class)->authorize($request->user(), OrderPermission::UpdateDraft, $order);
 
-        return $this->show($request, app(OrderService::class)->saveDraft($this->dto($request), $request->user(), $order));
+        return $this->show($request, app(OrderService::class)->saveDraft($this->dto($request, $order), $request->user(), $order));
     }
 
     public function act(Request $request, Order $order, string $action): JsonResponse
     {
         app(OrderAuthorization::class)->authorize($request->user(), OrderPermission::View, $order);
+        if ($order->web_sales_channel !== null) {
+            app(WebSalesAuthorization::class)->authorize($request->user(), WebSalesPermission::View, $order);
+            // Cancel already checks its independent Web Cancel grant in the
+            // service before mutation and under lock; read-only retries stay intact.
+            if ($action !== 'cancel') {
+                app(OrderAuthorization::class)->authorizeWebMutation($request->user(), $order);
+            }
+        }
         if ($action === 'direct-ship-qc-override') {
             $data = $request->validate([
                 'idempotency_key' => ['required', 'uuid'], 'reason' => ['required', 'string', 'min:5', 'max:2000'],
@@ -256,7 +280,7 @@ class OrderController extends MobileController
         $user = $request->user();
         $result = match ($action) {
             'reserve' => $service->reserveDraft($order, $user),
-            'fulfill' => $service->fulfill($order, $data['idempotency_key'], $user),
+            'fulfill' => $order->web_sales_channel !== null ? app(WebSalesService::class)->ship($order, $data['idempotency_key'], $user) : $service->fulfill($order, $data['idempotency_key'], $user),
             'cancel' => $service->cancel($order, new CancelOrderData($data['reason'] ?? '', $data['idempotency_key']), $user),
             default => abort(404),
         };

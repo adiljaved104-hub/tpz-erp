@@ -34,7 +34,7 @@ class OrdersTable
             TextColumn::make('order_date')->date('d M Y')->sortable(),
             TextColumn::make('handledBy.name')->label('Handled By')->searchable(),
             TextColumn::make('status')->badge(),
-            TextColumn::make('qc_readiness')->label('Renewed QC')->state(fn (Order $record) => str(app(RenewedQcDispatchService::class)->readiness($record)['status'])->headline())->badge()->toggleable(),
+            TextColumn::make('qc_readiness')->label('Renewed QC')->state(fn (Order $record) => app(RenewedQcDispatchService::class)->shipmentOutcome($record, auth()->user())['label'] ?? str(app(RenewedQcDispatchService::class)->readiness($record)['status'])->headline())->badge()->toggleable(),
         ];
 
         if (self::allowed(OrderPermission::ViewSellingPrice)) {

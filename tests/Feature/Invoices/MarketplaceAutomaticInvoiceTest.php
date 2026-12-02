@@ -437,6 +437,30 @@ class MarketplaceAutomaticInvoiceTest extends TestCase
         $this->assertSame(1, $order->taxInvoices()->count());
     }
 
+    public function test_reservation_conversion_without_customer_details_does_not_generate_invoice(): void
+    {
+        $f = $this->fixture();
+        foreach ([InventoryPermission::View, InventoryPermission::Reserve] as $permission) {
+            app(EmployeePermissionOverrideService::class)->change($f['actor']->employee, $permission->value,
+                EmployeePermissionEffect::Allow, 'Synthetic B6 reservation permission', $f['owner']);
+        }
+        $hold = app(ManualStockReservationService::class)->reserve(new ReserveInventoryData(
+            $f['inventory']->id, 1, 'Synthetic B6 hold without customer details', (string) Str::uuid(), platformId: $f['platform']->id,
+            sellingPrice: '1500.00', externalOrderNumber: 'B6-HOLD-'.$f['key'],
+        ), $f['actor'])->source;
+        $order = app(ManualReservationOrderConversion::class)->convert($hold->id, $f['actor'], ship: true);
+        $this->assertSame(OrderStatus::Fulfilled, $order->status);
+        $this->assertSame(0, $order->taxInvoices()->count());
+        $this->assertNull($order->fresh()->invoice_customer_name);
+        $this->assertNull($order->fresh()->invoice_customer_address);
+        $this->assertSame('not_generated', app(MarketplaceOrderInvoiceService::class)->summary($order, $f['actor'])['status']);
+        $this->assertSame(4, $f['inventory']->fresh()->available_quantity);
+        $stock = $this->stock($f);
+        app(MarketplaceOrderInvoiceService::class)->generate($order, $f['actor'], $this->metadata($order));
+        $this->assertSame(1, $order->taxInvoices()->count());
+        $this->assertSame($stock, $this->stock($f));
+    }
+
     public function test_generate_later_rejects_another_orders_item_without_changing_metadata(): void
     {
         $f = $this->fixture();

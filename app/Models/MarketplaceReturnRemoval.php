@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\MarketplaceReturnRemovalStatus;
 use App\Exceptions\ImmutableInventoryRecordException;
+use App\Services\Products\OperationalProductDisplay;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -34,7 +35,11 @@ class MarketplaceReturnRemoval extends Model
                 'id', 'marketplace_return_removal_id', 'customer_return_item_id', 'product_id', 'source_stock_type',
                 'quantity', 'dispatched_quantity', 'received_quantity',
             ])
-            ->with('product:id,sku,name');
+            ->with([
+                ...OperationalProductDisplay::eagerLoads(),
+                'quantityEvents.actor:id,name',
+                'quantityEvents.stockMovement.warehouse:id,name',
+            ]);
     }
 
     public function platform(): BelongsTo

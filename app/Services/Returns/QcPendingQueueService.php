@@ -120,7 +120,6 @@ class QcPendingQueueService
             ->join('warehouses as receiving', 'receiving.id', '=', 'mrr.destination_warehouse_id')
             ->leftJoin('users as receiver', 'receiver.id', '=', 'mrr.received_by_user_id')
             ->whereIn('mrr.id', $authorizedRemovalIds)
-            ->where('mrr.status', 'received')
             ->whereRaw("mrri.received_quantity > {$removalInspectedQuantity}")
             ->selectRaw('mrri.id, NULL AS customer_return_id, mrr.reference AS return_reference, NULL AS order_reference')
             ->addSelect(['product.sku as sku', 'product.name as product_name'])

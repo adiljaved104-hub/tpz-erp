@@ -9,14 +9,17 @@ use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
 use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource;
 use App\Livewire\OperationalResourceTable;
 use App\Models\CustomerReturn;
+use App\Models\MarketplaceReturnRemoval;
 use App\Models\User;
 use App\Services\Dashboard\ErpDashboardService;
 use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\Navigation\WorkspaceRecordPreviewService;
+use App\Services\Returns\MarketplaceReturnService;
 use App\Support\WorkspacePagePanels;
 use Filament\Pages\Page;
 use Filament\Resources\Resource;
 use Illuminate\Support\Collection;
+use Illuminate\Support\HtmlString;
 use Livewire\Attributes\On;
 use Livewire\WithPagination;
 
@@ -215,6 +218,9 @@ abstract class BaseOperationalWorkspace extends Page
         }
 
         $scoped = $resource::getEloquentQuery();
+        if ($resource === MarketplaceReturnRemovalResource::class) {
+            $scoped->with('displayItems.product');
+        }
         $data['total'] = (clone $scoped)->count();
         $searchable = $this instanceof ReturnsQcWorkspace && in_array($resource, [
             CustomerReturnResource::class,
@@ -266,15 +272,22 @@ abstract class BaseOperationalWorkspace extends Page
                     $status = $status->value;
                 }
 
+                $products = $record instanceof CustomerReturn
+                    ? $record->displayItems->map(fn ($item): string => trim(($item->sku_snapshot ?? '').' — '.($item->product_name_snapshot ?? '')))->filter()->implode(' / ')
+                    : ($record instanceof MarketplaceReturnRemoval
+                        ? new HtmlString(view('components.products.operational-removal-items', ['items' => $record->displayItems])->render())
+                        : null);
+                if ($record instanceof MarketplaceReturnRemoval) {
+                    $status = app(MarketplaceReturnService::class)->quantitySummary($record)['status'];
+                }
+
                 return [
                     'id' => (int) $record->getKey(),
                     'reference' => (string) ($record->reference ?? $record->sku ?? $record->name
                         ?? $record->title ?? ('Record #'.$record->getKey())),
                     'date' => $record->created_at?->format('d M Y') ?? '—',
                     'status' => is_string($status) ? str($status)->headline()->toString() : null,
-                    'products' => $record instanceof CustomerReturn
-                        ? $record->displayItems->map(fn ($item): string => trim(($item->sku_snapshot ?? '').' — '.($item->product_name_snapshot ?? '')))->filter()->implode(' / ')
-                        : null,
+                    'products' => $products,
                     'url' => $resource::getUrl('view', ['record' => $record]),
                 ];
             })

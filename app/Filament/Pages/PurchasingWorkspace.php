@@ -73,6 +73,7 @@ class PurchasingWorkspace extends BaseOperationalWorkspace
     protected function getHeaderActions(): array
     {
         return [
+            $this->workspaceRecordDialogAction(),
             Action::make('quickViewPurchase')
                 ->label('Quick View Purchase')
                 ->modalHeading('Purchase Details')
@@ -140,6 +141,7 @@ class PurchasingWorkspace extends BaseOperationalWorkspace
     {
         abort_unless(static::canAccess(), 403);
         $this->unmountAction();
+        $this->dispatch('workspace-records-updated');
     }
 
     public function selectProducts(): void

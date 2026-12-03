@@ -105,4 +105,29 @@ class OperationalProductDisplayTest extends TestCase
             $this->assertSame('', $display['details']);
         }
     }
+
+    public function test_verified_compound_specs_and_category_specific_values_are_retained_without_inference(): void
+    {
+        $formatter = new OperationalProductDisplay;
+        foreach ([
+            ['category' => 'Desktop', 'brand' => 'Lenovo', 'model' => 'ThinkStation', 'processor_model' => 'Ryzen 9', 'ram' => '64GB', 'storage' => '1TB SSD + 2TB HDD', 'graphics' => 'AMD Radeon Pro 16GB', 'color' => 'Black'],
+            ['category' => 'Apple Mac', 'brand' => 'Apple', 'model' => 'MacBook Pro 14-inch (2023)', 'processor_model' => 'M2 Pro', 'ram' => '16GB', 'storage' => '1TB SSD', 'graphics' => '19-core GPU', 'screen_size' => '14″', 'color' => 'Space Gray'],
+            ['category' => 'Monitor', 'brand' => 'Dell', 'model' => 'UltraSharp', 'screen_size' => '27″ 4K IPS 60Hz', 'touch_screen' => false],
+            ['category' => 'Tablet', 'brand' => 'Apple', 'model' => 'iPad Pro', 'storage' => '256GB', 'screen_size' => '11″', 'touch_screen' => true],
+            ['category' => 'Accessories', 'brand' => 'HP', 'model' => 'USB-C Dock', 'color' => 'Black'],
+        ] as $attributes) {
+            $product = new Product($attributes + ['name' => 'Full original preserved', 'manufacturer_part_number' => 'TEST-PN', 'upc' => '001234567890']);
+            $before = $product->getAttributes();
+            $display = $formatter->format($product);
+            $combined = implode(' ', [$display['heading'], $display['specifications'], $display['details']]);
+            foreach (['storage', 'graphics', 'screen_size', 'color'] as $field) {
+                if (isset($attributes[$field])) {
+                    $this->assertStringContainsString($attributes[$field], $combined);
+                }
+            }
+            $this->assertSame('P/N: TEST-PN | UPC: 001234567890', $display['identifiers']);
+            $this->assertSame($before, $product->getAttributes());
+            $this->assertSame([], $product->getRelations());
+        }
+    }
 }

@@ -1,5 +1,7 @@
 # B7 foundation checkpoint — 3 December 2026
 
+Historical intermediate evidence. Superseded by `staging-candidate.md` and `module-completion-matrix.md`. The separately authorized Quotation/Proforma terms defect is now corrected in commit `3844dbcb691b74dc5ad89e2f66c76ff96c648646`; the older blocked status below describes the earlier checkpoint only.
+
 ## Status
 
 In progress, not a consolidated release candidate. No GitHub PR/CI run, merge or deployment has been performed for this checkpoint. Main/UAT and live records remain unchanged. See `workspace-gap-matrix.md` for outstanding modules and processing actions.

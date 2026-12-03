@@ -27,7 +27,13 @@
                 @forelse($rows as $row)
                     <tr class="align-top">
                         <td class="whitespace-nowrap px-3 py-2.5 font-medium">{{ $row['sku'] }}</td>
-                        <td class="px-3 py-2.5"><span class="line-clamp-2 break-words" title="{{ $row['product_name'] }}">{{ $row['product_name'] }}</span></td>
+                        <td class="px-3 py-2.5">
+                            @if($displayProducts->has($row['product_id']))
+                                <x-products.operational-display :product="$displayProducts->get($row['product_id'])" />
+                            @else
+                                <x-products.operational-snapshot :original-title="$row['product_name']" />
+                            @endif
+                        </td>
                         <td class="px-3 py-2.5 text-center">{{ $row['quantity'] }}</td>
                         <td class="px-3 py-2.5"><span class="block truncate" title="{{ $row['location'] }}">{{ $row['location'] }}</span></td>
                         <td class="px-3 py-2.5"><span class="block truncate" title="{{ $row['source_label'] }}">{{ $row['source_label'] }}</span></td>

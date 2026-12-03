@@ -9,6 +9,7 @@
         <label class="text-xs">Location<x-filament::input.wrapper><x-filament::input.select wire:model="location"><option value="">All locations</option>@foreach($locations as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
         <x-filament::button type="submit" size="sm">Apply Filters</x-filament::button><x-filament::button color="gray" size="sm" wire:click="resetFilters">Reset</x-filament::button>
     </form>
+    <x-workspace-table-controls name="reservations" />
     <div class="overflow-x-auto"><table class="tpz-workspace-table tpz-reservation-table"><thead><tr><th>Reservation / Product</th><th>Source</th><th>Location</th><th>Qty</th><th>Related Order</th><th>Reserved On</th><th>Status</th><th>Actions</th></tr></thead><tbody>
         @forelse($rows as $row)
             <tr wire:key="reservation-{{ $row->id }}">
@@ -17,7 +18,13 @@
                 @php($canViewOrder = $linkedOrder && app(\App\Services\Authorization\OrderAuthorization::class)->allows(auth()->user(), \App\Enums\OrderPermission::View, $linkedOrder))
                 <td>
                     <strong class="block text-blue-800 dark:text-blue-300">{{ $row->reference }}</strong>
-                    <span class="mt-1 block whitespace-normal font-semibold">{{ $row->product?->name }}</span>
+                    <span class="mt-1 block">
+                        @if($linkedOrder)
+                            <x-products.operational-snapshot :original-title="$row->orderItem->product_name ?: 'Product'" />
+                        @elseif($row->product)
+                            <x-products.operational-display :product="$row->product" />
+                        @endif
+                    </span>
                     <small class="block text-gray-500">{{ $row->product?->sku }}</small>
                     @if($row->external_order_number)<small class="block break-words text-gray-500">External Order ID: {{ $row->external_order_number }}</small>@endif
                     @if($manualHold)<small class="block text-gray-500 break-words" title="{{ $row->reason }}">{{ $row->reason }}</small>@endif

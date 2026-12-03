@@ -11,7 +11,7 @@
 
 /* Opt-in custom form dialogs use the B6.1 shell; Alpine owns focus/scroll lock. */
 .tpz-operational-form-dialog,
-.tpz-stock-dialog.tpz-operational-form-dialog {
+.tpz-stock-overlay .tpz-stock-dialog.tpz-operational-form-dialog {
     display: flex; flex-direction: column; width: 60vw; max-width: calc(100vw - 2rem);
     max-height: 90dvh; overflow: hidden; overscroll-behavior: contain;
 }
@@ -30,8 +30,14 @@
     grid-template-rows: minmax(0,1fr) auto minmax(0,1fr);
 }
 .tpz-operational-form-dialog > .fi-modal-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.tpz-workspace-record-page .fi-header { position: sticky; top: 0; z-index: 5; background: white; padding-block: .5rem; }
+.tpz-workspace-record-page .fi-header-heading { font-size: 1.1rem; line-height: 1.35; }
+.tpz-workspace-record-page .fi-page { gap: .75rem; padding: 0; }
+.tpz-workspace-record-page .fi-section-header { padding: .55rem .75rem; }
+.tpz-workspace-record-page .fi-section-content { padding: .75rem; }
+.dark .tpz-workspace-record-page .fi-header { background: #111827; }
 @media (max-width: 1023px) {
-    .tpz-operational-form-dialog, .tpz-stock-dialog.tpz-operational-form-dialog { width: calc(100vw - 2rem); }
+    .tpz-operational-form-dialog, .tpz-stock-overlay .tpz-stock-dialog.tpz-operational-form-dialog { width: calc(100vw - 2rem); }
 }
 
 /* B6: scoped native Sales entry layout; no changes to other modal designs. */
@@ -1321,8 +1327,8 @@ html.dark.tpz-native-workspace .tpz-home-welcome--greeting :is(p,time) { color: 
 /* Reference alignment final pass: scoped exclusively to opt-in New ERP. */
 /* Filament v4 exposes a page heading under .fi-header; previous rules only
    targeted .fi-page-header, so the duplicate heading remained visible. */
-html.tpz-native-workspace .fi-main:has(.tpz-reference-home--final) .fi-header:not(.fi-section-header):not(.fi-ta-header),
-html.tpz-native-workspace .fi-main:has(.tpz-workspace) .fi-header:not(.fi-section-header):not(.fi-ta-header) {
+html.tpz-native-workspace .fi-main:has(.tpz-reference-home--final) .fi-header:not(.fi-section-header):not(.fi-ta-header):not(.tpz-workspace-record-page .fi-header),
+html.tpz-native-workspace .fi-main:has(.tpz-workspace) .fi-header:not(.fi-section-header):not(.fi-ta-header):not(.tpz-workspace-record-page .fi-header) {
     display: none;
 }
 /* Keep the app's actual header and explicit native breadcrumb/title. */

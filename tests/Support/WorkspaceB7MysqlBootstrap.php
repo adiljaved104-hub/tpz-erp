@@ -8,7 +8,7 @@ $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 $db = $app->make('db')->connection();
 if (! $app->environment('testing') || $db->getDriverName() !== 'mysql'
-    || $db->getDatabaseName() !== 'tpz_b7_workspace_qa_test'
+    || $db->getDatabaseName() !== 'tpz_b7_workspace_qa2_test'
     || ! str_starts_with($db->selectOne('SELECT VERSION() AS version')->version, '8.4.')
     || ! $db->getSchemaBuilder()->hasColumn('products', 'internal_display_title')) {
     throw new RuntimeException('Requires the migrated disposable B7 MySQL 8.4 database.');

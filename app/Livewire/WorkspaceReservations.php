@@ -15,6 +15,7 @@ use App\Services\Inventory\InventoryReadService;
 use App\Services\Inventory\ManualReservationOrderConversion;
 use App\Services\Inventory\ManualStockReservationService;
 use App\Services\Orders\OrderReservationReleaseService;
+use App\Services\Products\OperationalProductDisplay;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -139,7 +140,7 @@ class WorkspaceReservations extends Component
             ->when($filters && $this->status !== '', fn ($q) => $q->where('status', $this->status))
             ->when($filters && $this->location !== '', fn ($q) => $q->where('warehouse_id', $this->location))
             ->when($filters && $this->platform !== '', fn ($q) => $q->where(fn ($q) => $q->where('marketplace_platform_id', $this->platform)->orWhereHas('orderItem.order', fn ($q) => $q->where('marketplace_platform_id', $this->platform))))
-            ->with(['product:id,sku,name', 'warehouse:id,name', 'orderItem.order', 'reservedBy:id,name', 'inventory'])
+            ->with([...OperationalProductDisplay::eagerLoads(), 'warehouse:id,name', 'orderItem.order', 'reservedBy:id,name', 'inventory'])
             ->when($filters && trim($this->search) !== '', fn ($q) => $q->where(fn ($q) => $q->where('reference', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhere('external_order_number', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhereHas('product', fn ($q) => $q->where('sku', 'like', '%'.addcslashes(trim($this->search), '%_').'%')->orWhere('name', 'like', '%'.addcslashes(trim($this->search), '%_').'%'))->orWhereHas('orderItem.order', fn ($q) => $q->where('reference', 'like', '%'.addcslashes(trim($this->search), '%_').'%'))));
     }
 

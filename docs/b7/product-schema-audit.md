@@ -26,7 +26,9 @@ Reuse existing product create/update authorization, validation, responsibility s
 
 Additional typed specifications are not proposed yet: existing processor/storage/graphics/screen fields cover initial presentation. Category-specific missing/ambiguous reports should distinguish not-applicable from missing. Conservative title extraction must produce review suggestions rather than silently persisting guesses.
 
-## Initial implementation boundary
+## Initial implementation boundary (historical)
+
+The remaining selector, module and screenshot work listed below has since been implemented. See `module-completion-matrix.md` and `staging-candidate.md` for the current scope, evidence and authenticated UAT limitations. This section retains the initial audit history.
 
 - Formatter reads attributes and already-loaded brand relation only; no relation queries.
 - Unknown fields omitted; original full title fallback and hover retained.

@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Enums\CustomerReturnStatus;
 use App\Enums\MarketplaceReturnRemovalStatus;
+use App\Filament\Concerns\OpensWorkspaceRecordDialog;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
 use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource;
 use App\Livewire\OperationalResourceTable;
@@ -11,6 +12,7 @@ use App\Models\CustomerReturn;
 use App\Models\User;
 use App\Services\Dashboard\ErpDashboardService;
 use App\Services\Navigation\NavigationPreferenceService;
+use App\Services\Navigation\WorkspaceRecordPreviewService;
 use App\Support\WorkspacePagePanels;
 use Filament\Pages\Page;
 use Filament\Resources\Resource;
@@ -24,6 +26,7 @@ use Livewire\WithPagination;
  */
 abstract class BaseOperationalWorkspace extends Page
 {
+    use OpensWorkspaceRecordDialog;
     use WithPagination;
 
     protected string $view = 'filament.pages.operational-workspace';
@@ -193,7 +196,7 @@ abstract class BaseOperationalWorkspace extends Page
             'total' => null,
             'records' => collect(),
         ];
-        $resource = $tab['class'] ?? null;
+        $resource = $tab['class'] ?? app(WorkspaceRecordPreviewService::class)->classForUrl($tab['url']);
         if (is_string($resource) && ($page = WorkspacePagePanels::componentFor($resource)) !== null) {
             abort_unless($resource::canAccess(), 403);
             $data['embeddedPage'] = $page;

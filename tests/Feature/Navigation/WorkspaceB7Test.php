@@ -86,6 +86,7 @@ class WorkspaceB7Test extends TestCase
             Purchase::factory()->create([
                 'reference' => sprintf('PO-B7-%03d', $index), 'warehouse_id' => $warehouse->id,
                 'supplier_id' => $supplier->id, 'created_by_user_id' => $owner->id,
+                'purchase_date' => today()->subDays(16 - $index),
             ]);
         }
         $page = Livewire::test(PurchasingWorkspace::class);
@@ -93,9 +94,11 @@ class WorkspaceB7Test extends TestCase
         $this->assertNotFalse($index);
         $page->call('selectModule', (string) $index)
             ->assertSee('PO-B7-016')->assertDontSee('PO-B7-001');
-        $this->assertSame(16, $page->viewData('selectedModuleData')['pagination']->total());
-        $page->call('setPage', 2, 'workspace-records')->assertSee('PO-B7-001')->assertDontSee('PO-B7-016');
-        $page->call('clearRecordFilters')->assertSee('PO-B7-016')->assertDontSee('PO-B7-001');
+        $this->assertSame('purchases', $page->viewData('selectedModuleData')['embeddedModule']);
+        $table = Livewire::test(OperationalResourceTable::class, ['module' => 'purchases']);
+        $this->assertSame(16, $table->instance()->getTableRecords()->total());
+        $table->call('setPage', 2)->assertSee('PO-B7-001')->assertDontSee('PO-B7-016');
+        $table->searchTable('PO-B7-016')->assertSee('PO-B7-016')->assertDontSee('PO-B7-001');
     }
 
     public function test_purchasing_product_popup_persists_metadata_and_keeps_stock_neutral(): void

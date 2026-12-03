@@ -647,7 +647,9 @@ class ReservationOrderConversionTest extends TestCase
         $f = $this->fixture();
         $this->actingAs($f['owner']);
         $component = Livewire::test(WorkspaceStockTable::class)->call('prepareReserve', $f['inventory']->id)
-            ->assertSeeHtml('width:94vw')->assertSeeHtml('width:100%;max-width:none')->assertSeeHtml('x-trap.noscroll="true"')->assertSee('Reservation / Order date')
+            // B7 intentionally replaces the former 94vw exception with the
+            // Owner-approved shared 60vw form shell; retain behavior checks.
+            ->assertSeeHtml('tpz-operational-form-dialog')->assertSeeHtml('width:100%;max-width:none')->assertSeeHtml('x-trap.noscroll="true"')->assertSee('Reservation / Order date')
             ->assertSee($f['product']->name)->assertSeeHtml('aria-label="Product summary title"')
             ->set('reservePlatform', (string) $f['platform']->id)->set('reserveExternalOrderNumber', 'QA-RESERVED-123')
             ->set('reserveQuantity', '2')->set('reserveDate', '2026-11-29')->set('reserveSellingPrice', '3350.00')->set('reserveReason', 'Synthetic UI hold');

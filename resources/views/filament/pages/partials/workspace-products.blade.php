@@ -5,6 +5,7 @@
             <x-filament::button wire:click="mountAction('createPurchasingProduct')">Add Product</x-filament::button>
         @endif
     </div>
+    <x-workspace-table-controls name="purchasing-products" />
     <div class="overflow-x-auto"><table class="tpz-workspace-table">
         <thead><tr><th>SKU</th><th>Product</th><th>Condition</th><th>Action</th></tr></thead>
         <tbody>
@@ -15,7 +16,10 @@
                     <td>@if($product->condition)<x-filament::badge color="gray">{{ $product->condition->label() }}</x-filament::badge>@endif</td>
                     <td>
                         @if(\App\Filament\Resources\Products\ProductResource::canView($product))
-                            <x-filament::button size="xs" tag="a" :href="\App\Filament\Resources\Products\ProductResource::getUrl('view', ['record' => $product])">View</x-filament::button>
+                            <x-filament::button size="xs" wire:click="openWorkspaceRecordDialog('products', 'process', {{ $product->id }})">Quick View</x-filament::button>
+                        @endif
+                        @if(\App\Filament\Resources\Products\ProductResource::canEdit($product))
+                            <x-filament::button size="xs" color="gray" wire:click="openWorkspaceRecordDialog('products', 'edit', {{ $product->id }})">Edit</x-filament::button>
                         @endif
                     </td>
                 </tr>

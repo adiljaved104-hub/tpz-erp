@@ -21,6 +21,13 @@ final class OperationalProductDisplay
         'products.internal_display_title', 'products.manufacturer_part_number', 'products.upc',
     ];
 
+    /** Bulk eager-load presentation fields only, on an already-authorized parent query. */
+    public static function eagerLoads(string $relation = 'product'): array
+    {
+        return [$relation => static fn ($query) => $query->select(self::COLUMNS)
+            ->with(['brandRelation:id,name', 'categoryRelation:id,name'])];
+    }
+
     /** @return array{heading: string, specifications: string, details: string, identifiers: string, original: string, missing: list<string>} */
     public function format(Product $product): array
     {

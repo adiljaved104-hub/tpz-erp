@@ -2,27 +2,37 @@
 
 namespace App\Livewire;
 
+use App\Services\Products\OperationalProductDisplay;
 use App\Support\WorkspaceModules;
+use App\Support\WorkspaceRecordPages;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Actions\ViewAction;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
+use Filament\Tables\Columns\SelectColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /** Explicitly audited resource adapters; mutations use shared domain-backed actions only. */
 class OperationalResourceTable extends Component implements HasActions, HasSchemas, HasTable
 {
-    use InteractsWithActions;
+    use InteractsWithActions {
+        unmountAction as private unmountWorkspaceAction;
+    }
     use InteractsWithSchemas;
     use InteractsWithTable;
 
@@ -54,17 +64,60 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
     {
         $resource = $this->resource();
         $table = $resource::table($table);
+        // Invoice table actions already delegate to the authorized invoice
+        // services (payment disclosure, customer amendment, void, PDF). Reuse
+        // them unchanged; do not introduce an alternative invoice workflow.
+        $canonicalInvoiceActions = $this->module === 'tax-invoices'
+            ? array_values(array_filter($table->getFlatRecordActions(), fn (Action $action): bool => $action->getName() !== 'view')) : [];
+        $columns = [];
         foreach ($table->getColumns() as $column) {
+            // Editable resource columns may depend on their original page's
+            // handlers. Process through that page in a popup, not a second engine.
+            // These audited resources use domain-authorized callbacks for
+            // assignment/details. Keep them; their Process pages do not replace
+            // every inline operation. Other editable columns remain read-only.
+            if (($column instanceof TextInputColumn || $column instanceof SelectColumn)
+                && ! in_array($this->module, ['safet-claims', 'internal-repairs', 'warranty-repairs', 'complaints'], true)) {
+                $column = TextColumn::make($column->getName())->label($column->getLabel())->wrap();
+            }
+            if ($column instanceof TextColumn && $column->getName() === 'product.name') {
+                $column->limit(null)->wrap()->formatStateUsing(fn (Model $record) => new HtmlString(
+                    view('components.products.operational-display', ['product' => $record->product])->render(),
+                ));
+            }
+            if ($column instanceof TextColumn && $column->getName() === 'product_snapshot.title') {
+                $column->wrap()->formatStateUsing(fn (Model $record) => new HtmlString(
+                    view('components.products.operational-snapshot', [
+                        'snapshot' => $record->product_snapshot ?? [],
+                        'originalTitle' => $record->product_snapshot['title'] ?? 'Product',
+                    ])->render(),
+                ));
+            }
+            if ($column instanceof TextColumn && $column->getName() === 'displayItems.product_name_snapshot') {
+                $column->limit(null)->state(fn () => 'workspace-products')->formatStateUsing(fn (Model $record) => new HtmlString(
+                    view('components.products.operational-return-items', ['items' => $record->displayItems])->render(),
+                ));
+            }
             if (! $column->isToggleable()) {
                 $column->toggleable();
             }
+            if (($this->module === 'customer-returns' && in_array($column->getName(), [
+                'refund.return_type', 'refund.refund_date', 'refund.refund_amount', 'claim_recovery', 'net_refund_exposure',
+            ], true)) || ($this->module === 'qc-inspections' && in_array($column->getName(), ['version', 'grade', 'completed_at'], true))) {
+                $column->toggleable(isToggledHiddenByDefault: true);
+            }
+            $columns[] = $column;
         }
+        $table->columns($columns);
 
         // Preserve existing search/queue/date/technician filters and financial
         // column gating. Do not inherit generic Eloquent mutation actions.
         return $table
             ->query(function () {
                 $query = ($this->resource())::getEloquentQuery();
+                if (method_exists($query->getModel(), 'product')) {
+                    $query->with(OperationalProductDisplay::eagerLoads());
+                }
 
                 return $this->module === 'purchase-receipts'
                     ? $query->with(['purchase.supplier', 'warehouse:id,name,code', 'receivedBy:id,name'])
@@ -74,25 +127,149 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
             ->recordUrl(null)
             ->recordAction('view')
             ->recordActions([
-                ViewAction::make()->label('Quick View')->modalWidth('6xl')
+                ViewAction::make()->label('Quick View')->modalWidth('6xl')->visible($this->module !== 'expenses')
                     // Infolists read the scoped record directly. Never serialize its
                     // raw attributes into browser-editable action form state.
                     ->fillForm(fn (): array => [])
                     ->authorize(fn (Model $record): bool => ($this->resource())::canView($record))
                     ->schema(fn (Schema $schema): Schema => ($this->resource())::infolist($schema)),
-                ...WorkspaceModules::recordActions($this->module),
-                Action::make('openOperationalRecord')->label('Open to Process')->icon('heroicon-o-arrow-top-right-on-square')
-                    ->authorize(fn (Model $record): bool => ($this->resource())::canView($record))
-                    ->url(fn (Model $record): string => ($this->resource())::getUrl('view', ['record' => $record])),
+                ActionGroup::make([
+                    ...$canonicalInvoiceActions,
+                    ...WorkspaceModules::recordActions($this->module),
+                    ...$this->recordPageActions(),
+                    Action::make('openOperationalRecord')->label('Open to Process')->icon('heroicon-o-arrow-top-right-on-square')
+                        ->visible($this->module !== 'expenses')
+                        ->authorize(fn (Model $record): bool => ($this->resource())::canView($record))
+                        ->url(fn (Model $record): string => ($this->resource())::getUrl(isset(($this->resource())::getPages()['view']) ? 'view' : 'index', ['record' => $record])),
+                ])->label('Actions')->button(),
             ])
-            ->toolbarActions([])
-            ->headerActions(WorkspaceModules::headerActions($this->module))
+            // Printing certified QC labels is an existing permission-checked
+            // operation, not a generic bulk mutation. Preserve its safeguards.
+            ->toolbarActions(in_array($this->module, ['qc-inspections', 'tax-invoices'], true) ? $table->getToolbarActions() : [])
+            ->headerActions([...WorkspaceModules::headerActions($this->module), ...$this->createPageActions()])
             ->defaultSort($table->getDefaultSortColumn() ?? 'created_at', $table->getDefaultSortDirection() ?? 'desc')
             ->filtersLayout(FiltersLayout::AboveContent)
             ->paginationPageOptions([10, 25, 50])
             ->persistSearchInSession()
             ->persistFiltersInSession()
             ->persistColumnsInSession();
+    }
+
+    private function pageAction(string $operation): Action
+    {
+        return Action::make('workspace_'.$operation)
+            ->label(match ($operation) {
+                'create' => 'Create', 'edit' => 'Edit', 'receive' => 'Receive Stock', default => 'Process'
+            })
+            ->modalWidth('6xl')->extraModalWindowAttributes(['class' => 'tpz-operational-form-dialog'])
+            ->modalSubmitAction(false)->modalCancelAction(false)
+            ->visible(fn (?Model $record): bool => $this->pageAllowed($operation, $record))
+            ->authorize(fn (?Model $record): bool => $this->pageAllowed($operation, $record))
+            ->modalContent(function (?Model $record) use ($operation): View {
+                abort_unless($this->pageAllowed($operation, $record), 403);
+
+                return view('filament.pages.partials.workspace-record-page', [
+                    'component' => WorkspaceRecordPages::componentFor($this->module, $operation),
+                    'parameters' => $record ? ['record' => $record->getKey()] : [],
+                ]);
+            });
+    }
+
+    /** Queue shortcuts use the Resource's canonical filters, not new status logic. */
+    public function workspaceQueues(): array
+    {
+        return match ($this->module) {
+            'customer-returns' => [
+                'all' => ['Customer Returns / History', null, null],
+                'receiving' => ['Pending Receiving', 'status', 'draft'],
+                'qc' => ['QC Pending', 'operational_stage', 'awaiting_qc'],
+                'review' => ['QC Exceptions', 'operational_stage', 'qc_exception'],
+                'completed' => ['Completed', 'operational_stage', 'completed'],
+            ],
+            'qc-inspections' => [
+                'all' => ['All / History', null, null],
+                'pending' => ['Pending QC', 'status', 'pending'],
+                'mine' => ['Assigned to Me', 'technician_user_id', (string) auth()->id()],
+                'progress' => ['In Progress', 'status', 'in_progress'],
+                'rework' => ['Rework Required', 'status', 'rework_required'],
+                'completed' => ['Completed', 'status', 'completed'],
+            ],
+            default => [],
+        };
+    }
+
+    public function selectWorkspaceQueue(string $queue): void
+    {
+        $this->resource();
+        $definition = $this->workspaceQueues()[$queue] ?? abort(422);
+        $filters = $this->tableFilters ?? [];
+        foreach ($this->module === 'qc-inspections' ? ['status', 'technician_user_id'] : ['status', 'operational_stage'] as $name) {
+            $filters[$name]['value'] = null;
+        }
+        if ($definition[1] !== null) {
+            $filters[$definition[1]]['value'] = $definition[2];
+        }
+        $this->tableDeferredFilters = $filters;
+        $this->applyTableFilters();
+    }
+
+    private function pageAllowed(string $operation, ?Model $record): bool
+    {
+        $resource = $this->resource();
+        if (WorkspaceRecordPages::componentFor($this->module, $operation) === null) {
+            return false;
+        }
+        if ($operation === 'create') {
+            return $resource::canCreate();
+        }
+        if (! $record || ! $resource::getEloquentQuery()->whereKey($record->getKey())->exists() || ! $resource::canView($record)) {
+            return false;
+        }
+
+        return match ($operation) {
+            'edit' => $resource::canEdit($record),
+            'receive' => auth()->user()->can('receive', $record) && $record->status->isOpenForReceiving(),
+            'process' => true,
+            default => false,
+        };
+    }
+
+    private function recordPageActions(): array
+    {
+        return collect(['edit', 'receive', 'process'])
+            ->filter(fn (string $operation): bool => WorkspaceRecordPages::componentFor($this->module, $operation) !== null)
+            ->map(fn (string $operation): Action => $this->pageAction($operation))->all();
+    }
+
+    private function createPageActions(): array
+    {
+        return WorkspaceRecordPages::componentFor($this->module, 'create') !== null
+            ? [$this->pageAction('create')] : [];
+    }
+
+    #[On('workspace-record-page-finished')]
+    public function recordPageFinished(): void
+    {
+        $this->resource();
+        $this->unmountAction();
+        $this->dispatch('workspace-records-updated');
+    }
+
+    #[On('workspace-records-updated')]
+    public function refreshWorkspaceTable(): void
+    {
+        // A parent create dialog is a separate Livewire island. Re-query this
+        // existing scoped table, retaining search/filter/page/column state.
+        $this->resource();
+    }
+
+    public function unmountAction(bool|string|null $cancelParentActions = null): void
+    {
+        $this->resource();
+        $this->unmountWorkspaceAction($cancelParentActions);
+        // Process pages can complete an action without redirecting. Refresh
+        // parent counters on close without clearing this table's saved state.
+        $this->dispatch('workspace-records-updated');
     }
 
     public function getTableSearchSessionKey(): string

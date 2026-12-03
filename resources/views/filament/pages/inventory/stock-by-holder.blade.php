@@ -69,7 +69,7 @@
                         <tr wire:key="stock-balance-{{ $balance->id }}">
                             <td class="px-3 py-2">{{ $this->holderLabel($balance->account) }}</td>
                             <td class="whitespace-nowrap px-3 py-2 font-medium">{{ $product?->sku ?? '—' }}</td>
-                            <td class="max-w-72 px-3 py-2">{{ $product?->name ?? 'Product unavailable' }}@if ($product?->model)<span class="block text-xs text-gray-500">{{ $product->model }}</span>@endif</td>
+                            <td class="max-w-72 px-3 py-2"><x-products.operational-display :product="$product" /></td>
                             <td class="px-3 py-2">{{ $product?->brandRelation?->name ?? $product?->brand ?? '—' }}</td>
                             <td class="px-3 py-2">{{ $product?->categoryRelation?->name ?? $product?->category ?? '—' }}</td>
                             <td class="px-3 py-2">{{ $balance->inventory?->warehouse?->name ?? '—' }}</td>

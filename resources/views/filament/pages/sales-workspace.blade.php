@@ -276,7 +276,7 @@
                 </section>
         @endif
 
-        @if(in_array($activeTab, ['orders', 'webSales', 'quotations'], true))
+        @if($activeTab === 'quotations')
             <div class="tpz-native-subtab-summary">
                 <span class="tpz-native-overview-icon">
                     <x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve(match($activeTab) {
@@ -302,14 +302,14 @@
 
         @if(in_array($activeTab, ['orders', 'webSales'], true))
         <x-filament::section>
-            <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">Filter orders</h2>
                     <p class="text-xs text-gray-500 dark:text-gray-400">The tables below update within your existing order permissions.</p>
                 </div>
                 <x-filament::button size="sm" color="gray" wire:click="clearFilters">Clear filters</x-filament::button>
             </div>
-            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+            <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
                 @if($activeTab === 'orders')
                     @foreach(['platformFilter' => ['platform', 'Marketplace / Platform'], 'handlerFilter' => ['handler', 'Handled By'], 'brandFilter' => ['brand', 'Brand'], 'conditionFilter' => ['condition', 'Condition'], 'qcFilter' => ['qc', 'QC Status']] as $property => [$key, $label])
                         <x-filament::input.wrapper><x-filament::input.select wire:model.live="{{ $property }}" aria-label="{{ $label }}">
@@ -319,7 +319,9 @@
                     @endforeach
                 @endif
                 <x-filament::input.wrapper><x-filament::input type="search" wire:model.live.debounce.300ms="search" placeholder="Order, SKU, product, brand, platform or employee" aria-label="Search orders by reference, external order ID, SKU, product, model, brand, platform or employee" /></x-filament::input.wrapper>
-                <x-filament::input.wrapper><x-filament::input type="search" wire:model.live.debounce.300ms="customer" placeholder="Web Sales customer" aria-label="Search Web Sales customer" /></x-filament::input.wrapper>
+                @if($activeTab === 'webSales')
+                    <x-filament::input.wrapper><x-filament::input type="search" wire:model.live.debounce.300ms="customer" placeholder="Web Sales customer" aria-label="Search Web Sales customer" /></x-filament::input.wrapper>
+                @endif
                 <x-filament::input.wrapper>
                     <x-filament::input.select wire:model.live="status" aria-label="Order status">
                         <option value="all">All statuses</option>
@@ -328,6 +330,7 @@
                         @endforeach
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
+                @if($activeTab === 'webSales')
                 <x-filament::input.wrapper>
                     <x-filament::input.select wire:model.live="channel" aria-label="Web Sales channel">
                         <option value="">All Web Sales channels</option>
@@ -336,6 +339,7 @@
                         @endforeach
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
+                @endif
                 <x-filament::input.wrapper><x-filament::input type="date" wire:model.live="from" aria-label="From date" /></x-filament::input.wrapper>
                 <x-filament::input.wrapper><x-filament::input type="date" wire:model.live="to" aria-label="To date" /></x-filament::input.wrapper>
             </div>
@@ -349,6 +353,7 @@
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">Sales Orders</h2>
                     <a class="text-sm font-medium text-primary-600 hover:underline dark:text-primary-400" href="{{ $links['orders'] }}">Open full module →</a>
                 </div>
+                <x-workspace-table-controls name="sales-orders" />
                 <div class="overflow-x-auto">
                     <table class="tpz-workspace-table tpz-b61-sales-table">
                         <thead><tr><th>Reference</th><th>External Order ID</th><th>Product Name</th><th>Order date</th><th>Source</th><th class="text-right">Items / Units</th>@if($canSeeOrderValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Tax Invoice</th><th>Action</th></tr></thead>
@@ -384,6 +389,7 @@
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">Web Sales Orders</h2>
                     <a class="text-sm font-medium text-primary-600 hover:underline dark:text-primary-400" href="{{ $links['webSales'] }}">Open full module →</a>
                 </div>
+                <x-workspace-table-controls name="web-sales" />
                 <div class="overflow-x-auto">
                     <table class="tpz-workspace-table">
                         <thead><tr><th>Reference</th><th>Customer</th><th>Product</th><th>Channel</th><th>Order date</th><th class="text-right">Units</th>@if($canSeeWebSalesValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Action</th></tr></thead>
@@ -429,6 +435,10 @@
                                     <td>{{ str($quotation->status?->value ?? $quotation->status ?? 'Unknown')->headline() }}</td>
                                     <td>
                                         @if(\App\Filament\Resources\Quotations\QuotationResource::canView($quotation))
+                                            <x-filament::button size="xs" color="gray" wire:click="openWorkspaceRecordDialog('quotations', 'process', {{ $quotation->id }})">Quick View / Process</x-filament::button>
+                                            @if(\App\Filament\Resources\Quotations\QuotationResource::canEdit($quotation))
+                                                <x-filament::button size="xs" color="gray" wire:click="openWorkspaceRecordDialog('quotations', 'edit', {{ $quotation->id }})">Edit</x-filament::button>
+                                            @endif
                                             <x-filament::button tag="a" size="xs" color="gray" :href="\App\Filament\Resources\Quotations\QuotationResource::getUrl('view', ['record' => $quotation])">View</x-filament::button>
                                         @endif
                                     </td>
@@ -457,7 +467,7 @@
     </div>
 
     @if($quickViewOrder)
-        <div class="fixed inset-0 z-[100] flex justify-end" wire:key="sales-quick-view-panel">
+        <div class="fixed inset-0 z-[100] flex justify-end" wire:key="sales-quick-view-panel" x-data x-trap.noscroll="true" x-on:keydown.escape.window="$wire.closeOrderQuickView()">
             <button type="button" class="absolute inset-0 bg-gray-950/60" wire:click="closeOrderQuickView" aria-label="Close order quick view"></button>
             <aside role="dialog" aria-modal="true" aria-labelledby="sales-quick-view-title"
                 class="relative z-10 flex h-full w-full max-w-xl flex-col overflow-y-auto bg-white p-5 shadow-2xl dark:bg-gray-900 sm:p-7">

@@ -17,6 +17,7 @@ use App\Exceptions\InvalidOrderTransitionException;
 use App\Exceptions\InventoryInvariantException;
 use App\Exceptions\SupplierDirectShippingAuthorizationException;
 use App\Filament\Actions\GenerateMarketplaceInvoiceAction;
+use App\Filament\Concerns\OpensWorkspaceRecordDialog;
 use App\Filament\Pages\Inventory\RenewedQcWorkQueue;
 use App\Filament\Resources\InventoryReservations\InventoryReservationResource;
 use App\Filament\Resources\Orders\OrderResource;
@@ -74,6 +75,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SalesWorkspace extends Page
 {
+    use OpensWorkspaceRecordDialog;
     use WithPagination;
 
     protected string $view = 'filament.pages.sales-workspace';
@@ -139,6 +141,7 @@ class SalesWorkspace extends Page
     protected function getHeaderActions(): array
     {
         return [
+            $this->workspaceRecordDialogAction(),
             GenerateMarketplaceInvoiceAction::make(),
             Action::make('createWorkspaceWebSale')
                 ->label('Create Web Sale')

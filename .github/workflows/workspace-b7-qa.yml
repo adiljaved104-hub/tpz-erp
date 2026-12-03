@@ -1,0 +1,106 @@
+name: B7 Workspace Standardization QA
+
+on:
+  push:
+    branches: [codex/b7-workspace-standardization-20261202]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: tpz_b7_workspace_qa2_test
+          MYSQL_USER: tpz_test
+          MYSQL_PASSWORD: disposable_ci_only
+          MYSQL_ROOT_PASSWORD: disposable_root_only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdisposable_root_only"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: tpz_b7_workspace_qa2_test
+      DB_USERNAME: tpz_test
+      DB_PASSWORD: disposable_ci_only
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      ERP_BACKUP_SCHEDULE_ENABLED: 'false'
+      HIKVISION_ENABLED: 'false'
+      MARKETPLACE_BROWSER_WORKER_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, pdo_sqlite, gd
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Locked runtime dependencies
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts
+          test -s vendor/autoload.php
+          test -s vendor/filament/filament/resources/css/theme.css
+          echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
+          npm ci --no-audit --no-fund
+      - name: Approved schema and immutable source boundaries
+        run: |
+          base=e8c76b6687ec45629914b1af0208f59adb2f905c
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --check "$base" HEAD
+          test -z "$(git diff --name-only "$base" HEAD -- composer.json composer.lock package.json package-lock.json routes/api.php app/Services/Accounting app/Services/Responsibilities app/Services/Orders/OrderService.php app/Services/Invoices resources/views/invoices)"
+          # Owner approved exactly these three nullable Product metadata columns.
+          expected=database/migrations/2026_12_02_230000_add_operational_display_metadata_to_products.php
+          test "$(git diff --name-status "$base" HEAD -- database/migrations)" = "$(printf 'A\t%s' "$expected")"
+          mapfile -t paths < <(git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php')
+          for path in "${paths[@]}"; do php -l "$path"; done
+          vendor/bin/pint --test "${paths[@]}"
+      - name: Full disposable MySQL schema, Blade and assets
+        run: |
+          php artisan migrate --force --no-interaction
+          php artisan view:cache
+          npm run build
+      - name: Focused workspace, snapshots, metadata and selector QA
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b7-workspaces.xml tests/Feature/Navigation/WorkspaceB7Test.php tests/Feature/Navigation/WorkspaceB7AdaptersTest.php tests/Feature/Navigation/WorkspaceB7HrTest.php tests/Feature/Navigation/WorkspaceB7VisualEvidenceTest.php tests/Feature/ProductIntelligence/OperationalProductDisplayTest.php tests/Unit/Products/OperationalProductDisplayTest.php tests/Feature/ProductIntelligence/ProductSelectorIntegrationTest.php tests/Feature/ProductIntelligence/ProductMatchServiceTest.php tests/Feature/ProductIntelligence/ProductTitlesAndImportTest.php
+      - name: Reservation UI, transaction rollback and QC safeguards
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --filter 'test_wide_reserve_modal|test_convert_and_ship_late_failure|test_convert_and_ship_cannot_skip_renewed_qc' --log-junit b7-reservations.xml tests/Feature/Inventory/ReservationOrderConversionTest.php
+      - name: Existing scoped financial and inventory authorization
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --filter 'InventoryResponsibilitySecurityTest|test_staff_and_manager_without_permission|test_staff_with_active_brand_scope|test_inactive_transferred_and_superseded' --log-junit b7-security.xml tests/Feature/Authorization/InventoryResponsibilitySecurityTest.php tests/Feature/Purchases/PurchaseCostHistoryResponsibilityScopeTest.php
+      - name: Canonical return and independent QC technician safeguards
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --filter 'test_direct_company_return_receives_to_qc|test_failed_receive_rolls_back|test_duplicate_receive_and_inspection|test_technician_can_use_only_own_qc_over_mobile_and_web' --log-junit b7-workflows.xml tests/Feature/Returns/CustomerReturnWorkflowTest.php tests/Feature/Qc/TechnicianRoleSecurityTest.php
+      - name: Quotation and Proforma PDF regression
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --filter 'matching_gold_bilingual|extended_quotation_terms|footer_branding' --log-junit b7-documents.xml tests/Feature/Invoices/QuotationWorkflowTest.php
+      - name: Full in-memory SQLite migration compatibility
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+        run: vendor/bin/phpunit --bootstrap tests/Support/ReservationSqliteBootstrap.php --log-junit b7-sqlite.xml tests/Feature/ProductIntelligence/OperationalProductDisplayTest.php
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b7-focused-evidence
+          path: |
+            b7-*.xml
+            storage/app/quotation-gold-previews/*.pdf

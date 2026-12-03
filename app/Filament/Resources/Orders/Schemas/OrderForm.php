@@ -21,6 +21,7 @@ use App\Services\Orders\ExternalOrderIdentityService;
 use App\Services\Orders\OrderFulfillmentLocationService;
 use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\ProductIntelligence\ProductSearchOptions;
+use App\Services\Products\OperationalProductDisplay;
 use App\Services\Qc\RenewedQcRequirement;
 use App\Services\Upgrades\UpgradeRecipeValidationService;
 use App\Support\AedMoney;
@@ -355,7 +356,9 @@ class OrderForm
             $warehouseId,
             $platformId,
         );
-        $products = Product::query()->whereKey(array_keys($options))->get(['id', 'sku', 'name'])->keyBy('id');
+        $products = Product::query()->whereKey(array_keys($options))
+            ->with(['brandRelation:id,name', 'categoryRelation:id,name'])
+            ->get(OperationalProductDisplay::COLUMNS)->keyBy('id');
         $inventories = ProductInventory::query()
             ->where('warehouse_id', $warehouseId)
             ->whereIn('product_id', array_keys($options))
@@ -373,7 +376,10 @@ class OrderForm
                 return $label;
             }
 
-            $parts = ["{$product->sku} · ".trim($product->name)];
+            $formatted = app(OperationalProductDisplay::class)->format($product);
+            $parts = ["{$product->sku} · ".implode("\n", array_filter([
+                $formatted['heading'], $formatted['specifications'], $formatted['details'], $formatted['identifiers'],
+            ]))];
             if ($suffix !== '') {
                 $parts[] = $suffix;
             }
@@ -384,10 +390,10 @@ class OrderForm
             // preserving the established ability to save an unreserved draft.
             // Escape product titles and marketplace details before HTML output.
             if (str_contains($display, ' — Out of stock') || str_contains($display, ' — Awaiting QC')) {
-                return '<span style="opacity:0.48;filter:grayscale(1)">'.e($display).'</span>';
+                return '<span style="opacity:0.48;filter:grayscale(1);white-space:pre-line" title="'.e($product->name).'">'.e($display).'</span>';
             }
 
-            return e($display);
+            return '<span style="white-space:pre-line" title="'.e($product->name).'">'.e($display).'</span>';
         })->all();
     }
 
@@ -414,7 +420,7 @@ class OrderForm
             ->where('warehouse_id', $warehouseId)
             ->first(['available_quantity', 'reserved_quantity', 'qc_pending_quantity']);
 
-        return "{$product->sku} · ".trim($product->name).' · '.self::stockContextFromInventory($inventory);
+        return e("{$product->sku} · ".trim($product->name).' · '.self::stockContextFromInventory($inventory));
     }
 
     private static function loadStockContext(mixed $state, Get $get, Set $set): void

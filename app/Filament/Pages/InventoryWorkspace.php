@@ -9,6 +9,7 @@ use App\Enums\InventoryReservationStatus;
 use App\Enums\ProductPermission;
 use App\Enums\StockRequestPurpose;
 use App\Enums\StockRequestSourceStatus;
+use App\Filament\Concerns\OpensWorkspaceRecordDialog;
 use App\Filament\Pages\Inventory\InventoryOverview;
 use App\Filament\Pages\Inventory\StockAdjustments;
 use App\Filament\Pages\Inventory\StockByHolder;
@@ -60,6 +61,7 @@ use Livewire\WithPagination;
 
 class InventoryWorkspace extends Page
 {
+    use OpensWorkspaceRecordDialog;
     use WithPagination;
 
     protected string $view = 'filament.pages.inventory-workspace';
@@ -130,6 +132,7 @@ class InventoryWorkspace extends Page
     protected function getHeaderActions(): array
     {
         return [
+            $this->workspaceRecordDialogAction(),
             Action::make('createStockRequest')
                 ->label('Create Stock Request')
                 ->modalHeading('Request Stock')
@@ -230,7 +233,7 @@ class InventoryWorkspace extends Page
             ? app(InventoryLocationOverviewService::class)->forUser($user, false)
             : collect();
         $inventoryQuery = $canInventory
-            ? app(InventoryReadService::class)->inventories($user)
+            ? app(InventoryReadService::class)->inventories($user)->with(OperationalProductDisplay::eagerLoads())
             : null;
 
         if ($inventoryQuery !== null && trim($this->search) !== '') {
@@ -298,7 +301,7 @@ class InventoryWorkspace extends Page
         // and the independent inventory.view_movements Access Control grant.
         $canSeeMovements = $authorization->allows($user, InventoryPermission::ViewMovements);
         $recentMovements = $this->activeTab === 'overview' && $canSeeMovements
-            ? app(InventoryReadService::class)->movements($user)->latest('occurred_at')->orderByDesc('id')->limit(6)->get()
+            ? app(InventoryReadService::class)->movements($user)->with(OperationalProductDisplay::eagerLoads())->latest('occurred_at')->orderByDesc('id')->limit(6)->get()
             : collect();
 
         // The same configurable threshold used by ERP stock intelligence;
@@ -314,7 +317,7 @@ class InventoryWorkspace extends Page
         // Product search is limited to the authorized ProductResource query.
         $moduleQuery = match ($this->activeTab) {
             'products' => ProductResource::canViewAny() ? ProductResource::getEloquentQuery() : null,
-            'myInventory' => ProductInventoryResource::canViewAny() ? ProductInventoryResource::getEloquentQuery()->with('product:id,sku,name') : null,
+            'myInventory' => ProductInventoryResource::canViewAny() ? ProductInventoryResource::getEloquentQuery()->with(OperationalProductDisplay::eagerLoads()) : null,
             'requests' => StockRequestResource::canViewAny() ? StockRequestResource::getEloquentQuery()
                 ->with('requester:id,name')->withSum('items as requested_quantity', 'quantity') : null,
             'transfers' => StockTransferResource::canViewAny() ? StockTransferResource::getEloquentQuery() : null,
@@ -432,7 +435,7 @@ class InventoryWorkspace extends Page
                 $allocatedRows = app(EmployeeOwnedInventoryReadService::class)
                     ->balances($user)
                     ->where('allocated_quantity', '>', 0)
-                    ->with(['inventory.product:id,sku,name', 'inventory.warehouse:id,name'])
+                    ->with([...OperationalProductDisplay::eagerLoads('inventory.product'), 'inventory.warehouse:id,name'])
                     ->orderByDesc('allocated_quantity')
                     ->limit(50)
                     ->get();

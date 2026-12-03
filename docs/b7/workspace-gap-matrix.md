@@ -1,5 +1,7 @@
 # B7 workspace implementation checklist
 
+Historical audit/checkpoint below. Current module coverage and deliberate dedicated-screen exceptions are recorded in `module-completion-matrix.md`; current validation and release gates are in `staging-candidate.md`.
+
 ## Verified starting point — 2 December 2026
 
 - GitHub/Main and read-only UAT: `8dc2f4343ac8a9667a6ee5175924fd25d3c76044`.

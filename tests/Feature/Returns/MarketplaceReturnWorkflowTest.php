@@ -25,6 +25,7 @@ use App\Enums\MarketplaceReturnRemovalStatus;
 use App\Enums\StockMovementType;
 use App\Exceptions\CustomerReturnException;
 use App\Exceptions\InventoryInvariantException;
+use App\Filament\Pages\ReturnsQcWorkspace;
 use App\Filament\Resources\CustomerReturns\Pages\CreateCustomerReturn as CreateCustomerReturnPage;
 use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource;
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\CreateMarketplaceReturnRemoval as CreateMarketplaceReturnRemovalPage;
@@ -193,6 +194,139 @@ class MarketplaceReturnWorkflowTest extends TestCase
         $this->assertDatabaseHas('stock_movements', ['movement_type' => StockMovementType::MarketplaceReturnNonSellable->value]);
         $this->assertDatabaseHas('stock_movements', ['movement_type' => StockMovementType::MarketplaceReturnRemovalDispatch->value]);
         $this->assertDatabaseHas('stock_movements', ['movement_type' => StockMovementType::MarketplaceReturnCompanyReceipt->value]);
+    }
+
+    public function test_partial_removal_dispatch_receive_qc_and_idempotent_retries_reconcile_exact_quantities(): void
+    {
+        [$owner, $product, $marketplace, $company, $source] = $this->marketplaceOrder();
+        $source->forceFill(['available_quantity' => 10, 'reserved_quantity' => 0])->save();
+        $service = app(MarketplaceReturnService::class);
+        $removal = $service->requestBulkRemoval(new CreateMarketplaceReturnRemovalData(
+            $marketplace->marketplace_platform_id,
+            $marketplace->id,
+            $company->id,
+            [new MarketplaceRemovalItemData($product->id, MarketplaceRemovalSourceStockType::Sellable, 6)],
+            (string) Str::uuid(),
+        ), $owner);
+        $item = $removal->items()->sole();
+
+        $firstDispatchKey = (string) Str::uuid();
+        $service->dispatch($removal, $firstDispatchKey, $owner, [$item->id => 4], 'SHIP-001');
+        $this->assertSame(4, $item->fresh()->dispatched_quantity);
+        $this->assertSame(6, $source->fresh()->available_quantity);
+        $this->assertSame(4, (int) $service->availableRemovalQuantity($marketplace->id, $product->id, MarketplaceRemovalSourceStockType::Sellable));
+        $this->assertDatabaseHas('marketplace_return_removal_quantity_events', ['event_type' => 'dispatch', 'quantity' => 4, 'external_reference' => 'SHIP-001']);
+
+        $secondDispatchKey = (string) Str::uuid();
+        $service->dispatch($removal->refresh(), $secondDispatchKey, $owner, [$item->id => 2], 'SHIP-002');
+        $this->assertSame(6, $item->fresh()->dispatched_quantity);
+        $this->assertSame(MarketplaceReturnRemovalStatus::Dispatched, $removal->fresh()->status);
+
+        $receiveKey = (string) Str::uuid();
+        $service->receive($removal->refresh(), $receiveKey, $owner, [$item->id => 2]);
+        $destination = ProductInventory::query()->where('product_id', $product->id)->where('warehouse_id', $company->id)->sole();
+        $this->assertSame(2, $destination->qc_pending_quantity);
+        $this->assertSame(2, $service->pendingRemovalQcQuantity($item->fresh()));
+        $this->assertSame(2, app(QcPendingQueueService::class)->summary($owner, [])['units']);
+
+        $movementCount = StockMovement::query()->count();
+        $service->receive($removal->refresh(), $receiveKey, $owner, [$item->id => 2]);
+        $this->assertSame($movementCount, StockMovement::query()->count());
+        $service->receive($removal->refresh(), (string) Str::uuid(), $owner, [$item->id => 4]);
+        $this->assertSame(MarketplaceReturnRemovalStatus::Received, $removal->fresh()->status);
+        $this->assertSame(6, $destination->fresh()->qc_pending_quantity);
+
+        $service->inspectRemovalItem($item->fresh(), new InspectCustomerReturnItemData(2, 0, (string) Str::uuid()), $owner);
+        $this->assertSame(4, $service->pendingRemovalQcQuantity($item->fresh()));
+        $this->assertSame(4, app(QcPendingQueueService::class)->summary($owner, [])['units']);
+        $this->assertSame(6, (int) DB::table('marketplace_return_removal_quantity_events')->where('event_type', 'dispatch')->sum('quantity'));
+        $this->assertSame(6, (int) DB::table('marketplace_return_removal_quantity_events')->where('event_type', 'receive')->sum('quantity'));
+        $this->assertSame(2, InventoryAllocationEvent::query()->where('event_type', 'marketplace_sellable_removal_dispatch')->count());
+    }
+
+    public function test_cancelling_undispatched_quantity_releases_only_the_logical_hold(): void
+    {
+        [$owner, $product, $marketplace, $company, $source] = $this->marketplaceOrder();
+        $source->forceFill(['available_quantity' => 10, 'reserved_quantity' => 0])->save();
+        $service = app(MarketplaceReturnService::class);
+        $removal = $service->requestBulkRemoval(new CreateMarketplaceReturnRemovalData(
+            $marketplace->marketplace_platform_id,
+            $marketplace->id,
+            $company->id,
+            [new MarketplaceRemovalItemData($product->id, MarketplaceRemovalSourceStockType::Sellable, 6)],
+            (string) Str::uuid(),
+        ), $owner);
+        $item = $removal->items()->sole();
+        $movementsBefore = StockMovement::query()->count();
+        $service->cancelOutstanding($removal, (string) Str::uuid(), $owner, 'Marketplace order reduced', [$item->id => 2]);
+
+        $this->assertSame(0, $item->fresh()->dispatched_quantity);
+        $this->assertSame(2, (int) $item->quantityEvents()->where('event_type', 'cancel')->sum('quantity'));
+        $this->assertSame(6, $service->availableRemovalQuantity($marketplace->id, $product->id, MarketplaceRemovalSourceStockType::Sellable));
+        $this->assertSame($movementsBefore, StockMovement::query()->count());
+        $this->assertSame(MarketplaceReturnRemovalStatus::Requested, $removal->fresh()->status);
+
+        $dispatchKey = (string) Str::uuid();
+        $service->dispatch($removal->refresh(), $dispatchKey, $owner, [$item->id => 2]);
+        try {
+            $service->dispatch($removal->refresh(), (string) Str::uuid(), $owner, [$item->id => 3]);
+            $this->fail('Dispatch beyond the remaining two units was accepted.');
+        } catch (CustomerReturnException) {
+            $this->assertSame(2, $item->fresh()->dispatched_quantity);
+        }
+        $service->receive($removal->refresh(), (string) Str::uuid(), $owner, [$item->id => 1]);
+        try {
+            $service->receive($removal->refresh(), (string) Str::uuid(), $owner, [$item->id => 2]);
+            $this->fail('Receiving beyond the one in-transit unit was accepted.');
+        } catch (CustomerReturnException) {
+            $this->assertSame(1, $item->fresh()->received_quantity);
+        }
+    }
+
+    public function test_returns_workspace_opens_scoped_partial_dispatch_popup_and_keeps_active_tab(): void
+    {
+        [$owner, $product, $marketplace, $company, $source] = $this->marketplaceOrder();
+        $source->forceFill(['available_quantity' => 10, 'reserved_quantity' => 0])->save();
+        $removal = app(MarketplaceReturnService::class)->requestBulkRemoval(new CreateMarketplaceReturnRemovalData(
+            $marketplace->marketplace_platform_id,
+            $marketplace->id,
+            $company->id,
+            [new MarketplaceRemovalItemData($product->id, MarketplaceRemovalSourceStockType::Sellable, 6)],
+            (string) Str::uuid(),
+        ), $owner);
+        $this->actingAs($owner);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, true);
+        $workspace = Livewire::test(ReturnsQcWorkspace::class)
+            ->call('openReturnQuickView', 'removal', $removal->id)
+            ->assertActionMounted('quickViewReturn')
+            ->call('mountRemovalAction', 'dispatch')
+            ->assertActionMounted('processRemovalDispatch')
+            ->assertFormFieldExists('quantities');
+
+        $workspace->setActionData([
+            'quantities' => [['item_id' => $removal->items()->sole()->id, 'quantity' => 4]],
+            'external_reference' => 'SHIP-WORKSPACE-001',
+            'idempotency_key' => (string) Str::uuid(),
+        ])->callMountedAction();
+
+        $this->assertSame(4, $removal->items()->sole()->fresh()->dispatched_quantity);
+        $this->assertDatabaseHas('marketplace_return_removal_quantity_events', ['external_reference' => 'SHIP-WORKSPACE-001', 'quantity' => 4]);
+        $this->assertSame('overview', $workspace->get('activeModule'));
+        $freshRemoval = $removal->fresh()->load('displayItems');
+        $historyHtml = view('filament.pages.partials.returns-quick-view', [
+            'record' => $freshRemoval,
+            'isCustomer' => false,
+            'removalSummary' => app(MarketplaceReturnService::class)->quantitySummary($freshRemoval),
+            'canDispatch' => true,
+            'canReceive' => false,
+            'canCancel' => true,
+            'canInspect' => false,
+            'actionLabel' => 'Open full record',
+            'fullUrl' => '/admin/marketplace-return-removals/'.$removal->id,
+        ])->render();
+        $this->assertStringContainsString('Quantity movement history', $historyHtml);
+        $this->assertStringContainsString('SHIP-WORKSPACE-001', $historyHtml);
     }
 
     public function test_marketplace_stage_ceilings_prevent_double_disposition_and_over_removal(): void
@@ -1127,6 +1261,10 @@ class MarketplaceReturnWorkflowTest extends TestCase
 
     public function test_removal_diagnostic_selects_are_schema_compatible_and_do_not_modify_inventory(): void
     {
+        if (DB::getDriverName() !== 'mysql') {
+            $this->markTestSkipped('Read-only diagnostic write rejection is verified only against MySQL.');
+        }
+
         $sql = file_get_contents(base_path('scripts/diagnostics/marketplace-removal-reconciliation.sql'));
         $script = file_get_contents(base_path('scripts/diagnostics/Read-TpzUatMarketplaceRemoval.ps1'));
         $this->assertStringContainsString(trim($sql), $script);

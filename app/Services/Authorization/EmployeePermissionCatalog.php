@@ -314,6 +314,7 @@ class EmployeePermissionCatalog
                 $this->item(MarketplaceReturnPermission::RequestRemoval, 'Request Marketplace Removal', true),
                 $this->item(MarketplaceReturnPermission::DispatchToCompany, 'Dispatch Return to Company', true),
                 $this->item(MarketplaceReturnPermission::ReceiveCompany, 'Receive Marketplace Return', true),
+                $this->item(MarketplaceReturnPermission::CancelUndispatched, 'Cancel Undispatched Marketplace Return Quantity', true),
             ],
             'Damaged Items' => [
                 $this->item(DamagedStockPermission::View, 'View Damaged Items'),

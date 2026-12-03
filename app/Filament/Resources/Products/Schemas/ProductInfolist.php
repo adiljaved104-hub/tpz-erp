@@ -30,6 +30,10 @@ class ProductInfolist
                 TextEntry::make('sku')
                     ->label('SKU'),
                 TextEntry::make('name'),
+                TextEntry::make('operational_display')
+                    ->label('Internal Operational Display')
+                    ->state(fn (Product $record): HtmlString => new HtmlString(view('components.products.operational-display', ['product' => $record])->render()))
+                    ->columnSpanFull(),
                 TextEntry::make('brandRelation.name')->label('Brand')->state(fn (Product $record): string => $record->displayBrandName()),
                 TextEntry::make('categoryRelation.name')->label('Category')->state(fn (Product $record): string => $record->displayCategoryName()),
                 TextEntry::make('model')

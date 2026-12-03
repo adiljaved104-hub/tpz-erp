@@ -44,6 +44,7 @@ class ProductResource extends Resource
             'id', 'sku', 'name', 'created_by_user_id', 'brand', 'brand_id', 'category', 'category_id', 'model', 'condition', 'processor', 'ram', 'storage',
             'processor_class', 'processor_model', 'processor_generation', 'screen_size', 'graphics', 'color', 'touch_screen',
             'is_convertible_360', 'accounting_title_override', 'website_title_override', 'warranty', 'description', 'status', 'created_at', 'updated_at',
+            'internal_display_title', 'manufacturer_part_number', 'upc',
         ];
 
         if ($user instanceof User && app(ProductAuthorization::class)->allows($user, ProductPermission::ViewSellingPrice)) {

@@ -72,6 +72,7 @@ class UpdateProduct
                 $attributes['selling_price'] = $validated['selling_price'];
             }
 
+            $displayBefore = $product->only(['internal_display_title', 'manufacturer_part_number', 'upc']);
             $product->forceFill($attributes);
             $changed = array_keys($product->getDirty());
             $product->save();
@@ -81,6 +82,14 @@ class UpdateProduct
 
             if ($operational !== []) {
                 $this->activity->log('product.updated', $actor, $product, ['changed_fields' => $operational]);
+            }
+
+            $displayChanges = array_values(array_intersect($changed, array_keys($displayBefore)));
+            if ($displayChanges !== []) {
+                $this->activity->log('product.operational_display_changed', $actor, $product, [
+                    'before' => array_intersect_key($displayBefore, array_flip($displayChanges)),
+                    'after' => $product->only($displayChanges),
+                ]);
             }
 
             if ($financial !== []) {
@@ -143,6 +152,11 @@ class UpdateProduct
             'is_convertible_360' => $data->isConvertible360,
             'accounting_title_override' => $this->nullable($data->accountingTitleOverride),
             'website_title_override' => $this->nullable($data->websiteTitleOverride),
+            ...($data->displayMetadataProvided ? [
+                'internal_display_title' => $this->nullable($data->internalDisplayTitle),
+                'manufacturer_part_number' => $this->nullable($data->manufacturerPartNumber),
+                'upc' => $this->nullable($data->upc),
+            ] : []),
             'warranty' => $data->warranty,
             'cost_price' => $data->costPrice,
             'selling_price' => $data->sellingPrice,
@@ -172,6 +186,9 @@ class UpdateProduct
             'is_convertible_360' => ['nullable', 'boolean'],
             'accounting_title_override' => ['nullable', 'string', 'max:255'],
             'website_title_override' => ['nullable', 'string', 'max:255'],
+            'internal_display_title' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'manufacturer_part_number' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'upc' => ['sometimes', 'nullable', 'string', 'max:64'],
             'warranty' => ['required', 'integer', 'min:0', 'max:600'],
             'cost_price' => $data->costPriceProvided
                 ? ['nullable', 'regex:/^\d{1,11}(?:\.\d{1,4})?$/']

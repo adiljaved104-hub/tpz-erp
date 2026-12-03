@@ -2,6 +2,8 @@
 
 namespace App\Services\Navigation;
 
+use App\Livewire\OperationalResourceTable;
+use App\Support\WorkspacePagePanels;
 use Filament\Resources\Resource;
 use Illuminate\Support\Collection;
 
@@ -26,13 +28,20 @@ class WorkspaceRecordPreviewService
             'records' => collect(),
         ];
 
-        $resource = $link['class'] ?? $this->resourceForUrl($link['url']);
+        $resource = $link['class'] ?? $this->classForUrl($link['url']);
+        if (is_string($resource) && ($page = WorkspacePagePanels::componentFor($resource)) !== null
+            && $resource::canAccess()) {
+            return $data + ['embeddedPage' => $page];
+        }
         if (! is_string($resource) || ! is_subclass_of($resource, Resource::class)
             || ! $resource::canViewAny()) {
             return $data;
         }
 
         $query = $resource::getEloquentQuery();
+        if (($module = OperationalResourceTable::moduleForResource($resource)) !== null) {
+            return $data + ['embeddedModule' => $module];
+        }
         $data['total'] = (clone $query)->count();
 
         if (! array_key_exists('view', $resource::getPages())) {
@@ -63,7 +72,7 @@ class WorkspaceRecordPreviewService
         return $data;
     }
 
-    private function resourceForUrl(string $url): ?string
+    public function classForUrl(string $url): ?string
     {
         $path = trim((string) parse_url($url, PHP_URL_PATH), '/');
         if ($path === '') {
@@ -82,6 +91,6 @@ class WorkspaceRecordPreviewService
             }
         }
 
-        return null;
+        return WorkspacePagePanels::pageForUrl($url);
     }
 }

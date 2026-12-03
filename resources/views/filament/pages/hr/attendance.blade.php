@@ -102,7 +102,7 @@
     </div>
     {{ $rows->links() }}
 
-    <x-filament::modal id="correct-attendance" width="2xl">
+    <x-workspace-form-modal id="correct-attendance">
         <x-slot name="heading">Correct Attendance</x-slot>
         <div class="grid gap-4 sm:grid-cols-2">
             <label class="space-y-1 text-sm"><span class="font-medium">Status</span><select wire:model="correctionStatus" class="w-full rounded-lg border-gray-300 dark:border-white/10 dark:bg-white/5">@foreach ($statuses as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select>@error('correctionStatus')<p class="text-danger-600">{{ $message }}</p>@enderror</label>
@@ -112,11 +112,11 @@
             <label class="space-y-1 text-sm"><span class="font-medium">Last Check-out</span><input type="datetime-local" wire:model="correctionLastCheckOut" class="w-full rounded-lg border-gray-300 dark:border-white/10 dark:bg-white/5">@error('correctionLastCheckOut')<p class="text-danger-600">{{ $message }}</p>@enderror</label>
             <label class="space-y-1 text-sm sm:col-span-2"><span class="font-medium">Reason *</span><textarea wire:model="correctionReason" rows="3" class="w-full rounded-lg border-gray-300 dark:border-white/10 dark:bg-white/5"></textarea>@error('correctionReason')<p class="text-danger-600">{{ $message }}</p>@enderror<p class="text-xs text-gray-500">Raw biometric events are immutable; saved corrections remain protected from later sync.</p></label>
         </div>
-        <x-slot name="footerActions"><x-filament::button wire:click="saveCorrection">Save correction</x-filament::button></x-slot>
-    </x-filament::modal>
+        <x-slot name="footerActions"><x-filament::button wire:click="saveCorrection" wire:loading.attr="disabled">Save correction</x-filament::button></x-slot>
+    </x-workspace-form-modal>
 
     @if ($canManual)
-        <x-filament::modal id="create-manual-attendance" width="2xl">
+        <x-workspace-form-modal id="create-manual-attendance">
             <x-slot name="heading">Record Manual Attendance</x-slot>
             <p class="mb-4 text-sm text-gray-500">Use only when no Attendance record exists. This entry is immediately audited, marked as overridden, and will not be replaced by later biometric synchronization.</p>
             <div class="mb-4">
@@ -130,7 +130,7 @@
                 <label class="space-y-1 text-sm"><span class="font-medium">Check-out</span><input type="time" wire:model="manualLastCheckOut" class="w-full">@error('manualLastCheckOut')<p class="text-danger-600">{{ $message }}</p>@enderror</label>
                 <label class="space-y-1 text-sm sm:col-span-2"><span class="font-medium">Reason *</span><textarea wire:model="manualReason" rows="3" placeholder="Example: Biometric device was not working, attendance verified by management."></textarea>@error('manualReason')<p class="text-danger-600">{{ $message }}</p>@enderror</label>
             </div>
-            <x-slot name="footerActions"><x-filament::button wire:click="saveManualAttendance">Record Attendance</x-filament::button></x-slot>
-        </x-filament::modal>
+            <x-slot name="footerActions"><x-filament::button wire:click="saveManualAttendance" wire:loading.attr="disabled">Record Attendance</x-filament::button></x-slot>
+        </x-workspace-form-modal>
     @endif
 </x-filament-panels::page>

@@ -4,15 +4,21 @@ namespace App\Filament\Pages;
 
 use App\Enums\CustomerReturnStatus;
 use App\Enums\MarketplaceReturnRemovalStatus;
+use App\Filament\Concerns\OpensWorkspaceRecordDialog;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
 use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource;
+use App\Livewire\OperationalResourceTable;
 use App\Models\CustomerReturn;
 use App\Models\User;
 use App\Services\Dashboard\ErpDashboardService;
 use App\Services\Navigation\NavigationPreferenceService;
+use App\Services\Navigation\WorkspaceRecordPreviewService;
+use App\Support\WorkspacePagePanels;
 use Filament\Pages\Page;
 use Filament\Resources\Resource;
 use Illuminate\Support\Collection;
+use Livewire\Attributes\On;
+use Livewire\WithPagination;
 
 /**
  * Owner-opt-in landing page for existing ERP modules.
@@ -20,6 +26,9 @@ use Illuminate\Support\Collection;
  */
 abstract class BaseOperationalWorkspace extends Page
 {
+    use OpensWorkspaceRecordDialog;
+    use WithPagination;
+
     protected string $view = 'filament.pages.operational-workspace';
 
     protected static ?int $navigationSort = 0;
@@ -35,6 +44,26 @@ abstract class BaseOperationalWorkspace extends Page
         abort_unless(static::canAccess(), 403);
         $this->recordSearch = '';
         $this->recordStatus = '';
+        $this->resetPage('workspace-records');
+    }
+
+    public function updatedRecordSearch(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $this->resetPage('workspace-records');
+    }
+
+    public function updatedRecordStatus(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $this->resetPage('workspace-records');
+    }
+
+    #[On('workspace-records-updated')]
+    public function refreshWorkspaceRecords(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        // Re-render existing scoped counters without resetting the tab/table state.
     }
 
     /** @return array{title: string, eyebrow: string, description: string, icon: string, sections: array<int, array{title: string, description: string, links: array<int, array{label: string, class: class-string, icon: string}>}>} */
@@ -167,9 +196,21 @@ abstract class BaseOperationalWorkspace extends Page
             'total' => null,
             'records' => collect(),
         ];
-        $resource = $tab['class'] ?? null;
+        $resource = $tab['class'] ?? app(WorkspaceRecordPreviewService::class)->classForUrl($tab['url']);
+        if (is_string($resource) && ($page = WorkspacePagePanels::componentFor($resource)) !== null) {
+            abort_unless($resource::canAccess(), 403);
+            $data['embeddedPage'] = $page;
+
+            return $data;
+        }
         if (! is_string($resource) || ! is_subclass_of($resource, Resource::class)
             || ! $resource::canViewAny()) {
+            return $data;
+        }
+
+        if (($embeddedModule = OperationalResourceTable::moduleForResource($resource)) !== null) {
+            $data['embeddedModule'] = $embeddedModule;
+
             return $data;
         }
 
@@ -213,11 +254,11 @@ abstract class BaseOperationalWorkspace extends Page
 
         $modelClass = $resource::getModel();
         $keyName = (new $modelClass)->getQualifiedKeyName();
-        $data['records'] = (clone $scoped)
+        $data['pagination'] = (clone $scoped)
             ->orderByDesc($scoped->getModel()->qualifyColumn('created_at'))
             ->orderByDesc($keyName)
-            ->limit($searchable ? 20 : 8)
-            ->get()
+            ->paginate(15, pageName: 'workspace-records');
+        $data['records'] = $data['pagination']->getCollection()
             ->filter(fn ($record): bool => $resource::canView($record))
             ->map(function ($record) use ($resource): array {
                 $status = $record->status ?? null;
@@ -247,6 +288,7 @@ abstract class BaseOperationalWorkspace extends Page
         abort_unless(static::canAccess(), 403);
         $this->recordSearch = '';
         $this->recordStatus = '';
+        $this->resetPage('workspace-records');
         if ($index === 'overview') {
             $this->activeModule = 'overview';
 

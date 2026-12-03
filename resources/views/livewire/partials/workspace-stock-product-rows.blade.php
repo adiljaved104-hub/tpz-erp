@@ -36,8 +36,9 @@
                 @endphp
                 <tr wire:key="stock-product-{{ $row->product_id }}">
                     <td>
-                        <button type="button" wire:click="details({{ $row->id }})" class="block w-full whitespace-normal break-words text-left font-semibold">{{ $row->product?->name }}</button>
+                        <button type="button" wire:click="details({{ $row->id }})" class="block w-full whitespace-normal break-words text-left"><x-products.operational-display :product="$row->product" /></button>
                         <small class="text-gray-500">{{ $row->product?->sku }}</small>
+                        @if($row->product?->condition)<x-filament::badge color="gray" class="inline-flex">{{ $row->product->condition->label() }}</x-filament::badge>@endif
                         <div class="tpz-stock-location-badges" aria-label="Authorized location quantities">
                             @foreach($productLocations as $place)
                                 <button type="button" wire:key="product-location-{{ $place->id }}" wire:click="details({{ $place->id }})" class="tpz-stock-location-badge tpz-stock-location-tone-{{ (int) $place->warehouse_id % 4 }}" title="{{ $place->warehouse?->name }} — authorized quantity{{ $place->authorized_stock_visible !== null && ! $place->authorized_stock_visible ? ' (own stock only)' : '' }}">

@@ -14,6 +14,8 @@ use App\Filament\Resources\PurchaseReceipts\PurchaseReceiptResource;
 use App\Filament\Resources\Purchases\PurchaseResource;
 use App\Filament\Resources\Suppliers\SupplierResource;
 use App\Models\Purchase;
+use App\Services\Products\OperationalProductDisplay;
+use App\Services\Search\SearchQuery;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
@@ -71,6 +73,7 @@ class PurchasingWorkspace extends BaseOperationalWorkspace
     protected function getHeaderActions(): array
     {
         return [
+            $this->workspaceRecordDialogAction(),
             Action::make('quickViewPurchase')
                 ->label('Quick View Purchase')
                 ->modalHeading('Purchase Details')
@@ -112,6 +115,9 @@ class PurchasingWorkspace extends BaseOperationalWorkspace
                         isConvertible360: filled($data['is_convertible_360'] ?? null) ? (bool) $data['is_convertible_360'] : null,
                         accountingTitleOverride: $data['accounting_title_override'] ?? null,
                         websiteTitleOverride: $data['website_title_override'] ?? null,
+                        internalDisplayTitle: $data['internal_display_title'] ?? null,
+                        manufacturerPartNumber: $data['manufacturer_part_number'] ?? null,
+                        upc: $data['upc'] ?? null,
                         warranty: $data['warranty'],
                         costPrice: $data['cost_price'] ?? null,
                         costPriceProvided: array_key_exists('cost_price', $data),
@@ -135,6 +141,7 @@ class PurchasingWorkspace extends BaseOperationalWorkspace
     {
         abort_unless(static::canAccess(), 403);
         $this->unmountAction();
+        $this->dispatch('workspace-records-updated');
     }
 
     public function selectProducts(): void
@@ -154,7 +161,9 @@ class PurchasingWorkspace extends BaseOperationalWorkspace
             'purchasingProductCount' => ProductResource::canViewAny() ? ProductResource::getEloquentQuery()->count() : 0,
             'purchasingProducts' => $this->activeModule === 'products' && ProductResource::canViewAny()
                 ? ProductResource::getEloquentQuery()
-                    ->when($this->productSearch !== '', fn ($q) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$this->productSearch.'%')->orWhere('sku', 'like', '%'.$this->productSearch.'%')))
+                    ->when($this->productSearch !== '', fn ($query) => SearchQuery::matchModel(
+                        $query, OperationalProductDisplay::SEARCH_COLUMNS, $this->productSearch,
+                    ))
                     ->orderByDesc('id')->paginate(10, pageName: 'purchasing-products')
                 : collect(),
         ];

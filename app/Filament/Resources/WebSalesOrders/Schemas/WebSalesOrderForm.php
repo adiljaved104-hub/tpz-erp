@@ -23,6 +23,7 @@ use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Orders\WebSalesCustomerLookupService;
 use App\Services\Orders\WebSalesReadService;
 use App\Services\ProductIntelligence\ProductSearchOptions;
+use App\Services\Products\OperationalProductDisplay;
 use App\Support\AedMoney;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
@@ -197,13 +198,17 @@ class WebSalesOrderForm
             ->whereIn('product_id', array_keys($matches))->get(['product_id', 'available_quantity', 'reserved_quantity'])->mapWithKeys(function (ProductInventory $inventory): array {
                 return [$inventory->product_id => $inventory->sellableQuantity()];
             });
+        $products = app(OrderResponsibilityScopeService::class)->applyProducts(
+            Product::query()->active()->products()->whereKey(array_keys($matches)), $user, null, $warehouse->id,
+        )->with(['brandRelation:id,name', 'categoryRelation:id,name'])->get(OperationalProductDisplay::COLUMNS)->keyBy('id');
 
-        return collect($matches)->mapWithKeys(function (string $compact, int|string $productId) use ($sellable, $manualSourced): array {
+        return collect($matches)->mapWithKeys(function (string $compact, int|string $productId) use ($products, $sellable, $manualSourced): array {
             $id = (int) $productId;
-            $label = self::productLabel($id);
-            if ($label === null) {
+            $product = $products->get($id);
+            if (! $product instanceof Product) {
                 return [];
             }
+            $label = self::operationalOptionLabel($product);
 
             $quantity = (int) ($sellable[$id] ?? 0);
             $availability = $quantity > 0
@@ -231,16 +236,22 @@ class WebSalesOrderForm
             return null;
         }
 
-        $product = Product::query()->active()->products()->find($id, [
-            'id', 'sku', 'name', 'accounting_title_override', 'brand', 'brand_id', 'category', 'category_id',
-            'model', 'processor_class', 'processor', 'processor_model', 'processor_generation',
-            'ram', 'storage', 'graphics', 'touch_screen', 'is_convertible_360', 'color',
-        ]);
+        $product = Product::query()->active()->products()->with(['brandRelation:id,name', 'categoryRelation:id,name'])
+            ->find($id, OperationalProductDisplay::COLUMNS);
         if ($product === null || ! app(OrderResponsibilityScopeService::class)->canAccessProduct($user, $product->id, null, $warehouse->id)) {
             return null;
         }
 
-        return $product->sku.' · '.trim($product->name);
+        return self::operationalOptionLabel($product);
+    }
+
+    private static function operationalOptionLabel(Product $product): string
+    {
+        $display = app(OperationalProductDisplay::class)->format($product);
+
+        return $product->sku.' · '.implode("\n", array_filter([
+            $display['heading'], $display['specifications'], $display['details'], $display['identifiers'],
+        ]));
     }
 
     private static function selectedProductTitle(mixed $id): ?string

@@ -31,7 +31,7 @@ class MarketplaceReturnRemoval extends Model
     {
         return $this->hasMany(MarketplaceReturnRemovalItem::class)
             ->select([
-                'id', 'marketplace_return_removal_id', 'product_id', 'source_stock_type',
+                'id', 'marketplace_return_removal_id', 'customer_return_item_id', 'product_id', 'source_stock_type',
                 'quantity', 'dispatched_quantity', 'received_quantity',
             ])
             ->with('product:id,sku,name');

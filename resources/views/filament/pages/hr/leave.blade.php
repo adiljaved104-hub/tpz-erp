@@ -156,7 +156,7 @@
     </x-filament::section>
 
     @if ($canRecordOnBehalf)
-        <x-filament::modal id="record-employee-leave" width="4xl">
+        <x-workspace-form-modal id="record-employee-leave">
             <x-slot name="heading">Record Employee Leave</x-slot>
             <x-slot name="description">Record a leave request for an employee. Historical dates are allowed; existing schedule and balance rules still apply.</x-slot>
 
@@ -246,9 +246,9 @@
 
             <x-slot name="footerActions">
                 <x-filament::button color="gray" x-on:click="$dispatch('close-modal', { id: 'record-employee-leave' })">Cancel</x-filament::button>
-                <x-filament::button icon="heroicon-o-clipboard-document-check" wire:click="recordLeave">Record Leave</x-filament::button>
+                <x-filament::button icon="heroicon-o-clipboard-document-check" wire:click="recordLeave" wire:loading.attr="disabled">Record Leave</x-filament::button>
             </x-slot>
-        </x-filament::modal>
+        </x-workspace-form-modal>
     @endif
 
     <x-filament::modal id="reject-leave">

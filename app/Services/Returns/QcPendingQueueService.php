@@ -110,8 +110,7 @@ class QcPendingQueueService
             ->selectRaw('(CASE WHEN COALESCE(marketplace_dispositioned.dispositioned_quantity, 0) > 0 THEN COALESCE(company_received.received_quantity, 0) ELSE cri.return_quantity END) - COALESCE(return_quarantine.expected_quantity, 0) AS received_quantity')
             ->selectRaw('(CASE WHEN COALESCE(marketplace_dispositioned.dispositioned_quantity, 0) > 0 THEN COALESCE(company_received.received_quantity, 0) ELSE cri.return_quantity END) - COALESCE(return_quarantine.expected_quantity, 0) - COALESCE(inspection_totals.inspected_quantity, 0) AS pending_quantity');
 
-        $removalInspected = DB::table('customer_return_inspections')->whereNotNull('marketplace_return_removal_item_id')
-            ->selectRaw('marketplace_return_removal_item_id, SUM(quantity) AS inspected_quantity')->groupBy('marketplace_return_removal_item_id');
+        $removalInspectedQuantity = '(SELECT COALESCE(SUM(inspection.quantity), 0) FROM customer_return_inspections AS inspection WHERE inspection.marketplace_return_removal_item_id = mrri.id OR (mrri.customer_return_item_id IS NOT NULL AND (inspection.customer_return_item_id = mrri.customer_return_item_id OR inspection.marketplace_return_removal_item_id IN (SELECT sibling.id FROM marketplace_return_removal_items AS sibling WHERE sibling.customer_return_item_id = mrri.customer_return_item_id))))';
         $authorizedRemovalIds = app(MarketplaceReturnAuthorization::class)->scopeQuery(MarketplaceReturnRemoval::query(), $user)->select('marketplace_return_removals.id');
         $removals = DB::table('marketplace_return_removal_items as mrri')
             ->join('marketplace_return_removals as mrr', 'mrr.id', '=', 'mrri.marketplace_return_removal_id')
@@ -120,17 +119,16 @@ class QcPendingQueueService
             ->join('warehouses as fulfilled_from', 'fulfilled_from.id', '=', 'mrr.source_warehouse_id')
             ->join('warehouses as receiving', 'receiving.id', '=', 'mrr.destination_warehouse_id')
             ->leftJoin('users as receiver', 'receiver.id', '=', 'mrr.received_by_user_id')
-            ->leftJoinSub($removalInspected, 'inspection_totals', 'inspection_totals.marketplace_return_removal_item_id', '=', 'mrri.id')
             ->whereIn('mrr.id', $authorizedRemovalIds)
             ->where('mrr.status', 'received')
-            ->whereRaw('mrri.received_quantity > COALESCE(inspection_totals.inspected_quantity, 0)')
+            ->whereRaw("mrri.received_quantity > {$removalInspectedQuantity}")
             ->selectRaw('mrri.id, NULL AS customer_return_id, mrr.reference AS return_reference, NULL AS order_reference')
             ->addSelect(['product.sku as sku', 'product.name as product_name'])
             ->selectRaw('NULL AS return_reason')
             ->addSelect(['platform.name as platform', 'fulfilled_from.name as fulfilled_from', 'receiving.name as receiving_location', 'mrr.received_at', 'receiver.name as received_by'])
             ->selectRaw("'marketplace_removal' AS source_kind, mrr.id AS source_id, mrr.reference AS subject_key, mrr.destination_warehouse_id AS receiving_warehouse_id, mrr.marketplace_platform_id AS platform_id")
-            ->selectRaw('COALESCE(inspection_totals.inspected_quantity, 0) AS inspected_quantity, mrri.received_quantity AS received_quantity')
-            ->selectRaw('mrri.received_quantity - COALESCE(inspection_totals.inspected_quantity, 0) AS pending_quantity');
+            ->selectRaw("{$removalInspectedQuantity} AS inspected_quantity, mrri.received_quantity AS received_quantity")
+            ->selectRaw("mrri.received_quantity - {$removalInspectedQuantity} AS pending_quantity");
 
         if (! app(MarketplaceReturnAuthorization::class)->allows($user, MarketplaceReturnPermission::View)) {
             $removals->whereRaw('1 = 0');

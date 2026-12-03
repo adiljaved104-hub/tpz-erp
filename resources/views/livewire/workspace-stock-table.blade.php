@@ -58,7 +58,7 @@
         @forelse($rows as $row)
             @php($held = (int) ($personal ? $own->get($row->id)?->allocated_quantity : $row->available_quantity))
             @php($reserved = (int) ($personal ? $own->get($row->id)?->reserved_quantity : $row->reserved_quantity))
-            <tr wire:key="stock-{{ $row->id }}"><td><button type="button" wire:click="details({{ $row->id }})" class="block w-full whitespace-normal break-words text-left font-semibold text-blue-800 dark:text-blue-300">{{ $row->product?->name }}</button><small class="text-gray-500">{{ $row->product?->sku }}</small></td><td><button type="button" wire:click="details({{ $row->id }})" class="text-blue-700 dark:text-blue-300">{{ $row->warehouse?->name }}</button></td>
+            <tr wire:key="stock-{{ $row->id }}"><td><button type="button" wire:click="details({{ $row->id }})" class="block w-full whitespace-normal break-words text-left font-semibold text-blue-800 dark:text-blue-300"><x-products.operational-display :product="$row->product" /></button><small class="text-gray-500">{{ $row->product?->sku }}</small></td><td><button type="button" wire:click="details({{ $row->id }})" class="text-blue-700 dark:text-blue-300">{{ $row->warehouse?->name }}</button></td>
                 <td><button wire:click="details({{ $row->id }})" class="text-blue-700 dark:text-blue-300">{{ $held }}</button></td>
                 <td><button wire:click="details({{ $row->id }}, 'reservations')" class="text-blue-700 dark:text-blue-300">{{ $reserved }}</button></td>
                 <td><button wire:click="details({{ $row->id }})" class="text-blue-700 dark:text-blue-300">{{ $personal ? $held : (int)$row->allocated_quantity }}</button></td>
@@ -81,12 +81,13 @@
     <div class="p-3">{{ $rows->links() }}</div>
     @if($details)
         <div role="dialog" aria-modal="true" aria-label="Stock breakdown" class="tpz-stock-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50" x-data x-trap.noscroll="true">
-            <div class="tpz-stock-details tpz-stock-dialog bg-white text-gray-950 dark:bg-gray-900 dark:text-white" @if($detailTab === 'reserve') style="width:94vw;max-width:94vw;max-height:92dvh" @endif>
+            <div class="tpz-stock-details tpz-stock-dialog {{ $detailTab === 'reserve' ? 'tpz-operational-form-dialog' : '' }} bg-white text-gray-950 dark:bg-gray-900 dark:text-white">
                 <div class="tpz-stock-dialog-header flex items-center justify-between gap-4">
-                    <div class="min-w-0"><h2 class="tpz-stock-dialog-title"><x-filament::icon icon="heroicon-o-cube" class="size-5"/> Product Details</h2><p class="mt-1 whitespace-normal break-words text-sm font-semibold" aria-label="Product summary title">{{ $details->product?->name }}</p></div>
+                    <div class="min-w-0"><h2 class="tpz-stock-dialog-title"><x-filament::icon icon="heroicon-o-cube" class="size-5"/> {{ $detailTab === 'reserve' ? 'Reserve Stock' : 'Product Details' }}</h2><p class="mt-1 whitespace-normal break-words text-sm font-semibold" aria-label="Product summary title">{{ $details->product?->name }}</p></div>
                     <x-filament::button color="gray" wire:click="closeDetails">Close</x-filament::button>
                 </div>
                 <div class="tpz-stock-dialog-main" tabindex="0" role="region" aria-label="Scrollable product details">
+                @unless($detailTab === 'reserve')
                 <div class="tpz-stock-hero tpz-ref-hero">
                     <div class="tpz-ref-identity">
                         <div class="tpz-ref-product-icon">
@@ -118,6 +119,7 @@
                         @if($financial)<div><small>Avg. Cost (Selected Location)</small><strong>{{ $detailCost === null ? '—' : \App\Support\AedMoney::format($detailCost) }}</strong></div><div><small>Inventory Value</small><strong>{{ \App\Support\AedMoney::format((string) $detailTotalValue) }}</strong></div>@endif
                     </div>
                 </div>
+                @endunless
             @if($historyData)
                 <div class="tpz-stock-purchase-history mt-3 w-full min-w-0 rounded-lg border border-gray-200 p-4 dark:border-gray-700" aria-label="Purchase Cost History">
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -127,10 +129,12 @@
                     @include('filament.purchases.purchase-cost-history', ['history'=>$historyData])
                 </div>
             @else
+                @unless($detailTab === 'reserve')
                 <nav class="tpz-stock-detail-tabs" aria-label="Product details sections">
                     @foreach(['allocation'=>'Inventory & Allocation','info'=>'Product Info','provenance'=>'Stock Movements & Provenance','reservations'=>'Reservations'] as $key=>$label)<button type="button" class="{{ $detailTab === $key ? 'is-active' : '' }}" wire:click="detailSection('{{ $key }}')">{{ $label }}</button>@endforeach
                     @if($costHistory)<button type="button" wire:click="purchaseHistory({{ $details->id }})">Purchase History</button>@endif
                 </nav>
+                @endunless
                 @if($detailTab === 'reserve')
                     <form wire:submit="confirmReserve" class="tpz-stock-reserve-form tpz-stock-detail-card" style="width:100%;max-width:none">
                         <h3>Reserve Stock</h3>
@@ -149,7 +153,7 @@
                             <label class="md:col-span-2">Reason<textarea class="w-full rounded-lg border border-gray-300 bg-transparent p-2 mt-1" rows="3" wire:model="reserveReason" required></textarea>@error('reserveReason')<small class="text-red-600">{{ $message }}</small>@enderror</label>
                         </div>
                         @if($reserveLocations->isEmpty())<p class="tpz-stock-note">No eligible stock is available to reserve from your authorized allocation sources.</p>@endif
-                        <div class="flex gap-2 mt-4"><x-filament::button type="submit" color="success" wire:loading.attr="disabled" :disabled="$reserveLocations->isEmpty()">Confirm Reservation</x-filament::button><x-filament::button color="gray" type="button" wire:click="detailSection('allocation')">Cancel</x-filament::button></div>
+                        <div class="tpz-dialog-form-actions flex flex-wrap gap-2 mt-4"><x-filament::button type="submit" color="success" wire:loading.attr="disabled" :disabled="$reserveLocations->isEmpty()">Confirm Reservation</x-filament::button><x-filament::button color="gray" type="button" wire:click="detailSection('allocation')">Cancel</x-filament::button></div>
                     </form>
                 @endif
                 @if($detailTab === 'info')

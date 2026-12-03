@@ -31,6 +31,7 @@ use App\Filament\Resources\MarketplaceReturnRemovals\Pages\CreateMarketplaceRetu
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\ListMarketplaceReturnRemovals;
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\ViewMarketplaceReturnRemoval;
 use App\Livewire\Workspaces\Records\EmbeddedViewMarketplaceReturnRemoval;
+use App\Models\ActivityLog;
 use App\Models\CustomerReturnInspection;
 use App\Models\DamagedStockEvent;
 use App\Models\Employee;
@@ -48,6 +49,7 @@ use App\Models\SafetClaim;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\ActivityLogger;
 use App\Services\Authorization\MarketplaceReturnAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\InventoryBalanceService;
@@ -61,12 +63,14 @@ use App\Services\StockTransfers\StockTransferAdvancedService;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Illuminate\Database\Connectors\MySqlConnector;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Ramsey\Uuid\Uuid;
 use Tests\TestCase;
 
 class MarketplaceReturnWorkflowTest extends TestCase
@@ -722,9 +726,7 @@ class MarketplaceReturnWorkflowTest extends TestCase
                 'quantity' => 1, 'return_reason' => 'other']], (string) Str::uuid(),
         ), $owner);
         $service = app(MarketplaceReturnService::class);
-        // Valid short idempotency token avoids the independently recorded legacy
-        // UUID-plus-suffix overflow; no database constraint is relaxed.
-        $service->disposition($return->items->sole(), 0, 1, Str::random(20), $owner);
+        $service->disposition($return->items->sole(), 0, 1, (string) Str::uuid(), $owner);
         $removal = $service->requestRemoval($return->items->sole(), 1, $company->id, (string) Str::uuid(), $owner);
         $service->dispatch($removal, (string) Str::uuid(), $owner);
         $service->receive($removal->refresh(), (string) Str::uuid(), $owner);
@@ -983,6 +985,144 @@ class MarketplaceReturnWorkflowTest extends TestCase
             ])
             ->assertSee("No removable Marketplace Sellable stock is available at {$marketplace->name}.")
             ->assertFormFieldDisabled('items.0.quantity');
+    }
+
+    public function test_disposition_uuid_keys_fit_unique_columns_and_retries_preserve_all_posted_records(): void
+    {
+        [$owner, , , , , $order] = $this->marketplaceOrder();
+        $return = app(CreateCustomerReturn::class)->handle(new CreateCustomerReturnData(
+            $order->id, null, [['order_fulfillment_item_id' => $order->fulfillment->items->sole()->id,
+                'quantity' => 3, 'return_reason' => 'other']], (string) Str::uuid(),
+        ), $owner);
+        $key = (string) Str::uuid();
+        $service = app(MarketplaceReturnService::class);
+        $service->disposition($return->items->sole(), 2, 1, $key, $owner);
+        $keys = DB::table('customer_return_marketplace_dispositions')->pluck('posting_key')->all();
+        $this->assertCount(2, array_unique($keys));
+        foreach ($keys as $stored) {
+            $this->assertSame(36, strlen($stored));
+            $this->assertTrue(Uuid::isValid($stored));
+        }
+        $before = $this->dispositionSnapshot();
+        $service->disposition($return->items->sole(), 2, 1, $key, $owner);
+        $service->disposition($return->items->sole(), 2, 1, strtoupper($key), $owner);
+        $this->assertSame($before, $this->dispositionSnapshot());
+        try {
+            $service->disposition($return->items->sole(), 1, 1, $key, $owner);
+            $this->fail('Changed quantities reused the same disposition key.');
+        } catch (CustomerReturnException $exception) {
+            $this->assertStringContainsString('different items or quantities', $exception->getMessage());
+        }
+        $this->assertSame($before, $this->dispositionSnapshot());
+    }
+
+    public function test_disposition_recognizes_immutable_legacy_suffixed_keys_including_non_sellable_alias(): void
+    {
+        foreach (['sellable', 'non_sellable', 'non-sellable'] as $suffix) {
+            [$owner, , , , , $order] = $this->marketplaceOrder();
+            $return = app(CreateCustomerReturn::class)->handle(new CreateCustomerReturnData(
+                $order->id, null, [['order_fulfillment_item_id' => $order->fulfillment->items->sole()->id,
+                    'quantity' => 1, 'return_reason' => 'other']], (string) Str::uuid(),
+            ), $owner);
+            $key = Str::random(20);
+            $sellable = $suffix === 'sellable' ? 1 : 0;
+            $service = app(MarketplaceReturnService::class);
+            $service->disposition($return->items->sole(), $sellable, 1 - $sellable, $key, $owner);
+            // Synthetic fixture representing an already-issued legacy row.
+            DB::table('customer_return_marketplace_dispositions')->where('customer_return_item_id', $return->items->sole()->id)
+                ->update(['posting_key' => $key.'-'.$suffix]);
+            $before = $this->dispositionSnapshot();
+            $service->disposition($return->items->sole(), $sellable, 1 - $sellable, $key, $owner);
+            $this->assertSame($before, $this->dispositionSnapshot());
+            $this->assertDatabaseHas('customer_return_marketplace_dispositions', ['posting_key' => $key.'-'.$suffix]);
+        }
+    }
+
+    public function test_disposition_rechecks_idempotency_after_preflight_and_rejects_cross_item_reuse(): void
+    {
+        [$owner, , , , , $order] = $this->marketplaceOrder();
+        $return = app(CreateCustomerReturn::class)->handle(new CreateCustomerReturnData(
+            $order->id, null, [['order_fulfillment_item_id' => $order->fulfillment->items->sole()->id,
+                'quantity' => 2, 'return_reason' => 'other']], (string) Str::uuid(),
+        ), $owner);
+        $item = $return->items->sole();
+        $key = (string) Str::uuid();
+        $original = app(MarketplaceReturnService::class);
+        $probe = new class extends ReferenceSequenceService
+        {
+            public ?\Closure $interleave = null;
+
+            public function nextStockMovementReference(?int $year = null): string
+            {
+                $callback = $this->interleave;
+                $this->interleave = null;
+                if ($callback) {
+                    $callback();
+                }
+
+                return parent::nextStockMovementReference($year);
+            }
+        };
+        $probe->interleave = fn () => $original->disposition($item, 1, 1, $key, $owner);
+        $this->app->instance(ReferenceSequenceService::class, $probe);
+        app(MarketplaceReturnService::class)->disposition($item, 1, 1, $key, $owner);
+        $this->assertDatabaseCount('customer_return_marketplace_dispositions', 2);
+        $before = $this->dispositionSnapshot();
+        $other = app(CreateCustomerReturn::class)->handle(new CreateCustomerReturnData(
+            $order->id, null, [['order_fulfillment_item_id' => $order->fulfillment->items->sole()->id,
+                'quantity' => 1, 'return_reason' => 'other']], (string) Str::uuid(),
+        ), $owner);
+        try {
+            app(MarketplaceReturnService::class)->disposition($other->items->sole(), 1, 1, $key, $owner);
+            $this->fail('Another return item reused a disposition key.');
+        } catch (CustomerReturnException $exception) {
+            $this->assertStringContainsString('different items or quantities', $exception->getMessage());
+        }
+        // Creation of another return adds its own audit entry, but no posting.
+        $after = $this->dispositionSnapshot();
+        unset($before['activity'], $after['activity']);
+        $this->assertSame($before, $after);
+    }
+
+    public function test_disposition_mixed_result_failure_rolls_back_keys_stock_movements_and_audit(): void
+    {
+        [$owner, , , , , $order] = $this->marketplaceOrder();
+        $return = app(CreateCustomerReturn::class)->handle(new CreateCustomerReturnData(
+            $order->id, null, [['order_fulfillment_item_id' => $order->fulfillment->items->sole()->id,
+                'quantity' => 3, 'return_reason' => 'other']], (string) Str::uuid(),
+        ), $owner);
+        $before = $this->dispositionSnapshot();
+        $logger = new class extends ActivityLogger
+        {
+            public function log(string $event, ?User $actor = null, ?Model $subject = null, array $properties = [], ?string $description = null): ActivityLog
+            {
+                if ($event === 'customer_return.marketplace_non_sellable') {
+                    throw new \RuntimeException('Synthetic second-result posting failure');
+                }
+
+                return parent::log($event, $actor, $subject, $properties, $description);
+            }
+        };
+        $this->app->instance(ActivityLogger::class, $logger);
+        try {
+            app(MarketplaceReturnService::class)->disposition($return->items->sole(), 2, 1, (string) Str::uuid(), $owner);
+            $this->fail('Synthetic failure did not propagate.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Synthetic second-result posting failure', $exception->getMessage());
+        }
+        $this->assertSame($before, $this->dispositionSnapshot());
+    }
+
+    private function dispositionSnapshot(): array
+    {
+        $snapshot = [];
+        foreach (['product_inventories', 'inventory_allocation_balances', 'inventory_allocation_events',
+            'customer_return_marketplace_dispositions', 'stock_movements', 'stock_movement_bucket_changes', 'activity_logs'] as $table) {
+            $snapshot[$table === 'activity_logs' ? 'activity' : $table] = DB::table($table)->orderBy('id')->get()
+                ->map(fn ($row): array => (array) $row)->all();
+        }
+
+        return $snapshot;
     }
 
     public function test_removal_diagnostic_selects_are_schema_compatible_and_do_not_modify_inventory(): void

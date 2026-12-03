@@ -42,6 +42,7 @@ use App\Services\ReferenceSequenceService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Ramsey\Uuid\Uuid;
 
 class MarketplaceReturnService
 {
@@ -54,7 +55,11 @@ class MarketplaceReturnService
         if ($sellable < 0 || $nonSellable < 0 || $sellable + $nonSellable < 1) {
             throw new CustomerReturnException('Enter a positive Sellable or Non-Sellable quantity.');
         }
-        if (CustomerReturnMarketplaceDisposition::query()->whereIn('posting_key', [$postingKey.'-sellable', $postingKey.'-non-sellable'])->exists()) {
+        if (trim($postingKey) === '') {
+            throw new CustomerReturnException('A marketplace disposition posting key is required.');
+        }
+        $postingKeys = $this->dispositionPostingKeys($postingKey);
+        if ($this->dispositionAlreadyPosted($item, $sellable, $nonSellable, $postingKey, $postingKeys)) {
             return $return;
         }
 
@@ -66,9 +71,15 @@ class MarketplaceReturnService
             $movementReferences['non_sellable'] = $this->references->nextStockMovementReference();
         }
 
-        return DB::transaction(function () use ($item, $sellable, $nonSellable, $postingKey, $actor, $notes, $movementReferences) {
+        return DB::transaction(function () use ($item, $sellable, $nonSellable, $postingKey, $postingKeys, $actor, $notes, $movementReferences) {
             $locked = CustomerReturnItem::query()->lockForUpdate()->findOrFail($item->id);
             $return = CustomerReturn::query()->with(['order', 'fulfillmentWarehouse.marketplacePlatform', 'items'])->lockForUpdate()->findOrFail($locked->customer_return_id);
+            $this->returns->authorize($actor, CustomerReturnPermission::RecordMarketplaceDisposition, $return);
+            // A competing request may have committed after the fast preflight.
+            // Recheck before posting or evaluating the already-consumed ceiling.
+            if ($this->dispositionAlreadyPosted($locked, $sellable, $nonSellable, $postingKey, $postingKeys, lock: true)) {
+                return $return;
+            }
             if ($locked->hasIdentityDiscrepancy()) {
                 throw new CustomerReturnException('Evidence reports a wrong or unverified item. Resolve its disposition before posting inventory for the originally sold product.');
             }
@@ -92,7 +103,7 @@ class MarketplaceReturnService
                 }$before = $this->snapshot($inventory);
                 $qBefore = $inventory->marketplace_non_sellable_quantity;
                 $vBefore = (string) $inventory->marketplace_non_sellable_value;
-                $record = CustomerReturnMarketplaceDisposition::query()->create(['customer_return_item_id' => $locked->id, 'result' => $result, 'quantity' => $qty, 'recorded_by_user_id' => $actor->id, 'disposed_at' => now(), 'posting_key' => $postingKey.'-'.$result->value, 'notes' => $notes]);
+                $record = CustomerReturnMarketplaceDisposition::query()->create(['customer_return_item_id' => $locked->id, 'result' => $result, 'quantity' => $qty, 'recorded_by_user_id' => $actor->id, 'disposed_at' => now(), 'posting_key' => $postingKeys[$result->value], 'notes' => $notes]);
                 $cost = (string) $locked->inventory_unit_cost;
                 if ($result === MarketplaceDispositionResult::Sellable) {
                     $pooled = $inventory->available_quantity + $inventory->damaged_quantity;
@@ -112,6 +123,43 @@ class MarketplaceReturnService
 
             return $return->refresh();
         }, 5);
+    }
+
+    /** @return array<string, string> */
+    private function dispositionPostingKeys(string $postingKey): array
+    {
+        $postingKey = Uuid::isValid($postingKey) ? Uuid::fromString($postingKey)->toString() : $postingKey;
+        $keys = [];
+        foreach (MarketplaceDispositionResult::cases() as $result) {
+            // Retain the complete request token, with explicit domain/result
+            // separation. UUIDv5 fits the existing unique UUID column; no
+            // substring truncation or random key generation on retries. This
+            // persisted namespace/version must remain stable after release.
+            $keys[$result->value] = Uuid::uuid5(Uuid::NAMESPACE_URL,
+                'tpz-erp/marketplace-disposition/v1/'.$result->value.'/'.$postingKey)->toString();
+        }
+
+        return $keys;
+    }
+
+    private function dispositionAlreadyPosted(CustomerReturnItem $item, int $sellable, int $nonSellable, string $postingKey, array $postingKeys, bool $lock = false): bool
+    {
+        $records = CustomerReturnMarketplaceDisposition::query()->whereIn('posting_key', [
+            ...array_values($postingKeys), $postingKey.'-sellable',
+            $postingKey.'-non_sellable', $postingKey.'-non-sellable',
+        ])->when($lock, fn ($query) => $query->lockForUpdate())->get();
+        if ($records->isEmpty()) {
+            return false;
+        }
+        // A key identifies one immutable request, not another line or a new
+        // quantity. Never silently consume an unrelated historical posting.
+        if ($records->contains(fn ($record): bool => (int) $record->customer_return_item_id !== (int) $item->id)
+            || $records->where('result', MarketplaceDispositionResult::Sellable)->sum('quantity') !== $sellable
+            || $records->where('result', MarketplaceDispositionResult::NonSellable)->sum('quantity') !== $nonSellable) {
+            throw new CustomerReturnException('This marketplace disposition posting key has already been used for different items or quantities.');
+        }
+
+        return true;
     }
 
     public function requestRemoval(CustomerReturnItem $item, int $quantity, int $destinationId, string $idempotencyKey, User $actor, ?string $external = null, ?string $notes = null): MarketplaceReturnRemoval

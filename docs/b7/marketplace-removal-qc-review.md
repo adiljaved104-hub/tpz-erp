@@ -15,9 +15,28 @@ PR #252 remains draft. Checkpoint `8602341eaec678fb0cda90008643fd6495d6da08` was
 
 MySQL 8.4 focused QC/allocation/dispatch/receipt run: 9 tests, 95 assertions PASS. This covers partial and completed inspection classification, Classic/embedded searchable options, stale forms, linked Customer Return inspection, duplicate dispatch, source allocation posting and atomic dispatch/receipt rollback. Diagnostic SQL/schema and unchanged-inventory test: 1 test, 19 assertions PASS, including MySQL rejecting a no-op write inside the read-only transaction. Final combined run: 10 tests, 114 assertions PASS. Both PowerShell scripts parse successfully; embedded diagnostic PHP passes syntax validation.
 
-The exploratory full 20-test Marketplace Return workflow run was not green: six legacy disposition paths fail because disposition appends `-sellable` or `-non_sellable` to a UUID while the existing posting_key column is 36 characters. The old candidate test was replayed from `5f42e699` against disposable MySQL and reproduces SQLSTATE 22001 / MySQL 1406 in the unchanged disposition method. One additional checkpoint assertion initially compared MySQL's aggregate string with an integer; its numeric assertion is corrected. No failing legacy test is deleted or weakened, no SQL mode is relaxed and no historical migration is edited.
+## Approved disposition posting key correction
 
-The new linked-QC fixture uses a valid short service idempotency token to exercise that existing supported path without changing production code. This does not establish that UUID-based disposition creation is safe. Separate Owner direction is required for that pre-existing defect; it is not silently bundled into this QC correction. The focused CI group is explicitly scoped and does not claim a full legacy-suite pass.
+Owner authorized this correction after reviewing `52d744b6`. The old generator produced 45-character sellable and 49-character non-sellable keys from 36-character UUIDs, overflowing MySQL CHAR(36). Its retry lookup also used `-non-sellable` while persisted enum values use `-non_sellable`. SQLite's unsized VARCHAR masked the overflow.
+
+All posting_key definitions were audited in migrations and the disposable MySQL 8.4 information schema. Each MySQL column is CHAR(36), NOT NULL, with a single-column unique index named `{table}_posting_key_unique`:
+
+| Table | Existing generation |
+|---|---|
+| purchase_receipt_items | UUID on receipt item creation |
+| order_fulfillment_items | Preallocated fulfillment UUID |
+| stock_transfer_items | UUID on transfer item creation |
+| customer_return_inspections | Request UUID for first result; UUID for additional result |
+| marketplace_return_removal_items | UUID on removal item creation |
+| customer_return_marketplace_dispositions | Corrected deterministic UUIDv5 per request/result |
+
+SQLite definitions retain NOT NULL UNIQUE and unsized VARCHAR, including bulk-removal rebuilds. Foreign keys and result/quantity checks remain unchanged. Inspection posting keys copied into damaged-stock idempotency remain unchanged. Stock movements reference disposition rows by immutable source type/ID, not by rewriting their keys. No other posting_key generator appends a suffix.
+
+The locked Ramsey dependency already used in ERP provides UUIDv5. New keys use namespace URL and the fixed name `tpz-erp/marketplace-disposition/v1/{result}/{complete request key}`. UUID request tokens are canonicalized so uppercase/lowercase representations replay identically. The complete request token participates; no substring is truncated. Result names are domain-separated. The persisted key is a standard 36-character UUID and the existing unique index remains the final duplicate/collision barrier. Keep the namespace/version stable after release.
+
+Fast retry lookup and the locked transaction recognize canonical keys and historical `-sellable`, `-non_sellable` and `-non-sellable` forms. Existing keys and records are never rewritten. Cross-item or changed-quantity key reuse is rejected. Existing authorization, item/return locks, stock/value posting, reference preallocation and transactional audit remain intact. New tests cover UUID retries, legacy keys, an interleaved retry after preflight, and rollback after a second-result posting failure. The race-window test is deterministic, not a production load test.
+
+The short-token workaround was removed from the linked-QC fixture. All six original failing UUID tests remain unchanged. CI now runs the entire MarketplaceReturnWorkflowTest class without its former focused filter, alongside all existing B7 groups. No additional migration or dependency is required. Final exact results are recorded on PR #252.
 
 ## Read only Main UAT diagnostic
 
@@ -31,7 +50,7 @@ The override is process-only. It uses the existing strict-host-checked SSH key a
 
 Evidence includes lifecycle events, requested/dispatched/received fields, linked inspection totals, physical inventories, immutable allocation events, stock/bucket movements, the full SKU ledger, other removal records for the SKU and activity history (morph alias and class name). The resulting local evidence folder is restricted to the executing Windows identity, and the SHA-256 is printed. Keep it private; do not attach raw business/audit output publicly. Collection success does not establish that any historical quantity is correct.
 
-The script and SQL have been validated locally only. Main/UAT has not been queried in this revision. No real database or audit evidence establishing the reported six-versus-four difference has been obtained. Status remains **UNRESOLVED**. Do not restore, backfill, transfer or edit the four-unit discrepancy based on UI labels or synthetic tests.
+Owner reports the completed production diagnostic confirms **four requested, four dispatched, four received and four QC-completed units** for MRV-2026-000002 / TPZ-000216. This revision does not re-query production or modify those records. Do not repeat the archived diagnostic command above unless additional evidence is specifically requested. No historical quantity or allocation adjustment is authorized or included.
 
 ## Release boundary
 

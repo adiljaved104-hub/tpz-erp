@@ -1,5 +1,5 @@
-# STAGING ONLY. Run -Deploy only after Owner approves final B7 QC integration.
-# Pass the final reviewed candidate SHA from PR #252, not superseded 5f42e699.
+# STAGING ONLY. Run -Deploy only after Owner approves final B7 disposition fix.
+# Pass the final reviewed PR #252 SHA, not superseded 5f42e699 or 52d744b6.
 # Default execution performs read-only VPS preflight, never deployment.
 [CmdletBinding()]
 param(
@@ -56,8 +56,8 @@ PHP
 }
 
 try {
-    if ($ReviewedCandidate -eq '5f42e699993379915f43afbdc65a1a973938e14c') {
-        throw 'Superseded B7 candidate: Marketplace Removal QC correction is required. Use the final Owner-reviewed PR #252 SHA.'
+    if ($ReviewedCandidate -in @('5f42e699993379915f43afbdc65a1a973938e14c', '52d744b63d835b245ff357a044cc370e9aacfe79')) {
+        throw 'Superseded B7 candidate: QC and disposition posting-key corrections are required. Use the final Owner-reviewed PR #252 SHA.'
     }
     $repo = (Resolve-Path -LiteralPath $Repository).Path
     $origin = (Git-Checked -Arguments @('-C', $repo, 'remote', 'get-url', 'origin')).Trim()
@@ -72,9 +72,10 @@ try {
     $null = Git-Checked -Arguments @('-C', $repo, 'fetch', '--no-tags', 'origin', 'refs/heads/staging')
     $null = Git-Checked -Arguments @('-C', $repo, 'merge-base', '--is-ancestor', $baseline, $ApprovedStagingCommit)
     $null = Git-Checked -Arguments @('-C', $repo, 'merge-base', '--is-ancestor', $ReviewedCandidate, $ApprovedStagingCommit)
-    $null = Git-Checked -Arguments @('-C', $repo, 'merge-base', '--is-ancestor', '5f42e699993379915f43afbdc65a1a973938e14c', $ReviewedCandidate)
+    $null = Git-Checked -Arguments @('-C', $repo, 'merge-base', '--is-ancestor', '52d744b63d835b245ff357a044cc370e9aacfe79', $ReviewedCandidate)
     $qcSource = (Git-Checked -Arguments @('-C', $repo, 'show', "${ReviewedCandidate}:app/Services/Returns/MarketplaceReturnService.php")) -join [Environment]::NewLine
     if ($qcSource -notmatch 'function pendingRemovalQcQuantity') { throw 'Required Marketplace Removal QC correction is absent.' }
+    if ($qcSource -notmatch 'function dispositionPostingKeys' -or $qcSource -notmatch 'Uuid::uuid5') { throw 'Required backward-compatible disposition posting-key correction is absent.' }
     $approvedTree = (Git-Checked -Arguments @('-C', $repo, 'rev-parse', "${ApprovedStagingCommit}^{tree}")).Trim()
     $reviewedTree = (Git-Checked -Arguments @('-C', $repo, 'rev-parse', "${ReviewedCandidate}^{tree}")).Trim()
     if ($approvedTree -ne $reviewedTree) { throw 'Staging tree differs from the Owner-reviewed B7 candidate.' }

@@ -92,10 +92,8 @@ jobs:
       - name: Quotation and Proforma PDF regression
         run: |
           vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --filter 'matching_gold_bilingual|extended_quotation_terms|footer_branding' --log-junit b7-documents.xml tests/Feature/Invoices/QuotationWorkflowTest.php
-      - name: Marketplace Removal QC and unchanged dispatch receiving safeguards
-        # Focus this new slice on the QC change and existing atomic posting guards.
-        # Legacy UUID disposition overflow is documented separately, not disabled.
-        run: vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --filter 'test_marketplace_removal_qc_|test_removal_qc_popup_|test_linked_return_qc_|test_removal_diagnostic_|test_sellable_removal_|test_failed_bulk_dispatch|test_receive_reserves|test_failed_bulk_receive' --log-junit b7-removals.xml tests/Feature/Returns/MarketplaceReturnWorkflowTest.php
+      - name: Complete Marketplace Removal workflow and disposition idempotency
+        run: vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b7-removals.xml tests/Feature/Returns/MarketplaceReturnWorkflowTest.php
       - name: Full in-memory SQLite migration compatibility
         env:
           DB_CONNECTION: sqlite

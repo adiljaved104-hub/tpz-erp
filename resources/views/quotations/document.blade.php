@@ -159,6 +159,9 @@
     $termsEn = $termParagraphs($quotation->terms_en_snapshot);
     $termsAr = $termParagraphs($quotation->terms_ar_snapshot);
     $termsEnglishWidth = 50;
+    // Quotation/Proforma retain their approved equal bilingual columns. The
+    // shared partial also serves Tax Invoices with a separate adaptive layout.
+    $englishTermsHeavy = false;
     $usesExtendedTerms = collect([...$termsEn, ...$termsAr])
         ->sum(fn ($line): int => max(1, (int) ceil(mb_strlen($line) / 50))) > 24;
     $renewedTermsEn = [];

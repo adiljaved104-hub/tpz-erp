@@ -18,6 +18,7 @@ use App\Services\Inventory\InventoryAdjustmentOptionService;
 use App\Services\Inventory\InventoryAdjustmentService;
 use App\Services\Inventory\InventoryReadService;
 use App\Services\Inventory\StockAdjustmentColumnRegistry;
+use App\Services\Products\OperationalProductDisplay;
 use App\Services\Search\SearchQuery;
 use App\Services\UserTimezoneResolver;
 use Filament\Notifications\Notification;
@@ -259,12 +260,12 @@ abstract class StockAdjustmentGridPage extends Page
     {
         abort_unless(static::canAccess(), 403);
         $query = app(InventoryReadService::class)->adjustmentGridInventories(auth()->user())->with([
-            'product:id,sku,name,status,brand_id',
+            ...OperationalProductDisplay::eagerLoads(),
             'product.brandRelation:id,name',
         ]);
         foreach (SearchQuery::tokens($this->search) as $token) {
             $query->where(function (Builder $scope) use ($token): void {
-                $scope->whereHas('product', fn (Builder $product): Builder => SearchQuery::matchModel($product, ['products.sku', 'products.name', 'products.model'], $token))
+                $scope->whereHas('product', fn (Builder $product): Builder => SearchQuery::matchModel($product, OperationalProductDisplay::SEARCH_COLUMNS, $token))
                     ->orWhereHas('warehouse', fn (Builder $warehouse): Builder => SearchQuery::matchModel($warehouse, ['warehouses.name', 'warehouses.code'], $token));
             });
         }

@@ -10,6 +10,7 @@ use App\Enums\WarrantyRepairPermission;
 use App\Exceptions\WarrantyRepairException;
 use App\Filament\Resources\InternalRepairs\InternalRepairResource;
 use App\Models\DamagedStockEvent;
+use App\Models\Product;
 use App\Models\ProductInventory;
 use App\Models\User;
 use App\Models\WarrantyRepair;
@@ -18,6 +19,7 @@ use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Authorization\WarrantyRepairAuthorization;
 use App\Services\Inventory\DamagedItemsQueueService;
 use App\Services\Inventory\DamagedStockAvailabilityService;
+use App\Services\Products\OperationalProductDisplay;
 use App\Services\ServiceCases\WarrantyRepairService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
@@ -198,9 +200,16 @@ class DamagedItems extends Page
         $service = app(DamagedItemsQueueService::class);
         $filters = $this->filters();
         $options = $service->filterOptions($user);
+        $rows = $service->paginate($user, $filters);
+        // Only enrich IDs already authorized by the damaged-stock queue. Bulk
+        // load non-financial presentation attributes; never query per row.
+        $products = Product::query()->whereKey($rows->getCollection()->pluck('product_id'))
+            ->with(['brandRelation:id,name', 'categoryRelation:id,name'])
+            ->get(OperationalProductDisplay::COLUMNS)->keyBy('id');
 
         return [
-            'rows' => $service->paginate($user, $filters),
+            'rows' => $rows,
+            'displayProducts' => $products,
             'quarantinedReturns' => $service->quarantinedReturns($user),
             'returnExceptions' => $service->returnExceptions($user),
             'summary' => $service->summary($user, $filters),

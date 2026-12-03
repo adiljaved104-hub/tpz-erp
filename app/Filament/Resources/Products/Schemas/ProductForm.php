@@ -180,6 +180,41 @@ class ProductForm
                 ->helperText('Optional. Leave blank to use the deterministic generated title.')
                 ->maxLength(255),
 
+            Placeholder::make('operational_display_preview')
+                ->dehydrated(false)
+                ->label('Internal operational display preview')
+                ->content(function (Get $get): HtmlString {
+                    $attributes = [];
+                    foreach (['name', 'model', 'processor', 'processor_class', 'processor_model', 'processor_generation', 'ram', 'storage', 'screen_size', 'graphics', 'color', 'touch_screen', 'internal_display_title', 'manufacturer_part_number', 'upc'] as $field) {
+                        $attributes[$field] = $get($field);
+                    }
+                    $attributes['brand'] = filled($get('brand_id'))
+                        ? ProductBrand::query()->whereKey($get('brand_id'))->value('name') : null;
+
+                    return new HtmlString(view('components.products.operational-display', [
+                        'product' => new Product($attributes),
+                    ])->render());
+                })
+                ->helperText('Read-only preview from recorded specifications. Original title and official document descriptions remain unchanged.')
+                ->columnSpanFull(),
+
+            TextInput::make('internal_display_title')
+                ->label('Internal Display Title Override')
+                ->helperText('Operational display only. Does not replace the original product name or official document descriptions.')
+                ->maxLength(255)
+                ->live(debounce: 500),
+
+            TextInput::make('manufacturer_part_number')
+                ->label('Manufacturer Part Number')
+                ->maxLength(255)
+                ->live(debounce: 500),
+
+            TextInput::make('upc')
+                ->label('UPC / Barcode Identifier')
+                ->helperText('Enter the actual identifier, preserving leading zeroes.')
+                ->maxLength(64)
+                ->live(debounce: 500),
+
             Placeholder::make('possible_duplicates')
                 ->label('Possible Duplicate Products')
                 ->content(fn (Get $get, ?Product $record): HtmlString => self::duplicateWarning($get, $record))

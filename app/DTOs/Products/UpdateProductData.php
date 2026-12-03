@@ -36,5 +36,9 @@ final readonly class UpdateProductData
         public bool $responsibilityOverrideConfirmed = false,
         public mixed $productImage = null,
         public bool $removeProductImage = false,
+        public ?string $internalDisplayTitle = null,
+        public ?string $manufacturerPartNumber = null,
+        public ?string $upc = null,
+        public bool $displayMetadataProvided = false,
     ) {}
 }

@@ -1,4 +1,9 @@
 @if($extraPreview)
+    @if(isset($extraPreview['embeddedPage']))
+        @livewire($extraPreview['embeddedPage'], [], key('extra-page-'.$extraPreview['embeddedPage']))
+    @elseif(isset($extraPreview['embeddedModule']))
+        @livewire(\App\Livewire\OperationalResourceTable::class, ['module' => $extraPreview['embeddedModule']], key('extra-table-'.$extraPreview['embeddedModule']))
+    @else
     <section class="tpz-unified-overview-panel" aria-label="{{ $extraPreview['label'] }} records">
         <div class="tpz-native-module-header">
             <span class="tpz-unified-module-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve($extraPreview['icon'])" class="size-6" /></span>
@@ -45,4 +50,5 @@
             <x-filament::button tag="a" :href="$extraPreview['url']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-arrow-up-right')">Open full module</x-filament::button>
         </div>
     </section>
+    @endif
 @endif

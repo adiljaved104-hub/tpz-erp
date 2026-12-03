@@ -54,7 +54,7 @@
                     @endphp
                     <tr wire:key="repair-management-{{ $repair->id }}">
                         <td class="whitespace-nowrap px-4 py-3 font-semibold"><a href="{{ $detailsUrl }}" class="text-primary-600 hover:underline">{{ $repair->reference }}</a></td>
-                        <td class="px-4 py-3"><div>{{ $repair->product?->name }}</div><div class="text-xs text-gray-500">{{ $repair->product?->sku }}</div></td>
+                        <td class="px-4 py-3"><x-products.operational-display :product="$repair->product" /><div class="text-xs text-gray-500">{{ $repair->product?->sku }}</div></td>
                         <td class="px-4 py-3 text-right">{{ $repair->quantity }}</td>
                         <td class="px-4 py-3">{{ $internal ? 'Company-Owned' : 'Customer / Warranty' }}</td>
                         <td class="px-4 py-3">{{ $repair->damagedStockEvent?->reference ?? ($repair->isLegacyDamagedRepair() ? 'Old Damaged Stock' : '—') }}</td>

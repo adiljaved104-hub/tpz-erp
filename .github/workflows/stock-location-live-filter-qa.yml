@@ -65,8 +65,10 @@ jobs:
           # Retain the original no-migration guard except for the explicitly approved product image table.
           # PR #233: exact approved additive reservation metadata exception; all other guards stay intact.
           # B6: allow only the reviewed additive marketplace invoice migration.
-          unexpected="$(printf '%s\n' "$migration_delta" | grep -vFx -e "" -e "database/migrations/2026_11_29_120000_create_product_images_table.php" -e "database/migrations/2026_11_29_180000_add_tax_invoice_stamp_settings.php" -e "database/migrations/2026_11_30_180000_add_manual_reservation_order_metadata.php" -e "database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php" || true)"
+          # B7: exact Owner-approved nullable metadata migration; pin accepted contents.
+          unexpected="$(printf '%s\n' "$migration_delta" | grep -vFx -e "" -e "database/migrations/2026_11_29_120000_create_product_images_table.php" -e "database/migrations/2026_11_29_180000_add_tax_invoice_stamp_settings.php" -e "database/migrations/2026_11_30_180000_add_manual_reservation_order_metadata.php" -e "database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php" -e "database/migrations/2026_12_02_230000_add_operational_display_metadata_to_products.php" || true)"
           test -z "$unexpected"
+          if git cat-file -e HEAD:database/migrations/2026_12_02_230000_add_operational_display_metadata_to_products.php 2>/dev/null; then git diff --exit-code a37572dbd84f47147ab12b3354afa3d87dc40558 HEAD -- database/migrations/2026_12_02_230000_add_operational_display_metadata_to_products.php; fi
           if git cat-file -e HEAD:database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php 2>/dev/null; then git diff --exit-code 6dc0cc981c8906ad07658fae454fc40682a1ba5a HEAD -- database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php; fi
           mapfile -t paths < <(git diff acd15cbe1819466cec0335cc900a168d5fc1bf98..HEAD --name-only -- '*.php')
           if (( ${#paths[@]} > 0 )); then

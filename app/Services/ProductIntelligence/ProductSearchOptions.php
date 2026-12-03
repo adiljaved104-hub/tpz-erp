@@ -32,6 +32,7 @@ class ProductSearchOptions
             platformId: $platformId,
             attributes: $attributes,
             limit: $limit ?? (int) config('product_matching.result_limit', 12),
+            includeOperationalMetadata: true,
         ))->mapWithKeys(fn ($result): array => [$result->productId => $result->compactLabel()])->all();
     }
 }

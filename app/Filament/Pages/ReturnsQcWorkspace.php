@@ -2,23 +2,22 @@
 
 namespace App\Filament\Pages;
 
+use App\Actions\Returns\CreateMarketplaceReturnRemoval as CreateMarketplaceRemovalAction;
+use App\DTOs\Returns\CreateMarketplaceReturnRemovalData;
+use App\DTOs\Returns\MarketplaceRemovalItemData;
+use App\Enums\CustomerReturnPermission;
+use App\Enums\CustomerReturnStatus;
+use App\Enums\MarketplaceRemovalSourceStockType;
+use App\Enums\MarketplaceReturnRemovalStatus;
+use App\Exceptions\CustomerReturnException;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
 use App\Filament\Resources\InternalRepairs\InternalRepairResource;
 use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource;
 use App\Filament\Resources\QcInspections\QcInspectionResource;
 use App\Filament\Resources\SafetClaims\SafetClaimResource;
 use App\Filament\Resources\WarrantyRepairs\WarrantyRepairResource;
-use App\Enums\CustomerReturnPermission;
-use App\Enums\MarketplaceRemovalSourceStockType;
-use App\Actions\Returns\CreateMarketplaceReturnRemoval as CreateMarketplaceRemovalAction;
-use App\DTOs\Returns\CreateMarketplaceReturnRemovalData;
-use App\DTOs\Returns\MarketplaceRemovalItemData;
-use App\Models\MarketplaceReturnRemoval;
-use App\Enums\CustomerReturnStatus;
-use App\Enums\MarketplaceReturnRemovalStatus;
-use Illuminate\Contracts\View\View;
-use App\Exceptions\CustomerReturnException;
 use App\Models\CustomerReturn;
+use App\Models\MarketplaceReturnRemoval;
 use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Returns\CustomerReturnUnifiedWorkflowService;
 use Filament\Actions\Action;
@@ -26,6 +25,7 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 
@@ -129,6 +129,7 @@ class ReturnsQcWorkspace extends BaseOperationalWorkspace
     protected function getHeaderActions(): array
     {
         return [
+            $this->workspaceRecordDialogAction(),
             Action::make('quickViewReturn')
                 ->label('Quick View')
                 ->modalHeading('Return / Removal Details')
@@ -178,6 +179,7 @@ class ReturnsQcWorkspace extends BaseOperationalWorkspace
                     Notification::make()->success()
                         ->title($complete ? 'Return received and QC recorded' : 'Return saved pending')
                         ->body('Return '.($record->reference ?? '#'.$record->id).' created.')->send();
+                    $this->dispatch('workspace-records-updated');
                 }),
             Action::make('createMarketplaceRemoval')
                 ->label('Create Marketplace Removal')
@@ -215,6 +217,7 @@ class ReturnsQcWorkspace extends BaseOperationalWorkspace
                     $this->removalSubmissionKey = (string) Str::uuid();
                     Notification::make()->success()->title('Marketplace Removal created')
                         ->body('Removal '.($record->reference ?? '#'.$record->id).' created.')->send();
+                    $this->dispatch('workspace-records-updated');
                 }),
         ];
     }

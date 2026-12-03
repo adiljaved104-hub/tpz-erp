@@ -193,6 +193,15 @@
                     </div>
                 </section>
             @endif
+        @elseif($selectedModuleData && isset($selectedModuleData['embeddedPage']))
+            <section class="tpz-unified-overview-panel" aria-label="{{ $selectedModuleData['label'] }} operations">
+                @livewire($selectedModuleData['embeddedPage'], [], key('operational-page-'.$selectedModuleData['embeddedPage']))
+            </section>
+        @elseif($selectedModuleData && isset($selectedModuleData['embeddedModule']))
+            <section class="tpz-unified-overview-panel" aria-label="{{ $selectedModuleData['label'] }} records">
+                <h2 class="mb-3 text-base font-semibold">{{ $selectedModuleData['label'] }}</h2>
+                @livewire(\App\Livewire\OperationalResourceTable::class, ['module' => $selectedModuleData['embeddedModule']], key('operational-table-'.$selectedModuleData['embeddedModule']))
+            </section>
         @elseif($selectedModuleData)
             <section class="tpz-unified-overview-panel" aria-label="{{ $selectedModuleData['label'] }} details">
                 <div class="tpz-native-module-header">
@@ -219,7 +228,7 @@
                 @endif
                 @if($this instanceof \App\Filament\Pages\ReturnsQcWorkspace && in_array($selectedModuleData['label'], ['Customer Returns', 'Marketplace Return Removals'], true))
                     <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
-                        <span class="text-xs text-gray-500 dark:text-gray-400">{{ number_format($selectedModuleData['filteredTotal'] ?? 0) }} matching records (first 20 shown)</span>
+                        <span class="text-xs text-gray-500 dark:text-gray-400">{{ number_format($selectedModuleData['filteredTotal'] ?? 0) }} matching records</span>
                         <div class="flex w-full flex-wrap items-end gap-2 sm:w-auto">
                             <div class="min-w-48 flex-1 sm:w-72 sm:flex-none">
                                 <label for="tpz-return-record-search" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Search</label>
@@ -284,6 +293,9 @@
                     <p class="tpz-native-no-preview">{{ $this instanceof \App\Filament\Pages\ReturnsQcWorkspace && in_array($selectedModuleData['label'], ['Customer Returns', 'Marketplace Return Removals'], true) ? ((filled($recordSearch) || filled($recordStatus)) ? 'No matching records in your authorized scope.' : 'No records in your authorized scope. Use Create above if permitted.') : 'Open the existing module to access its authorized records, filters, and actions.' }}</p>
                 @endif
                 <div class="tpz-native-module-footer">
+                    @if(isset($selectedModuleData['pagination']))
+                        <div class="w-full">{{ $selectedModuleData['pagination']->links() }}</div>
+                    @endif
                     <x-filament::button tag="a" :href="$selectedModuleData['url']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-arrow-up-right')">
                         Open full {{ $selectedModuleData['label'] }} module
                     </x-filament::button>

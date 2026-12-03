@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\ProductIntelligence;
 
+use App\DTOs\ProductIntelligence\ProductMatchRequest;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryItemType;
+use App\Enums\ProductMatchContext;
 use App\Filament\Resources\Quotations\Pages\CreateQuotation;
 use App\Filament\Resources\WebSalesOrders\Pages\CreateWebSalesOrder;
 use App\Models\Employee;
@@ -12,6 +14,8 @@ use App\Models\ProductBrand;
 use App\Models\ProductInventory;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\ProductIntelligence\ProductMatchService;
+use App\Services\ProductIntelligence\ProductSearchOptions;
 use Filament\Forms\Components\Select;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -40,7 +44,9 @@ class ProductSelectorIntegrationTest extends TestCase
         $this->assertSame([], $field->getOptions());
         $results = $field->getSearchResults('HP 840 G8 16 512');
         $this->assertArrayHasKey($product->id, $results);
-        $this->assertStringContainsString('Sellable: 3', $results[$product->id]);
+        // B6.1 already labels the scoped stock hint this way; pinned Staging
+        // reproduces the former stale capitalization/wording assertion.
+        $this->assertStringContainsString('Available sellable: 3', $results[$product->id]);
         $this->assertArrayNotHasKey($component->id, $field->getSearchResults('RAM-WEB-16'));
     }
 
@@ -60,6 +66,31 @@ class ProductSelectorIntegrationTest extends TestCase
         $this->assertStringContainsString('Model: T14GEN2', $results[$product->id]);
         $this->assertArrayNotHasKey($component->id, $field->getSearchResults('SSD-QT-512'));
         $this->assertDatabaseCount('inventory_reservations', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_operational_identifier_search_keeps_duplicate_detection_and_original_identity_unchanged(): void
+    {
+        $owner = $this->owner();
+        $warehouse = Warehouse::query()->where('code', 'MAIN')->firstOrFail();
+        $product = Product::factory()->create([
+            'name' => 'Original catalog name', 'internal_display_title' => 'Verified internal alias',
+            'manufacturer_part_number' => 'B7PN998877', 'upc' => '001234567890',
+            'model' => 'Verified model', 'processor_model' => 'Core i7', 'ram' => '16GB',
+            'storage' => '512GB SSD', 'graphics' => 'Intel Iris Xe',
+        ]);
+        $before = $product->refresh()->getRawOriginal();
+        foreach (['001234567890', 'B7PN998877', 'Verified internal alias'] as $search) {
+            $options = app(ProductSearchOptions::class)->search($search, ProductMatchContext::OrderDraft, $owner, $warehouse->id);
+            $this->assertArrayHasKey($product->id, $options, $search);
+            $this->assertStringContainsString('Verified internal alias', $options[$product->id]);
+            $this->assertStringContainsString('P/N: B7PN998877 | UPC: 001234567890', $options[$product->id]);
+        }
+        $matcher = app(ProductMatchService::class);
+        $normal = $matcher->match(new ProductMatchRequest('Original catalog name', ProductMatchContext::ProductCreation, $owner));
+        $flagged = $matcher->match(new ProductMatchRequest('Original catalog name', ProductMatchContext::ProductCreation, $owner, includeOperationalMetadata: true));
+        $this->assertSame($normal->toJson(), $flagged->toJson());
+        $this->assertSame($before, $product->refresh()->getRawOriginal());
         $this->assertDatabaseCount('stock_movements', 0);
     }
 

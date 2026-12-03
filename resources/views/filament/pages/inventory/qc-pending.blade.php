@@ -60,7 +60,7 @@
                         <td class="whitespace-nowrap px-3 py-3 font-medium">{{ $row['return_reference'] }}</td>
                         <td class="whitespace-nowrap px-3 py-3">{{ $row['order_reference'] }}</td>
                         <td class="whitespace-nowrap px-3 py-3">{{ $row['sku'] }}</td>
-                        <td class="max-w-72 px-3 py-3"><span class="line-clamp-2" title="{{ $row['product_name'] }}">{{ \Illuminate\Support\Str::limit($row['product_name'], 72) }}</span></td>
+                        <td class="max-w-72 px-3 py-3"><x-products.operational-snapshot :original-title="$row['product_name']" /></td>
                         <td class="px-3 py-3 text-right">{{ number_format($row['received_quantity']) }}</td>
                         <td class="px-3 py-3 text-right">{{ number_format($row['inspected_quantity']) }}</td>
                         <td class="px-3 py-3 text-right font-semibold">{{ number_format($row['pending_quantity']) }}</td>

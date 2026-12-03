@@ -17,5 +17,6 @@ final readonly class ProductMatchRequest
         public array $attributes = [],
         public int $limit = 10,
         public ?int $excludeProductId = null,
+        public bool $includeOperationalMetadata = false,
     ) {}
 }

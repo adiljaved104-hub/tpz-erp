@@ -6,9 +6,9 @@
 
     <form wire:submit="receive" class="space-y-6">
         {{ $this->form }}
-        <div class="flex flex-wrap gap-2">
-            <x-filament::button type="button" color="gray" outlined wire:click="receiveRemaining">Receive Remaining</x-filament::button>
-            <x-filament::button type="submit">Post Goods Received Note</x-filament::button>
+        <div class="tpz-dialog-form-actions flex flex-wrap gap-2">
+            <x-filament::button type="button" color="gray" outlined wire:click="receiveRemaining" wire:loading.attr="disabled" wire:target="receive,receiveRemaining">Receive Remaining</x-filament::button>
+            <x-filament::button type="submit" wire:loading.attr="disabled" wire:target="receive">Post Goods Received Note</x-filament::button>
         </div>
     </form>
 </x-filament-panels::page>

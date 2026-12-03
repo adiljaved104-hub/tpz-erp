@@ -82,6 +82,30 @@ class QuotationWorkflowTest extends TestCase
         }
     }
 
+    public function test_extended_quotation_terms_keep_bilingual_columns_and_issuance_snapshots(): void
+    {
+        $owner = $this->owner();
+        $this->profile($owner);
+        $product = Product::factory()->create(['selling_price' => '105.00']);
+        foreach (QuotationDocumentType::cases() as $type) {
+            $data = $this->data($this->items($product));
+            $data['document_type'] = $type->value;
+            $quote = app(QuotationService::class)->create($data, $owner);
+            // Synthetic issuance snapshots only; no settings or historical data updates.
+            $quote->terms_en_snapshot = str_repeat('Clearly recorded original English terms. ', 45);
+            $quote->terms_ar_snapshot = 'شروط وأحكام عرض السعر';
+            $quote->save();
+            $before = $quote->fresh()->toArray();
+            $service = app(QuotationPdfService::class);
+            $html = view('quotations.document', $service->viewData($quote))->render();
+            $this->assertStringContainsString('width: 50%', $html);
+            $this->assertStringNotContainsString('colspan="2" style="width: 100%"', $html);
+            $this->assertStringContainsString('Clearly recorded original English terms.', $html);
+            $this->assertStringContainsString('%PDF-', $service->render($quote)->output());
+            $this->assertSame($before, $quote->fresh()->toArray());
+        }
+    }
+
     public function test_quotation_snapshots_footer_at_creation_and_does_not_inherit_future_branding(): void
     {
         $owner = $this->owner();

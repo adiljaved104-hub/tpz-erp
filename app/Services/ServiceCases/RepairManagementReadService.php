@@ -8,6 +8,7 @@ use App\Models\MarketplacePlatform;
 use App\Models\User;
 use App\Models\WarrantyRepair;
 use App\Services\Authorization\WarrantyRepairAuthorization;
+use App\Services\Products\OperationalProductDisplay;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -20,7 +21,7 @@ class RepairManagementReadService
     {
         return $this->query($user, $filters)
             ->with([
-                'product:id,sku,name,condition', 'warehouse:id,name', 'platform:id,name', 'assignedTo:id,name',
+                ...OperationalProductDisplay::eagerLoads(), 'warehouse:id,name', 'platform:id,name', 'assignedTo:id,name',
                 'customerReturn:id,reference', 'order:id,reference',
                 'damagedStockEvent:id,reference,customer_return_id,order_id',
                 'damagedStockEvent.customerReturn:id,reference', 'damagedStockEvent.order:id,reference',

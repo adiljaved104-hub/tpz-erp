@@ -27,6 +27,7 @@ use App\Services\Authorization\QuotationAuthorization;
 use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\Inventory\EmployeeOwnedInventoryReadService;
 use App\Services\Orders\OrderResponsibilityScopeService;
+use App\Services\Products\OperationalProductDisplay;
 use App\Services\Products\ProductTitleService;
 use App\Services\Upgrades\UpgradeRecipeValidationService;
 use Illuminate\Database\Eloquent\Builder;
@@ -81,9 +82,21 @@ class ProductMatchService
             $candidateText = trim(implode(' ', array_filter([
                 $product->sku, $product->name, $this->titles->accounting($product),
                 $this->titles->website($product), $componentSpecification,
+                ...($this->usesOperationalMetadata($request) ? [$product->internal_display_title, $product->manufacturer_part_number, $product->upc] : []),
             ])));
             $candidate = $this->interpreter->interpret($candidateText, $candidateAttributes, [$product->displayBrandName()]);
             $scored = $this->scorer->score($parsed, $candidate, $request->context);
+            if ($this->usesOperationalMetadata($request) && collect([
+                $product->internal_display_title, $product->manufacturer_part_number, $product->upc,
+            ])->filter(fn ($value): bool => is_string($value) && trim($value) !== '')
+                ->contains(fn (string $value): bool => mb_strtolower(trim($value)) === mb_strtolower(trim($request->query)))) {
+                // Literal recorded metadata is searchable even if a numeric UPC
+                // resembles a processor/model token. It is NOT a hardware match
+                // or a new identity/duplicate rule; retain any conflict warnings.
+                $scored['score'] = max(84, $scored['score']);
+                $scored['classification'] = ProductMatchClassification::Similar;
+                $scored['reasons'][] = new ProductMatchReason('operational_metadata', 'match', 'Recorded title / identifier matches; verify this variant and its specifications.');
+            }
             $recipe = $configuration?->recipes->first(fn (UpgradeRecipe $recipe): bool => $recipe->active && $this->recipeValidator->validate($recipe)->valid);
             $buildable = $configuration && $recipe && $request->warehouseId
                 ? $this->buildableQuantity($product, $recipe, $stock)
@@ -114,6 +127,9 @@ class ProductMatchService
                 upgradeRecipeId: $recipe?->id,
                 buildSummary: $recipe ? $this->recipeValidator->validate($recipe)->buildSummary : null,
                 buildableQuantity: $buildable,
+                operationalLabel: $this->usesOperationalMetadata($request)
+                    ? implode("\n", array_filter(array_intersect_key(app(OperationalProductDisplay::class)->format($product), array_flip(['heading', 'specifications', 'details', 'identifiers']))))
+                    : null,
             );
         })->filter(fn (ProductMatchResult $result): bool => $result->score >= 15 || $result->classification === ProductMatchClassification::BuildableConfiguration)
             ->sortBy([['score', 'desc'], ['productId', 'asc']])
@@ -145,6 +161,10 @@ class ProductMatchService
             'processor_class', 'processor_model', 'processor_generation', 'ram', 'storage', 'screen_size', 'graphics', 'color',
             'touch_screen', 'is_convertible_360', 'accounting_title_override', 'website_title_override', 'condition', 'status',
         ])->with('brandRelation:id,name,status');
+
+        if ($this->usesOperationalMetadata($request)) {
+            $query->addSelect(['internal_display_title', 'manufacturer_part_number', 'upc']);
+        }
 
         if ($request->context->allowsComponents()) {
             $query->with('component:id,product_id,component_type,specification,capacity_value,capacity_unit,interface_type,attributes');
@@ -197,6 +217,12 @@ class ProductMatchService
                         ->orWhere('color', 'like', "%{$token}%")
                         ->orWhere('accounting_title_override', 'like', "%{$token}%")
                         ->orWhere('website_title_override', 'like', "%{$token}%");
+
+                    if ($this->usesOperationalMetadata($request)) {
+                        $where->orWhere('internal_display_title', 'like', "%{$token}%")
+                            ->orWhere('manufacturer_part_number', 'like', "%{$token}%")
+                            ->orWhere('upc', 'like', "%{$token}%");
+                    }
 
                     if ($request->context->allowsComponents()) {
                         $where->orWhereHas('component', function (Builder $component) use ($token): void {
@@ -353,6 +379,15 @@ class ProductMatchService
             ProductMatchContext::ProductCreation => $this->products->allows($request->user, ProductPermission::Create) && $this->products->allows($request->user, ProductPermission::View),
             ProductMatchContext::ProductUpdate => $this->products->allows($request->user, ProductPermission::Update) && $this->products->allows($request->user, ProductPermission::View),
         };
+    }
+
+    private function usesOperationalMetadata(ProductMatchRequest $request): bool
+    {
+        // Advisory operational selectors only. Product identity/duplicate review
+        // must never change because an employee changes an internal display title.
+        return $request->includeOperationalMetadata && ! in_array($request->context, [
+            ProductMatchContext::ProductCreation, ProductMatchContext::ProductUpdate,
+        ], true);
     }
 
     private function millisecondsSince(int $started): float

@@ -188,7 +188,7 @@
                                 @if(\App\Filament\Resources\StockMovements\StockMovementResource::canView($movement))
                                     <tr wire:key="recent-stock-update-{{ $movement->id }}">
                                         <td><a href="{{ \App\Filament\Resources\StockMovements\StockMovementResource::getUrl('view', ['record' => $movement]) }}">{{ $movement->reference ?? ('#'.$movement->id) }}</a></td>
-                                        <td>{{ $movement->product?->name ?? 'Product' }} ({{ $movement->product?->sku ?? '—' }})</td>
+                                        <td><x-products.operational-display :product="$movement->product" /><small>{{ $movement->product?->sku ?? '—' }}</small></td>
                                         <td>{{ $movement->warehouse?->name ?? 'Warehouse' }}</td>
                                         <td><span class="tpz-reference-status-badge tpz-reference-status-badge--{{ \App\Support\WorkspaceVisuals::movementTone($movement->movement_type?->label() ?? 'Movement') }}"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve(\App\Support\WorkspaceVisuals::movementIcon($movement->movement_type?->label() ?? 'Movement'))" class="size-4" />{{ $movement->movement_type?->label() ?? 'Movement' }}</span></td>
                                         <td>{{ number_format($movement->quantity) }}</td>
@@ -281,7 +281,7 @@
                         @forelse($inventory as $row)
                             <tr wire:key="inventory-{{ $row->id }}">
                                 <td>
-                                    <div class="text-sm font-semibold text-gray-900 dark:text-white whitespace-normal break-words">{{ $row->product?->name ?? '—' }}</div>
+                                    <x-products.operational-display :product="$row->product" />
                                     <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{ $row->product?->sku ?? '—' }}</div>
                                 </td>
                                 <td>{{ $row->warehouse?->name ?? '—' }}</td>
@@ -321,6 +321,9 @@
             <x-filament::section>
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">{{ ['products' => 'Products', 'myInventory' => 'My Inventory', 'requests' => 'Stock Requests', 'transfers' => 'Stock Transfers'][$activeTab] }}</h2>
+                    @if($activeTab === 'transfers' && $resourceClass::canCreate())
+                        <x-filament::button size="sm" wire:click="openWorkspaceRecordDialog('stock-transfers', 'create')">Create Transfer</x-filament::button>
+                    @endif
                     <x-filament::button tag="a" size="sm" color="gray" :href="$links[$activeTab]">Open full module</x-filament::button>
                 </div>
                 @if($activeTab === 'myInventory')
@@ -342,6 +345,7 @@
                         </x-filament::input.wrapper>
                     </div>
                 @endif
+                <x-workspace-table-controls :name="'inventory-'.$activeTab" />
                 <div class="overflow-x-auto">
                     <table class="tpz-workspace-table">
                         <thead>
@@ -364,7 +368,7 @@
                                         <td class="min-w-52 whitespace-normal">
                                             <ul class="space-y-1 break-words">
                                                 @foreach($visibleRequestItems->take(2) as $item)
-                                                    <li><strong>{{ $item->sku }}</strong> — {{ $item->product_name }} × {{ number_format($item->quantity) }}</li>
+                                                    <li><strong>{{ $item->sku }}</strong><x-products.operational-snapshot :original-title="$item->product_name" /> × {{ number_format($item->quantity) }}</li>
                                                 @endforeach
                                             </ul>
                                             @if($visibleRequestItems->count() > 2)
@@ -372,7 +376,7 @@
                                                     <summary class="cursor-pointer text-primary-600 dark:text-primary-400">Show {{ $visibleRequestItems->count() - 2 }} more products</summary>
                                                     <ul class="mt-1 space-y-1 break-words">
                                                         @foreach($visibleRequestItems->skip(2) as $item)
-                                                            <li><strong>{{ $item->sku }}</strong> — {{ $item->product_name }} × {{ number_format($item->quantity) }}</li>
+                                                            <li><strong>{{ $item->sku }}</strong><x-products.operational-snapshot :original-title="$item->product_name" /> × {{ number_format($item->quantity) }}</li>
                                                         @endforeach
                                                     </ul>
                                                 </details>
@@ -384,9 +388,9 @@
                                     @else
                                     <td>
                                         @if($activeTab === 'products')
-                                            {{ $record->name }}
+                                            <x-products.operational-display :product="$record" />
                                         @elseif($activeTab === 'myInventory')
-                                            <span class="block max-w-xl whitespace-normal break-words font-semibold text-gray-950 dark:text-white">{{ $record->product?->name ?? 'Product name unavailable' }}</span>
+                                            <x-products.operational-display :product="$record->product" />
                                             <span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{ $record->warehouse?->name ?? 'Warehouse' }} · {{ number_format($record->available_quantity ?? 0) }} available</span>
                                         @else
                                             {{ str($record->status?->value ?? $record->status ?? 'Unknown')->headline() }}
@@ -400,6 +404,8 @@
                                                 @if($activeTab === 'myInventory')
                                                     <x-filament::button type="button" size="xs" color="gray" wire:click="openInventoryQuickView({{ (int) $record->getKey() }})">Quick View</x-filament::button>
                                                     <x-filament::button tag="a" size="xs" color="gray" :href="$resourceClass::getUrl('view', ['record' => $record])">Open full</x-filament::button>
+                                                @elseif(in_array($activeTab, ['requests', 'transfers'], true))
+                                                    <x-filament::button size="xs" color="gray" wire:click="openWorkspaceRecordDialog('{{ $activeTab === 'requests' ? 'stock-requests' : 'stock-transfers' }}', 'process', {{ $record->getKey() }})">Quick View / Process</x-filament::button>
                                                 @else
                                                     <x-filament::button tag="a" size="xs" color="gray" :href="$resourceClass::getUrl('view', ['record' => $record])">View</x-filament::button>
                                                 @endif
@@ -446,7 +452,7 @@
                         <tbody>
                             @forelse($allocatedRows as $balance)
                                 <tr wire:key="allocated-stock-{{ $balance->id }}">
-                                    <td><strong>{{ $balance->inventory?->product?->sku ?? '—' }}</strong><span class="block whitespace-normal">{{ $balance->inventory?->product?->name ?? '—' }}</span></td>
+                                    <td><x-products.operational-display :product="$balance->inventory?->product" /><small>{{ $balance->inventory?->product?->sku ?? '—' }}</small></td>
                                     <td>{{ $balance->inventory?->warehouse?->name ?? '—' }}</td>
                                     <td class="text-right tabular-nums">{{ number_format($balance->allocated_quantity) }}</td>
                                     <td class="text-right tabular-nums">{{ number_format($balance->reserved_quantity) }}</td>
@@ -548,7 +554,7 @@
                                     <tr wire:key="workspace-ownership-balance-{{ $balance->id }}">
                                         <td>{{ app(\App\Filament\Pages\Inventory\StockByHolder::class)->holderLabel($balance->account) }}</td>
                                         <td class="font-medium">{{ $product?->sku ?? '—' }}</td>
-                                        <td class="max-w-72 whitespace-normal">{{ $product?->name ?? 'Product unavailable' }}@if($product?->model)<span class="block text-xs text-gray-500">{{ $product->model }}</span>@endif</td>
+                                        <td class="max-w-72 whitespace-normal"><x-products.operational-display :product="$product" /></td>
                                         <td>{{ $product?->brandRelation?->name ?? $product?->brand ?? '—' }}</td>
                                         <td>{{ $product?->categoryRelation?->name ?? $product?->category ?? '—' }}</td>
                                         <td>{{ $balance->inventory?->warehouse?->name ?? '—' }}</td>
@@ -571,7 +577,7 @@
     </div>
 
     @if($quickViewInventory)
-        <div class="fixed inset-0 z-[100] flex justify-end" wire:key="inventory-quick-view-panel">
+        <div class="fixed inset-0 z-[100] flex justify-end" wire:key="inventory-quick-view-panel" x-data x-trap.noscroll="true" x-on:keydown.escape.window="$wire.closeInventoryQuickView()">
             <button type="button" class="absolute inset-0 bg-gray-950/60" wire:click="closeInventoryQuickView" aria-label="Close inventory quick view"></button>
             <aside role="dialog" aria-modal="true" aria-labelledby="inventory-quick-view-title"
                 class="relative z-10 flex h-full w-full max-w-xl flex-col overflow-y-auto bg-white p-5 shadow-2xl dark:bg-gray-900 sm:p-7">
@@ -632,7 +638,7 @@
     @endif
 
     @if($pendingExecutionRequest)
-        <div class="fixed inset-0 z-[110] flex items-center justify-center p-4" wire:key="stock-request-execution-confirmation">
+        <div class="fixed inset-0 z-[110] flex items-center justify-center p-4" wire:key="stock-request-execution-confirmation" x-data x-trap.noscroll="true" x-on:keydown.escape.window="$wire.cancelStockRequestExecution()">
             <button type="button" class="absolute inset-0 bg-gray-950/60" wire:click="cancelStockRequestExecution" aria-label="Cancel Stock Request execution"></button>
             <section role="dialog" aria-modal="true" aria-labelledby="stock-request-execution-title"
                 class="relative z-10 w-full max-w-lg rounded-xl bg-white p-5 shadow-2xl dark:bg-gray-900 sm:p-7">
@@ -653,13 +659,13 @@
     @endif
 
     @if($pendingSourceDecision)
-        <div class="fixed inset-0 z-[110] flex items-center justify-center p-4" wire:key="stock-source-decision-confirmation">
+        <div class="fixed inset-0 z-[110] flex items-center justify-center p-4" wire:key="stock-source-decision-confirmation" x-data x-trap.noscroll="true" x-on:keydown.escape.window="$wire.cancelSourceDecision()">
             <button type="button" class="absolute inset-0 bg-gray-950/60" wire:click="cancelSourceDecision" aria-label="Cancel source decision"></button>
             <section role="dialog" aria-modal="true" aria-labelledby="stock-source-decision-title"
-                class="relative z-10 w-full max-w-lg rounded-xl bg-white p-5 shadow-2xl dark:bg-gray-900 sm:p-7">
+                class="tpz-operational-form-dialog relative z-10 rounded-xl bg-white p-5 shadow-2xl dark:bg-gray-900 sm:p-7">
                 <h2 id="stock-source-decision-title" class="text-lg font-bold text-gray-950 dark:text-white">Review Stock Request sources</h2>
                 <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ $pendingSourceDecision['reference'] }}</p>
-                <div class="mt-5 space-y-4">
+                <div class="tpz-dialog-body mt-3 space-y-3">
                     <label class="block text-sm font-semibold text-gray-900 dark:text-gray-100" for="workspace-source-line">Authorized stock source</label>
                     <select id="workspace-source-line" wire:model="pendingSourceDecisionLineId"
                         class="w-full rounded-lg border-gray-300 text-sm dark:bg-gray-900 dark:text-white">
@@ -685,7 +691,7 @@
                         class="w-full rounded-lg border-gray-300 text-sm dark:bg-gray-900 dark:text-white"></textarea>
                     <p class="text-xs text-gray-500">Approving only records a source decision. Stock is not reserved or transferred until authorized execution.</p>
                 </div>
-                <div class="mt-5 flex flex-wrap justify-end gap-2">
+                <div class="tpz-dialog-footer mt-3 flex flex-wrap justify-end gap-2">
                     <x-filament::button color="gray" wire:click="cancelSourceDecision">Cancel</x-filament::button>
                     <x-filament::button color="success" wire:click="submitSourceDecision" wire:loading.attr="disabled" wire:target="submitSourceDecision">
                         Confirm source decision
@@ -696,17 +702,17 @@
     @endif
 
     @if($pendingOwnerTransfer)
-        <div class="fixed inset-0 z-[110] flex items-center justify-center p-4" wire:key="owner-approve-transfer-dialog">
+        <div class="fixed inset-0 z-[110] flex items-center justify-center p-4" wire:key="owner-approve-transfer-dialog" x-data x-trap.noscroll="true" x-on:keydown.escape.window="$wire.cancelOwnerApproveTransfer()">
             <button type="button" class="absolute inset-0 bg-gray-950/60" wire:click="cancelOwnerApproveTransfer" aria-label="Cancel owner transfer"></button>
             <section role="dialog" aria-modal="true" aria-labelledby="owner-transfer-title"
-                class="relative z-10 w-full max-w-xl rounded-xl bg-white p-5 shadow-2xl dark:bg-gray-900 sm:p-7">
+                class="tpz-operational-form-dialog relative z-10 rounded-xl bg-white p-5 shadow-2xl dark:bg-gray-900 sm:p-7">
                 <h2 id="owner-transfer-title" class="text-lg font-bold text-gray-950 dark:text-white">Owner — Approve &amp; Transfer</h2>
                 <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ $pendingOwnerTransfer['reference'] }}</p>
                 <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
                     Permanent transfer only. Previously approved, untransferred stock: <strong>{{ number_format($pendingOwnerTransfer['alreadyApproved']) }}</strong>.
                     Pending sources are set to zero by default. Stock allocations will change only after confirmation.
                 </p>
-                <div class="mt-4 max-h-64 space-y-3 overflow-y-auto">
+                <div class="tpz-dialog-body mt-3 space-y-3">
                     @forelse($pendingOwnerTransfer['lines'] as $line)
                         <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
                             <div class="min-w-0 text-sm text-gray-900 dark:text-gray-100">
@@ -725,7 +731,7 @@
                     @endforelse
                 </div>
                 <p class="mt-4 text-xs text-gray-500">Only the selected new quantities plus previously approved, untransferred units will transfer. The operation uses the existing Owner-only audited transaction and cannot be undone here.</p>
-                <div class="mt-5 flex flex-wrap justify-end gap-2">
+                <div class="tpz-dialog-footer mt-3 flex flex-wrap justify-end gap-2">
                     <x-filament::button color="gray" wire:click="cancelOwnerApproveTransfer">Cancel</x-filament::button>
                     <x-filament::button color="success" wire:click="submitOwnerApproveTransfer" wire:loading.attr="disabled" wire:target="submitOwnerApproveTransfer">Confirm Approve &amp; Transfer</x-filament::button>
                 </div>

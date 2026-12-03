@@ -129,7 +129,7 @@
                             @endphp
                             <tr wire:key="adjust-stock-{{ $row->id }}" class="align-top {{ $linked ? 'bg-primary-50 dark:bg-primary-500/10' : '' }}">
                                 <td class="px-2 py-3"><input type="checkbox" wire:model.live="drafts.{{ $row->id }}.selected" @disabled(! $mayAdjust) aria-label="Select {{ $row->product->sku }}" class="rounded border-gray-300" /></td>
-                                <td class="px-2 py-3"><div class="stock-adjustments-product"><div class="font-semibold">{{ $row->product->name }}</div><div class="text-xs text-gray-500">{{ $row->product->sku }}</div>@if ($linked)<div class="text-xs font-semibold text-primary-600">Linked GRN</div>@endif</div></td>
+                                <td class="px-2 py-3"><div class="stock-adjustments-product"><x-products.operational-display :product="$row->product" /><div class="text-xs text-gray-500">{{ $row->product->sku }}</div>@if ($linked)<div class="text-xs font-semibold text-primary-600">Linked GRN</div>@endif</div></td>
                                 @if ($this->columnVisible('brand'))
                                 <td class="px-2 py-3">{{ $row->product->brandRelation?->name ?? '—' }}</td>
                                 @endif

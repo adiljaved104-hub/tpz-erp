@@ -22,6 +22,7 @@ final readonly class ProductMatchResult
         public ?int $upgradeRecipeId = null,
         public ?string $buildSummary = null,
         public ?int $buildableQuantity = null,
+        public ?string $operationalLabel = null,
     ) {}
 
     public function hasHardConflict(): bool
@@ -37,7 +38,7 @@ final readonly class ProductMatchResult
 
     public function compactLabel(): string
     {
-        $parts = ["{$this->sku} · ".Str::limit(trim($this->name), 58), $this->classification->label()];
+        $parts = ["{$this->sku} · ".($this->operationalLabel ?? Str::limit(trim($this->name), 58)), $this->classification->label()];
 
         $matches = collect($this->reasons)
             ->filter(fn (ProductMatchReason $reason): bool => $reason->status === 'match' && $reason->field !== 'title')

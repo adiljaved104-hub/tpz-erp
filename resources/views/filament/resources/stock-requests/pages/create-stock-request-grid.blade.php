@@ -100,20 +100,20 @@
 
     @if ($rowRequestInventoryId)
         @php($rowInventory = collect($rows->items())->firstWhere('id', $rowRequestInventoryId))
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/40 p-4" role="dialog" aria-modal="true" aria-label="Request stock">
-            <div class="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl dark:bg-gray-900">
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/40 p-4" role="dialog" aria-modal="true" aria-label="Request stock" x-data x-trap.noscroll="true" x-on:keydown.escape.window="$wire.closeRowRequest()">
+            <div class="tpz-operational-form-dialog rounded-xl bg-white p-6 shadow-2xl dark:bg-gray-900">
                 <div class="flex items-center justify-between"><h2 class="text-lg font-semibold">Request Stock</h2><button type="button" class="text-gray-500" wire:click="closeRowRequest" aria-label="Close">×</button></div>
                 @if ($rowInventory)
                     <p class="mt-3 text-sm"><span class="font-semibold">{{ $rowInventory->product->sku }}</span> · {{ $rowInventory->product->name }}</p>
                     <p class="mt-1 text-xs text-gray-500">Available from authorized sources: {{ $rowInventory->requestable }}</p>
                 @endif
-                <div class="mt-4 space-y-3">
+                <div class="tpz-dialog-body mt-4 space-y-3">
                     <label class="block text-sm font-medium">Quantity<x-filament::input.wrapper><x-filament::input type="number" min="1" max="{{ $rowInventory?->requestable ?? 1 }}" wire:model="rowRequestQuantity" /></x-filament::input.wrapper></label>
                     <label class="block text-sm font-medium">Reason<x-filament::input.wrapper><x-filament::input type="text" maxlength="2000" wire:model="rowRequestReason" placeholder="Why is this stock needed?" /></x-filament::input.wrapper></label>
                     @error('rowRequestQuantity')<p class="text-sm text-danger-600">{{ $message }}</p>@enderror
                     @error('rowRequestReason')<p class="text-sm text-danger-600">{{ $message }}</p>@enderror
                 </div>
-                <div class="mt-5 flex justify-end gap-2"><x-filament::button color="gray" wire:click="closeRowRequest">Cancel</x-filament::button><x-filament::button color="warning" wire:click="submitRowRequest" wire:loading.attr="disabled" wire:target="submitRowRequest">Submit Request</x-filament::button></div>
+                <div class="tpz-dialog-footer mt-3 flex justify-end gap-2"><x-filament::button color="gray" wire:click="closeRowRequest">Cancel</x-filament::button><x-filament::button color="warning" wire:click="submitRowRequest" wire:loading.attr="disabled" wire:target="submitRowRequest">Submit Request</x-filament::button></div>
             </div>
         </div>
     @endif

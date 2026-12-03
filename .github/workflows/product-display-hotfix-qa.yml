@@ -1,0 +1,86 @@
+name: Product Display Hotfix QA
+
+on:
+  push:
+    branches: [codex/b7-product-title-search-hotfix-20261203]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: tpz_b7_workspace_qa2_test
+          MYSQL_USER: tpz_test
+          MYSQL_PASSWORD: disposable_ci_only
+          MYSQL_ROOT_PASSWORD: disposable_root_only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdisposable_root_only"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: tpz_b7_workspace_qa2_test
+      DB_USERNAME: tpz_test
+      DB_PASSWORD: disposable_ci_only
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      ERP_BACKUP_SCHEDULE_ENABLED: 'false'
+      HIKVISION_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, gd
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Locked dependencies
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts
+          test -s vendor/autoload.php
+          test -s vendor/filament/filament/resources/css/theme.css
+          echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
+          npm ci --no-audit --no-fund
+      - name: Hotfix boundaries and syntax
+        run: |
+          base=b77969d2effa32fa6fff2eea85479f392f489aab
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --check "$base" HEAD
+          test -z "$(git diff --name-only "$base" HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Responsibilities app/Services/Invoices resources/views/invoices)"
+          mapfile -t paths < <(git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php')
+          for path in "${paths[@]}"; do php -l "$path"; done
+          vendor/bin/pint --test "${paths[@]}"
+      - name: Disposable schema, Blade and assets
+        run: |
+          php artisan migrate --force --no-interaction
+          php artisan view:cache
+          npm run build
+      - name: Title extraction, immutable metadata and scoped Inventory search
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit product-display.xml tests/Unit/Products/OperationalProductDisplayTest.php tests/Unit/Products/ProductTitleSpecificationsTest.php tests/Feature/ProductIntelligence/OperationalProductDisplayTest.php tests/Feature/Inventory/ProductDisplaySearchHotfixTest.php
+          vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --filter 'test_location_table_wraps_full_titles_filters|test_unrelated_inventory_cannot_be_opened|test_inventory_kpi_filters_are_read_only|test_unified_stock_hides_out_of_scope' --log-junit inventory-scope.xml tests/Feature/Inventory/Workspace209Test.php
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: product-display-focused-qa
+          path: |
+            product-display.xml
+            inventory-scope.xml

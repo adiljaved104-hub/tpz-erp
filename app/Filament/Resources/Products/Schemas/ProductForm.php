@@ -25,6 +25,7 @@ use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\ViewField;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\HtmlString;
@@ -66,6 +67,12 @@ class ProductForm
                 ->storeFiles(false)
                 ->imagePreviewHeight('130')
                 ->helperText('JPG, PNG or WebP, up to 5 MB. Automatically fitted to 800 × 800 without stretching or cropping. Upload a new picture to replace the existing one.')
+                ->columnSpanFull(),
+
+            ViewField::make('image_link_fetch')
+                ->view('filament.resources.products.pages.product-image-link-field')
+                ->dehydrated(false)
+                ->visible(fn (string $operation): bool => $operation === 'edit')
                 ->columnSpanFull(),
 
             Placeholder::make('current_product_image')

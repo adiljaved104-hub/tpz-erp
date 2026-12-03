@@ -19,7 +19,7 @@
                         <td class="max-w-sm whitespace-normal text-xs">
                             @foreach($display['sources'] as $field => $evidence)
                                 <p><strong>{{ str_replace('_', ' ', $field) }}</strong>: {{ is_bool($evidence['value']) ? ($evidence['value'] ? 'Touch' : 'Non-Touch') : $evidence['value'] }}
-                                    <span>{{ $evidence['source'] === 'recorded' ? '(recorded attribute)' : '(extracted from original title — unverified)' }}</span></p>
+                                    <span>{{ $evidence['source'] === 'recorded' ? '[Recorded]' : '[Title-derived]' }}</span></p>
                             @endforeach
                             @if($display['conflicts'])<p class="font-semibold text-amber-700 dark:text-amber-300">Conflicting / ambiguous: {{ implode(', ', $display['conflicts']) }}. Original title retained.</p>@endif
                             @if($display['fallback'])<p>Full original title fallback; no specifications are guessed or saved.</p>@endif

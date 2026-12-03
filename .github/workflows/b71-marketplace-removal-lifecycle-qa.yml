@@ -65,7 +65,10 @@ jobs:
           git fetch origin staging
           base=$(git rev-parse origin/staging)
           expected=database/migrations/2026_12_03_120000_create_marketplace_return_removal_quantity_events_table.php
-          test "$(git diff --name-status "$base" HEAD -- database/migrations)" = "$(printf 'A\t%s' "$expected")"
+          migrations=$(git diff --name-status "$base" HEAD -- database/migrations)
+          # After PR #255 merged, follow-up PRs have no migration delta. Any
+          # non-empty delta must still be exactly the Owner-approved addition.
+          test -z "$migrations" || test "$migrations" = "$(printf 'A\t%s' "$expected")"
           test -z "$(git diff --name-only "$base" HEAD -- composer.json composer.lock package.json package-lock.json)"
           test -z "$(git diff --name-only "$base" HEAD -- app/Services/Accounting app/Services/Invoices app/Services/Orders/OrderService.php routes/api.php)"
           mapfile -t paths < <(git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php')

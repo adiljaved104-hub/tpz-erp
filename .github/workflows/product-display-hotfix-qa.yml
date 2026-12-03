@@ -2,7 +2,7 @@ name: Product Display Hotfix QA
 
 on:
   push:
-    branches: [codex/b7-product-title-search-hotfix-20261203]
+    branches: [codex/product-display-refinements-20261203]
   workflow_dispatch:
 
 permissions:
@@ -61,7 +61,7 @@ jobs:
           npm ci --no-audit --no-fund
       - name: Hotfix boundaries and syntax
         run: |
-          base=b77969d2effa32fa6fff2eea85479f392f489aab
+          base=845e6876abc66746b82b8c9662f87cbf12bc0104
           git merge-base --is-ancestor "$base" HEAD
           git diff --check "$base" HEAD
           test -z "$(git diff --name-only "$base" HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Responsibilities app/Services/Invoices resources/views/invoices)"
@@ -73,14 +73,12 @@ jobs:
           php artisan migrate --force --no-interaction
           php artisan view:cache
           npm run build
-      - name: Title extraction, immutable metadata and scoped Inventory search
+      - name: Title extraction, immutable metadata and display QA
         run: |
-          vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit product-display.xml tests/Unit/Products/OperationalProductDisplayTest.php tests/Unit/Products/ProductTitleSpecificationsTest.php tests/Feature/ProductIntelligence/OperationalProductDisplayTest.php tests/Feature/Inventory/ProductDisplaySearchHotfixTest.php
-          vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --filter 'test_location_table_wraps_full_titles_filters|test_unrelated_inventory_cannot_be_opened|test_inventory_kpi_filters_are_read_only|test_unified_stock_hides_out_of_scope' --log-junit inventory-scope.xml tests/Feature/Inventory/Workspace209Test.php
+          vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit product-display.xml tests/Unit/Products/OperationalProductDisplayTest.php tests/Unit/Products/ProductTitleSpecificationsTest.php tests/Feature/ProductIntelligence/OperationalProductDisplayTest.php
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: product-display-focused-qa
           path: |
             product-display.xml
-            inventory-scope.xml

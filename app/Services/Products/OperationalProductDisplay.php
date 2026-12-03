@@ -39,14 +39,12 @@ final class OperationalProductDisplay
         $catalogModel = $this->text($product->model);
         $identifierModel = preg_match('/^(?:\d{8,}|90N[A-Z0-9]+-[A-Z0-9]+)$/iu', $catalogModel) === 1
             || ($catalogModel !== '' && in_array($catalogModel, [$values['upc'] ?? null, $values['manufacturer_part_number'] ?? null], true));
-        $descriptiveModel = isset($values['model']) && ($catalogModel === '' || $identifierModel
-            || str_contains(mb_strtolower($values['model']), mb_strtolower($catalogModel)));
+        // Commercial names and internal catalog model codes can both be valid.
+        // Their spelling difference alone is not a specification conflict.
+        $descriptiveModel = filled($values['model'] ?? null);
         foreach (['model', 'processor_model', 'processor_generation', 'ram', 'storage', 'graphics', 'screen_size',
             'touch_screen', 'color', 'manufacturer_part_number', 'upc'] as $field) {
             $recorded = $product->getAttribute($field);
-            if ($field === 'model' && isset($values['model']) && $catalogModel !== '' && ! $descriptiveModel) {
-                $conflicts[] = 'model';
-            }
             if ($field === 'model' && $descriptiveModel) {
                 if ($catalogModel !== '') {
                     $sources['catalog_model'] = ['source' => 'recorded', 'value' => $catalogModel];
@@ -126,6 +124,9 @@ final class OperationalProductDisplay
             return isset($left[0], $right[0]) && (float) $left[0] === (float) $right[0];
         }
         if (in_array($field, ['processor_model', 'graphics', 'color', 'storage'], true)) {
+            if ($field === 'processor_model') {
+                $recorded = preg_replace('/\bCi([3579])\b/i', 'Core i$1', (string) $recorded);
+            }
             $left = mb_strtolower(preg_replace('/\b(?:Intel|Core|AMD|NVIDIA|GeForce)\b|[^\pL\pN]/iu', '', (string) $recorded));
             $right = mb_strtolower(preg_replace('/\b(?:Intel|Core|AMD|NVIDIA|GeForce)\b|[^\pL\pN]/iu', '', (string) $extracted));
 

@@ -15,7 +15,7 @@ class ProductTitleSpecificationsTest extends TestCase
             ['TPZ-000001', 'FX608JMR', 'ASUS - TUF Gaming F16 FX608JMR 16" FHD+ 165Hz Gaming Laptop - Intel Core i7-14650HX - 32GB RAM - NVIDIA GeForce RTX 5060 - 1TB SSD - Jaeger Gray (90NR0NB1-M003N0)', 'TUF Gaming F16 FX608JMR', '32GB RAM', 'RTX 5060', '90NR0NB1-M003N0'],
             ['TPZ-000002', '197105942219', 'ASUS - TUF Gaming A14 FA401KM-DS74 14" 165Hz Gaming Laptop - Copilot+ PC - AMD Ryzen AI 7-350 16GB RAM - NVIDIA GeForce RTX 5060 - 1TB SSD - Win11 Home Jaeger Gray (197105942219) - (90NR0KG1-M000A0)', 'TUF Gaming A14 FA401KM-DS74', '16GB RAM', 'RTX 5060', '90NR0KG1-M000A0'],
             ['TPZ-000003', 'FA607NUQ-RL014', 'ASUS TUF A16 FA607NUQ-RL014 GAMING Ryzen 7 170, 16GB DDR5 RAM, 512GB SSD, 16” (WUXGA, FHD+) 144Hz, NVIDIA RTX 4050/6GB DDR6 Graphic, MECHA GREY, RGB BACKLIT KB, DOS, ENG KB, 90NR0QF3-M003E0, 199291419353', 'TUF A16 FA607NUQ-RL014', '16GB DDR5 RAM', 'RTX 4050/6GB', '90NR0QF3-M003E0'],
-            ['TPZ-000004', '90NR0LB1-M000M0', 'ASUS ROG STRIX G16 (G615JMR-AS74) 14th Gen i7-14650HX, 16GB(8×2) RAM, 1TB SSD, 16" FHD+ 165Hz, NVIDIA RTX 5060/8GB (90NR0LB1-M000M0)', 'ROG STRIX G16 (G615JMR-AS74)', '16GB(8×2) RAM', 'RTX 5060/8GB', '90NR0LB1-M000M0'],
+            ['TPZ-000004', '90NR0LB1-M000M0', 'ASUS ROG STRIX G16 (G615JMR-AS74) 14th Gen i7-14650HX, 16GB(8×2) RAM, 1TB SSD, 16" FHD+ 165Hz, NVIDIA RTX 5060/8GB (90NR0LB1-M000M0)', 'ROG STRIX G16 G615JMR-AS74', '16GB(8×2) RAM', 'RTX 5060/8GB', '90NR0LB1-M000M0'],
         ];
         foreach ($fixtures as [$sku, $model, $title, $heading, $ram, $gpu, $part]) {
             $product = new Product(['sku' => $sku, 'brand' => 'Asus', 'category' => 'Laptops', 'model' => $model, 'name' => $title]);
@@ -77,6 +77,81 @@ class ProductTitleSpecificationsTest extends TestCase
             $display = (new OperationalProductDisplay)->format(new Product($attributes));
             $this->assertTrue($display['fallback']);
             $this->assertSame($attributes['name'], $display['heading']);
+        }
+    }
+
+    public function test_owner_staging_examples_keep_screen_color_identifiers_and_renewed_configuration(): void
+    {
+        $fixtures = [
+            ['TPZ-000062', 'Lenovo IdeaCentre AIO 24IRH9 *Desktop Computer, 23.8" FHD IPS 100Hz Display, Intel Core i3-1315U, 8GB DDR5 RAM, 512GB SSD, Intel UHD Graphics, ENG Keyboard & Mouse,WIN 11 HOME, Cloud Grey | F0HN00PGIN',
+                'Lenovo IdeaCentre AIO 24IRH9', '8GB DDR5 RAM', 'Intel UHD Graphics | 23.8″ FHD IPS 100Hz | Cloud Grey', 'P/N: F0HN00PGIN'],
+            ['TPZ-000058', 'Dell 14 Plus 2-in-1 Laptop, 14" FHD+ Touch Display, Intel Core Ultra 7 256V Processor, 16GB RAM, 1TB SSD, Intel Arc Graphics, English K/B, Win11, Ice Blue | DB04250',
+                'Dell 14 Plus 2-in-1', '16GB RAM', 'Intel Arc Graphics | 14″ FHD+ | Touch | Ice Blue', 'P/N: DB04250'],
+            ['TPZ-000059', 'Dell Latitude 5310 Ci5 10th 8/256 non touch Gray 2 slots',
+                'Dell Latitude 5310', 'Core i5 (10th Gen) | 8GB RAM | 256GB', 'Non-Touch | Gray', ''],
+        ];
+        foreach ($fixtures as [$sku, $title, $heading, $specifications, $details, $identifiers]) {
+            $product = new Product(['sku' => $sku, 'name' => $title]);
+            $before = $product->getAttributes();
+            $display = (new OperationalProductDisplay)->format($product);
+            $this->assertFalse($display['fallback'], $sku.' '.json_encode($display));
+            $this->assertSame($heading, $display['heading']);
+            $this->assertStringContainsString($specifications, $display['specifications']);
+            $this->assertSame($details, $display['details']);
+            $this->assertSame($identifiers, $display['identifiers']);
+            $this->assertSame($before, $product->getAttributes());
+        }
+    }
+
+    public function test_compound_colors_and_renewed_shorthand_do_not_invent_storage_type_or_touch(): void
+    {
+        foreach (['Cloud Grey', 'Ice Blue', 'Jaeger Gray', 'Mecha Grey', 'Mineral Grey'] as $color) {
+            $display = (new OperationalProductDisplay)->format(new Product([
+                'name' => 'Dell Latitude 5310 Ci7 11th 16/512 non-touch '.$color,
+            ]));
+            $this->assertFalse($display['fallback']);
+            $this->assertSame('Core i7 (11th Gen) | 16GB RAM | 512GB', $display['specifications']);
+            $this->assertSame('Non-Touch | '.$color, $display['details']);
+        }
+        $display = (new OperationalProductDisplay)->format(new Product(['name' => 'Dell Latitude 5310 Ci3 12th 8/256 touchscreen']));
+        $this->assertSame('Core i3 (12th Gen) | 8GB RAM | 256GB', $display['specifications']);
+        $this->assertSame('Touch', $display['details']);
+        foreach (['Camera Ci5 8/256', 'Dell Latitude 5310 Ci5 8/256/2026', 'Dell Latitude 5310 Ci5 8/256 or 16/512'] as $title) {
+            $display = (new OperationalProductDisplay)->format(new Product(['name' => $title]));
+            $this->assertTrue($display['fallback']);
+            $this->assertSame($title, $display['heading']);
+        }
+    }
+
+    public function test_internal_model_codes_do_not_conflict_with_commercial_names_or_discard_verified_attributes(): void
+    {
+        $attributes = ['name' => 'HP DemoBook 1 14-inch Business Laptop', 'brand' => 'HP', 'model' => 'DEMO-LT-001',
+            'processor_model' => 'Intel Core i5', 'ram' => '8GB DDR4 3200', 'storage' => '256GB NVMe SSD',
+            'graphics' => 'Integrated', 'screen_size' => '14 inch', 'color' => 'Black'];
+        $product = new Product($attributes);
+        $display = (new OperationalProductDisplay)->format($product);
+        $this->assertFalse($display['fallback']);
+        $this->assertSame([], $display['conflicts']);
+        $this->assertSame('HP DemoBook 1', $display['heading']);
+        $this->assertSame('Intel Core i5 | 8GB DDR4 3200 RAM | 256GB NVMe SSD', $display['specifications']);
+        $this->assertSame('recorded', $display['sources']['ram']['source']);
+        $this->assertSame('DEMO-LT-001', $product->model);
+        $display = (new OperationalProductDisplay)->format(new Product([
+            'name' => 'Microsoft Surface Laptop 5 Intel Core i5-1235U 16GB RAM 512GB SSD',
+        ]));
+        $this->assertSame('Microsoft Surface Laptop 5', $display['heading']);
+    }
+
+    public function test_contextual_identifiers_require_manufacturer_formats_or_explicit_labels(): void
+    {
+        foreach ([
+            ['Lenovo ThinkPad T14 Ci5 11th 16/512 | 21HD00ABUS', '21HD00ABUS'],
+            ['Dell Latitude 5310 Ci5 10th 8/256 | DP/N: 0ABC12', '0ABC12'],
+            ['Dell Latitude 5310 Ci5 10th 8/256 | 5310', ''],
+            ['Dell Latitude 5310 Ci5 10th 8/256 | RANDOM123', ''],
+        ] as [$title, $part]) {
+            $display = (new OperationalProductDisplay)->format(new Product(['name' => $title]));
+            $this->assertSame($part === '' ? '' : 'P/N: '.$part, $display['identifiers']);
         }
     }
 

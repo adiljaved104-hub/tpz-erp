@@ -110,8 +110,8 @@ class OperationalProductDisplayTest extends TestCase
         $html = view('components.products.display-review', ['products' => collect([$product])])->render();
         $this->assertStringContainsString('ASUS TUF Gaming F16 FX608JMR', $html);
         $this->assertStringContainsString('Core i7-14650HX (14th Gen) | 32GB RAM | 1TB SSD', $html);
-        $this->assertStringContainsString('extracted from original title', $html);
-        $this->assertStringContainsString('recorded attribute', $html);
+        $this->assertStringContainsString('[Title-derived]', $html);
+        $this->assertStringContainsString('[Recorded]', $html);
         $this->assertSame($before, $product->refresh()->getRawOriginal());
     }
 

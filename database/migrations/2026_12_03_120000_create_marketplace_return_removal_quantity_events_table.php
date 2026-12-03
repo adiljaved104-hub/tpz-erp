@@ -34,16 +34,18 @@ return new class extends Migration
 
         Schema::create('marketplace_return_removal_quantity_events', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('marketplace_return_removal_item_id')->constrained('marketplace_return_removal_items')->restrictOnDelete();
+            $table->foreignId('marketplace_return_removal_item_id')->constrained('marketplace_return_removal_items', 'id', 'mrr_qty_events_item_fk')->restrictOnDelete();
             $table->string('event_type', 16);
             $table->unsignedInteger('quantity');
-            $table->uuid('idempotency_key')->unique();
-            $table->foreignId('actor_user_id')->constrained('users')->restrictOnDelete();
-            $table->foreignId('stock_movement_id')->nullable()->unique()->constrained('stock_movements')->restrictOnDelete();
+            $table->uuid('idempotency_key');
+            $table->foreignId('actor_user_id')->constrained('users', 'id', 'mrr_qty_events_actor_fk')->restrictOnDelete();
+            $table->foreignId('stock_movement_id')->nullable()->constrained('stock_movements', 'id', 'mrr_qty_events_movement_fk')->restrictOnDelete();
             $table->string('external_reference')->nullable();
             $table->text('reason')->nullable();
             $table->timestamp('occurred_at');
             $table->timestamp('created_at')->nullable();
+            $table->unique('idempotency_key', 'mrr_qty_events_idempotency_uq');
+            $table->unique('stock_movement_id', 'mrr_qty_events_movement_uq');
             $table->index(['marketplace_return_removal_item_id', 'event_type', 'occurred_at'], 'mrr_quantity_events_item_type_idx');
         });
         DB::statement("ALTER TABLE marketplace_return_removal_quantity_events ADD CONSTRAINT mrr_quantity_event_values_check CHECK(event_type IN ('dispatch','receive','cancel') AND quantity > 0 AND (event_type <> 'cancel' OR reason IS NOT NULL))");

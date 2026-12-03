@@ -4,11 +4,12 @@ namespace App\Filament\Pages;
 
 use App\Actions\Returns\CreateMarketplaceReturnRemoval as CreateMarketplaceRemovalAction;
 use App\DTOs\Returns\CreateMarketplaceReturnRemovalData;
+use App\DTOs\Returns\InspectCustomerReturnItemData;
 use App\DTOs\Returns\MarketplaceRemovalItemData;
 use App\Enums\CustomerReturnPermission;
 use App\Enums\CustomerReturnStatus;
 use App\Enums\MarketplaceRemovalSourceStockType;
-use App\Enums\MarketplaceReturnRemovalStatus;
+use App\Enums\MarketplaceReturnPermission;
 use App\Exceptions\CustomerReturnException;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
 use App\Filament\Resources\InternalRepairs\InternalRepairResource;
@@ -18,9 +19,17 @@ use App\Filament\Resources\SafetClaims\SafetClaimResource;
 use App\Filament\Resources\WarrantyRepairs\WarrantyRepairResource;
 use App\Models\CustomerReturn;
 use App\Models\MarketplaceReturnRemoval;
+use App\Models\User;
 use App\Services\Authorization\CustomerReturnAuthorization;
+use App\Services\Authorization\MarketplaceReturnAuthorization;
 use App\Services\Returns\CustomerReturnUnifiedWorkflowService;
+use App\Services\Returns\MarketplaceReturnService;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
@@ -90,6 +99,7 @@ class ReturnsQcWorkspace extends BaseOperationalWorkspace
         $record = $this->loadQuickViewRecord($this->quickViewKind, $this->quickViewId);
         $isCustomer = $record instanceof CustomerReturn;
         $status = $record->status;
+        $removalSummary = $isCustomer ? null : app(MarketplaceReturnService::class)->quantitySummary($record);
         $actionLabel = 'Open full record';
         if ($isCustomer && $status === CustomerReturnStatus::Draft
             && (auth()->user()->can('return.receive', $record)
@@ -98,20 +108,25 @@ class ReturnsQcWorkspace extends BaseOperationalWorkspace
         } elseif ($isCustomer && $status === CustomerReturnStatus::QcPending
             && auth()->user()->can('return.inspect', $record)) {
             $actionLabel = 'Open to Continue QC';
-        } elseif (! $isCustomer && $status === MarketplaceReturnRemovalStatus::Requested
+        } elseif (! $isCustomer && $removalSummary['pending_dispatch'] > 0
             && auth()->user()->can('marketplace_return.dispatch_to_company', $record)) {
-            $actionLabel = 'Open to Dispatch';
-        } elseif (! $isCustomer && $status === MarketplaceReturnRemovalStatus::Dispatched
+            $actionLabel = 'Open to Process Dispatch';
+        } elseif (! $isCustomer && $removalSummary['in_transit'] > 0
             && auth()->user()->can('marketplace_return.receive_company', $record)) {
-            $actionLabel = 'Open to Receive';
-        } elseif (! $isCustomer && $status === MarketplaceReturnRemovalStatus::Received
+            $actionLabel = 'Open to Process Receipt';
+        } elseif (! $isCustomer && $removalSummary['pending_qc'] > 0
             && auth()->user()->can('return.inspect')) {
-            $actionLabel = 'Open to Inspect';
+            $actionLabel = 'Open to Process QC';
         }
 
         return view('filament.pages.partials.returns-quick-view', [
             'record' => $record,
             'isCustomer' => $isCustomer,
+            'removalSummary' => $removalSummary,
+            'canDispatch' => ! $isCustomer && $removalSummary['pending_dispatch'] > 0 && auth()->user()->can('marketplace_return.dispatch_to_company', $record),
+            'canReceive' => ! $isCustomer && $removalSummary['in_transit'] > 0 && auth()->user()->can('marketplace_return.receive_company', $record),
+            'canCancel' => ! $isCustomer && $removalSummary['pending_dispatch'] > 0 && auth()->user()->can('marketplace_return.cancel_undispatched', $record),
+            'canInspect' => ! $isCustomer && $removalSummary['pending_qc'] > 0 && auth()->user()->can('return.inspect'),
             'actionLabel' => $actionLabel,
             'fullUrl' => $isCustomer
                 ? CustomerReturnResource::getUrl('view', ['record' => $record])
@@ -138,6 +153,10 @@ class ReturnsQcWorkspace extends BaseOperationalWorkspace
                 ->modalSubmitAction(false)
                 ->modalCancelActionLabel('Close')
                 ->visible(fn (): bool => static::canAccess()),
+            $this->removalProcessAction('dispatch'),
+            $this->removalProcessAction('receive'),
+            $this->removalProcessAction('cancel'),
+            $this->removalProcessAction('inspect'),
             Action::make('createCustomerReturn')
                 ->label('Create Customer Return')
                 ->modalHeading('Create Customer Return')
@@ -220,6 +239,166 @@ class ReturnsQcWorkspace extends BaseOperationalWorkspace
                     $this->dispatch('workspace-records-updated');
                 }),
         ];
+    }
+
+    public function mountRemovalAction(string $type): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $removal = $this->authorizedQuickViewRemoval();
+        $summary = app(MarketplaceReturnService::class)->quantitySummary($removal);
+        $permission = match ($type) {
+            'dispatch' => MarketplaceReturnPermission::DispatchToCompany,
+            'receive' => MarketplaceReturnPermission::ReceiveCompany,
+            'cancel' => MarketplaceReturnPermission::CancelUndispatched,
+            'inspect' => null,
+            default => abort(404),
+        };
+        if ($permission instanceof MarketplaceReturnPermission) {
+            app(MarketplaceReturnAuthorization::class)->authorize(auth()->user(), $permission, $removal);
+        } else {
+            abort_unless(auth()->user()->can('return.inspect'), 403);
+            app(MarketplaceReturnAuthorization::class)->authorize(auth()->user(), MarketplaceReturnPermission::View, $removal);
+        }
+        abort_if(match ($type) {
+            'dispatch', 'cancel' => $summary['pending_dispatch'] < 1,
+            'receive' => $summary['in_transit'] < 1,
+            'inspect' => $summary['pending_qc'] < 1,
+        }, 409);
+
+        $action = match ($type) {
+            'dispatch' => 'processRemovalDispatch',
+            'receive' => 'processRemovalReceive',
+            'cancel' => 'processRemovalCancel',
+            'inspect' => 'processRemovalInspect',
+        };
+        $this->unmountAction();
+        $this->mountAction($action);
+    }
+
+    private function removalProcessAction(string $type): Action
+    {
+        $label = match ($type) {
+            'dispatch' => 'Partial Dispatch', 'receive' => 'Partial Receiving', 'cancel' => 'Cancel Outstanding Quantity', default => 'QC Marketplace Removal',
+        };
+
+        return Action::make('processRemoval'.str($type)->studly()->toString())
+            ->label($label)
+            ->modalHeading($label)
+            ->modalWidth('6xl')
+            ->extraModalWindowAttributes(['class' => 'tpz-operational-form-dialog tpz-return-workspace-modal'])
+            ->extraAttributes(['class' => 'hidden'])
+            ->modalSubmitActionLabel(match ($type) {
+                'dispatch' => 'Record Dispatch', 'receive' => 'Record Receiving', 'cancel' => 'Cancel Quantity', default => 'Record QC',
+            })
+            ->schema(fn (): array => match ($type) {
+                'dispatch' => [$this->removalQuantityRepeater('dispatch'), TextInput::make('external_reference')->label('Shipment / Carrier Reference')->maxLength(255), $this->operationKeyField()],
+                'receive' => [$this->removalQuantityRepeater('receive'), TextInput::make('external_reference')->label('Delivery / Receiving Reference')->maxLength(255), $this->operationKeyField()],
+                'cancel' => [$this->removalQuantityRepeater('cancel'), Textarea::make('reason')->label('Cancellation reason')->required()->maxLength(2000), $this->operationKeyField()],
+                default => [
+                    Select::make('item_id')->label('Product awaiting QC')->searchable()->options(fn (): array => $this->quickViewQcOptions())->required(),
+                    TextInput::make('sellable_quantity')->label('Sellable Qty')->integer()->minValue(0)->default(0)->required(),
+                    TextInput::make('damaged_quantity')->label('Damaged Qty')->integer()->minValue(0)->default(0)->required(),
+                    Textarea::make('notes')->maxLength(2000),
+                    $this->operationKeyField(),
+                ],
+            })
+            ->action(fn (array $data) => $this->processQuickViewRemoval($type, $data));
+    }
+
+    private function operationKeyField(): Hidden
+    {
+        return Hidden::make('idempotency_key')->default(fn (): string => (string) Str::uuid())->required();
+    }
+
+    private function removalQuantityRepeater(string $type): Repeater
+    {
+        $removal = $this->authorizedQuickViewRemoval();
+
+        return Repeater::make('quantities')
+            ->label(match ($type) {
+                'dispatch' => 'Shipment quantities', 'receive' => 'Received quantities', default => 'Cancellation quantities',
+            })
+            ->default(fn (): array => $removal->items()->with('product')->get()->map(function ($item) use ($type): array {
+                $cancelled = (int) $item->quantityEvents()->where('event_type', 'cancel')->sum('quantity');
+                $remaining = match ($type) {
+                    'dispatch', 'cancel' => max(0, (int) $item->quantity - (int) $item->dispatched_quantity - $cancelled),
+                    'receive' => max(0, (int) $item->dispatched_quantity - (int) $item->received_quantity),
+                };
+
+                return ['item_id' => $item->id, 'product_label' => $item->product->sku.' · '.$item->product->name, 'quantity' => $remaining];
+            })->filter(fn (array $line): bool => $line['quantity'] > 0)->values()->all())
+            ->minItems(0)->addable(false)->deletable(false)->reorderable(false)
+            ->schema([
+                Hidden::make('item_id')->required(),
+                TextInput::make('product_label')->label('Product')->disabled()->dehydrated(false),
+                TextInput::make('quantity')->label('Qty')->integer()->minValue(0)->required(),
+            ])->columns(2);
+    }
+
+    /** @return array<int, int> */
+    private function removalQuantityMap(array $data): array
+    {
+        return collect($data['quantities'] ?? [])->mapWithKeys(fn (array $line): array => [(int) $line['item_id'] => (int) $line['quantity']])->all();
+    }
+
+    /** @return array<int, string> */
+    private function quickViewQcOptions(): array
+    {
+        $removal = $this->authorizedQuickViewRemoval();
+
+        return $removal->items()->with('product')->get()->mapWithKeys(function ($item): array {
+            $pending = app(MarketplaceReturnService::class)->pendingRemovalQcQuantity($item);
+            if ($pending < 1 || $item->destination_product_inventory_id === null) {
+                return [];
+            }
+
+            $product = $item->product;
+            $specifications = collect([$product->model, $product->processor_model ?: $product->processor, $product->ram, $product->storage, $product->screen_size])->filter()->implode(' · ');
+            $label = trim(($product->model ? $product->model.' · ' : '').$product->sku.' · '.$product->name);
+
+            return [$item->id => $label.($specifications !== '' ? ' · '.$specifications : '').' · Pending QC: '.$pending];
+        })->all();
+    }
+
+    private function authorizedQuickViewRemoval(): MarketplaceReturnRemoval
+    {
+        abort_unless($this->quickViewKind === 'removal' && $this->quickViewId !== null, 404);
+        $removal = $this->loadQuickViewRecord('removal', $this->quickViewId);
+        abort_unless($removal instanceof MarketplaceReturnRemoval, 404);
+
+        return $removal;
+    }
+
+    private function processQuickViewRemoval(string $type, array $data): void
+    {
+        $removal = $this->authorizedQuickViewRemoval();
+        $service = app(MarketplaceReturnService::class);
+        $actor = auth()->user();
+        $key = (string) $data['idempotency_key'];
+        try {
+            match ($type) {
+                'dispatch' => $service->dispatch($removal, $key, $actor, $this->removalQuantityMap($data), $data['external_reference'] ?? null),
+                'receive' => $service->receive($removal, $key, $actor, $this->removalQuantityMap($data), $data['external_reference'] ?? null),
+                'cancel' => $service->cancelOutstanding($removal, $key, $actor, (string) $data['reason'], $this->removalQuantityMap($data)),
+                'inspect' => $this->inspectQuickViewRemoval($service, $removal, $actor, $data, $key),
+            };
+        } catch (CustomerReturnException $exception) {
+            Notification::make()->danger()->title('Cannot process Marketplace Removal')->body($exception->getMessage())->send();
+            throw new Halt;
+        }
+
+        Notification::make()->success()->title($type === 'inspect' ? 'QC quantity recorded' : 'Marketplace Removal updated')
+            ->body($removal->reference.' quantity history updated.')->send();
+        $this->dispatch('workspace-records-updated');
+    }
+
+    private function inspectQuickViewRemoval(MarketplaceReturnService $service, MarketplaceReturnRemoval $removal, User $actor, array $data, string $key): void
+    {
+        $item = $removal->items()->findOrFail((int) $data['item_id']);
+        abort_unless(array_key_exists($item->id, $this->quickViewQcOptions()), 409);
+        $service->inspectRemovalItem($item, new InspectCustomerReturnItemData(
+            (int) $data['sellable_quantity'], (int) $data['damaged_quantity'], $key, $data['notes'] ?? null,
+        ), $actor);
     }
 
     protected static function metricResources(): array

@@ -96,6 +96,25 @@ class OperationalProductDisplayTest extends TestCase
         $this->assertStringContainsString('&lt;img', $html);
     }
 
+    public function test_dry_run_renders_proposed_display_and_provenance_without_saving(): void
+    {
+        $this->actingAs($this->actor(EmployeeRole::Owner));
+        $product = Product::factory()->create([
+            'name' => 'ASUS TUF Gaming F16 FX608JMR 16" FHD+ 165Hz Intel Core i7-14650HX 32GB RAM RTX 5060 1TB SSD Jaeger Gray (90NR0NB1-M003N0)',
+            'brand' => 'ASUS', 'model' => 'FX608JMR', 'processor' => null, 'processor_class' => null,
+            'processor_model' => null, 'processor_generation' => null, 'ram' => null,
+            'storage' => null, 'graphics' => null, 'screen_size' => null, 'touch_screen' => null,
+            'color' => null, 'manufacturer_part_number' => null, 'upc' => null,
+        ]);
+        $before = $product->refresh()->getRawOriginal();
+        $html = view('components.products.display-review', ['products' => collect([$product])])->render();
+        $this->assertStringContainsString('ASUS TUF Gaming F16 FX608JMR', $html);
+        $this->assertStringContainsString('Core i7-14650HX (14th Gen) | 32GB RAM | 1TB SSD', $html);
+        $this->assertStringContainsString('[Title-derived]', $html);
+        $this->assertStringContainsString('[Recorded]', $html);
+        $this->assertSame($before, $product->refresh()->getRawOriginal());
+    }
+
     private function actor(EmployeeRole $role): User
     {
         $user = User::factory()->create();

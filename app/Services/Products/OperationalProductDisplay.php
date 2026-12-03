@@ -29,7 +29,114 @@ final class OperationalProductDisplay
     }
 
     /** @return array{heading: string, specifications: string, details: string, identifiers: string, original: string, missing: list<string>} */
-    public function format(Product $product): array
+    public function format(Product $product, bool $extractFromTitle = true): array
+    {
+        $extraction = $extractFromTitle ? (new ProductTitleSpecifications)->extract((string) $product->name) : ['values' => [], 'ambiguous' => []];
+        $values = $extraction['values'];
+        $conflicts = $extraction['ambiguous'];
+        $sources = [];
+        $presentation = clone $product;
+        $catalogModel = $this->text($product->model);
+        $identifierModel = preg_match('/^(?:\d{8,}|90N[A-Z0-9]+-[A-Z0-9]+)$/iu', $catalogModel) === 1
+            || ($catalogModel !== '' && in_array($catalogModel, [$values['upc'] ?? null, $values['manufacturer_part_number'] ?? null], true));
+        // Commercial names and internal catalog model codes can both be valid.
+        // Their spelling difference alone is not a specification conflict.
+        $descriptiveModel = filled($values['model'] ?? null);
+        foreach (['model', 'processor_model', 'processor_generation', 'ram', 'storage', 'graphics', 'screen_size',
+            'touch_screen', 'color', 'manufacturer_part_number', 'upc'] as $field) {
+            $recorded = $product->getAttribute($field);
+            if ($field === 'model' && $descriptiveModel) {
+                if ($catalogModel !== '') {
+                    $sources['catalog_model'] = ['source' => 'recorded', 'value' => $catalogModel];
+                }
+                $presentation->model = $values['model'];
+                $sources['model'] = ['source' => 'title', 'value' => $values['model']];
+
+                continue;
+            }
+            if ($field === 'processor_model') {
+                $recorded = $product->processor_model ?: $product->processor_class ?: $product->processor;
+            }
+            $hasRecorded = $field === 'touch_screen' ? $recorded !== null : $this->text($recorded) !== '';
+            $extracted = $values[$field] ?? null;
+            if ($hasRecorded) {
+                $sources[$field] = ['source' => 'recorded', 'value' => $recorded];
+                // Explicit identifiers and capacities must not silently disagree.
+                if ($extracted !== null && in_array($field, ['processor_model', 'graphics', 'screen_size', 'color', 'ram', 'storage', 'manufacturer_part_number', 'upc', 'touch_screen'], true)
+                    && ! $this->equivalent($field, $recorded, $extracted)) {
+                    $conflicts[] = $field;
+                }
+            } elseif ($extracted !== null && ! in_array($field, $conflicts, true)) {
+                $presentation->setAttribute($field, $extracted);
+                $sources[$field] = ['source' => 'title', 'value' => $extracted];
+            }
+        }
+        // Clearly labeled screen details retain separate evidence even when the
+        // recorded screen size itself is already available.
+        foreach (['resolution', 'panel', 'refresh_rate'] as $field) {
+            if (isset($values[$field])) {
+                $sources[$field] = ['source' => 'title', 'value' => $values[$field]];
+            }
+        }
+        if (isset($sources['screen_size']) && ! in_array('screen_size', $conflicts, true)) {
+            $screen = $this->join([$presentation->screen_size, str_replace(' | ', ' ', $values['resolution'] ?? ''), $values['panel'] ?? '', $values['refresh_rate'] ?? ''], ' ');
+            $presentation->screen_size = $screen;
+        }
+        if (($sources['processor_model']['source'] ?? null) === 'title' && $presentation->processor_generation) {
+            $presentation->processor_model .= ' ('.$presentation->processor_generation.')';
+            $presentation->processor_generation = null;
+        }
+        $display = $this->recordedDisplay($presentation);
+        $fromTitle = collect($sources)->contains(fn ($source): bool => $source['source'] === 'title');
+        $informativeOriginal = count(preg_split('/\s+/u', $this->text($product->name))) > count(preg_split('/\s+/u', $display['heading'])) + 3;
+        $incomplete = $extractFromTitle && ($fromTitle || $informativeOriginal) && ($this->text($presentation->model) === ''
+            || ($this->text($presentation->processor_model ?: $presentation->processor_class ?: $presentation->processor) === '')
+            || $this->text($presentation->ram) === '' || $this->text($presentation->storage) === '');
+        $fallback = $conflicts !== [] || $incomplete || ($extractFromTitle && $identifierModel && ! $descriptiveModel);
+        if ($fallback && $this->text($product->name) !== '' && $this->text($product->internal_display_title) === '') {
+            $display['heading'] = $this->text($product->name);
+            $display['specifications'] = $display['details'] = '';
+        }
+
+        return $display + ['sources' => $sources, 'conflicts' => array_values(array_unique($conflicts)),
+            'fallback' => $fallback, 'extracted' => $values];
+    }
+
+    private function equivalent(string $field, mixed $recorded, mixed $extracted): bool
+    {
+        if ($field === 'touch_screen') {
+            return (bool) $recorded === $extracted;
+        }
+        if ($field === 'ram') {
+            preg_match('/\d+(?:\.\d+)?\s*(?:GB|MB|TB)/i', (string) $recorded, $left);
+            preg_match('/\d+(?:\.\d+)?\s*(?:GB|MB|TB)/i', (string) $extracted, $right);
+
+            preg_match('/(?:LP)?DDR[345][XL]?/i', (string) $recorded, $leftType);
+            preg_match('/(?:LP)?DDR[345][XL]?/i', (string) $extracted, $rightType);
+
+            return isset($left[0], $right[0]) && strcasecmp(str_replace(' ', '', $left[0]), str_replace(' ', '', $right[0])) === 0
+                && (! isset($leftType[0], $rightType[0]) || strcasecmp($leftType[0], $rightType[0]) === 0);
+        }
+        if ($field === 'screen_size') {
+            preg_match('/\d+(?:\.\d+)?/', (string) $recorded, $left);
+            preg_match('/\d+(?:\.\d+)?/', (string) $extracted, $right);
+
+            return isset($left[0], $right[0]) && (float) $left[0] === (float) $right[0];
+        }
+        if (in_array($field, ['processor_model', 'graphics', 'color', 'storage'], true)) {
+            if ($field === 'processor_model') {
+                $recorded = preg_replace('/\bCi([3579])\b/i', 'Core i$1', (string) $recorded);
+            }
+            $left = mb_strtolower(preg_replace('/\b(?:Intel|Core|AMD|NVIDIA|GeForce)\b|[^\pL\pN]/iu', '', (string) $recorded));
+            $right = mb_strtolower(preg_replace('/\b(?:Intel|Core|AMD|NVIDIA|GeForce)\b|[^\pL\pN]/iu', '', (string) $extracted));
+
+            return $left !== '' && $right !== '' && (str_contains($left, $right) || str_contains($right, $left));
+        }
+
+        return strcasecmp(preg_replace('/\s+/u', '', (string) $recorded), preg_replace('/\s+/u', '', (string) $extracted)) === 0;
+    }
+
+    private function recordedDisplay(Product $product): array
     {
         // Only read already-loaded relations. Formatting a table must not issue queries.
         $brand = $product->relationLoaded('brandRelation')
@@ -102,6 +209,7 @@ final class OperationalProductDisplay
         }
         $touch = $snapshot['touch_screen'] ?? null;
         $attributes['touch_screen'] = in_array($touch, [true, false, 0, 1, '0', '1'], true) ? (bool) $touch : null;
+        // Parse only the immutable saved title/attributes, never today's catalog.
         $display = $this->format(new Product($attributes));
         $display['original'] = $originalTitle;
 

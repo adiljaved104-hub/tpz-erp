@@ -21,6 +21,11 @@ class MarketplaceReturnRemovalItem extends Model
 
     protected static function booted(): void
     {
+        static::updating(function (self $item): void {
+            if ($item->isDirty('quantity')) {
+                throw new ImmutableInventoryRecordException('Marketplace Removal requested quantities cannot be changed.');
+            }
+        });
         static::deleting(fn (): never => throw new ImmutableInventoryRecordException('Marketplace Removal Items cannot be deleted.'));
     }
 
@@ -47,5 +52,11 @@ class MarketplaceReturnRemovalItem extends Model
     public function inspections(): HasMany
     {
         return $this->hasMany(CustomerReturnInspection::class);
+    }
+
+    public function quantityEvents(): HasMany
+    {
+        return $this->hasMany(MarketplaceReturnRemovalQuantityEvent::class, 'marketplace_return_removal_item_id')
+            ->orderBy('occurred_at')->orderBy('id');
     }
 }

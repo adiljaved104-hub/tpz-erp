@@ -64,7 +64,7 @@ class InventoryLocationOverviewService
             }
             $returnTransit = DB::table('marketplace_return_removal_items')->join('marketplace_return_removals', 'marketplace_return_removals.id', '=', 'marketplace_return_removal_items.marketplace_return_removal_id')
                 ->whereIn('marketplace_return_removal_items.source_product_inventory_id', $this->responsibilities->inventoryIds($user))
-                ->where('marketplace_return_removals.status', 'dispatched')->get($returnColumns)->groupBy('product_id');
+                ->whereColumn('marketplace_return_removal_items.dispatched_quantity', '>', 'marketplace_return_removal_items.received_quantity')->get($returnColumns)->groupBy('product_id');
         }
 
         $results = $inventories->groupBy('product_id')->map(function (Collection $rows) use ($employeeView, $balances, $financial, $transit, $returnTransit): array {

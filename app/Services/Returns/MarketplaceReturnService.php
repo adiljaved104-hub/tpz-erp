@@ -24,6 +24,7 @@ use App\Models\CustomerReturnMarketplaceDisposition;
 use App\Models\MarketplaceReturnRemoval;
 use App\Models\MarketplaceReturnRemovalEvent;
 use App\Models\MarketplaceReturnRemovalItem;
+use App\Models\MarketplaceReturnRemovalQuantityEvent;
 use App\Models\ProductInventory;
 use App\Models\StockMovement;
 use App\Models\StockMovementBucketChange;
@@ -250,97 +251,277 @@ class MarketplaceReturnService
         );
     }
 
-    public function dispatch(MarketplaceReturnRemoval $removal, string $key, User $actor): MarketplaceReturnRemoval
+    /** @param array<int|string, int>|null $quantities Item id => quantity; null means all outstanding lines. */
+    public function dispatch(MarketplaceReturnRemoval $removal, string $key, User $actor, ?array $quantities = null, ?string $externalReference = null): MarketplaceReturnRemoval
     {
         $this->authorization->authorize($actor, MarketplaceReturnPermission::DispatchToCompany, $removal);
-        if ($removal->status === MarketplaceReturnRemovalStatus::Dispatched && $removal->dispatch_idempotency_key === $key) {
-            return $removal;
+        $preflight = MarketplaceReturnRemoval::query()->with('items')->findOrFail($removal->id);
+        if ($this->operationWasApplied($preflight, 'dispatch', $key, $quantities, $externalReference)) {
+            return $preflight;
         }
+        $movementReferences = $preflight->items->filter(fn ($item): bool => $quantities === null || (int) ($quantities[$item->id] ?? 0) > 0)
+            ->mapWithKeys(fn ($item): array => [$item->id => $this->references->nextStockMovementReference()])->all();
 
-        $movementReferences = $removal->items()
-            ->orderBy('id')
-            ->pluck('id')
-            ->mapWithKeys(fn (int $itemId): array => [$itemId => $this->references->nextStockMovementReference()]);
-
-        return DB::transaction(function () use ($removal, $key, $actor, $movementReferences) {
+        return DB::transaction(function () use ($removal, $key, $actor, $quantities, $externalReference, $movementReferences) {
             $r = MarketplaceReturnRemoval::query()->with('items')->lockForUpdate()->findOrFail($removal->id);
-            if ($r->status !== MarketplaceReturnRemovalStatus::Requested) {
-                throw new CustomerReturnException('Only a requested Marketplace Removal can be dispatched.');
+            if ($this->operationWasApplied($r, 'dispatch', $key, $quantities, $externalReference)) {
+                return $r;
+            }
+            if ($r->status === MarketplaceReturnRemovalStatus::Cancelled) {
+                throw new CustomerReturnException('A cancelled Marketplace Removal cannot be dispatched.');
+            }
+            $selected = $this->normalizeEventQuantities($r, $quantities, 'dispatch');
+            if ($selected === []) {
+                return $r;
             }
             $group = (string) Str::uuid();
-            foreach ($r->items as $i) {
+            foreach ($selected as $itemId => $quantity) {
+                $i = $r->items->firstWhere('id', $itemId);
+                $eventKey = $this->quantityEventKey($key, 'dispatch', $itemId);
+                if ($this->quantityEventExists($eventKey, 'dispatch', $itemId, $quantity)) {
+                    continue;
+                }
                 $inventory = ProductInventory::query()->lockForUpdate()->findOrFail($i->source_product_inventory_id);
                 $before = $this->snapshot($inventory);
+                $value = bcmul((string) $i->unit_cost, (string) $quantity, 4);
                 if ($i->source_stock_type === MarketplaceRemovalSourceStockType::Sellable) {
-                    if ($inventory->sellableQuantity() < $i->quantity) {
+                    if ($inventory->sellableQuantity() < $quantity) {
                         throw new CustomerReturnException('Sellable inventory is insufficient for Marketplace Removal dispatch.');
                     }
                     $this->allocations->ensureShadowCoverage($inventory, $actor);
-                    $inventory->forceFill(['available_quantity' => $inventory->available_quantity - $i->quantity])->save();
-                    $this->movement($inventory, $i, $actor, $movementReferences[$i->id], $group, StockMovementType::MarketplaceReturnRemovalDispatch, $i->quantity, -$i->quantity, 0, $before, (string) $i->unit_cost);
-                    $this->allocations->dispatchMarketplaceSellableRemoval($inventory, (int) $i->quantity, $i, $actor);
+                    $inventory->forceFill(['available_quantity' => $inventory->available_quantity - $quantity])->save();
+                    $movement = $this->movement($inventory, $i, $actor, $movementReferences[$i->id], $group, StockMovementType::MarketplaceReturnRemovalDispatch, $quantity, -$quantity, 0, $before, (string) $i->unit_cost);
+                    $this->allocations->dispatchMarketplaceSellableRemoval($inventory, $quantity, $i, $actor);
                 } else {
-                    if ($inventory->marketplace_non_sellable_quantity < $i->quantity) {
+                    if ($inventory->marketplace_non_sellable_quantity < $quantity) {
                         throw new CustomerReturnException('Marketplace non-sellable custody is insufficient for dispatch.');
                     }
                     $qb = $inventory->marketplace_non_sellable_quantity;
                     $vb = (string) $inventory->marketplace_non_sellable_value;
-                    $value = (string) $i->carried_value;
                     if (bccomp($vb, $value, 4) < 0) {
                         throw new CustomerReturnException('Marketplace non-sellable carried value is insufficient.');
                     }
-                    $inventory->forceFill(['marketplace_non_sellable_quantity' => $qb - $i->quantity, 'marketplace_non_sellable_value' => bcsub($vb, $value, 4)])->save();
-                    $m = $this->movement($inventory, $i, $actor, $movementReferences[$i->id], $group, StockMovementType::MarketplaceReturnRemovalDispatch, $i->quantity, 0, 0, $before, (string) $i->unit_cost);
-                    $this->bucket($m, StockMovementBucket::MarketplaceNonSellable, -$i->quantity, $qb, $qb - $i->quantity, bcsub('0', $value, 4), $vb, (string) $inventory->marketplace_non_sellable_value);
+                    $inventory->forceFill(['marketplace_non_sellable_quantity' => $qb - $quantity, 'marketplace_non_sellable_value' => bcsub($vb, $value, 4)])->save();
+                    $movement = $this->movement($inventory, $i, $actor, $movementReferences[$i->id], $group, StockMovementType::MarketplaceReturnRemovalDispatch, $quantity, 0, 0, $before, (string) $i->unit_cost);
+                    $this->bucket($movement, StockMovementBucket::MarketplaceNonSellable, -$quantity, $qb, $qb - $quantity, bcsub('0', $value, 4), $vb, (string) $inventory->marketplace_non_sellable_value);
                 }
-                $i->forceFill(['dispatched_quantity' => $i->quantity])->save();
-            }$r->forceFill(['status' => MarketplaceReturnRemovalStatus::Dispatched, 'dispatch_idempotency_key' => $key, 'dispatched_at' => now(), 'dispatched_by_user_id' => $actor->id])->save();
-            $this->event($r, MarketplaceReturnRemovalStatus::Requested, MarketplaceReturnRemovalStatus::Dispatched, $actor);
-            $this->activity->log('marketplace_return_removal.dispatched', $actor, $r, ['removal_reference' => $r->reference]);
+                $i->forceFill(['dispatched_quantity' => $i->dispatched_quantity + $quantity])->save();
+                $this->recordQuantityEvent($i, 'dispatch', $quantity, $eventKey, $actor, $movement->id, $externalReference);
+            }
+            $this->refreshRemovalStatus($r, $actor, $key, 'dispatch');
+            $this->activity->log('marketplace_return_removal.dispatched', $actor, $r, ['removal_reference' => $r->reference, 'line_count' => count($selected), 'quantity' => array_sum($selected)]);
 
             return $r->refresh();
         }, 5);
     }
 
-    public function receive(MarketplaceReturnRemoval $removal, string $key, User $actor): MarketplaceReturnRemoval
+    /** @param array<int|string, int>|null $quantities Item id => quantity; null means all in-transit lines. */
+    public function receive(MarketplaceReturnRemoval $removal, string $key, User $actor, ?array $quantities = null, ?string $externalReference = null): MarketplaceReturnRemoval
     {
         $this->authorization->authorize($actor, MarketplaceReturnPermission::ReceiveCompany, $removal);
-        $current = MarketplaceReturnRemoval::query()->findOrFail($removal->id);
-        if ($current->status === MarketplaceReturnRemovalStatus::Received && $current->receive_idempotency_key === $key) {
-            return $current;
+        $preflight = MarketplaceReturnRemoval::query()->with('items')->findOrFail($removal->id);
+        if ($this->operationWasApplied($preflight, 'receive', $key, $quantities, $externalReference)) {
+            return $preflight;
         }
+        $movementReferences = $preflight->items->filter(fn ($item): bool => $quantities === null || (int) ($quantities[$item->id] ?? 0) > 0)
+            ->mapWithKeys(fn ($item): array => [$item->id => $this->references->nextStockMovementReference()])->all();
 
-        $movementReferences = $current->items()
-            ->orderBy('id')
-            ->pluck('id')
-            ->mapWithKeys(fn (int $itemId): array => [$itemId => $this->references->nextStockMovementReference()]);
-
-        return DB::transaction(function () use ($current, $key, $actor, $movementReferences) {
-            $r = MarketplaceReturnRemoval::query()->with('items.returnItem.customerReturn')->lockForUpdate()->findOrFail($current->id);
-            if ($r->status !== MarketplaceReturnRemovalStatus::Dispatched) {
-                throw new CustomerReturnException('Only a dispatched Marketplace Removal can be received.');
+        return DB::transaction(function () use ($removal, $key, $actor, $quantities, $externalReference, $movementReferences) {
+            $r = MarketplaceReturnRemoval::query()->with('items.returnItem.customerReturn')->lockForUpdate()->findOrFail($removal->id);
+            if ($this->operationWasApplied($r, 'receive', $key, $quantities, $externalReference)) {
+                return $r;
+            }
+            if ($r->status === MarketplaceReturnRemovalStatus::Cancelled) {
+                throw new CustomerReturnException('A cancelled Marketplace Removal has no receivable quantities.');
+            }
+            $selected = $this->normalizeEventQuantities($r, $quantities, 'receive');
+            if ($selected === []) {
+                return $r;
             }
             $group = (string) Str::uuid();
-            foreach ($r->items as $i) {
+            foreach ($selected as $itemId => $quantity) {
+                $i = $r->items->firstWhere('id', $itemId);
+                $eventKey = $this->quantityEventKey($key, 'receive', $itemId);
+                if ($this->quantityEventExists($eventKey, 'receive', $itemId, $quantity)) {
+                    continue;
+                }
                 $inventory = $this->balances->lockOrCreate($i->product_id, $r->destination_warehouse_id);
                 $before = $this->snapshot($inventory);
                 $qb = $inventory->qc_pending_quantity;
                 $vb = (string) $inventory->qc_pending_value;
-                $value = (string) $i->carried_value;
-                $inventory->forceFill(['qc_pending_quantity' => $qb + $i->quantity, 'qc_pending_value' => bcadd($vb, $value, 4)])->save();
-                $m = $this->movement($inventory, $i, $actor, $movementReferences[$i->id], $group, StockMovementType::MarketplaceReturnCompanyReceipt, $i->quantity, 0, 0, $before, (string) $i->unit_cost);
-                $this->bucket($m, StockMovementBucket::QcPending, $i->quantity, $qb, $qb + $i->quantity, $value, $vb, (string) $inventory->qc_pending_value);
-                $i->forceFill(['received_quantity' => $i->quantity, 'destination_product_inventory_id' => $inventory->id])->save();
+                $value = bcmul((string) $i->unit_cost, (string) $quantity, 4);
+                $inventory->forceFill(['qc_pending_quantity' => $qb + $quantity, 'qc_pending_value' => bcadd($vb, $value, 4)])->save();
+                $movement = $this->movement($inventory, $i, $actor, $movementReferences[$i->id], $group, StockMovementType::MarketplaceReturnCompanyReceipt, $quantity, 0, 0, $before, (string) $i->unit_cost);
+                $this->bucket($movement, StockMovementBucket::QcPending, $quantity, $qb, $qb + $quantity, $value, $vb, (string) $inventory->qc_pending_value);
+                $i->forceFill(['received_quantity' => $i->received_quantity + $quantity, 'destination_product_inventory_id' => $inventory->id])->save();
+                $this->recordQuantityEvent($i, 'receive', $quantity, $eventKey, $actor, $movement->id, $externalReference);
                 if ($i->customer_return_item_id !== null) {
                     DB::table('customer_return_items')->where('id', $i->customer_return_item_id)->update(['company_receiving_warehouse_id' => $r->destination_warehouse_id, 'updated_at' => now()]);
                     $i->returnItem->customerReturn->forceFill(['status' => CustomerReturnStatus::QcPending, 'receiving_warehouse_id' => $r->destination_warehouse_id, 'received_at' => now(), 'received_by_user_id' => $actor->id])->save();
                 }
-            }$r->forceFill(['status' => MarketplaceReturnRemovalStatus::Received, 'receive_idempotency_key' => $key, 'received_at' => now(), 'received_by_user_id' => $actor->id])->save();
-            $this->event($r, MarketplaceReturnRemovalStatus::Dispatched, MarketplaceReturnRemovalStatus::Received, $actor);
-            $this->activity->log('marketplace_return_removal.received', $actor, $r, ['removal_reference' => $r->reference]);
+            }
+            $this->refreshRemovalStatus($r, $actor, $key, 'receive');
+            $this->activity->log('marketplace_return_removal.received', $actor, $r, ['removal_reference' => $r->reference, 'line_count' => count($selected), 'quantity' => array_sum($selected)]);
 
             return $r->refresh();
         }, 5);
+    }
+
+    /** @param array<int|string, int>|null $quantities Item id => quantity; null cancels every outstanding quantity. */
+    public function cancelOutstanding(MarketplaceReturnRemoval $removal, string $key, User $actor, string $reason, ?array $quantities = null): MarketplaceReturnRemoval
+    {
+        $this->authorization->authorize($actor, MarketplaceReturnPermission::CancelUndispatched, $removal);
+        $reason = trim($reason);
+        if ($reason === '' || mb_strlen($reason) > 2000) {
+            throw new CustomerReturnException('A cancellation reason of up to 2,000 characters is required.');
+        }
+
+        return DB::transaction(function () use ($removal, $key, $actor, $reason, $quantities) {
+            $r = MarketplaceReturnRemoval::query()->with('items')->lockForUpdate()->findOrFail($removal->id);
+            if ($this->operationWasApplied($r, 'cancel', $key, $quantities, null, $reason)) {
+                return $r;
+            }
+            if ($r->status === MarketplaceReturnRemovalStatus::Cancelled) {
+                throw new CustomerReturnException('This Marketplace Removal is already cancelled.');
+            }
+            $selected = $this->normalizeEventQuantities($r, $quantities, 'cancel');
+            if ($selected === []) {
+                return $r;
+            }
+            foreach ($selected as $itemId => $quantity) {
+                $i = $r->items->firstWhere('id', $itemId);
+                $eventKey = $this->quantityEventKey($key, 'cancel', $itemId);
+                if ($this->quantityEventExists($eventKey, 'cancel', $itemId, $quantity)) {
+                    continue;
+                }
+                $this->recordQuantityEvent($i, 'cancel', $quantity, $eventKey, $actor, null, null, $reason);
+            }
+            $this->refreshRemovalStatus($r, $actor, $key, 'cancel');
+            $this->activity->log('marketplace_return_removal.cancelled_quantity', $actor, $r, ['removal_reference' => $r->reference, 'line_count' => count($selected), 'quantity' => array_sum($selected), 'reason' => $reason]);
+
+            return $r->refresh();
+        }, 5);
+    }
+
+    /** @return array<int, int> */
+    private function normalizeEventQuantities(MarketplaceReturnRemoval $removal, ?array $quantities, string $type): array
+    {
+        $normalized = [];
+        foreach ($removal->items as $item) {
+            $cancelled = (int) $item->quantityEvents()->where('event_type', 'cancel')->sum('quantity');
+            $available = match ($type) {
+                'dispatch', 'cancel' => max(0, (int) $item->quantity - (int) $item->dispatched_quantity - $cancelled),
+                'receive' => max(0, (int) $item->dispatched_quantity - (int) $item->received_quantity),
+            };
+            $quantity = $quantities === null ? $available : (int) ($quantities[$item->id] ?? 0);
+            if ($quantity < 0 || $quantity > $available) {
+                throw new CustomerReturnException('The entered quantity exceeds the Marketplace Removal quantity remaining for this action.');
+            }
+            if ($quantity > 0) {
+                $normalized[(int) $item->id] = $quantity;
+            }
+        }
+        if ($quantities !== null) {
+            foreach ($quantities as $itemId => $quantity) {
+                if ((int) $quantity > 0 && ! array_key_exists((int) $itemId, $normalized)) {
+                    throw new CustomerReturnException('A selected Marketplace Removal line is invalid or has no remaining quantity.');
+                }
+            }
+        }
+
+        return $normalized;
+    }
+
+    private function quantityEventKey(string $key, string $type, int $itemId): string
+    {
+        return Uuid::uuid5(Uuid::NAMESPACE_URL, implode(':', ['marketplace-removal', $type, $key, $itemId]))->toString();
+    }
+
+    /** @param array<int|string, int>|null $quantities */
+    private function operationWasApplied(MarketplaceReturnRemoval $removal, string $type, string $key, ?array $quantities, ?string $externalReference = null, ?string $reason = null): bool
+    {
+        $found = [];
+        foreach ($removal->items as $item) {
+            $event = MarketplaceReturnRemovalQuantityEvent::query()
+                ->where('idempotency_key', $this->quantityEventKey($key, $type, (int) $item->id))
+                ->first();
+            if ($event) {
+                if (($externalReference !== null && $event->external_reference !== $externalReference)
+                    || ($reason !== null && $event->reason !== $reason)) {
+                    throw new CustomerReturnException('This Marketplace Removal operation key was already used with different details.');
+                }
+                $found[(int) $item->id] = (int) $event->quantity;
+            }
+        }
+        if ($found === []) {
+            return false;
+        }
+        if ($quantities !== null) {
+            $expected = collect($quantities)->mapWithKeys(fn ($quantity, $itemId): array => [(int) $itemId => (int) $quantity])->filter(fn (int $quantity): bool => $quantity > 0)->all();
+            ksort($expected);
+            ksort($found);
+            if ($expected !== $found) {
+                throw new CustomerReturnException('This Marketplace Removal operation key was already used with different details.');
+            }
+        }
+
+        return true;
+    }
+
+    private function quantityEventExists(string $key, string $type, int $itemId, int $quantity): bool
+    {
+        $event = MarketplaceReturnRemovalQuantityEvent::query()->where('idempotency_key', $key)->first();
+        if (! $event) {
+            return false;
+        }
+        if ($event->marketplace_return_removal_item_id !== $itemId || $event->event_type !== $type || $event->quantity !== $quantity) {
+            throw new CustomerReturnException('This Marketplace Removal operation key was already used with different details.');
+        }
+
+        return true;
+    }
+
+    private function recordQuantityEvent(MarketplaceReturnRemovalItem $item, string $type, int $quantity, string $key, User $actor, ?int $movementId, ?string $externalReference = null, ?string $reason = null): void
+    {
+        MarketplaceReturnRemovalQuantityEvent::query()->create([
+            'marketplace_return_removal_item_id' => $item->id,
+            'event_type' => $type,
+            'quantity' => $quantity,
+            'idempotency_key' => $key,
+            'actor_user_id' => $actor->id,
+            'stock_movement_id' => $movementId,
+            'external_reference' => $externalReference,
+            'reason' => $reason,
+            'occurred_at' => now(),
+            'created_at' => now(),
+        ]);
+    }
+
+    private function refreshRemovalStatus(MarketplaceReturnRemoval $removal, User $actor, string $key, string $type): void
+    {
+        $items = MarketplaceReturnRemovalItem::query()->where('marketplace_return_removal_id', $removal->id)->get();
+        $requested = $items->sum('quantity');
+        $dispatched = $items->sum('dispatched_quantity');
+        $received = $items->sum('received_quantity');
+        $cancelled = (int) MarketplaceReturnRemovalQuantityEvent::query()->whereIn('marketplace_return_removal_item_id', $items->pluck('id'))->where('event_type', 'cancel')->sum('quantity');
+        $pendingDispatch = max(0, $requested - $dispatched - $cancelled);
+        $inTransit = max(0, $dispatched - $received);
+        $next = $cancelled === $requested && $dispatched === 0
+            ? MarketplaceReturnRemovalStatus::Cancelled
+            : ($pendingDispatch > 0
+                ? MarketplaceReturnRemovalStatus::Requested
+                : ($inTransit > 0 ? MarketplaceReturnRemovalStatus::Dispatched : MarketplaceReturnRemovalStatus::Received));
+        $previous = $removal->status;
+        $fields = ['status' => $next];
+        if ($type === 'dispatch') {
+            $fields += ['dispatched_at' => $removal->dispatched_at ?? now(), 'dispatched_by_user_id' => $removal->dispatched_by_user_id ?? $actor->id, 'dispatch_idempotency_key' => $removal->dispatch_idempotency_key ?? $key];
+        } elseif ($type === 'receive') {
+            $fields += ['received_at' => now(), 'received_by_user_id' => $actor->id, 'receive_idempotency_key' => $removal->receive_idempotency_key ?? $key];
+        }
+        $removal->forceFill($fields)->save();
+        if ($previous !== $next) {
+            $this->event($removal, $previous, $next, $actor);
+        }
     }
 
     public function inspectRemovalItem(MarketplaceReturnRemovalItem $item, InspectCustomerReturnItemData $data, User $actor): void
@@ -371,8 +552,11 @@ class MarketplaceReturnService
         DB::transaction(function () use ($item, $data, $actor, $total, $movementReferences, $damageReference, $claimReference): void {
             $locked = MarketplaceReturnRemovalItem::query()->with('returnItem.customerReturn')->lockForUpdate()->findOrFail($item->id);
             $removal = MarketplaceReturnRemoval::query()->lockForUpdate()->findOrFail($locked->marketplace_return_removal_id);
-            if ($removal->status !== MarketplaceReturnRemovalStatus::Received || $locked->destination_product_inventory_id === null) {
-                throw new CustomerReturnException('Only a received Marketplace Removal item can be inspected.');
+            if ($locked->destination_product_inventory_id === null) {
+                throw new CustomerReturnException('Only received Marketplace Removal items can be inspected.');
+            }
+            if ($this->pendingRemovalQcQuantity($locked) < 1) {
+                throw new CustomerReturnException('Inspection exceeds the remaining QC Pending quantity.');
             }
             $linkedReturnItem = $locked->customer_return_item_id === null ? null
                 : CustomerReturnItem::query()->lockForUpdate()->findOrFail($locked->customer_return_item_id);
@@ -444,6 +628,40 @@ class MarketplaceReturnService
         return max(0, (int) $item->received_quantity - (int) $inspections->sum('quantity'));
     }
 
+    /** @return array{requested:int,cancelled:int,net_requested:int,dispatched:int,received:int,pending_dispatch:int,in_transit:int,qc_completed:int,pending_qc:int,status:string} */
+    public function quantitySummary(MarketplaceReturnRemoval $removal): array
+    {
+        $items = $removal->items()->with('quantityEvents')->get();
+        $requested = (int) $items->sum('quantity');
+        $dispatched = (int) $items->sum('dispatched_quantity');
+        $received = (int) $items->sum('received_quantity');
+        $cancelled = (int) $items->sum(fn (MarketplaceReturnRemovalItem $item): int => (int) $item->quantityEvents->where('event_type', 'cancel')->sum('quantity'));
+        $pendingQc = (int) $items->sum(fn (MarketplaceReturnRemovalItem $item): int => $this->pendingRemovalQcQuantity($item));
+        $pendingDispatch = max(0, $requested - $cancelled - $dispatched);
+        $inTransit = max(0, $dispatched - $received);
+        $qcCompleted = max(0, $received - $pendingQc);
+        $status = $removal->status === MarketplaceReturnRemovalStatus::Cancelled
+            ? 'Cancelled'
+            : ($pendingDispatch > 0
+                ? ($dispatched > 0 ? 'Partial Dispatch' : 'Pending Dispatch')
+                : ($inTransit > 0
+                    ? ($received > 0 ? 'Partial Receiving' : 'In Transit')
+                    : ($pendingQc > 0 ? 'Pending QC' : 'Complete')));
+
+        return [
+            'requested' => $requested,
+            'cancelled' => $cancelled,
+            'net_requested' => max(0, $requested - $cancelled),
+            'dispatched' => $dispatched,
+            'received' => $received,
+            'pending_dispatch' => $pendingDispatch,
+            'in_transit' => $inTransit,
+            'qc_completed' => $qcCompleted,
+            'pending_qc' => $pendingQc,
+            'status' => $status,
+        ];
+    }
+
     /** @return array{0:string,1:string} */
     private function validateRemovalLine(MarketplaceRemovalItemData $line, ProductInventory $inventory, int $sourceWarehouseId, int $platformId): array
     {
@@ -489,8 +707,9 @@ class MarketplaceReturnService
         $requested = (int) MarketplaceReturnRemovalItem::query()
             ->where('source_product_inventory_id', $inventory->id)
             ->where('source_stock_type', $sourceStockType->value)
-            ->whereHas('removal', fn ($query) => $query->where('status', MarketplaceReturnRemovalStatus::Requested->value))
-            ->sum('quantity');
+            ->whereHas('removal', fn ($query) => $query->where('status', '!=', MarketplaceReturnRemovalStatus::Cancelled->value))
+            ->get(['id', 'quantity', 'dispatched_quantity'])
+            ->sum(fn (MarketplaceReturnRemovalItem $item): int => max(0, (int) $item->quantity - (int) $item->dispatched_quantity - (int) $item->quantityEvents()->where('event_type', 'cancel')->sum('quantity')));
 
         if ($sourceStockType === MarketplaceRemovalSourceStockType::Sellable) {
             return max(0, $inventory->sellableQuantity() - $requested);
@@ -508,7 +727,8 @@ class MarketplaceReturnService
         $provenanceCommitted = (int) MarketplaceReturnRemovalItem::query()
             ->where('customer_return_item_id', $customerReturnItemId)
             ->whereHas('removal', fn ($query) => $query->where('status', '!=', MarketplaceReturnRemovalStatus::Cancelled->value))
-            ->sum('quantity');
+            ->get(['id', 'quantity'])
+            ->sum(fn (MarketplaceReturnRemovalItem $item): int => max(0, (int) $item->quantity - (int) $item->quantityEvents()->where('event_type', 'cancel')->sum('quantity')));
 
         return min($available, max(0, $eligible - $provenanceCommitted));
     }

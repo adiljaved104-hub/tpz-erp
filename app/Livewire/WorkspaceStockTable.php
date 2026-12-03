@@ -111,9 +111,14 @@ class WorkspaceStockTable extends Component
         if ($filters) {
             $f = $this->applied;
             if (filled($f['search'] ?? null)) {
-                $query->whereHas('product', fn ($product) => SearchQuery::matchModel(
-                    $product, OperationalProductDisplay::SEARCH_COLUMNS, trim($f['search']),
-                ));
+                $query->whereHas('product', function ($product) use ($f): void {
+                    foreach (SearchQuery::tokens($f['search']) as $token) {
+                        $product->where(function ($match) use ($token): void {
+                            SearchQuery::matchModel($match, OperationalProductDisplay::SEARCH_COLUMNS, $token)
+                                ->orWhereHas('brandRelation', fn ($brand) => SearchQuery::matchModel($brand, ['product_brands.name'], $token));
+                        });
+                    }
+                });
             }
             if (filled($f['location'] ?? null)) {
                 $query->where('product_inventories.warehouse_id', $f['location']);

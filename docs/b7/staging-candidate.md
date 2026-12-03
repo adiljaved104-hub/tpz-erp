@@ -2,6 +2,14 @@
 
 B7 now provides shared embedded workspace tables, canonical Create/Edit/Process page adapters, compact dialogs and structured operational product displays. This is a draft review candidate, not deployment approval. Main/UAT and live business records remain unchanged.
 
+## Marketplace Removal review revision
+
+The previously reviewed `5f42e699993379915f43afbdc65a1a973938e14c` did not include checkpoint `8602341eaec678fb0cda90008643fd6495d6da08`. Its five-file patch has now been integrated selectively, preserving newer allocation dispatch safeguards and all completed B7 adapters. The detail projection also retains the linked return-item ID required for accurate QC display. Classic and embedded pages share the correction. See [QC review and diagnostic instructions](marketplace-removal-qc-review.md).
+
+Final focused MySQL QC/dispatch/receiving/allocation and diagnostic safeguards passed (10 tests, 114 assertions), including MySQL rejecting a no-op write in the read-only transaction. No partial dispatch/receiving was implemented. The historical 6-versus-4 discrepancy remains unresolved. The read-only Main/UAT diagnostic PS1 is prepared but has not been executed against Main/UAT.
+
+An exploratory full MarketplaceReturnWorkflowTest run also exposed six legacy disposition UUID-plus-suffix length errors. The prior-candidate test reproduces the same SQLSTATE 22001/1406 with unchanged disposition logic. Those tests remain intact; no schema or disposition correction has been hidden in B7. The new focused CI slice covers the changed QC behavior and existing atomic posting safeguards; it is not a claim that the entire legacy Marketplace Removal suite passes. Owner review of this separate defect remains a release decision.
+
 ## Baselines and scope
 
 GitHub heads verified on December 3, 2026:
@@ -75,7 +83,7 @@ It adds nullable `internal_display_title` (255), `manufacturer_part_number` (255
 
 `scripts/deployment/Prepare-TpzB7Staging.ps1` defaults to read-only preflight. Do not pass `-Deploy` before Owner approves the final candidate and its Staging integration. The actual approved Staging merge SHA must be supplied; an unmerged development SHA is rejected.
 
-The script checks GitHub/repository, Staging host/path/database, deployed baseline, maintenance/worktree and pending migrations. On explicit approved deployment it creates an isolated checkout, installs locked Composer before npm, verifies autoload/Filament CSS, creates/verifies a fresh full ERP backup and invokes the existing Deploy-TpzRelease helper with the exact one migration and BuildAssets. The helper retains established archive, permission, cache, maintenance and HTTP safeguards. Final read-only asset/health verification does not depend on temporary evidence files. No automatic retry, restore or rollback occurs after a verification failure.
+The script rejects superseded candidate 5f42e699, requires the final reviewed PR #252 SHA to descend from it and verifies the QC helper is present. It checks GitHub/repository, Staging host/path/database, deployed baseline, maintenance/worktree and pending migrations. On explicit approved deployment it creates an isolated checkout, installs locked Composer before npm, verifies autoload/Filament CSS, creates/verifies a fresh full ERP backup and invokes the existing Deploy-TpzRelease helper with the exact one migration and BuildAssets. The helper retains established archive, permission, cache, maintenance and HTTP safeguards. Final read-only asset/health verification does not depend on temporary evidence files. No automatic retry, restore or rollback occurs after a verification failure.
 
 Expected Staging server baseline remains `e8c76b6687ec45629914b1af0208f59adb2f905c`; any drift stops the script. Backup/restore and server deployment gates have not been executed for B7. Main/UAT is not a target.
 

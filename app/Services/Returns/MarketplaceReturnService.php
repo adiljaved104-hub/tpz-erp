@@ -34,8 +34,8 @@ use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Authorization\MarketplaceReturnAuthorization;
 use App\Services\Claims\SafetClaimService;
 use App\Services\Inventory\DamagedStockEventService;
-use App\Services\Inventory\InventoryBalanceService;
 use App\Services\Inventory\InventoryAllocationService;
+use App\Services\Inventory\InventoryBalanceService;
 use App\Services\Inventory\WeightedAverageCostCalculator;
 use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\ReferenceSequenceService;
@@ -334,11 +334,7 @@ class MarketplaceReturnService
             if (CustomerReturnInspection::query()->where('posting_key', $data->postingKey)->exists()) {
                 throw new CustomerReturnException('This inspection has already been posted.');
             }
-            $inspected = (int) CustomerReturnInspection::query()->where('marketplace_return_removal_item_id', $locked->id)
-                ->when($locked->customer_return_item_id !== null, fn ($query) => $query->orWhere('customer_return_item_id', $locked->customer_return_item_id)
-                    ->orWhereIn('marketplace_return_removal_item_id', MarketplaceReturnRemovalItem::query()->where('customer_return_item_id', $locked->customer_return_item_id)->select('id')))
-                ->sum('quantity');
-            if ($inspected + $total > $locked->received_quantity) {
+            if ($total > $this->pendingRemovalQcQuantity($locked)) {
                 throw new CustomerReturnException('Inspection exceeds the remaining QC Pending quantity.');
             }
             $inventory = ProductInventory::query()->lockForUpdate()->findOrFail($locked->destination_product_inventory_id);
@@ -382,6 +378,22 @@ class MarketplaceReturnService
             }
             $this->activity->log('marketplace_return_removal.inspected', $actor, $removal, ['removal_reference' => $removal->reference, 'product_id' => $locked->product_id, 'classified_quantity' => $total]);
         }, 5);
+    }
+
+    public function pendingRemovalQcQuantity(MarketplaceReturnRemovalItem $item): int
+    {
+        $inspections = CustomerReturnInspection::query()
+            ->where('marketplace_return_removal_item_id', $item->id);
+
+        if ($item->customer_return_item_id !== null) {
+            $siblingIds = MarketplaceReturnRemovalItem::query()
+                ->where('customer_return_item_id', $item->customer_return_item_id)
+                ->select('id');
+            $inspections->orWhere('customer_return_item_id', $item->customer_return_item_id)
+                ->orWhereIn('marketplace_return_removal_item_id', $siblingIds);
+        }
+
+        return max(0, (int) $item->received_quantity - (int) $inspections->sum('quantity'));
     }
 
     /** @return array{0:string,1:string} */

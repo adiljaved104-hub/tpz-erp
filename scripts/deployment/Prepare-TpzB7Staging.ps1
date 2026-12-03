@@ -1,4 +1,5 @@
-# STAGING ONLY. Run -Deploy only after Owner approves B7 and its Staging merge.
+# STAGING ONLY. Run -Deploy only after Owner approves final B7 QC integration.
+# Pass the final reviewed candidate SHA from PR #252, not superseded 5f42e699.
 # Default execution performs read-only VPS preflight, never deployment.
 [CmdletBinding()]
 param(
@@ -55,6 +56,9 @@ PHP
 }
 
 try {
+    if ($ReviewedCandidate -eq '5f42e699993379915f43afbdc65a1a973938e14c') {
+        throw 'Superseded B7 candidate: Marketplace Removal QC correction is required. Use the final Owner-reviewed PR #252 SHA.'
+    }
     $repo = (Resolve-Path -LiteralPath $Repository).Path
     $origin = (Git-Checked -Arguments @('-C', $repo, 'remote', 'get-url', 'origin')).Trim()
     if ($origin -notmatch '^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)adiljaved104-hub/tpz-erp(\.git)?/?$') { throw 'Unexpected repository.' }
@@ -68,6 +72,9 @@ try {
     $null = Git-Checked -Arguments @('-C', $repo, 'fetch', '--no-tags', 'origin', 'refs/heads/staging')
     $null = Git-Checked -Arguments @('-C', $repo, 'merge-base', '--is-ancestor', $baseline, $ApprovedStagingCommit)
     $null = Git-Checked -Arguments @('-C', $repo, 'merge-base', '--is-ancestor', $ReviewedCandidate, $ApprovedStagingCommit)
+    $null = Git-Checked -Arguments @('-C', $repo, 'merge-base', '--is-ancestor', '5f42e699993379915f43afbdc65a1a973938e14c', $ReviewedCandidate)
+    $qcSource = (Git-Checked -Arguments @('-C', $repo, 'show', "${ReviewedCandidate}:app/Services/Returns/MarketplaceReturnService.php")) -join [Environment]::NewLine
+    if ($qcSource -notmatch 'function pendingRemovalQcQuantity') { throw 'Required Marketplace Removal QC correction is absent.' }
     $approvedTree = (Git-Checked -Arguments @('-C', $repo, 'rev-parse', "${ApprovedStagingCommit}^{tree}")).Trim()
     $reviewedTree = (Git-Checked -Arguments @('-C', $repo, 'rev-parse', "${ReviewedCandidate}^{tree}")).Trim()
     if ($approvedTree -ne $reviewedTree) { throw 'Staging tree differs from the Owner-reviewed B7 candidate.' }

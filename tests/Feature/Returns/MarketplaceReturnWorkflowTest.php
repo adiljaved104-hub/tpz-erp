@@ -3,9 +3,9 @@
 namespace Tests\Feature\Returns;
 
 use App\Actions\Orders\SaveAsShippedOrder;
-use App\Actions\StockTransfers\CreateStockTransfer;
 use App\Actions\Returns\CreateCustomerReturn;
 use App\Actions\Returns\InspectCustomerReturnItem;
+use App\Actions\StockTransfers\CreateStockTransfer;
 use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\DTOs\Returns\CreateCustomerReturnData;
@@ -24,15 +24,19 @@ use App\Enums\MarketplaceReturnPermission;
 use App\Enums\MarketplaceReturnRemovalStatus;
 use App\Enums\StockMovementType;
 use App\Exceptions\CustomerReturnException;
+use App\Exceptions\InventoryInvariantException;
 use App\Filament\Resources\CustomerReturns\Pages\CreateCustomerReturn as CreateCustomerReturnPage;
 use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource;
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\CreateMarketplaceReturnRemoval as CreateMarketplaceReturnRemovalPage;
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\ListMarketplaceReturnRemovals;
+use App\Filament\Resources\MarketplaceReturnRemovals\Pages\ViewMarketplaceReturnRemoval;
+use App\Livewire\Workspaces\Records\EmbeddedViewMarketplaceReturnRemoval;
+use App\Models\CustomerReturnInspection;
 use App\Models\DamagedStockEvent;
 use App\Models\Employee;
+use App\Models\EmployeePermissionOverride;
 use App\Models\InventoryAllocationBalance;
 use App\Models\InventoryAllocationEvent;
-use App\Models\EmployeePermissionOverride;
 use App\Models\MarketplacePlatform;
 use App\Models\MarketplaceReturnRemoval;
 use App\Models\Product;
@@ -45,13 +49,18 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Authorization\MarketplaceReturnAuthorization;
+use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\InventoryBalanceService;
 use App\Services\Inventory\InventoryLocationOverviewService;
+use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\ReferenceSequenceService;
 use App\Services\Returns\CustomerReturnEvidenceService;
 use App\Services\Returns\MarketplaceReturnService;
-use App\Services\StockTransfers\StockTransferAdvancedService;
 use App\Services\Returns\QcPendingQueueService;
+use App\Services\StockTransfers\StockTransferAdvancedService;
+use Filament\Facades\Filament;
+use Filament\Forms\Components\Select;
+use Illuminate\Database\Connectors\MySqlConnector;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -484,7 +493,7 @@ class MarketplaceReturnWorkflowTest extends TestCase
             'reserved_quantity' => 0,
             'average_cost' => '200.0000',
         ]);
-        app(\App\Services\Inventory\InventoryAllocationService::class)->ensureShadowCoverage($inventory, $owner);
+        app(InventoryAllocationService::class)->ensureShadowCoverage($inventory, $owner);
         InventoryAllocationBalance::query()->where('product_inventory_id', $inventory->id)->firstOrFail()->increment('allocated_quantity', 1);
 
         $service = app(MarketplaceReturnService::class);
@@ -498,7 +507,7 @@ class MarketplaceReturnWorkflowTest extends TestCase
         $movements = StockMovement::query()->count();
         $events = InventoryAllocationEvent::query()->count();
 
-        $this->expectException(\App\Exceptions\InventoryInvariantException::class);
+        $this->expectException(InventoryInvariantException::class);
         try {
             $service->dispatch($removal, (string) Str::uuid(), $owner);
         } finally {
@@ -660,6 +669,130 @@ class MarketplaceReturnWorkflowTest extends TestCase
         $this->assertSame($movementCount + 1, DB::table('stock_movements')->count());
         $this->assertSame($bucketCount + 1, DB::table('stock_movement_bucket_changes')->count());
         $this->assertSame(2, $destination->fresh()->qc_pending_quantity);
+    }
+
+    public function test_marketplace_removal_qc_eligibility_tracks_partial_and_completed_inspections(): void
+    {
+        [$owner, , $marketplace, $company] = $this->marketplaceOrder();
+        $product = Product::factory()->create();
+        ProductInventory::factory()->create(['product_id' => $product->id, 'warehouse_id' => $marketplace->id,
+            'available_quantity' => 4, 'reserved_quantity' => 0, 'average_cost' => '100.0000']);
+        $service = app(MarketplaceReturnService::class);
+        $removal = $service->requestBulkRemoval(new CreateMarketplaceReturnRemovalData(
+            $marketplace->marketplacePlatform->id,
+            $marketplace->id,
+            $company->id,
+            [new MarketplaceRemovalItemData($product->id, MarketplaceRemovalSourceStockType::Sellable, 4)],
+            (string) Str::uuid(),
+        ), $owner);
+        $removal = $service->dispatch($removal, (string) Str::uuid(), $owner);
+        $removal = $service->receive($removal, (string) Str::uuid(), $owner);
+        $line = $removal->items()->sole();
+        $queue = app(QcPendingQueueService::class);
+
+        $this->assertSame(4, $line->quantity);
+        $this->assertSame(4, $line->dispatched_quantity);
+        $this->assertSame(4, $line->received_quantity);
+        $this->assertSame(4, $service->pendingRemovalQcQuantity($line));
+        $this->assertSame(4, (int) $queue->paginate($owner, [])->items()[0]['pending_quantity']);
+
+        $service->inspectRemovalItem($line, new InspectCustomerReturnItemData(2, 0, (string) Str::uuid()), $owner);
+        $this->assertSame(2, $service->pendingRemovalQcQuantity($line->fresh()));
+        $this->assertSame(2, (int) $queue->paginate($owner, [])->items()[0]['pending_quantity']);
+
+        $service->inspectRemovalItem($line, new InspectCustomerReturnItemData(0, 2, (string) Str::uuid()), $owner);
+        $this->assertSame(0, $service->pendingRemovalQcQuantity($line->fresh()));
+        $this->assertSame([], $queue->paginate($owner, [])->items());
+
+        $movementCount = StockMovement::query()->count();
+        try {
+            $service->inspectRemovalItem($line->fresh(), new InspectCustomerReturnItemData(1, 0, (string) Str::uuid()), $owner);
+            $this->fail('QC of a fully inspected removal line was accepted.');
+        } catch (CustomerReturnException $exception) {
+            $this->assertStringContainsString('remaining QC Pending', $exception->getMessage());
+        }
+        $this->assertSame($movementCount, StockMovement::query()->count());
+    }
+
+    public function test_linked_return_qc_is_not_offered_again_from_the_removal_or_workspace(): void
+    {
+        [$owner, , , $company, , $order] = $this->marketplaceOrder();
+        $return = app(CreateCustomerReturn::class)->handle(new CreateCustomerReturnData(
+            $order->id, null, [['order_fulfillment_item_id' => $order->fulfillment->items->sole()->id,
+                'quantity' => 1, 'return_reason' => 'other']], (string) Str::uuid(),
+        ), $owner);
+        $service = app(MarketplaceReturnService::class);
+        // Valid short idempotency token avoids the independently recorded legacy
+        // UUID-plus-suffix overflow; no database constraint is relaxed.
+        $service->disposition($return->items->sole(), 0, 1, Str::random(20), $owner);
+        $removal = $service->requestRemoval($return->items->sole(), 1, $company->id, (string) Str::uuid(), $owner);
+        $service->dispatch($removal, (string) Str::uuid(), $owner);
+        $service->receive($removal->refresh(), (string) Str::uuid(), $owner);
+        app(InspectCustomerReturnItem::class)->handle($return->items->sole(),
+            new InspectCustomerReturnItemData(1, 0, (string) Str::uuid()), $owner);
+        $displayItem = $removal->displayItems()->sole();
+        $this->assertSame($return->items->sole()->id, $displayItem->customer_return_item_id);
+        $this->assertSame(0, $service->pendingRemovalQcQuantity($displayItem));
+        $this->assertSame([], app(QcPendingQueueService::class)->paginate($owner, [])->items());
+        $this->actingAs($owner);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, true);
+        foreach ([ViewMarketplaceReturnRemoval::class, EmbeddedViewMarketplaceReturnRemoval::class] as $page) {
+            Livewire::test($page, ['record' => $removal->id])->assertActionHidden('inspect');
+        }
+    }
+
+    public function test_removal_qc_popup_searches_remaining_items_and_rejects_stale_submission_without_stock_changes(): void
+    {
+        [$owner, , $marketplace, $company] = $this->marketplaceOrder();
+        $service = app(MarketplaceReturnService::class);
+        $product = Product::factory()->create(['name' => 'Synthetic remaining QC laptop', 'model' => 'QC Model']);
+        $completed = Product::factory()->create(['name' => 'Synthetic fully inspected laptop']);
+        foreach ([$product, $completed] as $catalog) {
+            ProductInventory::factory()->create(['product_id' => $catalog->id, 'warehouse_id' => $marketplace->id,
+                'available_quantity' => 4, 'reserved_quantity' => 0, 'average_cost' => '100.0000']);
+        }
+        $removal = $service->requestBulkRemoval(new CreateMarketplaceReturnRemovalData(
+            $marketplace->marketplace_platform_id, $marketplace->id, $company->id,
+            [new MarketplaceRemovalItemData($product->id, MarketplaceRemovalSourceStockType::Sellable, 4),
+                new MarketplaceRemovalItemData($completed->id, MarketplaceRemovalSourceStockType::Sellable, 1)],
+            (string) Str::uuid(),
+        ), $owner);
+        $service->dispatch($removal, (string) Str::uuid(), $owner);
+        $service->receive($removal->refresh(), (string) Str::uuid(), $owner);
+        $line = $removal->items()->where('product_id', $product->id)->sole();
+        $service->inspectRemovalItem($line, new InspectCustomerReturnItemData(2, 0, (string) Str::uuid()), $owner);
+        $service->inspectRemovalItem($removal->items()->where('product_id', $completed->id)->sole(),
+            new InspectCustomerReturnItemData(1, 0, (string) Str::uuid()), $owner);
+        $this->actingAs($owner);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, true);
+        $stalePages = [];
+        foreach ([ViewMarketplaceReturnRemoval::class,
+            EmbeddedViewMarketplaceReturnRemoval::class] as $page) {
+            $stalePages[] = Livewire::test($page, ['record' => $removal->id])
+                ->assertSee('Requested')->assertSee('Dispatched')->assertSee('Received')->assertSee('In Transit')
+                ->assertSee('Pending Dispatch')->assertSee('QC Completed')->assertSee('Pending QC')
+                ->mountAction('inspect')->assertFormFieldExists('item_id', function (Select $field) use ($line, $product): bool {
+                    $options = $field->getOptions();
+
+                    return $field->isSearchable() && count($options) === 1
+                        && str_contains($options[$line->id], $product->sku)
+                        && str_contains($options[$line->id], 'Pending QC: 2');
+                })->setActionData(['item_id' => $line->id, 'sellable_quantity' => 2, 'damaged_quantity' => 0]);
+        }
+        // Another authorized operator completes QC after both forms were opened.
+        $service->inspectRemovalItem($line, new InspectCustomerReturnItemData(2, 0, (string) Str::uuid()), $owner);
+        $before = ProductInventory::query()->orderBy('id')->get()->toArray();
+        $movements = StockMovement::query()->count();
+        $inspections = CustomerReturnInspection::query()->count();
+        foreach ($stalePages as $page) {
+            $page->callMountedAction();
+        }
+        $this->assertSame($before, ProductInventory::query()->orderBy('id')->get()->toArray());
+        $this->assertSame($movements, StockMovement::query()->count());
+        $this->assertSame($inspections, CustomerReturnInspection::query()->count());
+        $this->assertSame([], app(QcPendingQueueService::class)->paginate($owner, [])->items());
     }
 
     public function test_all_marketplace_removal_state_actions_reserve_sequence_values_before_their_transactions(): void
@@ -850,6 +983,45 @@ class MarketplaceReturnWorkflowTest extends TestCase
             ])
             ->assertSee("No removable Marketplace Sellable stock is available at {$marketplace->name}.")
             ->assertFormFieldDisabled('items.0.quantity');
+    }
+
+    public function test_removal_diagnostic_selects_are_schema_compatible_and_do_not_modify_inventory(): void
+    {
+        $sql = file_get_contents(base_path('scripts/diagnostics/marketplace-removal-reconciliation.sql'));
+        $script = file_get_contents(base_path('scripts/diagnostics/Read-TpzUatMarketplaceRemoval.ps1'));
+        $this->assertStringContainsString(trim($sql), $script);
+        $this->assertStringContainsString('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY', $script);
+        $this->assertStringContainsString('HISTORICAL_6_VS_4=UNRESOLVED', $script);
+        $before = ProductInventory::query()->orderBy('id')->get()->toArray();
+        $count = StockMovement::query()->count();
+        $queries = explode(';', preg_replace('/^--.*$/m', '', $sql));
+        $executed = 0;
+        // Separate disposable connection: do not interfere with this test's
+        // rollback transaction, and verify MySQL itself rejects even a no-op write.
+        $pdo = (new MySqlConnector)->connect(DB::connection()->getConfig());
+        $pdo->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
+        try {
+            foreach ($queries as $query) {
+                $query = trim($query);
+                if ($query === '' || in_array(strtoupper($query), ['SET TRANSACTION READ ONLY', 'START TRANSACTION', 'COMMIT'], true)) {
+                    continue;
+                }
+                $this->assertMatchesRegularExpression('/^SELECT\\b/i', $query);
+                $pdo->query($query)->fetchAll();
+                $executed++;
+            }
+            try {
+                $pdo->exec('UPDATE products SET name = name WHERE 1 = 0');
+                $this->fail('Read-only diagnostic connection accepted a write.');
+            } catch (\PDOException $exception) {
+                $this->assertSame(1792, $exception->errorInfo[1]);
+            }
+        } finally {
+            $pdo->exec('ROLLBACK');
+        }
+        $this->assertGreaterThanOrEqual(10, $executed);
+        $this->assertSame($before, ProductInventory::query()->orderBy('id')->get()->toArray());
+        $this->assertSame($count, StockMovement::query()->count());
     }
 
     private function marketplaceOrder(): array

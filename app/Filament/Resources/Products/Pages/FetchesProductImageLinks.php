@@ -57,7 +57,7 @@ trait FetchesProductImageLinks
             throw ValidationException::withMessages(['imageLink' => 'Fetch the link again and choose either the fetched image or a manual upload/removal.']);
         }
 
-        return DB::transaction(function () use ($record, $data): Model {
+        $updated = DB::transaction(function () use ($record, $data): Model {
             $record = $record->newQuery()->lockForUpdate()->findOrFail($record->id);
             app(ProductAuthorization::class)->authorize(auth()->user(), ProductPermission::Update, $record);
             $photo = DB::table('product_images')->where('product_id', $record->id)->value('jpeg_base64');
@@ -66,9 +66,11 @@ trait FetchesProductImageLinks
             }
             $updated = $this->updateProduct($record, $data);
             app(ProductImageService::class)->persist($updated, auth()->user(), $this->imageLinkPreview);
-            $this->reset('imageLink', 'useImageLink', 'replaceFromImageLink', 'fetchedImageLink', 'imageLinkPreview', 'imageLinkPhotoHash');
 
             return $updated;
         }, 3);
+        $this->reset('imageLink', 'useImageLink', 'replaceFromImageLink', 'fetchedImageLink', 'imageLinkPreview', 'imageLinkPhotoHash');
+
+        return $updated;
     }
 }

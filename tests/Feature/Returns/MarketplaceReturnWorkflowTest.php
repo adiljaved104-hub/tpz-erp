@@ -1131,7 +1131,7 @@ class MarketplaceReturnWorkflowTest extends TestCase
         $script = file_get_contents(base_path('scripts/diagnostics/Read-TpzUatMarketplaceRemoval.ps1'));
         $this->assertStringContainsString(trim($sql), $script);
         $this->assertStringContainsString('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY', $script);
-        $this->assertStringContainsString('HISTORICAL_6_VS_4=UNRESOLVED', $script);
+        $this->assertStringContainsString('HISTORICAL_QUANTITY_6=NOT_ESTABLISHED', $script);
         $before = ProductInventory::query()->orderBy('id')->get()->toArray();
         $count = StockMovement::query()->count();
         $queries = explode(';', preg_replace('/^--.*$/m', '', $sql));

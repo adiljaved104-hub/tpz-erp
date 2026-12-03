@@ -38,7 +38,7 @@ Fast retry lookup and the locked transaction recognize canonical keys and histor
 
 The short-token workaround was removed from the linked-QC fixture. All six original failing UUID tests remain unchanged. CI now runs the entire MarketplaceReturnWorkflowTest class without its former focused filter, alongside all existing B7 groups. No additional migration or dependency is required. Final exact results are recorded on PR #252.
 
-## Read only Main UAT diagnostic
+## Read-only Main/UAT diagnostic (Owner reviewed)
 
 Use `scripts/diagnostics/Read-TpzUatMarketplaceRemoval.ps1`. It is self-contained and fixed to `MRV-2026-000002` / `TPZ-000216`. Default expected Main/UAT commit is `8dc2f4343ac8a9667a6ee5175924fd25d3c76044`; only supply another verified deployed SHA after independently confirming it. Drift, wrong host/repository/database/branch, dirty worktree or maintenance mode stops collection.
 
@@ -50,7 +50,7 @@ The override is process-only. It uses the existing strict-host-checked SSH key a
 
 Evidence includes lifecycle events, requested/dispatched/received fields, linked inspection totals, physical inventories, immutable allocation events, stock/bucket movements, the full SKU ledger, other removal records for the SKU and activity history (morph alias and class name). The resulting local evidence folder is restricted to the executing Windows identity, and the SHA-256 is printed. Keep it private; do not attach raw business/audit output publicly. Collection success does not establish that any historical quantity is correct.
 
-Owner reports the completed production diagnostic confirms **four requested, four dispatched, four received and four QC-completed units** for MRV-2026-000002 / TPZ-000216. This revision does not re-query production or modify those records. Do not repeat the archived diagnostic command above unless additional evidence is specifically requested. No historical quantity or allocation adjustment is authorized or included.
+Owner reports the completed Main/UAT diagnostic confirms the stored and operational QC counts and that no pending QC remains; the QC eligibility defect is confirmed. Available database evidence does not establish an earlier requested quantity of 6. No historical quantities, stock balances or allocations were changed. Production diagnostic output is private and is not committed. Partial-dispatch/receiving quantity events, related idempotency and allocation-ledger reconciliation remain B7.1; the separate approved disposition posting-key correction is documented above and remains in B7.
 
 ## Release boundary
 

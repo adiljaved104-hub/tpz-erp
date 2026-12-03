@@ -26,6 +26,7 @@ use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use App\Filament\Resources\WebSalesOrders\Pages\CreateWebSalesOrder;
 use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
 use App\Models\Order;
+use App\Models\Quotation;
 use App\Models\TaxInvoice;
 use App\Models\User;
 use App\Services\Authorization\InventoryAuthorization;
@@ -48,6 +49,7 @@ use App\Services\Orders\SalesOrderQueryService;
 use App\Services\Orders\WebSalesReadService;
 use App\Services\Orders\WebSalesService;
 use App\Services\Qc\RenewedQcDispatchService;
+use App\Services\Quotations\QuotationService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
@@ -168,6 +170,23 @@ class SalesWorkspace extends Page
                     $this->resetPage('web-sales-page');
                     Notification::make()->success()->title('Web Sale confirmed')
                         ->body('Order '.$order->reference.' created.')->send();
+                }),
+            Action::make('createWorkspaceQuotation')
+                ->label('Create Quotation / Proforma')
+                ->modalHeading('Create Quotation / Proforma Invoice')
+                ->modalDescription('Uses the existing quotation workflow. No stock hold, shipment, Tax Invoice or payment is created.')
+                ->modalWidth('6xl')
+                ->model(Quotation::class)
+                ->visible(fn (): bool => static::canAccess() && QuotationResource::canCreate())
+                ->authorize(fn (): bool => static::canAccess() && QuotationResource::canCreate())
+                ->schema(fn (Schema $schema): Schema => QuotationResource::form($schema))
+                ->action(function (array $data): void {
+                    abort_unless(static::canAccess() && QuotationResource::canCreate(), 403);
+                    $quotation = app(QuotationService::class)->create($data, auth()->user());
+                    $this->activeTab = 'quotations';
+                    $this->resetPage('quotation-page');
+                    Notification::make()->success()->title($quotation->document_type->label().' created')
+                        ->body($quotation->reference)->send();
                 }),
             Action::make('createWorkspaceTaxInvoice')
                 ->label('Create Tax Invoice')

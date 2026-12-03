@@ -75,6 +75,23 @@ class OperationalProductDisplayTest extends TestCase
         $this->assertNull($product->ram);
     }
 
+    public function test_snapshot_fallback_never_invents_a_model_or_repeats_specs_in_the_original_title(): void
+    {
+        $formatter = new OperationalProductDisplay;
+        $display = $formatter->formatSnapshot(['ram' => '16GB', 'touch_screen' => 'No'], 'Historical model 16GB RAM');
+        $this->assertSame('Historical model 16GB RAM', $display['heading']);
+        $this->assertSame('', $display['specifications']);
+        $this->assertSame('', $display['details']);
+        $this->assertContains('touch_screen', $display['missing']);
+        $snapshot = ['brand' => 'Apple', 'model' => 'MacBook Pro', 'ram' => '16GB', 'storage' => '1TB SSD',
+            'internal_display_title' => 'Do not replace historical identity', 'upc' => '001234567890'];
+        $display = $formatter->formatSnapshot($snapshot, 'Original historical title');
+        $this->assertSame('Apple MacBook Pro', $display['heading']);
+        $this->assertSame('16GB RAM | 1TB SSD', $display['specifications']);
+        $this->assertSame('Original historical title', $display['original']);
+        $this->assertSame('UPC: 001234567890', $display['identifiers']);
+    }
+
     public function test_graphics_are_not_limited_to_nvidia_and_categories_do_not_invent_fields(): void
     {
         foreach (['AMD Radeon 780M', 'Intel Arc', 'Intel Iris Xe', 'Intel UHD', 'Apple 19-core GPU', 'NVIDIA GTX 1650', 'Professional RTX A2000'] as $graphics) {

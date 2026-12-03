@@ -6,11 +6,12 @@ use App\Enums\CustomerReturnStatus;
 use App\Enums\MarketplaceReturnRemovalStatus;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
 use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource;
-use App\Filament\Resources\QcInspections\QcInspectionResource;
+use App\Livewire\OperationalResourceTable;
 use App\Models\CustomerReturn;
 use App\Models\User;
 use App\Services\Dashboard\ErpDashboardService;
 use App\Services\Navigation\NavigationPreferenceService;
+use App\Support\WorkspacePagePanels;
 use Filament\Pages\Page;
 use Filament\Resources\Resource;
 use Illuminate\Support\Collection;
@@ -193,13 +194,19 @@ abstract class BaseOperationalWorkspace extends Page
             'records' => collect(),
         ];
         $resource = $tab['class'] ?? null;
+        if (is_string($resource) && ($page = WorkspacePagePanels::componentFor($resource)) !== null) {
+            abort_unless($resource::canAccess(), 403);
+            $data['embeddedPage'] = $page;
+
+            return $data;
+        }
         if (! is_string($resource) || ! is_subclass_of($resource, Resource::class)
             || ! $resource::canViewAny()) {
             return $data;
         }
 
-        if (in_array($resource, [CustomerReturnResource::class, QcInspectionResource::class], true)) {
-            $data['embeddedModule'] = $resource === CustomerReturnResource::class ? 'customer-returns' : 'qc-inspections';
+        if (($embeddedModule = OperationalResourceTable::moduleForResource($resource)) !== null) {
+            $data['embeddedModule'] = $embeddedModule;
 
             return $data;
         }

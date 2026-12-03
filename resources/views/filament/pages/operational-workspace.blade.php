@@ -193,6 +193,10 @@
                     </div>
                 </section>
             @endif
+        @elseif($selectedModuleData && isset($selectedModuleData['embeddedPage']))
+            <section class="tpz-unified-overview-panel" aria-label="{{ $selectedModuleData['label'] }} operations">
+                @livewire($selectedModuleData['embeddedPage'], [], key('operational-page-'.$selectedModuleData['embeddedPage']))
+            </section>
         @elseif($selectedModuleData && isset($selectedModuleData['embeddedModule']))
             <section class="tpz-unified-overview-panel" aria-label="{{ $selectedModuleData['label'] }} records">
                 <h2 class="mb-3 text-base font-semibold">{{ $selectedModuleData['label'] }}</h2>

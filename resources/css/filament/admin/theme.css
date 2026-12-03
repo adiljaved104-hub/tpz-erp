@@ -24,6 +24,12 @@
 .tpz-dialog-form-actions { position: sticky; bottom: 0; padding-block: .6rem; background: white; }
 .dark .tpz-dialog-footer { border-color: #334155; }
 .dark .tpz-dialog-form-actions { background: #111827; }
+.tpz-operational-resource-table .fi-ta-cell { padding-block: .45rem; }
+.tpz-operational-resource-table .fi-badge { white-space: nowrap; max-width: none; }
+.fi-modal[role="dialog"]:has(> .fi-modal-window-ctn > .fi-modal-window.tpz-operational-form-dialog) > .fi-modal-window-ctn {
+    grid-template-rows: minmax(0,1fr) auto minmax(0,1fr);
+}
+.tpz-operational-form-dialog > .fi-modal-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: 1023px) {
     .tpz-operational-form-dialog, .tpz-stock-dialog.tpz-operational-form-dialog { width: calc(100vw - 2rem); }
 }

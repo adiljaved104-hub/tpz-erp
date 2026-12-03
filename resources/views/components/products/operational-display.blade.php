@@ -1,6 +1,6 @@
-@props(['product'])
-@if($product)
-    @php($display = app(\App\Services\Products\OperationalProductDisplay::class)->format($product))
+@props(['product' => null, 'display' => null])
+@php($display ??= $product ? app(\App\Services\Products\OperationalProductDisplay::class)->format($product) : null)
+@if($display)
     <span class="tpz-product-display" title="{{ $display['original'] }}">
         <strong class="tpz-product-display-heading">{{ $display['heading'] }}</strong>
         @if($display['specifications'] !== '')<span>{{ $display['specifications'] }}</span>@endif

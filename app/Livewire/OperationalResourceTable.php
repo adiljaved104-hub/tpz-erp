@@ -2,10 +2,7 @@
 
 namespace App\Livewire;
 
-use App\Filament\Actions\CustomerReturnOperationalActions;
-use App\Filament\Pages\ReturnsQcWorkspace;
-use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
-use App\Filament\Resources\QcInspections\QcInspectionResource;
+use App\Support\WorkspaceModules;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -15,6 +12,7 @@ use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
@@ -28,10 +26,10 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
     use InteractsWithSchemas;
     use InteractsWithTable;
 
-    private const RESOURCES = [
-        'customer-returns' => CustomerReturnResource::class,
-        'qc-inspections' => QcInspectionResource::class,
-    ];
+    public static function moduleForResource(string $resource): ?string
+    {
+        return WorkspaceModules::moduleForResource($resource);
+    }
 
     #[Locked]
     public string $module;
@@ -44,9 +42,10 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
 
     private function resource(): string
     {
-        abort_unless(array_key_exists($this->module, self::RESOURCES), 404);
-        $resource = self::RESOURCES[$this->module];
-        abort_unless(ReturnsQcWorkspace::canAccess() && $resource::canViewAny(), 403);
+        $resource = WorkspaceModules::resourceFor($this->module);
+        $workspace = WorkspaceModules::workspaceFor($this->module);
+        abort_unless($resource !== null && $workspace !== null, 404);
+        abort_unless($workspace::canAccess() && $resource::canViewAny(), 403);
 
         return $resource;
     }
@@ -54,11 +53,23 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
     public function table(Table $table): Table
     {
         $resource = $this->resource();
+        $table = $resource::table($table);
+        foreach ($table->getColumns() as $column) {
+            if (! $column->isToggleable()) {
+                $column->toggleable();
+            }
+        }
 
         // Preserve existing search/queue/date/technician filters and financial
         // column gating. Do not inherit generic Eloquent mutation actions.
-        return $resource::table($table)
-            ->query(fn () => ($this->resource())::getEloquentQuery())
+        return $table
+            ->query(function () {
+                $query = ($this->resource())::getEloquentQuery();
+
+                return $this->module === 'purchase-receipts'
+                    ? $query->with(['purchase.supplier', 'warehouse:id,name,code', 'receivedBy:id,name'])
+                    : $query;
+            })
             ->queryStringIdentifier($this->module)
             ->recordUrl(null)
             ->recordAction('view')
@@ -69,15 +80,15 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
                     ->fillForm(fn (): array => [])
                     ->authorize(fn (Model $record): bool => ($this->resource())::canView($record))
                     ->schema(fn (Schema $schema): Schema => ($this->resource())::infolist($schema)),
-                ...($this->module === 'customer-returns'
-                    ? CustomerReturnOperationalActions::make(fn (Action $action) => $action->getRecord()) : []),
+                ...WorkspaceModules::recordActions($this->module),
                 Action::make('openOperationalRecord')->label('Open to Process')->icon('heroicon-o-arrow-top-right-on-square')
                     ->authorize(fn (Model $record): bool => ($this->resource())::canView($record))
                     ->url(fn (Model $record): string => ($this->resource())::getUrl('view', ['record' => $record])),
             ])
             ->toolbarActions([])
-            ->headerActions([])
-            ->defaultSort('created_at', 'desc')
+            ->headerActions(WorkspaceModules::headerActions($this->module))
+            ->defaultSort($table->getDefaultSortColumn() ?? 'created_at', $table->getDefaultSortDirection() ?? 'desc')
+            ->filtersLayout(FiltersLayout::AboveContent)
             ->paginationPageOptions([10, 25, 50])
             ->persistSearchInSession()
             ->persistFiltersInSession()

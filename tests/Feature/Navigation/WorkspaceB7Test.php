@@ -11,16 +11,22 @@ use App\Enums\CustomerReturnStatus;
 use App\Enums\EmployeeRole;
 use App\Filament\Pages\PurchasingWorkspace;
 use App\Filament\Pages\ReturnsQcWorkspace;
+use App\Filament\Pages\SalesWorkspace;
 use App\Filament\Resources\CustomerReturns\Pages\ViewCustomerReturn;
 use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Livewire\OperationalResourceTable;
+use App\Models\CompanyProfile;
 use App\Models\Employee;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductInventory;
 use App\Models\Purchase;
+use App\Models\PurchaseReceipt;
+use App\Models\Quotation;
 use App\Models\StockMovement;
 use App\Models\Supplier;
 use App\Models\Warehouse;
+use App\Services\DefaultWarehouseService;
 use App\Services\Navigation\NavigationPreferenceService;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
@@ -32,6 +38,41 @@ use Tests\TestCase;
 class WorkspaceB7Test extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_sales_product_cells_show_saved_descriptions_in_each_channel_without_catalog_substitution(): void
+    {
+        $owner = Employee::factory()->role(EmployeeRole::Owner)->create()->user;
+        $this->actingAs($owner);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, true);
+        $warehouse = app(DefaultWarehouseService::class)->operationalDefault();
+        $product = Product::factory()->create([
+            'name' => 'Today catalog description', 'model' => 'Today catalog model',
+            'internal_display_title' => 'Today internal heading', 'ram' => '8GB',
+        ]);
+        foreach (['orders' => null, 'webSales' => 'whatsapp'] as $tab => $channel) {
+            $title = 'Saved '.$tab.' configured laptop 32GB RAM 1TB SSD full original description';
+            $order = Order::query()->create([
+                'reference' => 'SO-B7-'.$tab, 'source' => 'manual', 'status' => 'draft',
+                'warehouse_id' => $warehouse->id, 'web_sales_channel' => $channel,
+                'order_date' => today(), 'subtotal' => 100, 'discount_total' => 0,
+                'vat_total' => 0, 'grand_total' => 100, 'idempotency_key' => (string) Str::uuid(),
+                'created_by_user_id' => $owner->id,
+            ]);
+            $item = $order->items()->create([
+                'product_id' => $product->id, 'sku' => $product->sku, 'product_name' => $title,
+                'ordered_quantity' => 1, 'selling_price' => 100, 'discount_total' => 0,
+                'vat_rate' => 0, 'vat_amount' => 0, 'line_total' => 100,
+            ]);
+            $before = $item->refresh()->getRawOriginal();
+            Livewire::test(SalesWorkspace::class)->set('activeTab', $tab)
+                ->assertSee($title)->assertSee($product->sku)
+                ->assertDontSee('Today internal heading')->assertDontSee('Today catalog model');
+            $this->assertSame($before, $item->refresh()->getRawOriginal());
+        }
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertDatabaseCount('inventory_reservations', 0);
+    }
 
     public function test_resource_records_are_paginated_and_tab_filters_reset_page_only_when_requested(): void
     {
@@ -171,5 +212,122 @@ class WorkspaceB7Test extends TestCase
         $this->assertSame(CustomerReturnStatus::Completed, $return->refresh()->status);
         $this->assertSame(2, $inventory->refresh()->available_quantity);
         $this->assertSame(0, $inventory->qc_pending_quantity);
+    }
+
+    public function test_grn_workspace_embeds_immutable_receipts_without_financial_or_mutation_privileges(): void
+    {
+        $manager = Employee::factory()->role(EmployeeRole::Manager)->create()->user;
+        $this->actingAs($manager);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($manager, true);
+        $receipt = PurchaseReceipt::factory()->create(['received_by_user_id' => $manager->id]);
+        $before = $receipt->refresh()->getRawOriginal();
+        $table = Livewire::test(OperationalResourceTable::class, ['module' => 'purchase-receipts'])
+            ->assertCanSeeTableRecords([$receipt])->assertTableActionDoesNotExist('edit')
+            ->mountTableAction('view', $receipt);
+        $this->assertSame([], $table->instance()->getMountedAction()->getData());
+        $this->assertSame('received_at', $table->instance()->getTable()->getDefaultSortColumn());
+        $schema = $table->instance()->getSchema($table->instance()->getMountedActionSchemaName())->toHtml();
+        $this->assertStringNotContainsString('Inventory Unit Cost', $schema);
+        $this->assertSame($before, $receipt->refresh()->getRawOriginal());
+        $this->assertDatabaseCount('stock_movements', 0);
+        $table->unmountTableAction();
+        $this->actingAs(Employee::factory()->role(EmployeeRole::Staff)->create()->user);
+        Livewire::test(OperationalResourceTable::class, ['module' => 'purchase-receipts'])->assertForbidden();
+    }
+
+    public function test_supplier_workspace_create_and_edit_use_existing_services_without_purchasing_or_stock_posting(): void
+    {
+        $owner = Employee::factory()->role(EmployeeRole::Owner)->create()->user;
+        $this->actingAs($owner);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, true);
+        $table = Livewire::test(OperationalResourceTable::class, ['module' => 'suppliers']);
+        $table->callTableAction('createSupplier', data: [
+            'name' => 'B7 Synthetic Supplier', 'contact_person' => 'Test Contact',
+            'email' => 'supplier@example.test', 'phone' => '0000000000',
+        ])->assertHasNoTableActionErrors();
+        $supplier = Supplier::query()->where('name', 'B7 Synthetic Supplier')->sole();
+        $table->callTableAction('edit', $supplier, [
+            'name' => 'B7 Synthetic Supplier Updated', 'contact_person' => 'Reviewed Contact',
+            'email' => 'supplier@example.test', 'phone' => '0000000000',
+        ])->assertHasNoTableActionErrors();
+        $this->assertSame('Reviewed Contact', $supplier->refresh()->contact_person);
+        $this->assertDatabaseCount('suppliers', 1);
+        $this->assertDatabaseCount('purchases', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertTrue($supplier->status);
+        $workspace = Livewire::test(PurchasingWorkspace::class);
+        $index = $workspace->viewData('moduleTabs')->search(fn (array $tab): bool => $tab['label'] === 'Suppliers');
+        $workspace->call('selectModule', (string) $index)->assertSee('B7 Synthetic Supplier Updated');
+    }
+
+    public function test_supplier_view_permission_cannot_mount_management_actions(): void
+    {
+        $manager = Employee::factory()->role(EmployeeRole::Manager)->create()->user;
+        $this->actingAs($manager);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($manager, true);
+        $supplier = Supplier::factory()->create();
+        $before = $supplier->refresh()->getRawOriginal();
+        Livewire::test(OperationalResourceTable::class, ['module' => 'suppliers'])
+            ->assertCanSeeTableRecords([$supplier])
+            ->assertTableActionHidden('createSupplier')
+            ->assertTableActionHidden('edit', $supplier)
+            ->call('mountAction', 'createSupplier', [], ['table' => true])
+            ->assertSet('mountedActions', [])
+            ->call('mountAction', 'edit', [], ['table' => true, 'recordKey' => (string) $supplier->id])
+            ->assertSet('mountedActions', []);
+        $this->assertSame($before, $supplier->refresh()->getRawOriginal());
+        $this->assertDatabaseCount('suppliers', 1);
+        $this->assertDatabaseCount('purchases', 0);
+    }
+
+    public function test_sales_workspace_creates_quotation_and_proforma_without_stock_or_invoice_side_effects(): void
+    {
+        $owner = Employee::factory()->role(EmployeeRole::Owner)->create()->user;
+        $this->actingAs($owner);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, true);
+        CompanyProfile::query()->create([
+            'id' => 1, 'company_name_en' => 'B7 Synthetic Company', 'company_name_ar' => 'شركة اختبار',
+            'trn' => '100000000000001', 'address_en' => 'Synthetic address', 'updated_by_user_id' => $owner->id,
+        ]);
+        $warehouse = app(DefaultWarehouseService::class)->operationalDefault();
+        $product = Product::factory()->create(['selling_price' => '105.00', 'internal_display_title' => 'Operational heading only']);
+        foreach (['quotation', 'proforma_invoice'] as $type) {
+            $page = Livewire::test(SalesWorkspace::class)->mountAction('createWorkspaceQuotation');
+            $state = $page->get('mountedActions.0.data');
+            $itemKey = array_key_first($state['items']);
+            $page->set('mountedActions.0.data', array_replace($state, [
+                'warehouse_id' => $warehouse->id, 'document_type' => $type,
+                'quotation_date' => today()->toDateString(), 'valid_until' => today()->addDays(14)->toDateString(),
+                'customer_name' => 'Synthetic B7 Customer', 'customer_phone' => '+971500000000',
+                'customer_email' => 'buyer@example.test', 'customer_address' => 'Synthetic address',
+                'idempotency_key' => (string) Str::uuid(),
+                'items' => [$itemKey => [
+                    'source_type' => 'existing_product', 'product_id' => $product->id,
+                    'description' => 'Customer-facing quotation description', 'quantity' => 1,
+                    'unit_price_including_vat' => '105.00', 'discount_amount' => '0.00', 'vat_rate' => '5.0000',
+                ]],
+            ]));
+            if ($type === 'quotation') {
+                $page->set('mountedActions.0.data.customer_name', '')->callMountedAction()
+                    ->assertHasActionErrors(['customer_name'])
+                    ->assertSet('mountedActions.0.data.items.'.$itemKey.'.product_id', $product->id);
+                $this->assertDatabaseCount('quotations', 0);
+                $page->set('mountedActions.0.data.customer_name', 'Synthetic B7 Customer');
+            }
+            $page->callMountedAction()->assertHasNoActionErrors()->assertSet('activeTab', 'quotations');
+            $quotation = Quotation::query()->where('document_type', $type)->sole();
+            $this->assertSame('105.00', $quotation->grand_total);
+            $this->assertSame('5.00', $quotation->vat_amount);
+            $this->assertSame('Customer-facing quotation description', $quotation->items()->sole()->description);
+        }
+        $this->assertDatabaseCount('quotations', 2);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('tax_invoices', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertDatabaseCount('inventory_reservations', 0);
     }
 }

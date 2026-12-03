@@ -156,7 +156,8 @@ class WorkspaceStockTable extends Component
         }
 
         return $query->with([
-            'product' => fn ($product) => $product->select(OperationalProductDisplay::COLUMNS),
+            'product' => fn ($product) => $product->select(OperationalProductDisplay::COLUMNS)
+                ->with(['brandRelation:id,name', 'categoryRelation:id,name']),
             'warehouse:id,name,code',
         ]);
     }

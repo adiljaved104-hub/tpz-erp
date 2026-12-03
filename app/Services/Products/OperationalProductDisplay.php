@@ -34,6 +34,7 @@ final class OperationalProductDisplay
         $modelIncludesBrand = $brand !== '' && preg_match('/^'.preg_quote($brand, '/').'\b/iu', $model);
         $heading = $model === '' ? ($original ?: ($product->sku ?: 'Product')) : ($modelIncludesBrand ? $model : $this->join([$brand, $model], ' '));
         $heading = $this->text($product->internal_display_title) ?: $heading;
+        $structuredHeading = $model !== '' || $this->text($product->internal_display_title) !== '';
 
         $processor = $this->text($product->processor_model ?: $product->processor_class ?: $product->processor);
         $generation = $this->text($product->processor_generation);
@@ -68,8 +69,8 @@ final class OperationalProductDisplay
 
         return [
             'heading' => $heading,
-            'specifications' => $monitor ? $this->text($product->screen_size) : $this->join([$processor, $ram, $product->storage]),
-            'details' => $this->join([$product->graphics, $monitor ? '' : $product->screen_size, $touch, $product->color]),
+            'specifications' => ! $structuredHeading ? '' : ($monitor ? $this->text($product->screen_size) : $this->join([$processor, $ram, $product->storage])),
+            'details' => ! $structuredHeading ? '' : $this->join([$product->graphics, $monitor ? '' : $product->screen_size, $touch, $product->color]),
             // Identifiers are recorded explicitly, never inferred from marketplace IDs.
             'identifiers' => $this->join([
                 $this->text($product->manufacturer_part_number) !== '' ? 'P/N: '.$this->text($product->manufacturer_part_number) : '',
@@ -78,6 +79,26 @@ final class OperationalProductDisplay
             'original' => $original,
             'missing' => array_values(array_keys(array_filter($missing))),
         ];
+    }
+
+    /** Use only issuance-time attributes; never substitute today's catalog configuration for a historical item.
+     * @return array{heading: string, specifications: string, details: string, identifiers: string, original: string, missing: list<string>}
+     */
+    public function formatSnapshot(array $snapshot, string $originalTitle): array
+    {
+        $attributes = ['name' => $originalTitle];
+        foreach (['brand', 'category', 'model', 'processor', 'processor_class', 'processor_model', 'processor_generation',
+            'ram', 'storage', 'screen_size', 'graphics', 'color', 'manufacturer_part_number', 'upc'] as $field) {
+            if (isset($snapshot[$field]) && (is_string($snapshot[$field]) || is_int($snapshot[$field]) || is_float($snapshot[$field]))) {
+                $attributes[$field] = (string) $snapshot[$field];
+            }
+        }
+        $touch = $snapshot['touch_screen'] ?? null;
+        $attributes['touch_screen'] = in_array($touch, [true, false, 0, 1, '0', '1'], true) ? (bool) $touch : null;
+        $display = $this->format(new Product($attributes));
+        $display['original'] = $originalTitle;
+
+        return $display;
     }
 
     /** Title-derived suggestions are review-only and never become verified specifications automatically.

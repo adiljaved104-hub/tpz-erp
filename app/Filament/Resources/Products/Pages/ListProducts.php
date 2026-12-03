@@ -23,6 +23,7 @@ class ListProducts extends ListRecords
                     && in_array($user->employee?->role, [EmployeeRole::Owner, EmployeeRole::Admin], true)
                     && app(ProductAuthorization::class)->allows($user, ProductPermission::Create)),
             Action::make('importPhotos')->label('Import photos')->url(ProductResource::getUrl('import-photos'))->visible(fn (): bool => ImportProductPhotos::canAccess()),
+            Action::make('imageLinks')->label('Image links')->url(ProductResource::getUrl('image-links'))->visible(fn (): bool => ImportProductImageLinks::canAccess()),
             CreateAction::make()->label('New Product'),
         ];
     }

@@ -95,6 +95,7 @@ class ProductResource extends Resource
             'index' => ListProducts::route('/'),
             'create' => CreateProduct::route('/create'),
             'import' => ImportProducts::route('/import'),
+            'import-photos' => Pages\ImportProductPhotos::route('/import-photos'),
             'view' => ViewProduct::route('/{record}'),
             'edit' => EditProduct::route('/{record}/edit'),
         ];

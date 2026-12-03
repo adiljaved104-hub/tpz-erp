@@ -84,6 +84,7 @@ jobs:
         run: |
           vendor/bin/phpunit --bootstrap tests/Support/TaxInvoiceDesignMysqlBootstrap.php --log-junit product-picture-results.xml \
             tests/Feature/Inventory/ProductImageTest.php \
+            tests/Feature/Inventory/ProductPhotoBatchTest.php \
             tests/Feature/Inventory/Workspace209Test.php \
             tests/Feature/Orders/OrderReferenceSearchTest.php \
             tests/Feature/Orders/OrderWorkflowTest.php \

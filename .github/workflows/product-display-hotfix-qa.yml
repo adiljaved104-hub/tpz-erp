@@ -76,10 +76,12 @@ jobs:
           # This product-display boundary must still reject mixed product/invoice changes.
           # Other Main modules retain the full regression job without inheriting that feature-only scope.
           enforce_product_boundary=true
+          boundary_base=$base
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             [[ "$PR_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
             git merge-base --is-ancestor "$PR_BASE_SHA" HEAD
-            product_changes=$(git diff --name-only "$PR_BASE_SHA" HEAD -- \
+            boundary_base=$PR_BASE_SHA
+            product_changes=$(git diff --name-only "$boundary_base" HEAD -- \
               app/Services/Products app/Services/ProductIntelligence app/Filament/Resources/Products \
               'app/Models/Product*.php' 'app/Enums/Product*.php' 'config/product*' \
               resources/views/components/products resources/views/filament/resources/products \
@@ -90,7 +92,7 @@ jobs:
             if [[ -z "$product_changes" ]]; then enforce_product_boundary=false; fi
           fi
           if [[ "$enforce_product_boundary" == true ]]; then
-            test -z "$(git diff --name-only "$base" HEAD -- app/Services/Responsibilities app/Services/Invoices resources/views/invoices)"
+            test -z "$(git diff --name-only "$boundary_base" HEAD -- app/Services/Responsibilities app/Services/Invoices resources/views/invoices)"
             echo 'PRODUCT_DISPLAY_BOUNDARY=STRICT'
           else
             echo 'PRODUCT_DISPLAY_BOUNDARY=NO_PRODUCT_DISPLAY_DELTA'

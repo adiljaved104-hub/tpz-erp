@@ -32,14 +32,14 @@ class WebSalesTaxInvoiceService
         private readonly TaxInvoiceService $invoices,
     ) {}
 
-    public function generateOrFind(Order $order, User $actor, ProductTitleMode|string $mode = ProductTitleMode::Auto): TaxInvoice
+    public function generateOrFind(Order $order, User $actor, ProductTitleMode|string $mode = ProductTitleMode::Auto, string $paymentStatus = 'unpaid', bool $paymentReceivedInFull = false): TaxInvoice
     {
         $this->authorization->authorize($actor, WebSalesPermission::View, $order);
         throw_unless($this->sales->canAccess($actor, $order), AuthorizationException::class);
         $mode = $mode instanceof ProductTitleMode ? $mode : ProductTitleMode::tryFrom($mode) ?? ProductTitleMode::Auto;
 
-        return Cache::lock('web-sales-tax-invoice:'.$order->id, 120)->block(10, function () use ($order, $actor, $mode): TaxInvoice {
-            $preflight = DB::transaction(function () use ($order, $actor, $mode): array|TaxInvoice {
+        return Cache::lock('web-sales-tax-invoice:'.$order->id, 120)->block(10, function () use ($order, $actor, $mode, $paymentStatus, $paymentReceivedInFull): TaxInvoice {
+            $preflight = DB::transaction(function () use ($order, $actor, $mode, $paymentStatus, $paymentReceivedInFull): array|TaxInvoice {
                 $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
                 $this->authorization->authorize($actor, WebSalesPermission::View, $locked);
                 throw_unless($this->sales->canAccess($actor, $locked), AuthorizationException::class);
@@ -52,6 +52,15 @@ class WebSalesTaxInvoiceService
                 }
 
                 $this->invoiceAuthorization->authorize($actor, InvoicePermission::Create);
+                if (! in_array($paymentStatus, ['paid', 'unpaid'], true)) {
+                    throw ValidationException::withMessages(['payment_status' => 'Select Paid or Unpaid.']);
+                }
+                if ($paymentStatus === 'paid') {
+                    $this->invoiceAuthorization->authorize($actor, InvoicePermission::ManagePaymentStatus);
+                    if (! $paymentReceivedInFull) {
+                        throw ValidationException::withMessages(['payment_received_in_full' => 'Confirm full customer payment, or select Unpaid.']);
+                    }
+                }
 
                 $prefill = $this->imports->prefill($actor, $locked->id, $mode);
                 if ($prefill === null) {
@@ -71,7 +80,7 @@ class WebSalesTaxInvoiceService
             $settings = $this->settings->settings();
             $number = $this->references->nextTaxInvoiceNumber($settings->invoice_prefix, (int) $settings->starting_number);
 
-            return DB::transaction(function () use ($order, $actor, $mode, $preflight, $number): TaxInvoice {
+            return DB::transaction(function () use ($order, $actor, $mode, $preflight, $number, $paymentStatus): TaxInvoice {
                 $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
                 $this->authorization->authorize($actor, WebSalesPermission::View, $locked);
                 throw_unless($this->sales->canAccess($actor, $locked), AuthorizationException::class);
@@ -87,6 +96,7 @@ class WebSalesTaxInvoiceService
                     ...$preflight,
                     'customer_address' => $preflight['customer_address'],
                     'customer_trn' => null,
+                    'payment_status' => $paymentStatus,
                     'invoice_date' => now(config('app.timezone'))->toDateString(),
                     'title_mode' => $mode->value,
                     'idempotency_key' => (string) Str::uuid(),

@@ -25,6 +25,7 @@ use App\Models\ResponsibilityAssignment;
 use App\Models\ResponsibilityAssignmentProduct;
 use App\Models\StockMovement;
 use App\Models\Supplier;
+use App\Models\TaxInvoice;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Inventory\InventoryAllocationService;
@@ -684,6 +685,83 @@ class WebSalesWorkflowV2Test extends TestCase
         $line = InventoryAllocationReservationLine::query()->sole();
         $this->assertSame($allocations->systemAccount()->id, $line->account_id);
         $this->assertSame(2, $line->quantity);
+    }
+
+    public function test_generate_invoice_action_defaults_paid_requires_receipt_and_preserves_retry(): void
+    {
+        [$owner, $order] = $this->invoicePaymentFixture();
+        $this->actingAs($owner);
+        $stockBefore = ProductInventory::query()->get()->toArray();
+        $page = Livewire::test(ViewWebSalesOrder::class, ['record' => $order->id])
+            ->mountAction('taxInvoice')->assertActionDataSet(['payment_status' => 'paid'])
+            ->callMountedAction()->assertHasActionErrors(['payment_received_in_full']);
+        $this->assertDatabaseCount('tax_invoices', 0);
+        $page->setActionData(['payment_received_in_full' => true])
+            ->callMountedAction()->assertHasNoActionErrors();
+        $invoice = TaxInvoice::query()->sole();
+        $this->assertSame('paid', $invoice->fresh()->payment_status);
+        $event = $invoice->latestPaymentEvent;
+        $this->assertSame($invoice->grand_total, $event->payment_received_aed);
+        $this->assertSame('0.00', $event->balance_due_aed);
+        $this->assertSame('0.00', $invoice->seller_snapshot['payment_receipt_snapshot']['balance_due_aed']);
+        $this->assertSame($stockBefore, ProductInventory::query()->get()->toArray());
+        $this->get(route('tax-invoices.pdf', ['invoice' => $invoice, 'print' => 1]))
+            ->assertOk()->assertSee('Payment received (Paid)')->assertDontSee('Balance due');
+        $pdf = $this->get(route('tax-invoices.pdf', ['invoice' => $invoice]));
+        $pdf->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+        $retry = app(WebSalesTaxInvoiceService::class)->generateOrFind($order, $owner);
+        $this->assertSame($invoice->id, $retry->id);
+        $this->assertSame('paid', $retry->fresh()->payment_status);
+        $this->assertDatabaseCount('tax_invoices', 1);
+        $this->assertDatabaseCount('tax_invoice_payment_events', 1);
+    }
+
+    public function test_generate_invoice_action_preserves_explicit_unpaid_and_existing_invoice(): void
+    {
+        [$owner, $order] = $this->invoicePaymentFixture();
+        $this->actingAs($owner);
+        Livewire::test(ViewWebSalesOrder::class, ['record' => $order->id])
+            ->mountAction('taxInvoice')->setActionData(['payment_status' => 'unpaid'])
+            ->callMountedAction()->assertHasNoActionErrors();
+        $invoice = TaxInvoice::query()->sole();
+        $this->assertSame('unpaid', $invoice->fresh()->payment_status);
+        $this->assertSame($invoice->grand_total, $invoice->latestPaymentEvent->balance_due_aed);
+        $this->assertSame('0.00', $invoice->latestPaymentEvent->payment_received_aed);
+        $retry = app(WebSalesTaxInvoiceService::class)->generateOrFind($order, $owner, ProductTitleMode::Auto, 'paid', true);
+        $this->assertSame($invoice->id, $retry->id);
+        $this->assertSame('unpaid', $retry->fresh()->payment_status);
+        $this->assertDatabaseCount('tax_invoice_payment_events', 1);
+        $this->get(route('tax-invoices.pdf', ['invoice' => $invoice, 'print' => 1]))
+            ->assertOk()->assertSee('Balance due');
+    }
+
+    public function test_generate_invoice_service_rejects_unconfirmed_paid_without_allocating_number(): void
+    {
+        [$owner, $order] = $this->invoicePaymentFixture();
+        $next = app(ReferenceSequenceService::class)->currentTaxInvoiceNextNumber();
+        try {
+            app(WebSalesTaxInvoiceService::class)->generateOrFind($order, $owner, ProductTitleMode::Auto, 'paid');
+            $this->fail('Full payment must be expressly confirmed.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('payment_received_in_full', $exception->errors());
+        }
+        $this->assertDatabaseCount('tax_invoices', 0);
+        $this->assertSame($next, app(ReferenceSequenceService::class)->currentTaxInvoiceNextNumber());
+    }
+
+    /** @return array{User, Order} */
+    private function invoicePaymentFixture(): array
+    {
+        [$owner, , $product, $inventory] = $this->foundation();
+        app(InventoryAllocationService::class)->ensureShadowCoverage($inventory, $owner);
+        CompanyProfile::query()->create([
+            'id' => 1, 'company_name_en' => 'Demo ERP', 'company_name_ar' => 'Demo ERP',
+            'trn' => '100000000000001', 'address_en' => 'Demo address',
+            'legal_statement_en' => 'Demo company.', 'updated_by_user_id' => $owner->id,
+        ]);
+
+        return [$owner, app(WebSalesService::class)->createConfirmed($this->data($product, null), $owner)];
     }
 
     public function test_tax_invoice_generation_is_idempotent_and_preserves_web_sale_snapshot(): void

@@ -167,7 +167,7 @@ class ProductTitleSpecificationsTest extends TestCase
 
     public function test_manual_override_and_historical_snapshots_do_not_become_title_metadata(): void
     {
-        $title = 'Brand Laptop Intel Core i7-14650HX, 16GB RAM, RTX 5060/8GB, 1TB SSD';
+        $title = 'Brand Laptop Model X Intel Core i7-14650HX, 16GB RAM, RTX 5060/8GB, 1TB SSD';
         $product = new Product(['name' => $title, 'internal_display_title' => 'Owner-approved heading']);
         $before = $product->getAttributes();
         $this->assertSame('Owner-approved heading', (new OperationalProductDisplay)->format($product)['heading']);

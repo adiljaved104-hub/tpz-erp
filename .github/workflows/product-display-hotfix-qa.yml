@@ -2,7 +2,7 @@ name: Product Display Hotfix QA
 
 on:
   push:
-    branches: [codex/product-display-refinements-20261203]
+    branches: [codex/product-display-category-profiles-20261203]
   workflow_dispatch:
 
 permissions:
@@ -61,7 +61,7 @@ jobs:
           npm ci --no-audit --no-fund
       - name: Hotfix boundaries and syntax
         run: |
-          base=845e6876abc66746b82b8c9662f87cbf12bc0104
+          base=a471ee0820ab2ffe2a4599ce1c409bf5b4c90c87
           git merge-base --is-ancestor "$base" HEAD
           git diff --check "$base" HEAD
           test -z "$(git diff --name-only "$base" HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Responsibilities app/Services/Invoices resources/views/invoices)"
@@ -75,7 +75,7 @@ jobs:
           npm run build
       - name: Title extraction, immutable metadata and display QA
         run: |
-          vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit product-display.xml tests/Unit/Products/OperationalProductDisplayTest.php tests/Unit/Products/ProductTitleSpecificationsTest.php tests/Feature/ProductIntelligence/OperationalProductDisplayTest.php
+          vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit product-display.xml tests/Unit/Products/OperationalProductDisplayTest.php tests/Unit/Products/ProductTitleSpecificationsTest.php tests/Unit/Products/CategoryProductDisplayTest.php tests/Feature/ProductIntelligence/OperationalProductDisplayTest.php tests/Feature/Inventory/ProductDisplaySearchHotfixTest.php tests/Feature/ProductIntelligence/ProductSelectorIntegrationTest.php
       - uses: actions/upload-artifact@v4
         if: always()
         with:

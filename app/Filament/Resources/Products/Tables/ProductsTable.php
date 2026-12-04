@@ -22,6 +22,7 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -34,8 +35,17 @@ class ProductsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->selectRaw('EXISTS (SELECT 1 FROM product_images WHERE product_images.product_id = products.id) AS has_product_photo'))
             ->columns([
                 TextColumn::make('sku')->label('SKU')->sortable()->toggleable(),
+                ImageColumn::make('photo')
+                    ->label('Photo')
+                    ->state(fn (Product $record): ?string => $record->has_product_photo ? route('product-images.show', $record->id) : null)
+                    ->alt(fn (Product $record): string => 'Photo of '.$record->name)
+                    ->imageSize(32)
+                    ->extraImgAttributes(['loading' => 'lazy', 'decoding' => 'async', 'style' => 'object-fit:contain'])
+                    ->width('3rem')
+                    ->toggleable(),
                 TextColumn::make('name')->label('Product')->searchable(query: fn (Builder $query, string $search): Builder => SearchQuery::matchModel($query, [
                     'products.sku', 'products.name', 'products.brand', 'products.category',
                     'products.accounting_title_override', 'products.website_title_override',

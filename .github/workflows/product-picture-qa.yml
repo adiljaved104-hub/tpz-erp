@@ -3,7 +3,7 @@ on:
   push:
     branches: [chatgpt/product-image-upload-20261129]
   pull_request:
-    branches: [staging]
+    branches: [staging, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -60,6 +60,7 @@ jobs:
         run: |
           npm ci
           npm run build
+          node --test tests/Frontend/product-detail-picture.test.mjs
           git diff --check 9a2a150bb8c1523f9607d131bcda6c950a1dca1f..HEAD
           migration_delta="$(git diff 9a2a150bb8c1523f9607d131bcda6c950a1dca1f..HEAD --name-only -- database/migrations composer.lock)"
           grep -Fxq "database/migrations/2026_11_29_120000_create_product_images_table.php" <<< "$migration_delta"
@@ -86,6 +87,7 @@ jobs:
             tests/Feature/Inventory/ProductImageTest.php \
             tests/Feature/Inventory/ProductPhotoBatchTest.php \
             tests/Feature/Inventory/ProductImageLinksTest.php \
+            tests/Feature/Inventory/ProductsListPhotoTest.php \
             tests/Feature/Inventory/Workspace209Test.php \
             tests/Feature/Orders/OrderReferenceSearchTest.php \
             tests/Feature/Orders/OrderWorkflowTest.php \

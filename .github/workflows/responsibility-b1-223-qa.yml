@@ -11,6 +11,7 @@ on:
       - 'app/Services/Responsibilities/**'
       - 'app/Services/Products/ProductResponsibilityPreviewService.php'
       - 'tests/Feature/Responsibilities/ResponsibilityOperationalAccessB1Test.php'
+      - 'tests/Feature/Orders/OrderFilamentTest.php'
       - 'tests/Support/ResponsibilityB1MysqlBootstrap.php'
   workflow_dispatch:
 

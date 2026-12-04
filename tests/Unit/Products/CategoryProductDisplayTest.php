@@ -109,4 +109,18 @@ class CategoryProductDisplayTest extends TestCase
             $this->assertStringContainsString($expected, $display['specifications']);
         }
     }
+
+    public function test_explicit_monitor_features_and_postfix_ram_types_are_not_lost(): void
+    {
+        $fixtures = require dirname(__DIR__, 2).'/Fixtures/Products/owner-main-display-titles.php';
+        foreach (['TPZ-000042' => ['99% sRGB', '4x USB'], 'TPZ-000044' => ['300 nits', 'Anti-Glare', 'Eye Ease'],
+            'TPZ-000048' => ['95% DCI-P3', 'Integrated Speakers', '3000:1 Contrast Ratio']] as $sku => $features) {
+            $display = (new OperationalProductDisplay)->format(new Product(['name' => $fixtures[$sku][0], 'category' => 'Monitors']));
+            foreach ($features as $feature) {
+                $this->assertStringContainsString($feature, $display['details']);
+            }
+        }
+        $display = (new OperationalProductDisplay)->format(new Product(['name' => $fixtures['TPZ-000036'][0], 'category' => 'Laptops']));
+        $this->assertStringContainsString('16GB RAM DDR4', $display['specifications']);
+    }
 }

@@ -31,7 +31,9 @@ final class OperationalProductDisplay
     /** @return array{heading: string, specifications: string, details: string, identifiers: string, original: string, missing: list<string>} */
     public function format(Product $product, bool $extractFromTitle = true): array
     {
-        $extraction = $extractFromTitle ? (new ProductTitleSpecifications)->extract((string) $product->name) : ['values' => [], 'ambiguous' => []];
+        $category = $this->text($product->relationLoaded('categoryRelation')
+            ? ($product->getRelation('categoryRelation')?->name ?? $product->category) : $product->category);
+        $extraction = $extractFromTitle ? (new ProductTitleSpecifications)->extract((string) $product->name, $category) : ['values' => [], 'ambiguous' => []];
         $values = $extraction['values'];
         $conflicts = $extraction['ambiguous'];
         $sources = [];
@@ -73,13 +75,13 @@ final class OperationalProductDisplay
         }
         // Clearly labeled screen details retain separate evidence even when the
         // recorded screen size itself is already available.
-        foreach (['resolution', 'panel', 'refresh_rate'] as $field) {
+        foreach (['resolution', 'panel', 'refresh_rate', 'response_time', 'connectivity', 'display_features', 'cpu_cores', 'ean', 'gtin'] as $field) {
             if (isset($values[$field])) {
                 $sources[$field] = ['source' => 'title', 'value' => $values[$field]];
             }
         }
-        if (isset($sources['screen_size']) && ! in_array('screen_size', $conflicts, true)) {
-            $screen = $this->join([$presentation->screen_size, str_replace(' | ', ' ', $values['resolution'] ?? ''), $values['panel'] ?? '', $values['refresh_rate'] ?? ''], ' ');
+        if (! in_array('screen_size', $conflicts, true)) {
+            $screen = $this->screenDetails($presentation->screen_size, $values);
             $presentation->screen_size = $screen;
         }
         if (($sources['processor_model']['source'] ?? null) === 'title' && $presentation->processor_generation) {
@@ -87,19 +89,86 @@ final class OperationalProductDisplay
             $presentation->processor_generation = null;
         }
         $display = $this->recordedDisplay($presentation);
+        $profile = $this->profile($product, $category);
+        if ($profile === 'monitor') {
+            $display['specifications'] = $this->join([$presentation->screen_size, $values['response_time'] ?? '']);
+            $display['details'] = $this->join([$values['connectivity'] ?? '', $values['display_features'] ?? '',
+                $presentation->touch_screen === null ? '' : ($presentation->touch_screen ? 'Touch' : 'Non-Touch'), $presentation->color]);
+            $display['missing'] = array_values(array_filter(['model', 'screen_size'], fn ($key) => $this->text($presentation->$key) === ''));
+        } elseif (isset($values['cpu_cores'])) {
+            $display['specifications'] = $this->join([$display['specifications'], $values['cpu_cores']]);
+        }
+        foreach (['ean' => 'EAN', 'gtin' => 'GTIN'] as $field => $label) {
+            if (isset($values[$field]) && (string) $presentation->upc !== $values[$field]) {
+                $display['identifiers'] = $this->join([$display['identifiers'], $label.': '.$values[$field]]);
+            }
+        }
         $fromTitle = collect($sources)->contains(fn ($source): bool => $source['source'] === 'title');
         $informativeOriginal = count(preg_split('/\s+/u', $this->text($product->name))) > count(preg_split('/\s+/u', $display['heading'])) + 3;
-        $incomplete = $extractFromTitle && ($fromTitle || $informativeOriginal) && ($this->text($presentation->model) === ''
-            || ($this->text($presentation->processor_model ?: $presentation->processor_class ?: $presentation->processor) === '')
-            || $this->text($presentation->ram) === '' || $this->text($presentation->storage) === '');
+        $useful = $profile === 'monitor' ? $presentation->screen_size !== ''
+            : filled($presentation->processor_model ?: $presentation->processor_class ?: $presentation->processor)
+                || ($profile !== 'generic' && (filled($presentation->ram) || filled($presentation->storage) || filled($presentation->screen_size)))
+                || ($profile === 'accessory' && filled($presentation->color));
+        $incomplete = $extractFromTitle && ($fromTitle || $informativeOriginal)
+            && ($this->text($presentation->model) === '' || ! $useful);
         $fallback = $conflicts !== [] || $incomplete || ($extractFromTitle && $identifierModel && ! $descriptiveModel);
         if ($fallback && $this->text($product->name) !== '' && $this->text($product->internal_display_title) === '') {
             $display['heading'] = $this->text($product->name);
             $display['specifications'] = $display['details'] = '';
         }
 
+        $status = $conflicts !== [] ? 'conflict' : ($fallback ? 'fallback' : ($display['missing'] === [] ? 'success' : 'partial'));
+
         return $display + ['sources' => $sources, 'conflicts' => array_values(array_unique($conflicts)),
-            'fallback' => $fallback, 'extracted' => $values];
+            'fallback' => $fallback, 'extracted' => $values, 'profile' => $profile, 'status' => $status,
+            'optional_missing' => $display['missing']];
+    }
+
+    private function profile(Product $product, string $category): string
+    {
+        $type = mb_strtolower($category);
+        $title = mb_strtolower((string) $product->name);
+        if (preg_match('/monitor|display panel/u', $type) || ($type === '' && preg_match('/\bmonitor\b/u', $title))) {
+            return 'monitor';
+        }
+        if (preg_match('/all[ -]?in[ -]?one|\baio\b/u', $type.' '.$title)) {
+            return 'all_in_one';
+        }
+        if (str_contains($type.' '.$title, 'desktop') || str_contains($type, 'workstation')) {
+            return str_contains($type.' '.$title, 'gaming') ? 'gaming_desktop' : 'desktop';
+        }
+        if (preg_match('/accessor|adapter|cable|charger|keyboard|mouse/u', $type)) {
+            return 'accessory';
+        }
+        if (str_contains($title, 'macbook') || str_contains($type, 'apple mac')) {
+            return 'apple_mac';
+        }
+        if (preg_match('/laptop|notebook|latitude|thinkpad|ideapad|elitebook|probook|inspiron|vostro|vivobook|zenbook|surface/u', $type.' '.$title)) {
+            if (($product->condition?->value ?? null) === 'renewed') {
+                return 'renewed_laptop';
+            }
+
+            return str_contains($type.' '.$title, 'gaming') ? 'gaming_laptop' : 'laptop';
+        }
+        if (str_contains($type, 'tablet')) {
+            return 'tablet';
+        }
+
+        return 'generic';
+    }
+
+    private function screenDetails(mixed $recorded, array $values): string
+    {
+        $screen = $this->text($recorded);
+        foreach (['resolution', 'panel', 'refresh_rate'] as $field) {
+            foreach (explode(' | ', $values[$field] ?? '') as $part) {
+                if ($part !== '' && ! str_contains(mb_strtolower($screen), mb_strtolower($part))) {
+                    $screen = trim($screen.' '.$part);
+                }
+            }
+        }
+
+        return $screen;
     }
 
     private function equivalent(string $field, mixed $recorded, mixed $extracted): bool
@@ -157,7 +226,7 @@ final class OperationalProductDisplay
         }
 
         $ram = $this->text($product->ram);
-        if ($ram !== '' && ! preg_match('/\bram\b/i', $ram)) {
+        if ($ram !== '' && ! preg_match('/\b(?:ram|memory)\b/i', $ram)) {
             $ram .= ' RAM';
         }
 
@@ -188,7 +257,7 @@ final class OperationalProductDisplay
             // Identifiers are recorded explicitly, never inferred from marketplace IDs.
             'identifiers' => $this->join([
                 $this->text($product->manufacturer_part_number) !== '' ? 'P/N: '.$this->text($product->manufacturer_part_number) : '',
-                $this->text($product->upc) !== '' ? 'UPC: '.$this->text($product->upc) : '',
+                $this->text($product->upc) !== '' ? (in_array(strlen($this->text($product->upc)), [8, 13], true) ? 'EAN: ' : (strlen($this->text($product->upc)) === 14 ? 'GTIN: ' : 'UPC: ')).$this->text($product->upc) : '',
             ]),
             'original' => $original,
             'missing' => array_values(array_keys(array_filter($missing))),

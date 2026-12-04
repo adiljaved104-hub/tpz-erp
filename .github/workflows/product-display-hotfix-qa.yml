@@ -2,7 +2,7 @@ name: Product Display Hotfix QA
 
 on:
   push:
-    branches: [codex/product-display-refinements-20261203]
+    branches: [codex/product-display-category-profiles-20261203]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -64,19 +64,13 @@ jobs:
       - name: Hotfix boundaries and syntax
         run: |
           if [ "${{ github.base_ref }}" = main ]; then
-            base=5050ca9bccb108f0ea4915a08bfeb9074c9503f1
+            base=302f9616bca5a92543272c1c4aff9c3dfebadd68
           else
-            base=845e6876abc66746b82b8c9662f87cbf12bc0104
+            base=a471ee0820ab2ffe2a4599ce1c409bf5b4c90c87
           fi
           git merge-base --is-ancestor "$base" HEAD
           git diff --check "$base" HEAD
-          migrations=$(git diff --name-status "$base" HEAD -- database/migrations)
-          if [ "${{ github.base_ref }}" = main ]; then
-            test "$migrations" = "$(printf 'A\t%s' 'database/migrations/2026_12_03_120000_create_marketplace_return_removal_quantity_events_table.php')"
-          else
-            test -z "$migrations"
-          fi
-          test -z "$(git diff --name-only "$base" HEAD -- composer.json composer.lock package.json package-lock.json app/Services/Responsibilities app/Services/Invoices resources/views/invoices)"
+          test -z "$(git diff --name-only "$base" HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Responsibilities app/Services/Invoices resources/views/invoices)"
           mapfile -t paths < <(git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php')
           for path in "${paths[@]}"; do php -l "$path"; done
           vendor/bin/pint --test "${paths[@]}"
@@ -87,7 +81,7 @@ jobs:
           npm run build
       - name: Title extraction, immutable metadata and display QA
         run: |
-          vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit product-display.xml tests/Unit/Products/OperationalProductDisplayTest.php tests/Unit/Products/ProductTitleSpecificationsTest.php tests/Feature/ProductIntelligence/OperationalProductDisplayTest.php
+          vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit product-display.xml tests/Unit/Products/OperationalProductDisplayTest.php tests/Unit/Products/ProductTitleSpecificationsTest.php tests/Unit/Products/CategoryProductDisplayTest.php tests/Feature/ProductIntelligence/OperationalProductDisplayTest.php tests/Feature/Inventory/ProductDisplaySearchHotfixTest.php tests/Feature/ProductIntelligence/ProductSelectorIntegrationTest.php
       - uses: actions/upload-artifact@v4
         if: always()
         with:

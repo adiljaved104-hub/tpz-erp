@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class EditProduct extends EditRecord
 {
+    use FetchesProductImageLinks;
+
     protected static string $resource = ProductResource::class;
 
     protected function getHeaderActions(): array
@@ -31,7 +33,7 @@ class EditProduct extends EditRecord
     }
 
     /** @param array<string, mixed> $data */
-    protected function handleRecordUpdate(Model $record, array $data): Model
+    private function updateProduct(Model $record, array $data): Model
     {
         /** @var Product $record */
         return app(UpdateProduct::class)->handle($record, new UpdateProductData(

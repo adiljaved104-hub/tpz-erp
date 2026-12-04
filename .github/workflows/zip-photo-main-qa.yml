@@ -1,4 +1,4 @@
-name: ZIP Photo Import Main QA (non-deploying)
+name: Product Photo Import Main QA (non-deploying)
 on:
   push:
     branches: [release/zip-photo-import-main-20261203]
@@ -76,6 +76,7 @@ jobs:
           vendor/bin/phpunit --bootstrap tests/Support/TaxInvoiceDesignMysqlBootstrap.php --log-junit product-picture-results.xml \
             tests/Feature/Inventory/ProductImageTest.php \
             tests/Feature/Inventory/ProductPhotoBatchTest.php \
+            tests/Feature/Inventory/ProductImageLinksTest.php \
             tests/Feature/Inventory/Workspace209Test.php \
             tests/Feature/Orders/OrderReferenceSearchTest.php \
             tests/Feature/Orders/OrderWorkflowTest.php \

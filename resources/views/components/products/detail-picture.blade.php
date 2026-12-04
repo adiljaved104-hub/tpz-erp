@@ -1,5 +1,6 @@
-<div class="tpz-ref-product-icon tpz-ref-product-icon--photo"
-     wire:key="detail-photo-{{ $productId }}"
+@php($listPreview = $listPreview ?? false)
+<div class="tpz-ref-product-icon tpz-ref-product-icon--photo{{ $listPreview ? ' tpz-product-list-photo' : '' }}"
+     wire:key="{{ $listPreview ? 'list' : 'detail' }}-photo-{{ $productId }}"
      x-data="{
         ready: false,
         init() { this.$nextTick(() => this.fit()); },
@@ -50,7 +51,7 @@
      }">
     <img x-ref="photo" x-show="!ready" x-on:load="fit()" x-on:error="ready = false"
          class="tpz-ref-product-picture" src="{{ route('product-images.show', $productId) }}"
-         alt="Photo of {{ $productName }}" width="160" height="112" decoding="async">
-    <canvas x-ref="fitted" x-show="ready" x-cloak width="320" height="224"
+         alt="Photo of {{ $productName }}" width="{{ $listPreview ? 80 : 160 }}" height="{{ $listPreview ? 60 : 112 }}" decoding="async" @if($listPreview) loading="lazy" @endif>
+    <canvas x-ref="fitted" x-show="ready" x-cloak width="{{ $listPreview ? 160 : 320 }}" height="{{ $listPreview ? 120 : 224 }}"
             class="tpz-ref-product-fitted" role="img" aria-label="Photo of {{ $productName }}"></canvas>
 </div>

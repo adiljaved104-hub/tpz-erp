@@ -8,6 +8,24 @@
 .tpz-product-display > small { font-size: .7rem; font-weight: 400; color: #64748b; }
 .dark .tpz-product-display > span { color: #cbd5e1; }
 .dark .tpz-product-display > small { color: #94a3b8; }
+.tpz-display-review { min-width: 0; max-width: 100%; }
+.tpz-display-review-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.tpz-display-review .tpz-display-review-table { width: 100%; min-width: 0; table-layout: fixed; }
+.tpz-display-review-table th:nth-child(1) { width: 32%; }
+.tpz-display-review-table th:nth-child(2) { width: 40%; }
+.tpz-display-review-table th:nth-child(3) { width: 28%; }
+.tpz-display-review .tpz-display-review-table :is(th, td) { white-space: normal; overflow-wrap: anywhere; vertical-align: top; padding: .65rem; }
+.tpz-display-review .tpz-product-display { min-width: 0; max-width: 100%; }
+.tpz-display-review-table td { font-size: .75rem; line-height: 1.45; }
+.tpz-display-review-table details { margin-top: .4rem; }
+.tpz-display-review-table summary { cursor: pointer; color: var(--color-primary-600, #2563eb); }
+.tpz-display-review-table details p { margin-top: .25rem; }
+@media (max-width: 767px) {
+    .tpz-display-review-table, .tpz-display-review-table tbody, .tpz-display-review-table tr, .tpz-display-review-table td { display: block; width: 100%; }
+    .tpz-display-review-table thead { display: none; }
+    .tpz-display-review-table tr { margin-bottom: .75rem; border-bottom: 1px solid #94a3b8; }
+    .tpz-display-review-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: .25rem; font-weight: 650; }
+}
 
 /* Opt-in custom form dialogs use the B6.1 shell; Alpine owns focus/scroll lock. */
 .tpz-operational-form-dialog,

@@ -115,6 +115,37 @@ class OperationalProductDisplayTest extends TestCase
         $this->assertSame($before, $product->refresh()->getRawOriginal());
     }
 
+    public function test_all_owner_screenshot_titles_render_real_cells_and_read_only_dry_run_counts(): void
+    {
+        $this->actingAs($this->actor(EmployeeRole::Staff));
+        $fixtures = require dirname(__DIR__, 2).'/Fixtures/Products/owner-main-display-titles.php';
+        $products = collect($fixtures)->map(fn ($row, $sku) => new Product([
+            'sku' => $sku, 'name' => $row[0], 'category' => $row[1], 'model' => $row[2],
+        ]));
+        $before = $products->map->getAttributes()->all();
+        $productCount = Product::query()->count();
+        foreach ($fixtures as $sku => [$title, $category, $model, $facts]) {
+            $html = view('components.products.operational-display', ['product' => $products->get($sku)])->render();
+            $visible = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            foreach ($facts as $fact) {
+                $fact = str_replace(['1TBSSD', '16GB Memory RAM'], ['1TB SSD', '16GB RAM'], $fact);
+                $this->assertStringContainsString(mb_strtolower($fact), mb_strtolower($visible), $sku);
+            }
+            $this->assertStringContainsString(e($title), $html);
+        }
+        $html = view('components.products.display-review', ['products' => $products])->render();
+        $this->assertSame(29, substr_count($html, 'data-status='));
+        $this->assertStringContainsString('Reviewed: 29', $html);
+        $this->assertStringContainsString('Conflicts: 1', $html);
+        $this->assertStringContainsString('Filter product display results', $html);
+        $this->assertStringContainsString('Optional / unavailable', $html);
+        $this->assertStringContainsString('<details>', $html);
+        $this->assertStringContainsString('tpz-display-review-table', $html);
+        $this->assertStringNotContainsString('Review verified attributes', $html);
+        $this->assertSame($before, $products->map->getAttributes()->all());
+        $this->assertSame($productCount, Product::query()->count());
+    }
+
     private function actor(EmployeeRole $role): User
     {
         $user = User::factory()->create();

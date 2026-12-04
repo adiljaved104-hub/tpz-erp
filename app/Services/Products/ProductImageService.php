@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use GdImage;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -93,6 +94,31 @@ class ProductImageService
         } elseif ($remove && DB::table('product_images')->where('product_id', $product->id)->delete()) {
             app(ActivityLogger::class)->log('product.image_removed', $actor, $product);
         }
+    }
+
+    /** Caller holds the authorized product write lock. Existing pictures are preserved. */
+    public function persistIfEmpty(Product $product, User $actor, string $normalized): bool
+    {
+        if ($this->exists($product->id)) {
+            return false;
+        }
+        try {
+            DB::table('product_images')->insert([
+                'product_id' => $product->id,
+                'jpeg_base64' => $normalized,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        } catch (UniqueConstraintViolationException $exception) {
+            if (! $this->exists($product->id)) {
+                throw $exception;
+            }
+
+            return false;
+        }
+        app(ActivityLogger::class)->log('product.image_saved', $actor, $product);
+
+        return true;
     }
 
     public function exists(int $productId): bool

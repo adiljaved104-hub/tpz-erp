@@ -361,3 +361,29 @@ html:has(.tpz-stock-overlay), body:has(.tpz-stock-overlay) {
 /* Optional catalog image keeps the original popup layout stable. */
 .tpz-ref-product-icon { overflow: hidden; }
 .tpz-ref-product-icon .tpz-ref-product-picture { display: block; width: 100%; height: 100%; max-height: 130px; object-fit: contain; background: #fff; border-radius: inherit; }
+
+/* Product Details photo fitting changes presentation only; the source stays intact. */
+.tpz-stock-overlay .tpz-ref-identity--photo { gap: .5rem; flex-wrap: nowrap; }
+.tpz-stock-overlay .tpz-ref-product-icon--photo {
+    flex: 0 0 10rem;
+    width: 10rem;
+    height: 7rem;
+    min-height: 7rem;
+    border: 0;
+    background: #fff;
+}
+.tpz-ref-product-icon--photo :is(.tpz-ref-product-picture,.tpz-ref-product-fitted) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    object-fit: contain;
+    border-radius: inherit;
+}
+@media (max-width: 650px) {
+    .tpz-stock-overlay .tpz-ref-product-icon--photo { flex-basis: 8rem; width: 8rem; height: 5.6rem; min-height: 5.6rem; }
+}
+@media (max-width: 480px) {
+    .tpz-stock-overlay .tpz-ref-identity--photo { flex-direction: column; align-items: flex-start; }
+    .tpz-stock-overlay .tpz-ref-product-icon--photo { flex-basis: auto; width: 10rem; height: 7rem; min-height: 7rem; }
+}

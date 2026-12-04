@@ -362,6 +362,17 @@ html:has(.tpz-stock-overlay), body:has(.tpz-stock-overlay) {
 .tpz-ref-product-icon { overflow: hidden; }
 .tpz-ref-product-icon .tpz-ref-product-picture { display: block; width: 100%; height: 100%; max-height: 130px; object-fit: contain; background: #fff; border-radius: inherit; }
 
+/* List previews reuse the full-object fit without changing saved pictures or row padding. */
+.tpz-ref-product-icon.tpz-product-list-photo {
+    width: 80px;
+    height: 60px;
+    min-height: 60px;
+    flex: 0 0 80px;
+    border: 0;
+    background: #fff;
+    border-radius: .25rem;
+}
+
 /* Product Details photo fitting changes presentation only; the source stays intact. */
 .tpz-stock-overlay .tpz-ref-identity--photo { gap: .5rem; flex-wrap: nowrap; }
 .tpz-stock-overlay .tpz-ref-product-icon--photo {

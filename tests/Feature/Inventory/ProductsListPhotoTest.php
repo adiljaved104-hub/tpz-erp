@@ -30,6 +30,7 @@ class ProductsListPhotoTest extends TestCase
         $blank = Product::factory()->create(['sku' => 'PHOTO-B', 'name' => 'Demo notebook without photo']);
         $images = app(ProductImageService::class);
         $images->persist($photo, $owner, $images->normalize(UploadedFile::fake()->image('demo.png', 120, 60)));
+        $savedPhoto = DB::table('product_images')->where('product_id', $photo->id)->value('jpeg_base64');
         $url = route('product-images.show', $photo->id);
 
         foreach ([false, true] as $new) {
@@ -38,8 +39,9 @@ class ProductsListPhotoTest extends TestCase
             $page = Livewire::test(ListProducts::class)->assertCanSeeTableRecords([$photo, $blank])->assertTableColumnExists('photo');
             $this->assertSame(['sku', 'photo', 'name'], array_slice(array_keys($page->instance()->getTable()->getColumns()), 0, 3));
             $page->assertSeeHtml('src="'.$url.'"')->assertDontSeeHtml('src="'.route('product-images.show', $blank->id).'"')
-                ->assertSeeHtml('loading="lazy"')->assertSeeHtml('decoding="async"')->assertSeeHtml('object-fit:contain')
-                ->assertSeeHtml('alt="Photo of Demo notebook with photo"')->assertSeeHtml('height: 32px')->assertSeeHtml('width: 32px');
+                ->assertSeeHtml('loading="lazy"')->assertSeeHtml('decoding="async"')->assertSeeHtml('tpz-product-list-photo')
+                ->assertSeeHtml('alt="Photo of Demo notebook with photo"')->assertSeeHtml('width="80" height="60"')
+                ->assertSeeHtml('width="160" height="120"')->assertSeeHtml('href="'.ProductResource::getUrl('view', ['record' => $photo]).'"');
             $records = $page->instance()->getTableRecords();
             $this->assertTrue((bool) $records->firstWhere('id', $photo->id)->has_product_photo);
             $this->assertFalse((bool) $records->firstWhere('id', $blank->id)->has_product_photo);
@@ -50,6 +52,7 @@ class ProductsListPhotoTest extends TestCase
         $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->actingAs($this->responsibilityUser(EmployeeRole::Staff))->get($url)->assertNotFound();
         $this->assertDatabaseCount('product_images', 1);
+        $this->assertSame($savedPhoto, DB::table('product_images')->where('product_id', $photo->id)->value('jpeg_base64'));
     }
 
     public function test_product_details_fits_only_the_display_copy_in_both_interfaces(): void

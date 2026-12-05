@@ -62,6 +62,8 @@ jobs:
           echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
           npm ci --no-audit --no-fund
       - name: Hotfix boundaries and syntax
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           if [ "${{ github.base_ref }}" = main ]; then
             base=302f9616bca5a92543272c1c4aff9c3dfebadd68
@@ -70,7 +72,31 @@ jobs:
           fi
           git merge-base --is-ancestor "$base" HEAD
           git diff --check "$base" HEAD
-          test -z "$(git diff --name-only "$base" HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Responsibilities app/Services/Invoices resources/views/invoices)"
+          test -z "$(git diff --name-only "$base" HEAD -- database/migrations composer.json composer.lock package.json package-lock.json)"
+          # This product-display boundary must still reject mixed product/invoice changes.
+          # Other Main modules retain the full regression job without inheriting that feature-only scope.
+          enforce_product_boundary=true
+          boundary_base=$base
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            [[ "$PR_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            git merge-base --is-ancestor "$PR_BASE_SHA" HEAD
+            boundary_base=$PR_BASE_SHA
+            product_changes=$(git diff --name-only "$boundary_base" HEAD -- \
+              app/Services/Products app/Services/ProductIntelligence app/Filament/Resources/Products \
+              'app/Models/Product*.php' 'app/Enums/Product*.php' 'config/product*' \
+              resources/views/components/products resources/views/filament/resources/products \
+              resources/views/filament/tables/columns/product-photo.blade.php resources/css resources/js \
+              tests/Unit/Products tests/Feature/ProductIntelligence \
+              tests/Feature/Inventory/ProductDisplaySearchHotfixTest.php tests/Feature/Orders/OrderFilamentTest.php \
+              .github/workflows/product-display-hotfix-qa.yml)
+            if [[ -z "$product_changes" ]]; then enforce_product_boundary=false; fi
+          fi
+          if [[ "$enforce_product_boundary" == true ]]; then
+            test -z "$(git diff --name-only "$boundary_base" HEAD -- app/Services/Responsibilities app/Services/Invoices resources/views/invoices)"
+            echo 'PRODUCT_DISPLAY_BOUNDARY=STRICT'
+          else
+            echo 'PRODUCT_DISPLAY_BOUNDARY=NO_PRODUCT_DISPLAY_DELTA'
+          fi
           mapfile -t paths < <(git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php')
           for path in "${paths[@]}"; do php -l "$path"; done
           vendor/bin/pint --test "${paths[@]}"

@@ -24,6 +24,7 @@ use App\Models\Warehouse;
 use App\Services\Authorization\EmployeePermissionOverrideService;
 use App\Services\Orders\OrderService;
 use App\Services\Qc\QcOrderDemandService;
+use DOMDocument;
 use Filament\Forms\Components\Select;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -59,9 +60,17 @@ class OrderFilamentTest extends TestCase
 
         $results = $productField->getSearchResults('deliberately');
         $this->assertArrayHasKey($product->id, $results);
-        $this->assertStringStartsWith("{$product->sku} · A deliberately long laptop product title", $results[$product->id]);
-        $this->assertStringContainsString($product->name, $results[$product->id]);
-        $this->assertStringContainsString('Available: 10 | Reserved: 3 | Sellable: 7 | QC Pending: 0', $results[$product->id]);
+        $document = new DOMDocument;
+        $this->assertTrue($document->loadHTML('<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>'.$results[$product->id].'</body></html>'));
+        $labels = $document->getElementsByTagName('span');
+        $this->assertCount(1, $labels);
+        $label = $labels->item(0);
+        $this->assertSame('white-space:pre-line', $label->getAttribute('style'));
+        $this->assertSame($product->name, $label->getAttribute('title'));
+        $labelText = $label->textContent;
+        $this->assertStringStartsWith("{$product->sku} · A deliberately long laptop product title", $labelText);
+        $this->assertStringContainsString($product->name, $labelText);
+        $this->assertStringContainsString('Available: 10 | Reserved: 3 | Sellable: 7 | QC Pending: 0', $labelText);
         $component->assertDontSee('Save Draft');
     }
 

@@ -31,6 +31,7 @@ use App\Services\Orders\OrderFulfillmentLocationService;
 use App\Services\Orders\WebSalesService;
 use App\Services\Orders\WebSalesTaxInvoiceService;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
@@ -222,6 +223,16 @@ class ViewWebSalesOrder extends ViewRecord
                     Select::make('title_mode')->label('Product Title Mode')
                         ->options(collect(ProductTitleMode::cases())->mapWithKeys(fn (ProductTitleMode $mode): array => [$mode->value => $mode->label()])->all())
                         ->default(ProductTitleMode::Auto->value)->required(),
+                    Select::make('payment_status')->label('Payment Status')
+                        ->options(['paid' => 'Paid', 'unpaid' => 'Unpaid'])
+                        ->default(fn (): string => $this->canConfirmInvoicePayment() ? 'paid' : 'unpaid')
+                        ->required()->live()
+                        ->visible(fn (): bool => $this->canConfirmInvoicePayment())
+                        ->helperText('Choose Unpaid if payment is pending. This records invoice payment status only; it does not post an accounting receipt.'),
+                    Checkbox::make('payment_received_in_full')->label('I confirm full customer payment has been received')
+                        ->required()->accepted()
+                        ->visible(fn (Get $get): bool => $this->canConfirmInvoicePayment() && $get('payment_status') === 'paid')
+                        ->dehydrated(fn (Get $get): bool => $this->canConfirmInvoicePayment() && $get('payment_status') === 'paid'),
                 ])
                 ->visible(fn (): bool => $this->canUseTaxInvoice())
                 ->action(function (array $data): void {
@@ -230,6 +241,8 @@ class ViewWebSalesOrder extends ViewRecord
                             $this->record,
                             auth()->user(),
                             $data['title_mode'] ?? ProductTitleMode::Auto,
+                            $data['payment_status'] ?? 'unpaid',
+                            (bool) ($data['payment_received_in_full'] ?? false),
                         );
                         $this->redirect(TaxInvoiceResource::getUrl('view', ['record' => $invoice]));
                     } catch (ValidationException $exception) {
@@ -325,6 +338,13 @@ class ViewWebSalesOrder extends ViewRecord
         $user = auth()->user();
 
         return $user instanceof User && app(OrderAuthorization::class)->allows($user, OrderPermission::Fulfill, $this->record);
+    }
+
+    private function canConfirmInvoicePayment(): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof User && app(InvoiceAuthorization::class)->allows($user, InvoicePermission::ManagePaymentStatus);
     }
 
     private function canUseTaxInvoice(): bool

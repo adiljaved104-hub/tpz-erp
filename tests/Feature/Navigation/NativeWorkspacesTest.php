@@ -92,7 +92,7 @@ class NativeWorkspacesTest extends TestCase
         $this->assertNotNull($primary);
         $labels = collect($primary->getItems())->map(fn ($item): string => $item->getLabel())->all();
 
-        foreach (['Sales', 'Inventory', 'Purchase', 'Return & QC', 'Finance and Accounting'] as $workspace) {
+        foreach (['Dashboard', 'Sales', 'Inventory', 'Purchase', 'Return & QC', 'Finance and Accounting'] as $workspace) {
             $this->assertContains($workspace, $labels);
         }
 

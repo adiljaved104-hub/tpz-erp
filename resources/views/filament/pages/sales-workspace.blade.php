@@ -115,7 +115,9 @@
                     @if(isset($links['createOrder']))
                         <x-filament::button type="button" wire:click="mountAction('createSalesOrder')" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-plus')">Create Sales Order</x-filament::button>
                     @endif
-                    @if($canViewReservations)
+                    @if($canReserveStock)
+                        <x-filament::button type="button" color="gray" x-on:click="$dispatch('tpz-open-reservation-picker')" icon="heroicon-o-bookmark">Create Reservation</x-filament::button>
+                    @elseif($canViewReservations)
                         <x-filament::button type="button" color="gray" wire:click="setTab('reservations')" icon="heroicon-o-bookmark">Reservations</x-filament::button>
                     @endif
                     @if(\App\Filament\Resources\TaxInvoices\TaxInvoiceResource::canCreate())
@@ -206,6 +208,7 @@
                                 <span class="tpz-native-overview-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve($metric['icon'])" class="size-5" /></span>
                                 <span class="tpz-native-overview-label">{{ $metric['label'] }}</span>
                                 <strong>{{ number_format($salesCounts[$metric['key']]) }}</strong>
+                                @if(isset($salesTrends[$metric['key']]))<small class="text-xs text-gray-600 dark:text-gray-300">{{ $salesTrends[$metric['key']] }} vs previous period</small>@endif
                             </a>
                         @endif
                     @endforeach
@@ -214,10 +217,12 @@
                             <span class="tpz-native-overview-icon"><x-filament::icon icon="heroicon-o-currency-dollar" class="size-5" /></span>
                             <span class="tpz-native-overview-label">Fulfilled Sales Value</span>
                             <strong>AED {{ number_format((float) $overviewSalesValue, 2) }}</strong>
+                            @if(isset($salesTrends['value']))<small class="text-xs text-gray-600 dark:text-gray-300">{{ $salesTrends['value'] }} vs previous period</small>@endif
                         </div>
                     @endif
                 </div>
-                <p class="text-xs text-gray-500 dark:text-gray-400">Date range applies to sales, quotations and invoice dates. Active reservations are a current stock snapshot.</p>
+                @unless($overviewDatesValid)<p class="text-sm text-danger-600">Enter a valid date range.</p>@endunless
+                <p class="text-xs text-gray-500 dark:text-gray-400">Date range applies to sales, quotations and invoice dates. Trends compare the immediately preceding period of equal length. Active reservations are a current stock snapshot.</p>
             </section>
         @endif
 
@@ -255,17 +260,17 @@
                                 @endif
                             </div>
                             <div class="tpz-native-recent-list">
-                                @foreach($salesRecentUpdates->take(5) as $update)
+                                @foreach($salesActivity as $update)
                                     <a href="{{ $update['url'] }}" wire:key="recent-sales-{{ $loop->index }}">
                                         <span class="tpz-native-overview-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-shopping-bag')" class="size-4" /></span>
                                         <span class="tpz-reference-movement-label">
                                             <strong>{{ $update['reference'] }} · {{ $update['status'] }}</strong>
-                                            <small>{{ $update['source'] }} · {{ number_format($update['units']) }} unit(s)</small>
+                                            <small>{{ $update['source'] }}@if($update['detail'] !== '') · {{ $update['detail'] }}@endif</small>
                                         </span>
                                         <small>{{ $update['date'] }}</small>
                                     </a>
                                 @endforeach
-                                @if($salesRecentUpdates->isEmpty())
+                                @if($salesActivity->isEmpty())
                                     <p class="tpz-native-no-preview">No recent sales activity in your authorized scope.</p>
                                 @endif
                             </div>
@@ -497,7 +502,20 @@
             </x-filament::section>
         @endif
         @if($activeTab === 'reservations' && $canViewReservations)
-            @livewire(\App\Livewire\WorkspaceReservations::class, ['salesOnly' => true], key('sales-reservations-tab'))
+            @livewire(\App\Livewire\WorkspaceReservations::class, ['salesOnly' => true, 'includeIndependentSalesHolds' => true], key('sales-reservations-tab'))
+        @endif
+        @if($activeTab === 'overview' && $canReserveStock)
+            <div x-data="{ open: false }" x-on:tpz-open-reservation-picker.window="open = true" x-on:keydown.escape.window="if (open) open = false">
+                <template x-if="open">
+                    <div role="dialog" aria-modal="true" aria-label="Create Reservation" class="fixed inset-0 z-40 flex items-center justify-center bg-gray-950/60 p-4">
+                        <div class="w-full max-w-6xl max-h-[85vh] overflow-auto rounded-xl bg-white p-4 shadow-xl dark:bg-gray-900">
+                            <div class="flex items-center justify-between gap-4 mb-4"><h2 class="text-lg font-semibold">Create Reservation · Select stock</h2><x-filament::button color="gray" x-on:click="open = false">Close</x-filament::button></div>
+                            <p class="mb-3 text-sm text-gray-500">Choose an authorized product and location, then use Reserve stock. No Sales Order is created by reserving.</p>
+                            @livewire(\App\Livewire\WorkspaceStockTable::class, ['mode' => 'unified'], key('sales-reservation-stock-picker'))
+                        </div>
+                    </div>
+                </template>
+            </div>
         @endif
         @if($activeTab === 'extra')
             @if($activeExtraModule !== null && isset($extraModules[$activeExtraModule]) && $extraModules[$activeExtraModule]['label'] === 'Reservations')

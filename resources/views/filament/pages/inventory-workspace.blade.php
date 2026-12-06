@@ -69,6 +69,22 @@
                         <span class="tpz-native-tab-copy"><span>Stock Inventory</span>@if(isset($tabCounts['stockProducts']))<strong class="tpz-native-tab-count" title="Unique products with authorized inventory records">{{ number_format($tabCounts['stockProducts']) }}</strong>@endif</span>
                     </button>
                 @endif
+            @if($activeTab === 'overview')
+                @php
+                    $operationTabs = collect(['requests' => 'Stock Requests', 'transfers' => 'Stock Transfers', 'adjustments' => 'Stock Adjustments'])->filter(fn ($label, $key) => isset($links[$key]));
+                    $allocationModules = $extraModules->filter(fn ($module) => in_array($module['label'], ['My Allocated Stock', 'Stock Ownership'], true));
+                    $qualityModules = $extraModules->filter(fn ($module) => preg_match('/damaged|quality control|qc|dispatch/i', $module['label']));
+                    $configurationModules = $extraModules->filter(fn ($module, $index) => !$allocationModules->has($index) && !$qualityModules->has($index));
+                @endphp
+                @if($operationTabs->isNotEmpty())
+                    <label class="tpz-b74-group-tab"><x-filament::icon icon="heroicon-o-arrows-right-left" class="size-5" /><select aria-label="Stock Operations" x-on:change="if ($event.target.value) $wire.setTab($event.target.value)"><option value="">Stock Operations</option>@foreach($operationTabs as $key => $label)<option value="{{ $key }}">{{ $label }}@if(isset($tabCounts[$key])) ({{ number_format($tabCounts[$key]) }})@endif</option>@endforeach</select></label>
+                @endif
+                @foreach([['label' => 'Allocations', 'icon' => 'heroicon-o-users', 'modules' => $allocationModules], ['label' => 'Quality Control', 'icon' => 'heroicon-o-shield-check', 'modules' => $qualityModules], ['label' => 'Configurations', 'icon' => 'heroicon-o-cog-6-tooth', 'modules' => $configurationModules]] as $group)
+                    @if($group['modules']->isNotEmpty())
+                        <label class="tpz-b74-group-tab"><x-filament::icon :icon="$group['icon']" class="size-5" /><select aria-label="{{ $group['label'] }}" x-on:change="if ($event.target.value !== '') $wire.selectExtraModule(Number($event.target.value))"><option value="">{{ $group['label'] }}</option>@foreach($group['modules'] as $index => $module)<option value="{{ $index }}">{{ $module['label'] }}</option>@endforeach</select></label>
+                    @endif
+                @endforeach
+            @else
             @foreach (['requests' => 'Requests', 'transfers' => 'Transfers', 'adjustments' => 'Adjustments'] as $key => $label)
                 @if(isset($links[$key]))
                     <button type="button" class="tpz-workspace-tab {{ $activeTab === $key ? 'is-active' : '' }}" aria-selected="{{ $activeTab === $key ? 'true' : 'false' }}" wire:click="setTab('{{ $key }}')"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve((['requests' => 'heroicon-o-clipboard-document-list', 'transfers' => 'heroicon-o-arrows-right-left', 'adjustments' => 'heroicon-o-adjustments-horizontal'][$key]))" class="tpz-native-tab-icon size-4" /> <span class="tpz-native-tab-copy"><span>{{ $label }}</span>@if(isset($tabCounts[$key]))<strong class="tpz-native-tab-count">{{ number_format($tabCounts[$key]) }}</strong>@endif</span></button>
@@ -80,6 +96,7 @@
                     aria-selected="{{ $activeTab === 'extra' && $activeExtraModule === $index ? 'true' : 'false' }}"
                     wire:click="selectExtraModule({{ $index }})"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve(\App\Support\WorkspaceVisuals::moduleIcon($module['label'], $module['icon']))" class="tpz-native-tab-icon size-4" /> {{ $module['label'] }}</button>
             @endforeach
+            @endif
         </nav>
         <p class="text-xs text-gray-500 dark:text-gray-400">Tab counters show all authorized records before filters. Stock Inventory groups authorized locations under each product; its summary follows applied filters.</p>
 
@@ -163,24 +180,28 @@
                     <section class="tpz-native-list-panel" aria-label="Recent Inventory Activity">
                         <div class="tpz-native-panel-title">
                             <span class="tpz-native-overview-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-clock')" class="size-5" /></span>
-                            <h2>Recent Inventory Activity</h2>
+                            <h2>Recent Stock Movements</h2>
                             <a href="{{ $links['movements'] }}" class="tpz-reference-panel-view">View all →</a>
                         </div>
-                        <div class="tpz-native-recent-list">
-                            @forelse($recentMovements->take(5) as $movement)
-                                @if(\App\Filament\Resources\StockMovements\StockMovementResource::canView($movement))
-                                    <a wire:key="reference-movement-{{ $movement->id }}" href="{{ \App\Filament\Resources\StockMovements\StockMovementResource::getUrl('view', ['record' => $movement]) }}">
-                                        <span class="tpz-native-overview-icon tpz-reference-movement-icon tpz-reference-tone--{{ \App\Support\WorkspaceVisuals::movementTone($movement->movement_type?->label() ?? 'Movement') }}"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve(\App\Support\WorkspaceVisuals::movementIcon($movement->movement_type?->label() ?? 'Movement'))" class="size-4" /></span>
-                                        <span class="tpz-reference-movement-label">
-                                            <strong>{{ $movement->product?->sku ?? $movement->reference ?? 'Stock movement' }}</strong>
-                                            <small>{{ $movement->movement_type?->label() ?? 'Inventory movement' }} · {{ number_format($movement->quantity) }} unit(s)</small>
-                                        </span>
-                                        <small>{{ $movement->occurred_at?->diffForHumans() ?? '—' }}</small>
-                                    </a>
-                                @endif
-                            @empty
-                                <p class="tpz-native-no-preview">No authorized movements found.</p>
-                            @endforelse
+                        <div class="tpz-native-record-table-wrap">
+                            <table class="tpz-native-record-table tpz-b74-movement-table">
+                                <thead><tr><th>Time</th><th>Transaction</th><th>SKU / Product</th><th>Qty</th><th>By</th></tr></thead>
+                                <tbody>
+                                    @forelse($recentMovements->take(5) as $movement)
+                                        @if(\App\Filament\Resources\StockMovements\StockMovementResource::canView($movement))
+                                            <tr wire:key="reference-movement-{{ $movement->id }}">
+                                                <td>{{ $movement->occurred_at?->diffForHumans() ?? '—' }}</td>
+                                                <td><span class="tpz-reference-status-badge tpz-reference-status-badge--{{ \App\Support\WorkspaceVisuals::movementTone($movement->movement_type?->label() ?? 'Movement') }}">{{ $movement->movement_type?->label() ?? 'Movement' }}</span></td>
+                                                <td><a href="{{ \App\Filament\Resources\StockMovements\StockMovementResource::getUrl('view', ['record' => $movement]) }}"><strong>{{ $movement->product?->sku ?? $movement->reference ?? '—' }}</strong></a><small>{{ $movement->product?->name ?? 'Stock movement' }}</small></td>
+                                                <td>{{ number_format($movement->quantity) }}</td>
+                                                <td>{{ $movement->actor?->name ?? 'System' }}</td>
+                                            </tr>
+                                        @endif
+                                    @empty
+                                        <tr><td colspan="5" class="tpz-native-no-preview">No authorized movements found.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
                         </div>
                     </section>
                 @endif
@@ -189,6 +210,92 @@
 
         @if($activeTab === 'overview' && app(\App\Services\Dashboard\EmployeeStockHoldingsReadService::class)->allowed(auth()->user()))
             @livewire('employee-stock-holdings-panel', key('inventory-overview-holdings'))
+        @endif
+
+        @if($activeTab === 'overview')
+        <x-filament::section>
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-semibold text-gray-950 dark:text-white">Inventory by Location</h2>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">Authorized Inventory · Responsibility-scoped stock quantities. Search covers all matching records.</p>
+                </div>
+                <div class="flex w-full flex-wrap items-end gap-2 sm:w-auto">
+                    <div class="w-full sm:w-64">
+                        <label for="tpz-inventory-search" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Search SKU / Product</label>
+                        <x-filament::input.wrapper>
+                            <x-filament::input id="tpz-inventory-search" type="search" wire:model.live.debounce.300ms="search" placeholder="Search by SKU or product" aria-label="Search inventory" />
+                        </x-filament::input.wrapper>
+                    </div>
+                    <div>
+                        <label for="tpz-stock-filter" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Stock</label>
+                        <x-filament::input.wrapper>
+                            <x-filament::input.select id="tpz-stock-filter" wire:model.live="inventoryStockFilter" aria-label="Filter stock quantity">
+                                <option value="in_stock">In stock only</option>
+                                <option value="zero_stock">Zero stock only</option>
+                                <option value="all">All stock</option>
+                            </x-filament::input.select>
+                        </x-filament::input.wrapper>
+                    </div>
+                    @if($inventoryHolderOptions !== [])
+                        <div>
+                            <label for="tpz-holder-filter" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Employee Stock Holder</label>
+                            <x-filament::input.wrapper>
+                                <x-filament::input.select id="tpz-holder-filter" wire:model.live="inventoryHolderFilter">
+                                    <option value="">All employees</option>
+                                    @foreach($inventoryHolderOptions as $holderId => $holderName)
+                                        <option value="{{ $holderId }}">{{ $holderName }}</option>
+                                    @endforeach
+                                </x-filament::input.select>
+                            </x-filament::input.wrapper>
+                        </div>
+                    @endif
+                    @if(isset($links['adjustments']))
+                        <x-filament::button tag="a" size="sm" color="gray" :href="$links['adjustments']">Stock Adjustments ↗</x-filament::button>
+                    @endif
+                </div>
+            </div>
+            @php
+                $showInventoryFinancials = !$employeeInventoryView && app(\App\Services\Authorization\InventoryAuthorization::class)->allows(auth()->user(), \App\Enums\InventoryPermission::ViewFinancials);
+            @endphp
+            <div>
+                <x-workspace-table-controls name="inventory-overview" />
+                <div class="overflow-x-auto">
+                    <table class="tpz-workspace-table tpz-b74-inventory-table">
+                        <thead><tr><th>Product</th><th>SKU</th><th>Brand</th><th>Warehouse</th><th class="text-right">{{ $employeeInventoryView ? 'My Allocated' : 'Warehouse Stock' }}</th><th class="text-right">{{ $employeeInventoryView ? 'My Reserved' : 'Reserved' }}</th><th class="text-right">Available</th>@if($showInventoryFinancials)<th>Avg. Cost (AED)</th><th>Stock Pool Value (AED)</th>@endif<th>Status</th><th>Action</th></tr></thead>
+                        <tbody>
+                            @forelse($inventory as $row)
+                                @php
+                                    $personal = $employeeInventoryView ? $inventoryOwnBalances->get($row->id) : null;
+                                    $held = $employeeInventoryView ? (int) ($personal?->allocated_quantity ?? 0) : (int) $row->available_quantity;
+                                    $reserved = $employeeInventoryView ? (int) ($personal?->reserved_quantity ?? 0) : (int) $row->reserved_quantity;
+                                    $available = $held - $reserved;
+                                @endphp
+                                <tr wire:key="inventory-{{ $row->id }}">
+                                    <td><div class="tpz-b74-product"><span class="tpz-b74-image-fallback tpz-b74-image-fallback--option" aria-hidden="true"><x-filament::icon icon="heroicon-o-photo" class="size-5" />@if($row->product)<img src="{{ route('product-images.show', $row->product_id) }}" alt="" width="52" height="40" loading="lazy" onerror="this.style.display='none'" />@endif</span><div><x-products.operational-display :product="$row->product" /></div></div></td>
+                                    <td>{{ $row->product?->sku ?? '—' }}</td>
+                                    <td>{{ $row->product?->displayBrandName() ?? '—' }}</td>
+                                    <td>{{ $row->warehouse?->name ?? '—' }}</td>
+                                    <td class="text-right font-semibold tabular-nums">{{ number_format($held) }}</td>
+                                    <td class="text-right tabular-nums">{{ number_format($reserved) }}</td>
+                                    <td class="text-right font-semibold tabular-nums">{{ number_format($available) }}</td>
+                                    @if($showInventoryFinancials)
+                                        <td>{{ $row->average_cost === null ? '—' : \App\Support\AedMoney::format($row->average_cost) }}</td>
+                                        <td title="Available-pool value including reserved units; excludes damaged and other inventory buckets">{{ $row->average_cost === null ? '—' : \App\Support\AedMoney::format(bcmul((string) $row->average_cost, (string) $held, 4)) }}</td>
+                                    @endif
+                                    <td><x-filament::badge :color="$available > 0 ? 'success' : 'danger'">{{ $available > 0 ? 'In Stock' : 'Out of Stock' }}</x-filament::badge></td>
+                                    <td><x-filament::button type="button" size="xs" color="gray" icon="heroicon-o-eye" wire:click="openInventoryQuickView({{ $row->id }})">Quick View</x-filament::button></td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="{{ $showInventoryFinancials ? 11 : 9 }}" class="py-10 text-center text-sm text-gray-500">No inventory matches your search and responsibility scope.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            @if($inventory instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator)
+                <div class="mt-4">{{ $inventory->links() }}</div>
+            @endif
+        </x-filament::section>
         @endif
 
         @if($activeTab === 'overview' && isset($links['movements']) && $recentMovements->isNotEmpty())
@@ -248,82 +355,6 @@
                     @endforelse
                 </div>
             </x-filament::section>
-        @endif
-
-        @if($activeTab === 'overview')
-        <x-filament::section>
-            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h2 class="text-base font-semibold text-gray-950 dark:text-white">Authorized Inventory</h2>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">Responsibility-scoped stock quantities. Search covers all matching records.</p>
-                </div>
-                <div class="flex w-full flex-wrap items-end gap-2 sm:w-auto">
-                    <div class="w-full sm:w-64">
-                        <label for="tpz-inventory-search" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Search SKU / Product</label>
-                        <x-filament::input.wrapper>
-                            <x-filament::input id="tpz-inventory-search" type="search" wire:model.live.debounce.300ms="search" placeholder="Search by SKU or product" aria-label="Search inventory" />
-                        </x-filament::input.wrapper>
-                    </div>
-                    <div>
-                        <label for="tpz-stock-filter" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Stock</label>
-                        <x-filament::input.wrapper>
-                            <x-filament::input.select id="tpz-stock-filter" wire:model.live="inventoryStockFilter" aria-label="Filter stock quantity">
-                                <option value="in_stock">In stock only</option>
-                                <option value="zero_stock">Zero stock only</option>
-                                <option value="all">All stock</option>
-                            </x-filament::input.select>
-                        </x-filament::input.wrapper>
-                    </div>
-                    @if($inventoryHolderOptions !== [])
-                        <div>
-                            <label for="tpz-holder-filter" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Employee Stock Holder</label>
-                            <x-filament::input.wrapper>
-                                <x-filament::input.select id="tpz-holder-filter" wire:model.live="inventoryHolderFilter">
-                                    <option value="">All employees</option>
-                                    @foreach($inventoryHolderOptions as $holderId => $holderName)
-                                        <option value="{{ $holderId }}">{{ $holderName }}</option>
-                                    @endforeach
-                                </x-filament::input.select>
-                            </x-filament::input.wrapper>
-                        </div>
-                    @endif
-                    @if(isset($links['adjustments']))
-                        <x-filament::button tag="a" size="sm" color="gray" :href="$links['adjustments']">Stock Adjustments ↗</x-filament::button>
-                    @endif
-                </div>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="tpz-workspace-table">
-                    <thead>
-                        <tr><th>SKU &amp; product</th><th>Warehouse</th><th class="text-right">{{ $employeeInventoryView ? 'My Allocated' : 'Warehouse Stock' }}</th><th class="text-right">{{ $employeeInventoryView ? 'My Reserved' : 'Reserved' }}</th><th>Action</th></tr>
-                    </thead>
-                    <tbody>
-                        @forelse($inventory as $row)
-                            <tr wire:key="inventory-{{ $row->id }}">
-                                <td>
-                                    <x-products.operational-display :product="$row->product" />
-                                    <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{ $row->product?->sku ?? '—' }}</div>
-                                </td>
-                                <td>{{ $row->warehouse?->name ?? '—' }}</td>
-                                @php
-                                    $personal = $employeeInventoryView ? $inventoryOwnBalances->get($row->id) : null;
-                                @endphp
-                                <td class="text-right font-semibold tabular-nums">{{ number_format($employeeInventoryView ? (int) ($personal?->allocated_quantity ?? 0) : $row->available_quantity) }}</td>
-                                <td class="text-right tabular-nums">{{ number_format($employeeInventoryView ? (int) ($personal?->reserved_quantity ?? 0) : $row->reserved_quantity) }}</td>
-                                <td>
-                                    <x-filament::button type="button" size="xs" color="gray" wire:click="openInventoryQuickView({{ $row->id }})">Quick View</x-filament::button>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="5" class="py-10 text-center text-sm text-gray-500">No inventory matches your search and responsibility scope.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-            @if($inventory instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator)
-                <div class="mt-4">{{ $inventory->links() }}</div>
-            @endif
-        </x-filament::section>
         @endif
 
         @if(in_array($activeTab, ['myInventory', 'locations', 'inventory'], true) && $canSeeSummary)

@@ -28,7 +28,9 @@ use App\Filament\Resources\Quotations\QuotationResource;
 use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use App\Filament\Resources\WebSalesOrders\Pages\CreateWebSalesOrder;
 use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
+use App\Models\InventoryReservation;
 use App\Models\Order;
+use App\Models\StockTransferReservation;
 use App\Models\Quotation;
 use App\Models\TaxInvoice;
 use App\Models\User;
@@ -40,6 +42,7 @@ use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\BusinessTimezone;
 use App\Services\Dashboard\ErpDashboardService;
 use App\Services\Inventory\InventoryReadService;
+use App\Services\Inventory\ManualStockReservationService;
 use App\Services\Invoices\MarketplaceOrderInvoiceService;
 use App\Services\Invoices\TaxInvoiceDocumentService;
 use App\Services\Invoices\TaxInvoiceService;
@@ -55,6 +58,7 @@ use App\Services\Orders\WebSalesReadService;
 use App\Services\Orders\WebSalesService;
 use App\Services\Qc\RenewedQcDispatchService;
 use App\Services\Quotations\QuotationService;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
@@ -482,6 +486,10 @@ class SalesWorkspace extends Page
         $ordersQuery = $canOrders ? app(OrderReadService::class)->standardOrders($user) : null;
         $webSalesQuery = $canWebSales ? app(WebSalesReadService::class)->orders($user) : null;
 
+        $canReserveStock = app(InventoryAuthorization::class)->allows($user, InventoryPermission::View)
+            && app(InventoryAuthorization::class)->allows($user, InventoryPermission::ViewLocationBalances)
+            && app(InventoryAuthorization::class)->allows($user, InventoryPermission::Reserve);
+
         // Quantities are operational data; selling amounts retain their
         // independent Access Control gates inside the existing read services.
         $ordersQuery?->withCount('items')->withSum('items as total_units', 'ordered_quantity');
@@ -493,12 +501,6 @@ class SalesWorkspace extends Page
 
             if ($this->status !== 'all' && in_array($this->status, array_column(OrderStatus::cases(), 'value'), true)) {
                 $query->where('orders.status', $this->status);
-            }
-            if ($this->from !== '' && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $this->from)) {
-                $query->whereDate('orders.order_date', '>=', $this->from);
-            }
-            if ($this->to !== '' && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $this->to)) {
-                $query->whereDate('orders.order_date', '<=', $this->to);
             }
             if (trim($this->search) !== '') {
                 app(SalesOrderQueryService::class)->search($query, $this->search);
@@ -519,6 +521,15 @@ class SalesWorkspace extends Page
             // do not share the same denormalized customer-name field.
             if ($webSalesQuery !== null) {
                 $webSalesQuery->where('orders.customer_name', 'like', '%'.$needle.'%');
+            }
+        }
+
+        // Clone the same filtered, authorized queries before adding the selected date range.
+        $previousOrders = $ordersQuery === null ? null : clone $ordersQuery;
+        $previousWebSales = $webSalesQuery === null ? null : clone $webSalesQuery;
+        foreach ([$ordersQuery, $webSalesQuery] as $query) {
+            if ($query !== null) {
+                $this->applyOverviewDates($query, 'orders.order_date');
             }
         }
 
@@ -556,11 +567,19 @@ class SalesWorkspace extends Page
             : collect();
 
         $salesCounts = [];
+        $salesReservations = null;
         if ($this->activeTab === 'overview' && $canOrders && app(InventoryAuthorization::class)->allows($user, InventoryPermission::View)) {
-            // Match the existing Sales-only reservations tab; active holds are a current snapshot.
-            $salesCounts['reservations'] = app(InventoryReadService::class)->reservations($user)
-                ->where('status', InventoryReservationStatus::Active)
-                ->whereHas('orderItem.order', fn ($query) => $query->whereNull('web_sales_channel'))->count();
+            $salesReservations = app(InventoryReadService::class)->reservations($user)
+                ->where(function (Builder $query): void {
+                    $query->whereHas('orderItem.order', fn ($order) => $order->whereNull('web_sales_channel'))
+                        ->orWhere(function (Builder $manual): void {
+                            $manual->whereNull('order_item_id')->whereNull('order_item_upgrade_selection_id')
+                                ->whereNull('upgrade_recipe_line_id')
+                                ->where('reservation_key', 'like', ManualStockReservationService::KEY_PREFIX.'%')
+                                ->whereNotIn('id', StockTransferReservation::query()->select('inventory_reservation_id'));
+                        });
+                });
+            $salesCounts['reservations'] = (clone $salesReservations)->where('status', InventoryReservationStatus::Active)->count();
         }
         if ($canOrders) {
             $salesCounts['orders'] = $orders instanceof LengthAwarePaginator
@@ -585,10 +604,42 @@ class SalesWorkspace extends Page
             $salesCounts['taxInvoices'] = $query->count();
         }
 
+        $salesTrends = [];
+        if ($this->activeTab === 'overview' && $this->validOverviewDates() && $this->from !== '' && $this->to !== '') {
+            $start = CarbonImmutable::createFromFormat('!Y-m-d', $this->from);
+            $end = CarbonImmutable::createFromFormat('!Y-m-d', $this->to);
+            $days = (int) $start->diffInDays($end) + 1;
+            $previousStart = $start->subDays($days)->toDateString();
+            $previousEnd = $start->subDay()->toDateString();
+            $comparison = [
+                'orders' => [$previousOrders, 'orders.order_date'],
+                'webSales' => [$previousWebSales, 'orders.order_date'],
+                'quotations' => [$canQuotations ? QuotationResource::getEloquentQuery() : null, 'quotation_date'],
+                'taxInvoices' => [TaxInvoiceResource::canViewAny() ? TaxInvoiceResource::getEloquentQuery() : null, 'invoice_date'],
+            ];
+            foreach ($comparison as $key => [$query, $column]) {
+                if ($query === null || ! isset($salesCounts[$key])) {
+                    continue;
+                }
+
+                $previous = $query->whereDate($column, '>=', $previousStart)->whereDate($column, '<=', $previousEnd)->count();
+                $salesTrends[$key] = $this->overviewTrend($salesCounts[$key], $previous);
+            }
+            if ($overviewSalesValue !== null && $previousOrders !== null && $previousWebSales !== null) {
+                $previous = bcadd(
+                    (string) (clone $previousOrders)->where('orders.status', OrderStatus::Fulfilled)->sum('orders.grand_total'),
+                    (string) (clone $previousWebSales)->where('orders.status', OrderStatus::Fulfilled)->sum('orders.grand_total'),
+                    2,
+                );
+                $salesTrends['value'] = $this->overviewTrend((float) $overviewSalesValue, (float) $previous);
+            }
+        }
+
         // Reference-style overview panels use only already authorized
         // read-service records. Financial values remain separately gated.
         $salesAttention = collect();
         $salesRecentUpdates = collect();
+        $salesActivity = collect();
         if ($this->activeTab === 'overview') {
             $salesAttention = app(ErpDashboardService::class)
                 ->forUser($user, widgetKeys: ['attention'])['attention']
@@ -672,6 +723,34 @@ class SalesWorkspace extends Page
             }
             $salesRecentUpdates = $salesRecentUpdates
                 ->sortBy([['timestamp', 'desc'], ['id', 'desc']])->take(8)->values();
+            $salesActivity = $salesRecentUpdates->map(fn (array $row): array => [
+                'reference' => $row['reference'], 'status' => $row['status'], 'source' => $row['source'],
+                'date' => $row['date'], 'timestamp' => $row['timestamp'], 'url' => $row['url'],
+                'detail' => number_format($row['units']).' unit(s)', 'icon' => 'heroicon-o-shopping-bag',
+            ]);
+            if ($salesReservations !== null && InventoryReservationResource::canViewAny()) {
+                $salesActivity = $salesActivity->concat((clone $salesReservations)->latest('updated_at')->orderByDesc('id')->limit(5)->get()
+                    ->map(fn (InventoryReservation $reservation): array => [
+                        'reference' => $reservation->reference, 'status' => ucfirst($reservation->status->value),
+                        'source' => 'Stock Reservation', 'date' => $reservation->updated_at?->format('d M Y') ?? '—',
+                        'timestamp' => $reservation->updated_at?->timestamp ?? 0,
+                        'url' => InventoryReservationResource::getUrl('view', ['record' => $reservation]),
+                        'detail' => number_format($reservation->quantity).' unit(s)', 'icon' => 'heroicon-o-bookmark',
+                    ]));
+            }
+            if ($canQuotations) {
+                $query = QuotationResource::getEloquentQuery();
+                $this->applyOverviewDates($query, 'quotation_date');
+                $salesActivity = $salesActivity->concat($query->latest('updated_at')->orderByDesc('id')->limit(5)->get()
+                    ->map(fn (Quotation $quotation): array => [
+                        'reference' => $quotation->reference, 'status' => ucfirst($quotation->status->value),
+                        'source' => 'Quotation / Proforma', 'date' => $quotation->updated_at?->format('d M Y') ?? '—',
+                        'timestamp' => $quotation->updated_at?->timestamp ?? 0,
+                        'url' => QuotationResource::getUrl('view', ['record' => $quotation]),
+                        'detail' => '', 'icon' => 'heroicon-o-document-text',
+                    ]));
+            }
+            $salesActivity = $salesActivity->sortByDesc('timestamp')->take(5)->values();
         }
 
         $selectedExtra = $this->activeTab === 'extra' && $this->activeExtraModule !== null
@@ -690,6 +769,10 @@ class SalesWorkspace extends Page
                 && app(OrderAuthorization::class)->allows($user, OrderPermission::View),
             'extraPreview' => $extraPreview,
             'salesCounts' => $salesCounts,
+            'canReserveStock' => $canReserveStock,
+            'salesTrends' => $salesTrends,
+            'salesActivity' => $salesActivity,
+            'overviewDatesValid' => $this->validOverviewDates(),
             'overviewSalesValue' => $overviewSalesValue,
             'canSeeOverviewAmounts' => $user->employee?->role === EmployeeRole::Owner && ($canOrders && app(OrderAuthorization::class)->allows($user, OrderPermission::ViewSellingPrice) || $canWebSales && app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::ViewRevenue)),
             'salesAttention' => $salesAttention,
@@ -1058,8 +1141,31 @@ class SalesWorkspace extends Page
         $this->resetPage('quotation-page');
     }
 
+    private function validOverviewDates(): bool
+    {
+        return validator(
+            ['from' => $this->from, 'to' => $this->to],
+            ['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d']],
+        )->passes() && ($this->from === '' || $this->to === '' || $this->from <= $this->to);
+    }
+
+    private function overviewTrend(float $current, float $previous): string
+    {
+        if ($previous == 0) {
+            return $current == 0 ? '0%' : 'New activity';
+        }
+
+        return sprintf('%+.1f%%', 100 * ($current - $previous) / $previous);
+    }
+
     private function applyOverviewDates(Builder $query, string $column): void
     {
+        if (! $this->validOverviewDates()) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
         if ($this->from !== '' && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $this->from)) {
             $query->whereDate($column, '>=', $this->from);
         }

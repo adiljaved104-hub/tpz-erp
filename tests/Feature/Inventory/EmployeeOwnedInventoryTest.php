@@ -49,6 +49,7 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -132,7 +133,7 @@ class EmployeeOwnedInventoryTest extends TestCase
     }
 
     #[DataProvider('scopedRoles')]
-    public function test_operational_scope_displays_authorized_stock_without_claiming_or_exposing_another_holder_allocation(EmployeeRole $role): void
+    public function test_operational_scope_displays_shared_holders_without_claiming_their_allocation(EmployeeRole $role): void
     {
         $f = $this->foundation($role, operationalPhysicalScope: true);
         $user = $f['employee']->user;
@@ -149,9 +150,12 @@ class EmployeeOwnedInventoryTest extends TestCase
         $this->assertSame(10, $record->available_quantity);
         $this->assertSame(0, $record->my_allocated_quantity);
         $this->assertSame(1, $record->authorized_stock_visible);
-        $this->assertSame([], app(InventoryAllocationBreakdownReadService::class)->stockHolderLines($user, $record)->all());
+        $holderLines = app(InventoryAllocationBreakdownReadService::class)->stockHolderLines($user, $record);
+        $this->assertCount(1, $holderLines);
+        $this->assertStringContainsString($f['holder']->employee->name, $holderLines->sole()['label']);
+        $this->assertSame(['allocated' => 10, 'reserved' => 0, 'sellable' => 10], Arr::only($holderLines->sole(), ['allocated', 'reserved', 'sellable']));
         Livewire::test(ListProductInventories::class)->assertCountTableRecords(1)
-            ->assertCanSeeTableRecords([$f['inventory']])->assertDontSee($f['holder']->employee->name);
+            ->assertCanSeeTableRecords([$f['inventory']])->assertSee($f['holder']->employee->name);
         Livewire::test(ListProductInventories::class)->searchTable('  '.strtolower($f['product']->sku).'   laptop  ')
             ->assertCanSeeTableRecords([$f['inventory']]);
         $this->assertTrue($user->can('view', $f['inventory']));

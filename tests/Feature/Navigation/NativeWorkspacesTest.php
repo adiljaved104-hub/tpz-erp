@@ -5,7 +5,11 @@ namespace Tests\Feature\Navigation;
 use App\DTOs\StockRequests\CreateStockRequestData;
 use App\DTOs\StockRequests\StockRequestItemData;
 use App\Enums\EmployeeRole;
+use App\Enums\InventoryPermission;
+use App\Enums\OrderPermission;
+use App\Enums\PurchasePermission;
 use App\Enums\StockRequestPurpose;
+use App\Filament\Pages\Administration\AccessControl;
 use App\Filament\Pages\AdministrationWorkspace;
 use App\Filament\Pages\FinanceWorkspace;
 use App\Filament\Pages\Inventory\StockAdjustments;
@@ -15,6 +19,7 @@ use App\Filament\Pages\PurchasingWorkspace;
 use App\Filament\Pages\ReturnsQcWorkspace;
 use App\Filament\Pages\SalesWorkspace;
 use App\Filament\Pages\TeamHrWorkspace;
+use App\Livewire\Workspaces\Records\EmbeddedCreatePurchase;
 use App\Models\Employee;
 use App\Models\InventoryAllocationBalance;
 use App\Models\Product;
@@ -23,11 +28,15 @@ use App\Models\Purchase;
 use App\Models\StockMovement;
 use App\Models\StockRequest;
 use App\Models\TaxInvoice;
+use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Authorization\OrderAuthorization;
+use App\Services\Authorization\PurchaseAuthorization;
 use App\Services\CompanyProfileService;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\StockRequestService;
 use App\Services\Invoices\InvoiceSettingsService;
 use App\Services\Navigation\NavigationPreferenceService;
+use App\Services\Preferences\UserUiPreferenceService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -38,21 +47,31 @@ class NativeWorkspacesTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_workspace_pages_are_unavailable_before_owner_opt_in_and_to_staff(): void
+    public function test_workspace_pages_are_default_but_still_require_module_permissions(): void
     {
         $owner = Employee::factory()->role(EmployeeRole::Owner)->create()->user;
         $staff = Employee::factory()->role(EmployeeRole::Staff)->create()->user;
+        $technician = Employee::factory()->role(EmployeeRole::Technician)->create()->user;
 
         $this->actingAs($owner);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
-        $this->assertFalse(SalesWorkspace::canAccess());
-        $this->assertFalse(InventoryWorkspace::canAccess());
+        $this->assertTrue(SalesWorkspace::canAccess());
+        $this->assertTrue(InventoryWorkspace::canAccess());
 
-        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, true);
+        app(UserUiPreferenceService::class)->put($owner, UserUiPreferenceService::NAVIGATION_WORKSPACE_MODE, []);
+        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, false);
         $this->assertTrue(SalesWorkspace::canAccess());
         $this->assertTrue(InventoryWorkspace::canAccess());
 
         $this->actingAs($staff);
+        $this->assertTrue(app(OrderAuthorization::class)->allows($staff, OrderPermission::View));
+        $this->assertTrue(app(InventoryAuthorization::class)->allows($staff, InventoryPermission::ViewStockRequests));
+        $this->assertTrue(SalesWorkspace::canAccess());
+        $this->assertTrue(InventoryWorkspace::canAccess());
+        $this->assertFalse(app(OrderAuthorization::class)->allows($staff, OrderPermission::Fulfill));
+        $this->assertFalse(app(InventoryAuthorization::class)->allows($staff, InventoryPermission::AdjustStock));
+
+        $this->actingAs($technician);
         $this->assertFalse(SalesWorkspace::canAccess());
         $this->assertFalse(InventoryWorkspace::canAccess());
     }
@@ -252,13 +271,23 @@ class NativeWorkspacesTest extends TestCase
         $this->assertDatabaseCount('stock_movements', 0);
     }
 
-    public function test_phase5_staff_cannot_access_workspace_modals_or_embedded_purchase(): void
+    public function test_staff_can_open_authorized_sales_but_cannot_access_purchase_operations(): void
     {
-        $this->actingAs(Employee::factory()->role(EmployeeRole::Staff)->create()->user);
+        $staff = Employee::factory()->role(EmployeeRole::Staff)->create()->user;
+        $this->actingAs($staff);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $this->assertTrue(app(OrderAuthorization::class)->allows($staff, OrderPermission::View));
+        $this->assertFalse(app(OrderAuthorization::class)->allows($staff, OrderPermission::Fulfill));
+        $this->assertFalse(app(PurchaseAuthorization::class)->allows($staff, PurchasePermission::Create));
+        $this->assertFalse(app(PurchaseAuthorization::class)->allows($staff, PurchasePermission::QuickReceive));
+
         Livewire::test(PurchasingWorkspace::class)->assertForbidden();
-        Livewire::test(SalesWorkspace::class)->assertForbidden();
+        Livewire::test(SalesWorkspace::class)->assertActionVisible('createSalesOrder');
         Livewire::test(QuickStockPurchase::class, ['embedded' => true])->assertForbidden();
+        Livewire::test(EmbeddedCreatePurchase::class)->assertForbidden();
+        $this->assertDatabaseCount('purchases', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     public function test_phase5_invoice_modal_preserves_vat_idempotency_and_refreshes_records(): void
@@ -430,26 +459,37 @@ class NativeWorkspacesTest extends TestCase
         $this->assertDatabaseCount('stock_movements', 0);
     }
 
-    public function test_inventory_workspace_embeds_the_existing_adjustment_grid_and_checks_preview_access(): void
+    public function test_inventory_workspace_embeds_adjustments_without_opt_in_and_enforces_write_permissions(): void
     {
         $owner = Employee::factory()->role(EmployeeRole::Owner)->create()->user;
         $this->actingAs($owner);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
-        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, true);
 
         Livewire::test(InventoryWorkspace::class)->call('setTab', 'adjustments')
             ->assertSee('Prepare Stock Adjustments')->assertSee('Save All')->assertSee('Reset History Filters')
             ->assertDontSee('Open Stock Adjustments');
 
         app(NavigationPreferenceService::class)->setWorkspaceMode($owner, false);
-        Livewire::test(StockAdjustments::class, ['embedded' => true])->assertForbidden();
+        Livewire::test(StockAdjustments::class, ['embedded' => true])->assertSee('Prepare Stock Adjustments');
         Livewire::test(StockAdjustments::class)->assertSee('Prepare Stock Adjustments');
+
+        $manager = Employee::factory()->role(EmployeeRole::Manager)->create()->user;
+        $this->actingAs($manager);
+        $this->assertTrue(app(InventoryAuthorization::class)->allows($manager, InventoryPermission::View));
+        $this->assertFalse(app(InventoryAuthorization::class)->allows($manager, InventoryPermission::AdjustStock));
+        Livewire::test(StockAdjustments::class, ['embedded' => true])->call('saveAll')->assertForbidden();
+
+        $staff = Employee::factory()->role(EmployeeRole::Staff)->create()->user;
+        $this->actingAs($staff);
+        Livewire::test(StockAdjustments::class, ['embedded' => true])->assertForbidden();
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
-    public function test_owner_opt_in_controls_all_operational_workspace_routes(): void
+    public function test_operational_workspace_routes_are_default_for_owner_and_qc_only_for_technician(): void
     {
         $owner = Employee::factory()->role(EmployeeRole::Owner)->create()->user;
         $staff = Employee::factory()->role(EmployeeRole::Staff)->create()->user;
+        $technician = Employee::factory()->role(EmployeeRole::Technician)->create()->user;
         $pages = [
             PurchasingWorkspace::class,
             ReturnsQcWorkspace::class,
@@ -461,16 +501,15 @@ class NativeWorkspacesTest extends TestCase
         $this->actingAs($owner);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         foreach ($pages as $page) {
-            $this->assertFalse($page::canAccess());
-        }
-
-        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, true);
-        foreach ($pages as $page) {
-            $this->assertTrue($page::canAccess(), $page.' should be visible only after Owner opt-in');
+            $this->assertTrue($page::canAccess(), $page.' should be visible without opt-in');
             Livewire::test($page)->assertSee('Workspace');
         }
 
         $this->actingAs($staff);
+        $this->assertFalse(PurchasingWorkspace::canAccess());
+        $this->assertFalse(AccessControl::canAccess());
+
+        $this->actingAs($technician);
         foreach ($pages as $page) {
             $this->assertFalse($page::canAccess());
         }

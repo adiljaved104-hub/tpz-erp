@@ -1,11 +1,4 @@
 @php
-    $sections = [
-        'sales' => ['heading' => 'Sales & Orders', 'description' => 'Order activity and common operational entry points.', 'keys' => ['orders', 'revenue', 'quick_purchase', 'record_return']],
-        'inventory' => ['heading' => 'Inventory', 'description' => 'Current authorized stock position.', 'keys' => ['inventory_units', 'sellable_inventory', 'inventory_value', 'low_stock', 'out_of_stock', 'damaged', 'qc_pending']],
-        'service' => ['heading' => 'Service & Claims', 'description' => 'Open operational cases requiring follow-up.', 'keys' => ['returns', 'claims', 'warranty', 'internal_repairs', 'complaints']],
-        'work' => ['heading' => 'Work', 'description' => 'Tasks and communication in your authorized scope.', 'keys' => ['tasks', 'chat_unread', 'notifications']],
-        'hr' => ['heading' => 'HR', 'description' => 'Attendance, leave, and acknowledgment status.', 'keys' => ['attendance_present', 'attendance_late', 'attendance_absent', 'pending_leave', 'warning_acknowledgments', 'notice_acknowledgments']],
-    ];
     $icons = [
         'orders' => 'heroicon-o-shopping-bag', 'revenue' => 'heroicon-o-banknotes', 'quick_purchase' => 'heroicon-o-plus-circle', 'record_return' => 'heroicon-o-arrow-uturn-left',
         'inventory_units' => 'heroicon-o-cube', 'inventory_value' => 'heroicon-o-chart-bar-square',
@@ -20,109 +13,11 @@
         'warning_acknowledgments' => 'heroicon-o-exclamation-circle', 'notice_acknowledgments' => 'heroicon-o-document-check',
     ];
     $cardsByKey = $cards->keyBy('key');
-    $nativeMode = app(\App\Services\Navigation\NavigationPreferenceService::class)->workspaceModeEnabled(auth()->user());
 @endphp
 
 <x-filament-widgets::widget>
     <style>
         .erp-dashboard-stack { display: grid; min-width: 0; max-width: 100%; gap: 1rem; }
-        /* Classic Dashboard only: keep live metric headings and values without
-           long help text or badges. Preserve existing navigation and values. */
-        .erp-dashboard-stack .tpz-classic-metric-card {
-            height: auto;
-            min-height: 5.8rem;
-            padding: .8rem 1rem;
-        }
-        .erp-dashboard-stack .tpz-classic-metric-card p {
-            overflow-wrap: anywhere;
-        }
-        .erp-dashboard-stack .tpz-classic-metric-card p:first-child {
-            font-size: .84rem;
-            font-weight: 650;
-            line-height: 1.25;
-        }
-        .erp-dashboard-stack .tpz-classic-metric-card p.mt-1 {
-            font-size: 1.6rem;
-            line-height: 1.12;
-            margin-top: .3rem;
-            overflow-wrap: anywhere;
-        }
-        .erp-dashboard-stack > * { min-width: 0; max-width: 100%; }
-
-        /* Classic Dashboard: warehouse breakdown uses real responsive cards,
-           not unstyled links. Scoped to Classic only; native mode is unchanged. */
-        .tpz-classic-warehouse-heading { margin: .8rem 0 .6rem; color: #334155; font-size: .9rem; font-weight: 700; }
-        .dark .tpz-classic-warehouse-heading { color: #e2e8f0; }
-        .tpz-classic-warehouse-grid {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: .75rem;
-            min-width: 0;
-            margin-top: .75rem;
-        }
-        .tpz-classic-warehouse-grid > .tpz-dashboard-warehouse-tile {
-            box-sizing: border-box;
-            display: grid;
-            grid-template-columns: 2.25rem minmax(0, 1fr);
-            align-content: center;
-            align-items: center;
-            column-gap: .7rem;
-            row-gap: .18rem;
-            min-width: 0;
-            min-height: 6.2rem;
-            padding: .85rem;
-            border: 1px solid #dce6f0;
-            border-radius: .85rem;
-            background: #fff;
-            color: #163654;
-            text-decoration: none;
-            box-shadow: 0 1px 3px rgb(15 45 70 / 6%);
-            overflow-wrap: anywhere;
-        }
-        .tpz-classic-warehouse-grid .tpz-native-mini-icon {
-            grid-row: 1 / span 2;
-            display: grid;
-            place-items: center;
-            width: 2.25rem;
-            height: 2.25rem;
-            border-radius: .65rem;
-            background: #fff;
-            color: #1777b7;
-        }
-        .tpz-classic-warehouse-grid .tpz-native-mini-label {
-            grid-column: 2;
-            min-width: 0;
-            font-size: .8rem;
-            line-height: 1.22;
-            font-weight: 650;
-            color: #3e5b73;
-            overflow-wrap: anywhere;
-        }
-        .tpz-classic-warehouse-grid .tpz-dashboard-warehouse-tile > strong {
-            grid-column: 2;
-            color: #102e4a;
-            font-size: 1.5rem;
-            line-height: 1.15;
-            font-weight: 800;
-            font-variant-numeric: tabular-nums;
-        }
-        .tpz-classic-warehouse-grid > a.tpz-dashboard-warehouse-tile:hover,
-        .tpz-classic-warehouse-grid > a.tpz-dashboard-warehouse-tile:focus-visible {
-            border-color: #67b1e1;
-            box-shadow: 0 3px 10px rgb(25 74 115 / 12%);
-        }
-        .tpz-classic-warehouse-grid > a.tpz-dashboard-warehouse-tile:focus-visible { outline: 2px solid #1382bd; outline-offset: 2px; }
-        .dark .tpz-classic-warehouse-grid > .tpz-dashboard-warehouse-tile,
-        .dark .tpz-classic-warehouse-grid > .tpz-dashboard-warehouse-tile:nth-child(n) {
-            background: #1c344a; border-color: #3c566f; color: #f1f7ff;
-        }
-        .dark .tpz-classic-warehouse-grid .tpz-native-mini-icon { background: #24475e; color: #9cdeff; }
-        .dark .tpz-classic-warehouse-grid .tpz-native-mini-label { color: #c9d9e8; }
-        .dark .tpz-classic-warehouse-grid .tpz-dashboard-warehouse-tile > strong { color: #fff; }
-        @media (max-width: 75rem) { .tpz-classic-warehouse-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-        @media (max-width: 56rem) { .tpz-classic-warehouse-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-        @media (max-width: 36rem) { .tpz-classic-warehouse-grid { grid-template-columns: minmax(0, 1fr); } }
-
         .erp-dashboard-header-actions, .erp-dashboard-period, .erp-dashboard-attention-action { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
         .erp-dashboard-attention-grid { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
         .erp-dashboard-attention-grid > * { min-width: 0; }
@@ -183,7 +78,7 @@
            consistently sized cards and the reference's stronger pastel accents. */
         .tpz-reference-home .tpz-dashboard-inventory-unified {
             display: grid;
-            grid-template-columns: repeat(8, minmax(0, 1fr));
+            grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: .4rem;
             min-width: 0;
             align-items: stretch;
@@ -191,7 +86,7 @@
         .tpz-reference-home .tpz-dashboard-inventory-unified > .tpz-native-mini-metric {
             box-sizing: border-box;
             min-width: 0;
-            min-height: 4.25rem;
+            min-height: 4rem;
             padding: .4rem;
             border: 1px solid #d3e5f6;
             border-radius: .8rem;
@@ -285,59 +180,8 @@
         }
     </style>
 
-    @unless($nativeMode)
-    @if($quick_actions !== [])
-        <section class="mb-4" aria-label="Quick actions">
-            <div class="mb-3 flex items-center justify-between">
-                <h2 class="text-base font-bold text-gray-950 dark:text-white">Quick actions</h2>
-                <span class="text-xs text-gray-500 dark:text-gray-400">Available for your role</span>
-            </div>
-            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                @foreach($quick_actions as $action)
-                    <a href="{{ $action['url'] }}" class="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-800 shadow-sm transition hover:border-primary-400 hover:shadow-md dark:border-white/10 dark:bg-gray-900 dark:text-white">
-                        <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 dark:bg-primary-950/40 dark:text-primary-300">
-                            <x-filament::icon :icon="$action['icon']" class="size-5" />
-                        </span>
-                        <span>{{ $action['label'] }}</span>
-                        <x-filament::icon icon="heroicon-o-arrow-up-right" class="ml-auto size-4 opacity-60" />
-                    </a>
-                @endforeach
-            </div>
-        </section>
-    @endif
-
-    @if($recent_activity['enabled'])
-        <section class="mb-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-gray-900" aria-label="Recent inventory activity">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h2 class="text-base font-bold text-gray-950 dark:text-white">Recent inventory activity</h2>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">Stock movements within your authorized responsibility.</p>
-                </div>
-            </div>
-            <div class="divide-y divide-gray-100 dark:divide-white/10">
-                @forelse($recent_activity['movements'] as $movement)
-                    <div class="flex flex-wrap items-center justify-between gap-3 py-3" wire:key="dashboard-movement-{{ $movement->id }}">
-                        <div class="min-w-0">
-                            <p class="text-sm font-semibold text-gray-950 dark:text-white">{{ $movement->product?->sku ?? $movement->reference }}</p>
-                            <p class="text-xs text-gray-500">{{ $movement->movement_type?->label() ?? 'Movement' }} · {{ $movement->warehouse?->name ?? 'Warehouse' }}</p>
-                        </div>
-                        <div class="text-right">
-                            <p class="text-sm font-semibold tabular-nums">{{ number_format($movement->quantity) }} unit(s)</p>
-                            <p class="text-xs text-gray-500">{{ $movement->occurred_at?->format('d M Y H:i') ?? '—' }}</p>
-                        </div>
-                    </div>
-                @empty
-                    <p class="py-4 text-sm text-gray-500">No recent inventory movements in your scope.</p>
-                @endforelse
-            </div>
-        </section>
-    @endif
-
-    @endunless
-
     <div class="erp-dashboard-stack" data-dashboard-role="{{ $role_label }}" data-dashboard-customizing="{{ $customize_mode ? 'true' : 'false' }}">
-        @if ($nativeMode)
-            <div class="tpz-reference-home tpz-reference-home--final">
+            <div class="tpz-reference-home tpz-reference-home--final tpz-b74-dashboard">
 
                 @php
                     // Use the user's display timezone, falling back to the company timezone.
@@ -477,13 +321,16 @@
                     <x-filament::section compact heading="Quick Actions">
                         <div class="tpz-home-actions">
                             @forelse ($quick_actions as $action)
-                                <a href="{{ $action['url'] }}">
+                                <button type="button" wire:click="openWorkspaceRecordDialog('{{ $action['module'] }}', 'create')" wire:loading.attr="disabled">
                                     <x-filament::icon :icon="$action['icon']" class="tpz-native-action-icon size-4" />
                                     <span>{{ $action['label'] }}</span>
-                                </a>
+                                </button>
                             @empty
                                 <div class="tpz-empty">No authorized actions available.</div>
                             @endforelse
+                            @if(app(\App\Services\Authorization\InventoryAuthorization::class)->allows(auth()->user(), \App\Enums\InventoryPermission::AdjustStock))
+                                <button type="button" wire:click="mountAction('stockAdjustment')"><x-filament::icon icon="heroicon-o-adjustments-horizontal" class="size-4" /><span>Stock Adjustment</span></button>
+                            @endif
                         </div>
                     </x-filament::section>
 
@@ -501,6 +348,7 @@
                     </x-filament::section>
                 @endif
 
+                @include('filament.widgets.dashboard.employee-holdings-section')
                 @include('filament.widgets.dashboard.native-operational-sections')
                 @if(in_array('inventory_intelligence', $visible_widget_keys, true) && $inventory_intelligence !== null)
                     <div class="tpz-native-intelligence" aria-label="Inventory Intelligence">
@@ -508,149 +356,6 @@
                     </div>
                 @endif
             </div>
-        @endif
-        @unless($nativeMode)
-        <x-filament::section compact>
-            <x-slot name="heading">Operational Overview</x-slot>
-            <x-slot name="description">{{ $period_label }} · {{ $role_label }} access</x-slot>
-            <x-slot name="afterHeader">
-                <div class="erp-dashboard-header-actions">
-                    <div class="erp-dashboard-period" role="tablist" aria-label="Dashboard period">
-                        @foreach (['today' => 'Today', 'week' => 'Week', 'month' => 'Month', 'custom' => 'Custom'] as $key => $label)
-                            <x-filament::button type="button" size="xs" :color="$period === $key ? 'primary' : 'gray'" :outlined="$period !== $key" wire:click="setPeriod('{{ $key }}')" role="tab" :aria-selected="$period === $key ? 'true' : 'false'">{{ $label }}</x-filament::button>
-                        @endforeach
-                    </div>
-                    <x-filament::button type="button" size="xs" color="gray" icon="heroicon-m-adjustments-horizontal" wire:click="toggleCustomizeMode">{{ $customize_mode ? 'Close Customization' : 'Customize Dashboard' }}</x-filament::button>
-                </div>
-            </x-slot>
-
-            @if ($period === 'custom')
-                <div class="erp-dashboard-controls" data-custom-period-controls>
-                    <label class="erp-dashboard-control-label">
-                        <span>From Date</span>
-                        <x-filament::input.wrapper :valid="! $errors->has('customFrom')"><x-filament::input type="date" wire:model="customFrom" /></x-filament::input.wrapper>
-                        @error('customFrom') <span style="font-weight: 400;">{{ $message }}</span> @enderror
-                    </label>
-                    <label class="erp-dashboard-control-label">
-                        <span>To Date</span>
-                        <x-filament::input.wrapper :valid="! $errors->has('customTo')"><x-filament::input type="date" wire:model="customTo" /></x-filament::input.wrapper>
-                        @error('customTo') <span style="font-weight: 400;">{{ $message }}</span> @enderror
-                    </label>
-                    <div><x-filament::button type="button" size="sm" wire:click="applyCustomRange">Apply</x-filament::button></div>
-                </div>
-            @endif
-        </x-filament::section>
-
-        @if ($customize_mode)
-            <x-filament::section compact data-dashboard-customizer>
-                <x-slot name="heading">Customize Dashboard</x-slot>
-                <x-slot name="description">Show, hide, or reorder the widgets available for your current access. Changes save automatically.</x-slot>
-                <x-slot name="afterHeader"><x-filament::button type="button" size="xs" wire:click="finishCustomizing">Done</x-filament::button></x-slot>
-
-                <div class="erp-dashboard-customizer-group">
-                    <div class="erp-dashboard-customizer-list">
-                        @foreach ($available_widgets as $widget)
-                            @php($isHidden = in_array($widget['key'], $hidden_widget_keys, true))
-                            <div class="erp-dashboard-customizer-row" wire:key="customizer-{{ $widget['key'] }}">
-                                <div style="min-width: 0;">
-                                    <div class="erp-dashboard-customizer-label" title="{{ $widget['label'] }}">{{ $widget['label'] }}</div>
-                                    <div class="erp-dashboard-muted">{{ $widget['category'] }}</div>
-                                </div>
-                                <div class="erp-dashboard-customizer-actions">
-                                    <x-filament::icon-button size="sm" color="gray" icon="heroicon-m-chevron-up" label="Move {{ $widget['label'] }} earlier" wire:click="moveWidget('{{ $widget['key'] }}', 'up')" />
-                                    <x-filament::icon-button size="sm" color="gray" icon="heroicon-m-chevron-down" label="Move {{ $widget['label'] }} later" wire:click="moveWidget('{{ $widget['key'] }}', 'down')" />
-                                    <x-filament::button type="button" size="xs" :color="$isHidden ? 'gray' : 'success'" :outlined="$isHidden" wire:click="toggleWidget('{{ $widget['key'] }}')">{{ $isHidden ? 'Show' : 'Visible' }}</x-filament::button>
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-
-                <div style="display: flex; justify-content: flex-end; margin-top: 1rem;">
-                    <x-filament::button type="button" size="sm" color="danger" outlined wire:click="resetDashboard" wire:confirm="Reset your Dashboard to the current default for your role?">Reset Dashboard</x-filament::button>
-                </div>
-            </x-filament::section>
-        @endif
-
-        @if ($visible_widget_keys === [])
-            <x-filament::section compact>
-                <div class="erp-dashboard-empty-state">
-                    <div class="erp-dashboard-card-label">No Dashboard widgets are currently visible.</div>
-                    <div class="erp-dashboard-muted">Use Customize Dashboard to restore an available widget.</div>
-                </div>
-            </x-filament::section>
-        @else
-            <div
-                class="erp-dashboard-stack"
-                data-dashboard-widget-list
-                x-data
-                x-on:dragover.prevent="
-                    const dragged = $el.querySelector('[data-dragging=true]');
-                    const target = $event.target.closest('[data-dashboard-widget]');
-                    if (! dragged || ! target || dragged === target) return;
-                    const rect = target.getBoundingClientRect();
-                    const before = $event.clientY < (rect.top + rect.height / 2);
-                    target.parentNode.insertBefore(dragged, before ? target : target.nextSibling);
-                "
-            >
-                @foreach ($visible_widget_keys as $widgetKey)
-                    @php($definition = $widget_definitions->get($widgetKey))
-                    @continue($definition === null)
-                    <div class="erp-dashboard-widget" data-dashboard-widget="{{ $widgetKey }}" data-widget-key="{{ $widgetKey }}" data-dragging="false" wire:key="dashboard-widget-{{ $widgetKey }}">
-                        @if ($customize_mode)
-                            <button
-                                type="button"
-                                class="erp-dashboard-drag-handle"
-                                draggable="true"
-                                aria-label="Drag {{ $definition['label'] }}"
-                                x-on:dragstart="
-                                    const item = $el.closest('[data-dashboard-widget]');
-                                    item.dataset.dragging = 'true';
-                                    $event.dataTransfer.effectAllowed = 'move';
-                                    $event.dataTransfer.setData('text/plain', item.dataset.widgetKey);
-                                "
-                                x-on:dragend="
-                                    const item = $el.closest('[data-dashboard-widget]');
-                                    item.dataset.dragging = 'false';
-                                    const order = Array.from(item.parentNode.querySelectorAll('[data-dashboard-widget]')).map((element) => element.dataset.widgetKey);
-                                    $wire.reorderWidgets(order);
-                                "
-                            >
-                                <x-heroicon-m-bars-3 class="h-4 w-4" /> Move
-                            </button>
-                        @endif
-
-                        @if (isset($sections[$widgetKey]))
-                            @php($sectionCards = collect($sections[$widgetKey]['keys'])->map(fn ($key) => $cardsByKey->get($key))->filter()->values())
-                            @if ($sectionCards->isNotEmpty())
-                                <x-filament::section compact :data-dashboard-section="$widgetKey">
-                                    <x-slot name="heading">{{ $sections[$widgetKey]['heading'] }}</x-slot>
-                                    <x-slot name="description">{{ $sections[$widgetKey]['description'] }}</x-slot>
-                                    <div class="erp-dashboard-card-grid grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                                        @foreach ($sectionCards as $card)
-                                            @include('filament.widgets.dashboard.metric-card', ['card' => $card, 'icons' => $icons, 'classicCompact' => true])
-                                        @endforeach
-                                    </div>
-                                    @if ($widgetKey === 'inventory')
-                                        @if(! empty($warehouse_breakdown))
-                                            <div class="tpz-classic-warehouse-breakdown"><h3 class="tpz-classic-warehouse-heading">Warehouse Stock</h3><div class="tpz-classic-warehouse-grid" aria-label="Authorized warehouse stock breakdown">
-                                                @include('filament.widgets.dashboard.warehouse-overview')
-                                                </div></div>
-                                        @endif
-                                    @endif
-                                </x-filament::section>
-                            @endif
-                        @elseif ($widgetKey === 'inventory_intelligence')
-                            @include('filament.widgets.dashboard.inventory-intelligence')
-                        @elseif ($widgetKey === 'attention')
-                            @include('filament.widgets.dashboard.attention')
-                        @elseif ($widgetKey === 'responsibilities')
-                            @include('filament.widgets.dashboard.responsibilities')
-                        @endif
-                    </div>
-                @endforeach
-            </div>
-        @endif
-        @endunless
     </div>
+    <x-filament-actions::modals />
 </x-filament-widgets::widget>

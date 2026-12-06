@@ -71,20 +71,22 @@ class NavigationPreferenceService
 
     public function workspaceModeEnabled(User $user): bool
     {
-        return $this->eligibleForWorkspaceMode($user)
-            && in_array('enabled', $this->preferences->get($user, UserUiPreferenceService::NAVIGATION_WORKSPACE_MODE), true);
+        // The New ERP is now the only presentation for eligible employees.
+        // Ignore historical opt-in values without rewriting user preferences.
+        return $this->eligibleForWorkspaceMode($user);
     }
 
     public function setWorkspaceMode(User $user, bool $enabled): void
     {
+        // Compatibility for existing callers and old interface-mode requests.
+        // Neither value can change the presentation or grant module access.
         abort_unless($this->eligibleForWorkspaceMode($user), 403);
-        $this->preferences->put($user, UserUiPreferenceService::NAVIGATION_WORKSPACE_MODE, $enabled ? ['enabled'] : []);
     }
 
     public function eligibleForWorkspaceMode(User $user): bool
     {
         // Technicians retain the existing restricted QC-only application.
-        // All other active employees can choose the new presentation, while
+        // All other active employees use the new presentation, while
         // module authorization remains independently enforced.
         return $user->employee?->status === true
             && in_array($user->employee?->role, [
@@ -241,6 +243,7 @@ class NavigationPreferenceService
                     $firstLevel[] = $dashboard;
                 }
                 $uncovered = [...$uncovered, ...$items->reject(fn (NavigationItem $item): bool => $item === $dashboard)->all()];
+
                 continue;
             }
             $name = $workspaceNames[$label] ?? null;
@@ -414,6 +417,11 @@ class NavigationPreferenceService
             'Activity Logs' => ['Reports', 'Analytics'],
             default => [],
         };
+        // Flattened fallback links retain their historical inventory preference keys.
+        if ($group === 'Workplace Tools' && in_array($path, ['admin/product-inventories', 'admin/my-inventory', 'admin/inventory-overview'], true)) {
+            $previousGroups = [...$previousGroups, 'Inventory', 'Inventory & Warehouse'];
+        }
+
         $groups = array_unique([$group, ...$this->legacyGroupLabels($group), ...$previousGroups]);
         $keys = [];
 

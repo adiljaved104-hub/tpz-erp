@@ -198,6 +198,10 @@ class NavigationPreferenceService
                 // though its original resource is registered under Purchasing.
                 $path = trim((string) (parse_url((string) $item->getUrl(), PHP_URL_PATH) ?? ''), '/');
                 $target = $path === 'admin/products' ? 'Inventory & Warehouse' : $label;
+                if ($path === 'admin' && $item->getLabel() === 'Dashboard') {
+                    $target = 'Home';
+                }
+
                 if (! isset($result[$target])) {
                     // Keep every authorized resource, but begin with compact
                     // workspace groups. Filament lets users expand any group.

@@ -69,6 +69,7 @@ use Filament\Support\Exceptions\Halt;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -1057,7 +1058,7 @@ class SalesWorkspace extends Page
         $this->resetPage('quotation-page');
     }
 
-    private function applyOverviewDates(\Illuminate\Database\Eloquent\Builder $query, string $column): void
+    private function applyOverviewDates(Builder $query, string $column): void
     {
         if ($this->from !== '' && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $this->from)) {
             $query->whereDate($column, '>=', $this->from);

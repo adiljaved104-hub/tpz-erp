@@ -29,6 +29,7 @@ use App\Models\ResponsibilityAssignment;
 use App\Models\Supplier;
 use App\Models\Warehouse;
 use App\Services\Authorization\EmployeePermissionOverrideService;
+use App\Services\BusinessTimezone;
 use App\Services\Dashboard\EmployeeStockHoldingsReadService;
 use App\Services\Inventory\InventoryAllocationBreakdownReadService;
 use App\Services\Inventory\InventoryAllocationService;
@@ -101,8 +102,8 @@ class DashboardB74Test extends TestCase
             ->assertSee('Fulfilled Sales Value')
             ->assertViewHas('overviewSalesValue', '0.00')
             ->call('setOverviewPeriod', 'today')
-            ->assertSet('from', now(app(\App\Services\BusinessTimezone::class)->name())->toDateString())
-            ->assertSet('to', now(app(\App\Services\BusinessTimezone::class)->name())->toDateString())
+            ->assertSet('from', now(app(BusinessTimezone::class)->name())->toDateString())
+            ->assertSet('to', now(app(BusinessTimezone::class)->name())->toDateString())
             ->call('setOverviewPeriod', 'all')
             ->assertSet('from', '')
             ->assertSet('to', '');

@@ -5,6 +5,8 @@ namespace App\Livewire;
 use App\DTOs\Inventory\ReserveInventoryData;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryPermission;
+use App\Enums\OrderPermission;
+use App\Enums\WebSalesPermission;
 use App\Exceptions\InsufficientInventoryException;
 use App\Filament\Resources\ResponsibilityAssignments\ResponsibilityAssignmentResource;
 use App\Filament\Tables\Columns\PurchaseCostHistoryColumn;
@@ -14,10 +16,14 @@ use App\Models\InventoryAllocationEvent;
 use App\Models\InventoryAllocationTransitionLine;
 use App\Models\InventoryReservation;
 use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Authorization\OrderAuthorization;
+use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\BusinessTimezone;
 use App\Services\Inventory\EmployeeOwnedInventoryReadService;
 use App\Services\Inventory\InventoryAllocationBreakdownReadService;
 use App\Services\Inventory\ManualStockReservationService;
+use App\Services\Orders\OrderReadService;
+use App\Services\Orders\WebSalesReadService;
 use App\Services\Products\OperationalProductDisplay;
 use App\Services\Purchases\PurchaseCostHistoryService;
 use App\Services\Responsibilities\ResponsibilityReadService;
@@ -415,12 +421,12 @@ class WorkspaceStockTable extends Component
         $eventOrderIds = $events->pluck('order_id')->filter()->unique()->values();
         $eventOrders = collect();
         if ($eventOrderIds->isNotEmpty()) {
-            if (app(\App\Services\Authorization\OrderAuthorization::class)->allows($user, \App\Enums\OrderPermission::View)) {
-                $eventOrders = app(\App\Services\Orders\OrderReadService::class)->standardOrders($user)
+            if (app(OrderAuthorization::class)->allows($user, OrderPermission::View)) {
+                $eventOrders = app(OrderReadService::class)->standardOrders($user)
                     ->whereIn('orders.id', $eventOrderIds)->with('platform:id,name')->get()->keyBy('id');
             }
-            if (app(\App\Services\Authorization\WebSalesAuthorization::class)->allows($user, \App\Enums\WebSalesPermission::View)) {
-                $eventOrders = $eventOrders->union(app(\App\Services\Orders\WebSalesReadService::class)->scoped($user)
+            if (app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::View)) {
+                $eventOrders = $eventOrders->union(app(WebSalesReadService::class)->scoped($user)
                     ->whereIn('orders.id', $eventOrderIds)->select(['orders.id', 'orders.reference', 'orders.web_sales_channel', 'orders.marketplace_platform_id'])
                     ->with('platform:id,name')->get()->keyBy('id'));
             }

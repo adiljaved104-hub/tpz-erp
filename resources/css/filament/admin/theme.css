@@ -3860,3 +3860,34 @@ html.dark .tpz-notification-dropdown .tpz-notification-message,
 html.dark .tpz-notification-dropdown :is(span,button) { color: #cbd5e1 !important; }
 html.dark .tpz-notification-dropdown a { color: #93c5fd !important; }
 html.dark .tpz-notification-dropdown .tpz-notification-unread { background: #223f5f; }
+
+/* Reference overview headings and date controls; retain native action handlers. */
+.tpz-b74-icon-heading { display: flex; align-items: center; gap: .55rem; }
+.tpz-b74-icon-heading > svg { flex: none; color: #0666ce; }
+.dark .tpz-b74-icon-heading > svg { color: #83bfff; }
+.tpz-b74-period-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .4rem; }
+.tpz-b74-period-controls label { display: flex; align-items: center; gap: .3rem; font-size: .72rem; }
+.tpz-b74-period-controls input { min-width: 0; border: 1px solid #cad9e8; border-radius: .4rem; padding: .25rem .4rem; background: #fff; color: #142c41; font-size: .75rem; }
+.dark .tpz-b74-period-controls input { background: #20384e; color: #e7f1ff; border-color: #405b74; }
+.tpz-b74-warehouse-grid small { display: block; font-size: .68rem; color: #526478; }
+.dark .tpz-b74-warehouse-grid small { color: #c4d4e5; }
+@media (min-width: 1500px) {
+    html.tpz-native-workspace .tpz-b74-overview-sales.tpz-reference-sales .tpz-native-overview-metrics--primary { grid-template-columns: repeat(6,minmax(0,1fr)) !important; }
+}
+@media (max-width: 700px) {
+    .tpz-b74-period-controls { justify-content: flex-start; }
+}
+
+/* Shared Sales entry appearance, limited to explicitly named order dialogs. */
+.fi-modal-window.tpz-b74-sales-order-modal > .fi-modal-header {
+    background: #073f83 !important; color: #fff; border-radius: .8rem .8rem 0 0;
+}
+.fi-modal-window.tpz-b74-sales-order-modal .fi-modal-header :is(.fi-modal-heading,.fi-modal-header-heading,.fi-modal-close-btn,.fi-icon-btn) {
+    color: #fff !important;
+}
+.fi-modal-window.tpz-b74-sales-order-modal .fi-modal-footer-actions,
+.fi-modal-window.tpz-b74-sales-order-modal .fi-form-actions .fi-ac {
+    justify-content: flex-end;
+}
+.fi-modal-window.tpz-b74-sales-order-modal .fi-sc-section-content { padding: .7rem .9rem; }
+.fi-modal-window.tpz-b74-sales-order-modal .fi-sc-section-content .fi-sc { row-gap: .65rem; }

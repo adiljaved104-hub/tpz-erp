@@ -36,6 +36,7 @@ use App\Models\ProductInventory;
 use App\Models\ResponsibilityAssignment;
 use App\Models\ResponsibilityAssignmentBrand;
 use App\Models\StockMovement;
+use App\Services\Authorization\EmployeePermissionOverrideService;
 use App\Services\DefaultWarehouseService;
 use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\Navigation\WorkspaceRecordPreviewService;
@@ -239,13 +240,13 @@ class WorkspaceB7AdaptersTest extends TestCase
         $this->actingAs($admin);
         Livewire::test(EmbeddedDamagedItems::class)->assertOk();
         Livewire::test(EmbeddedAccountingGeneralLedger::class)->assertOk();
+        // Use the same access-control service as the Owner's permission editor.
+        // It invalidates the resolver's memoized decisions after persisting a change.
+        $this->actingAs($owner);
         foreach ([DamagedStockPermission::View->value, AccountingPermission::ViewGeneralLedger->value] as $permission) {
-            EmployeePermissionOverride::query()->create([
-                'employee_id' => $admin->employee->id,
-                'permission_key' => $permission,
-                'effect' => EmployeePermissionEffect::Deny,
-                'granted_by_user_id' => $owner->id, 'reason' => 'Synthetic B7 denied panel access',
-            ]);
+            app(EmployeePermissionOverrideService::class)->change(
+                $admin->employee, $permission, EmployeePermissionEffect::Deny, 'Synthetic B7 denied panel access', $owner,
+            );
         }
         $this->actingAs($admin->fresh());
         Livewire::test(EmbeddedDamagedItems::class)->assertForbidden();

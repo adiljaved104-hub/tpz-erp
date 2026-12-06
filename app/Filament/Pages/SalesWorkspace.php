@@ -31,7 +31,6 @@ use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
 use App\Models\InventoryReservation;
 use App\Models\Order;
 use App\Models\Quotation;
-use App\Models\StockTransferReservation;
 use App\Models\TaxInvoice;
 use App\Models\User;
 use App\Services\Authorization\InventoryAuthorization;
@@ -42,7 +41,6 @@ use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\BusinessTimezone;
 use App\Services\Dashboard\ErpDashboardService;
 use App\Services\Inventory\InventoryReadService;
-use App\Services\Inventory\ManualStockReservationService;
 use App\Services\Invoices\MarketplaceOrderInvoiceService;
 use App\Services\Invoices\TaxInvoiceDocumentService;
 use App\Services\Invoices\TaxInvoiceService;
@@ -569,16 +567,7 @@ class SalesWorkspace extends Page
         $salesCounts = [];
         $salesReservations = null;
         if ($this->activeTab === 'overview' && $canOrders && app(InventoryAuthorization::class)->allows($user, InventoryPermission::View)) {
-            $salesReservations = app(InventoryReadService::class)->reservations($user)
-                ->where(function (Builder $query): void {
-                    $query->whereHas('orderItem.order', fn ($order) => $order->whereNull('web_sales_channel'))
-                        ->orWhere(function (Builder $manual): void {
-                            $manual->whereNull('order_item_id')->whereNull('order_item_upgrade_selection_id')
-                                ->whereNull('upgrade_recipe_line_id')
-                                ->where('reservation_key', 'like', ManualStockReservationService::KEY_PREFIX.'%')
-                                ->whereNotIn('id', StockTransferReservation::query()->select('inventory_reservation_id'));
-                        });
-                });
+            $salesReservations = app(InventoryReadService::class)->salesReservations($user);
             $salesCounts['reservations'] = (clone $salesReservations)->where('status', InventoryReservationStatus::Active)->count();
         }
         if ($canOrders) {

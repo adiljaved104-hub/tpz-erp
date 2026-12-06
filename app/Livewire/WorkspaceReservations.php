@@ -126,6 +126,9 @@ class WorkspaceReservations extends Component
     public bool $salesOnly = false;
 
     #[Locked]
+    public bool $includeIndependentSalesHolds = false;
+
+    #[Locked]
     public bool $manualContext = false;
 
     private function query(bool $filters = true)
@@ -133,10 +136,17 @@ class WorkspaceReservations extends Component
         $user = auth()->user();
         abort_unless($user && app(InventoryAuthorization::class)->allows($user, InventoryPermission::View), 403);
 
-        return app(InventoryReadService::class)->reservations($user)
+        $includeIndependent = $this->salesOnly && $this->includeIndependentSalesHolds;
+        if ($includeIndependent) {
+            app(OrderAuthorization::class)->authorize($user, OrderPermission::View);
+        }
+
+        $read = app(InventoryReadService::class);
+
+        return ($includeIndependent ? $read->salesReservations($user) : $read->reservations($user))
             ->when($this->inventoryId !== null, fn ($q) => $q->where('product_inventory_id', $this->inventoryId))
             ->when($this->orderId !== null, fn ($q) => $q->whereHas('orderItem', fn ($q) => $q->where('order_id', $this->orderId)))
-            ->when($this->salesOnly, fn ($q) => $q->whereHas('orderItem.order', fn ($q) => $q->whereNull('web_sales_channel')))
+            ->when($this->salesOnly && ! $includeIndependent, fn ($q) => $q->whereHas('orderItem.order', fn ($q) => $q->whereNull('web_sales_channel')))
             ->when($filters && $this->status !== '', fn ($q) => $q->where('status', $this->status))
             ->when($filters && $this->location !== '', fn ($q) => $q->where('warehouse_id', $this->location))
             ->when($filters && $this->platform !== '', fn ($q) => $q->where(fn ($q) => $q->where('marketplace_platform_id', $this->platform)->orWhereHas('orderItem.order', fn ($q) => $q->where('marketplace_platform_id', $this->platform))))
@@ -154,7 +164,7 @@ class WorkspaceReservations extends Component
             return ! $this->manualContext && app(OrderReservationReleaseService::class)->allows($actor, $record->orderItem->order);
         }
 
-        return ! $this->salesOnly && $this->orderId === null && app(ManualStockReservationService::class)->allowsRelease($actor, $record);
+        return (! $this->salesOnly || $this->includeIndependentSalesHolds) && $this->orderId === null && app(ManualStockReservationService::class)->allowsRelease($actor, $record);
     }
 
     public function prepareRelease(int $reservationId): void

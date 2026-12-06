@@ -317,7 +317,7 @@ class SalesWorkspace extends Page
                 ->label('Create Sales Order')
                 ->modalHeading('Create Sales Order')
                 ->modalWidth('7xl')
-                ->extraModalWindowAttributes(['class' => 'tpz-sales-entry-modal'])
+                ->extraModalWindowAttributes(['class' => 'tpz-sales-entry-modal tpz-b74-sales-order-modal'])
                 ->schema(OrderForm::components())
                 ->visible(fn (): bool => OrderResource::canCreate())
                 ->modalSubmitAction(false)

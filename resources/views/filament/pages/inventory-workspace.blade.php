@@ -286,10 +286,10 @@
                                     $available = $held - $reserved;
                                 @endphp
                                 <tr wire:key="inventory-{{ $row->id }}">
-                                    <td><div class="tpz-b74-product"><span class="tpz-b74-image-fallback tpz-b74-image-fallback--option" aria-hidden="true"><x-filament::icon icon="heroicon-o-photo" class="size-5" />@if($row->product)<img src="{{ route('product-images.show', $row->product_id) }}" alt="" width="52" height="40" loading="lazy" onerror="this.style.display='none'" />@endif</span><div><x-products.operational-display :product="$row->product" /></div></div></td>
-                                    <td>{{ $row->product?->sku ?? '—' }}</td>
+                                    <td><div class="tpz-b74-product"><span class="tpz-b74-image-fallback tpz-b74-inventory-image" aria-hidden="true"><x-filament::icon icon="heroicon-o-photo" class="size-5" />@if($row->product)<img src="{{ route('product-images.show', $row->product_id) }}" alt="" width="52" height="40" loading="lazy" onerror="this.style.display='none'" />@endif</span><div><x-products.operational-display :product="$row->product" /></div></div></td>
+                                    <td class="tpz-inventory-nowrap">{{ $row->product?->sku ?? '—' }}</td>
                                     <td>{{ $row->product?->displayBrandName() ?? '—' }}</td>
-                                    <td>{{ $row->warehouse?->name ?? '—' }}</td>
+                                    <td class="tpz-inventory-nowrap">{{ $row->warehouse?->name ?? '—' }}</td>
                                     <td class="text-right font-semibold tabular-nums">{{ number_format($held) }}</td>
                                     <td class="text-right tabular-nums">{{ number_format($reserved) }}</td>
                                     <td class="text-right font-semibold tabular-nums">{{ number_format($available) }}</td>
@@ -297,8 +297,8 @@
                                         <td>{{ $row->average_cost === null ? '—' : \App\Support\AedMoney::format($row->average_cost) }}</td>
                                         <td title="Available-pool value including reserved units; excludes damaged and other inventory buckets">{{ $row->average_cost === null ? '—' : \App\Support\AedMoney::format(bcmul((string) $row->average_cost, (string) $held, 4)) }}</td>
                                     @endif
-                                    <td><x-filament::badge :color="$available > 0 ? 'success' : 'danger'">{{ $available > 0 ? 'In Stock' : 'Out of Stock' }}</x-filament::badge></td>
-                                    <td><x-filament::button type="button" size="xs" color="gray" icon="heroicon-o-eye" wire:click="openInventoryQuickView({{ $row->id }})">Quick View</x-filament::button></td>
+                                    <td class="tpz-inventory-nowrap"><x-filament::badge :color="$available > 0 ? 'success' : 'danger'">{{ $available > 0 ? 'In Stock' : 'Out of Stock' }}</x-filament::badge></td>
+                                    <td class="tpz-inventory-nowrap"><x-filament::button type="button" size="xs" color="gray" icon="heroicon-o-eye" wire:click="openInventoryQuickView({{ $row->id }})">Quick View</x-filament::button></td>
                                 </tr>
                             @empty
                                 <tr><td colspan="{{ $showInventoryFinancials ? 11 : 9 }}" class="py-10 text-center text-sm text-gray-500">No inventory matches your search and responsibility scope.</td></tr>

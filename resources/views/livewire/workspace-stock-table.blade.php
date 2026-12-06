@@ -266,18 +266,20 @@
                 </div>
                 <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
                     <table class="tpz-workspace-table w-full text-sm">
-                        <thead><tr><th>Date</th><th>Movement</th><th>From → To</th><th>Qty</th><th>Reference</th></tr></thead>
+                        <thead><tr><th>Date</th><th>Movement</th><th>From → To</th><th>Platform / Channel</th><th>Qty</th><th>Reference</th></tr></thead>
                         <tbody>
                             @forelse($events as $event)
                                 <tr wire:key="allocation-history-{{ $event->id }}">
                                     <td class="whitespace-nowrap">{{ $event->created_at?->format('d M Y, H:i') ?? '—' }}</td>
                                     <td class="whitespace-normal">{{ str_replace('_', ' ', ucfirst((string) $event->event_type)) }}</td>
                                     <td class="whitespace-normal">{{ $event->fromAccount?->name ?? 'Receipt / external' }} → {{ $event->toAccount?->name ?? 'Consumed / dispatched' }}</td>
+                                    @php($eventOrder = $eventOrders->get($event->order_id))
+                                    <td>@if($eventOrder)<x-platform-badge :label="$eventOrder->web_sales_channel?->getLabel() ?? $eventOrder->platform?->name ?? 'Manual'" />@else — @endif</td>
                                     <td class="tabular-nums">{{ number_format((int) $event->quantity) }}</td>
-                                    <td class="whitespace-nowrap">Event #{{ $event->id }}</td>
+                                    <td class="whitespace-nowrap">@if($eventOrder)<span class="block font-semibold">{{ $eventOrder->reference }}</span>@endif<small>Event #{{ $event->id }}</small></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5" class="py-4 text-gray-500">No allocation movements visible in your authorized scope.</td></tr>
+                                <tr><td colspan="6" class="py-4 text-gray-500">No allocation movements visible in your authorized scope.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

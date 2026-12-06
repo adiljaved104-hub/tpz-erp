@@ -8,7 +8,6 @@ namespace App\Support;
  */
 final class WorkspaceVisuals
 {
-
     /**
      * Replace generic external-link arrows in workspace tabs with recognizable
      * module icons. This is presentation-only; URL and access remain unchanged.
@@ -66,9 +65,9 @@ final class WorkspaceVisuals
 
         return match (true) {
             str_contains($name, 'damage'), str_contains($name, 'complaint'),
-                str_contains($name, 'overdue') => 'danger',
+            str_contains($name, 'overdue') => 'danger',
             str_contains($name, 'claim'), str_contains($name, 'return'),
-                str_contains($name, 'repair'), str_contains($name, 'qc') => 'warning',
+            str_contains($name, 'repair'), str_contains($name, 'qc') => 'warning',
             default => 'info',
         };
     }
@@ -79,15 +78,34 @@ final class WorkspaceVisuals
 
         return match (true) {
             str_contains($value, 'fulfill'), str_contains($value, 'complet'),
-                str_contains($value, 'receiv'), str_contains($value, 'approved'),
-                str_contains($value, 'posted') => 'success',
+            str_contains($value, 'receiv'), str_contains($value, 'approved'),
+            str_contains($value, 'posted') => 'success',
             str_contains($value, 'cancel'), str_contains($value, 'reject'),
-                str_contains($value, 'fail'), str_contains($value, 'damage') => 'danger',
+            str_contains($value, 'fail'), str_contains($value, 'damage') => 'danger',
             str_contains($value, 'pending'), str_contains($value, 'review'),
-                str_contains($value, 'await'), str_contains($value, 'hold') => 'warning',
+            str_contains($value, 'await'), str_contains($value, 'hold') => 'warning',
             str_contains($value, 'draft') => 'neutral',
             str_contains($value, 'reserve'), str_contains($value, 'process') => 'info',
             default => 'violet',
+        };
+    }
+
+    /** Brand-inspired channel colours; independent from operational status. */
+    public static function platformTone(string $label): string
+    {
+        $name = strtolower(preg_replace('/[^a-z0-9]+/i', '', $label) ?? '');
+
+        return match (true) {
+            str_contains($name, 'amazon') => 'amazon',
+            str_contains($name, 'noon') => 'noon',
+            str_contains($name, 'temu') => 'temu',
+            str_contains($name, 'trendyol') => 'trendyol',
+            str_contains($name, 'whatsapp') => 'whatsapp',
+            str_contains($name, 'sharafdg') => 'sharafdg',
+            str_contains($name, 'carrefour') => 'carrefour',
+            str_contains($name, 'microless') => 'microless',
+            $name === 'website' => 'website',
+            default => 'neutral',
         };
     }
 

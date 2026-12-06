@@ -1,4 +1,5 @@
 @import '../../../../vendor/filament/filament/resources/css/theme.css';
+@import './b74-dashboard.css';
 
 /* B7 operational product information: no document/PDF selectors. */
 .tpz-product-display { display: block; max-width: 34rem; min-width: 12rem; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
@@ -3803,3 +3804,273 @@ html.tpz-native-workspace .tpz-b61-sales-table :is(th,td) { padding: .5rem .55re
 .tpz-b61-invoice-status :is(a,button) { white-space: nowrap; }
 .tpz-b61-invoice-status button { padding: .2rem .4rem; border: 1px solid #cbddeb; border-radius: .3rem; background: #f0f7ff; }
 .dark .tpz-b61-invoice-status button { background: #1e3a5f; border-color: #334e68; }
+
+/* B7.4 final reference: scoped overview density and readable notification panel. */
+html.tpz-native-workspace .fi-main:has(:is(.tpz-b74-dashboard,.tpz-b74-overview-sales,.tpz-b74-overview-inventory)) {
+    max-width: none !important;
+    width: 100%;
+    padding-inline: clamp(.75rem, 1.6vw, 1.5rem);
+}
+html.tpz-native-workspace :is(.tpz-b74-overview-sales,.tpz-b74-overview-inventory) .tpz-workspace-tabs > .tpz-workspace-tab.is-active {
+    color: #fff; background: #0666ce; border-color: #0666ce; border-radius: .55rem;
+}
+html.tpz-native-workspace :is(.tpz-b74-overview-sales,.tpz-b74-overview-inventory) .tpz-workspace-tabs > .tpz-workspace-tab.is-active :is(.tpz-native-tab-icon,.tpz-native-tab-count) {
+    color: #fff;
+}
+html.tpz-native-workspace :is(.tpz-b74-overview-sales,.tpz-b74-overview-inventory) .tpz-native-overview-columns > .tpz-native-list-panel {
+    min-height: 0; min-width: 0; padding: .65rem .8rem;
+}
+html.tpz-native-workspace :is(.tpz-b74-overview-sales,.tpz-b74-overview-inventory) .tpz-native-overview-columns {
+    align-items: start;
+}
+html.tpz-native-workspace :is(.tpz-b74-overview-sales,.tpz-b74-overview-inventory) .tpz-reference-attention-grid {
+    grid-template-columns: minmax(0,1fr);
+}
+html.tpz-native-workspace :is(.tpz-b74-overview-sales,.tpz-b74-overview-inventory) .tpz-reference-attention-row > .tpz-reference-alert-label {
+    white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+}
+html.tpz-native-workspace .tpz-b74-dashboard .tpz-home-panels { align-items: start; }
+html.tpz-native-workspace .tpz-b74-dashboard .tpz-home-panels > .fi-section { min-height: 0; height: auto; }
+.tpz-b74-image-fallback {
+    position: relative; display: grid; place-items: center; flex: none; width: 64px; height: 48px;
+    color: #64748b; background: #edf3fa; border: 1px solid #d9e4ef; border-radius: .35rem; overflow: hidden;
+}
+.tpz-b74-image-fallback--option { width: 52px; height: 40px; }
+.tpz-b74-image-fallback img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.dark .tpz-b74-image-fallback { color: #c4d4e5; background: #243c54; border-color: #435c73; }
+
+/* The navy topbar's text rule must not leak into its light dropdown. */
+html:not(.dark) .tpz-notification-dropdown { color: #142c41; background: #fff; }
+html:not(.dark) .tpz-notification-dropdown .tpz-notification-title { color: #102541 !important; }
+html:not(.dark) .tpz-notification-dropdown .tpz-notification-message,
+html:not(.dark) .tpz-notification-dropdown :is(span,button) { color: #475569 !important; }
+html:not(.dark) .tpz-notification-dropdown a { color: #0759b4 !important; }
+html:not(.dark) .tpz-notification-dropdown .tpz-notification-unread { background: #edf5ff; }
+html.dark .tpz-notification-dropdown { color: #e7effa; background: #172b43; }
+html.dark .tpz-notification-dropdown .tpz-notification-title { color: #f1f5f9 !important; }
+html.dark .tpz-notification-dropdown .tpz-notification-message,
+html.dark .tpz-notification-dropdown :is(span,button) { color: #cbd5e1 !important; }
+html.dark .tpz-notification-dropdown a { color: #93c5fd !important; }
+html.dark .tpz-notification-dropdown .tpz-notification-unread { background: #223f5f; }
+
+/* Reference overview headings and date controls; retain native action handlers. */
+.tpz-b74-icon-heading { display: flex; align-items: center; gap: .55rem; }
+.tpz-b74-icon-heading > svg { flex: none; color: #0666ce; }
+.dark .tpz-b74-icon-heading > svg { color: #83bfff; }
+.tpz-b74-period-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .4rem; }
+.tpz-b74-period-controls label { display: flex; align-items: center; gap: .3rem; font-size: .72rem; }
+.tpz-b74-period-controls input { min-width: 0; border: 1px solid #cad9e8; border-radius: .4rem; padding: .25rem .4rem; background: #fff; color: #142c41; font-size: .75rem; }
+.dark .tpz-b74-period-controls input { background: #20384e; color: #e7f1ff; border-color: #405b74; }
+.tpz-b74-warehouse-grid small { display: block; font-size: .68rem; color: #526478; }
+.dark .tpz-b74-warehouse-grid small { color: #c4d4e5; }
+@media (min-width: 1500px) {
+    html.tpz-native-workspace .tpz-b74-overview-sales.tpz-reference-sales .tpz-native-overview-metrics--primary { grid-template-columns: repeat(6,minmax(0,1fr)) !important; }
+}
+@media (max-width: 700px) {
+    .tpz-b74-period-controls { justify-content: flex-start; }
+}
+
+/* Shared Sales entry appearance, limited to explicitly named order dialogs. */
+.fi-modal-window.tpz-b74-sales-order-modal > .fi-modal-header {
+    background: #073f83 !important; color: #fff; border-radius: .8rem .8rem 0 0;
+}
+.fi-modal-window.tpz-b74-sales-order-modal .fi-modal-header :is(.fi-modal-heading,.fi-modal-header-heading,.fi-modal-close-btn,.fi-icon-btn) {
+    color: #fff !important;
+}
+.fi-modal-window.tpz-b74-sales-order-modal .fi-modal-footer-actions,
+.fi-modal-window.tpz-b74-sales-order-modal .fi-form-actions .fi-ac {
+    justify-content: flex-end;
+}
+.fi-modal-window.tpz-b74-sales-order-modal .fi-sc-section-content { padding: .7rem .9rem; }
+.fi-modal-window.tpz-b74-sales-order-modal .fi-sc-section-content .fi-sc { row-gap: .65rem; }
+
+.fi-modal-window.tpz-b74-sales-order-modal {
+    width: min(70rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem);
+}
+.fi-modal-window.tpz-b74-sales-order-modal .fi-modal-footer .fi-ac,
+.fi-modal-window.tpz-b74-sales-order-modal .fi-form-actions,
+.fi-modal-window.tpz-b74-sales-order-modal .fi-form-actions .fi-ac {
+    justify-content: flex-end;
+}
+@media (max-width: 640px) {
+    .fi-modal-window.tpz-b74-sales-order-modal { width: calc(100vw - 1rem); max-width: calc(100vw - 1rem); }
+}
+
+/* B7.4 final Inventory overview: grouped native controls and compact stock tables. */
+html.tpz-native-workspace .tpz-b74-overview-inventory .tpz-b74-group-tab {
+    display: flex; align-items: center; flex: 0 0 auto; gap: .4rem; padding-inline: .6rem;
+    border-inline-end: 1px solid #dce7f0; color: #153e75;
+}
+.tpz-b74-group-tab select {
+    max-width: 12rem; min-height: 2.6rem; border: 0; border-radius: .35rem; padding-inline: .25rem;
+    background: transparent; color: inherit; font-size: .78rem; font-weight: 650; cursor: pointer;
+}
+.tpz-b74-group-tab select:focus-visible { outline: 2px solid #1680ed; outline-offset: 2px; }
+.tpz-b74-group-tab select option { color: #142c41; background: #fff; }
+html.dark.tpz-native-workspace .tpz-b74-overview-inventory .tpz-b74-group-tab { color: #e7f1ff; border-color: #405b74; }
+html.dark .tpz-b74-group-tab select option { color: #e7f1ff; background: #20384e; }
+html.tpz-native-workspace .tpz-b74-overview-inventory .tpz-b74-movement-table { min-width: 0; width: 100%; font-size: .71rem; }
+.tpz-b74-movement-table :is(td,th) { white-space: normal; padding: .38rem .25rem; overflow-wrap: anywhere; }
+.tpz-b74-movement-table td small { display: block; color: #64748b; font-size: .68rem; }
+.tpz-b74-movement-table .tpz-reference-status-badge { white-space: normal; max-width: 100%; }
+.dark .tpz-b74-movement-table td small { color: #bcd1e3; }
+.tpz-b74-inventory-table { min-width: 940px; width: 100%; }
+.tpz-b74-inventory-table :is(td,th) { padding: .45rem .55rem; }
+.tpz-b74-inventory-table .tpz-b74-product { min-width: 13rem; }
+
+
+/* B7.4 Staging screenshot corrections: keep every movement column readable,
+   use one navy/blue visual system, and preserve semantic action colours. */
+html.tpz-native-workspace body:not(.tpz-accounting-body) :is(.fi-sidebar,.fi-sidebar-header,.fi-topbar) {
+    background: #102d44;
+}
+html.tpz-native-workspace body:not(.tpz-accounting-body) .fi-sidebar :is(.fi-sidebar-item-active,.fi-sidebar-item.fi-active) > :is(.fi-sidebar-item-button,.fi-sidebar-item-btn),
+html.tpz-native-workspace body:not(.tpz-accounting-body) .fi-sidebar :is(.fi-sidebar-item-button,.fi-sidebar-item-btn)[aria-current="page"] {
+    background: #1463c6 !important;
+    background-color: #1463c6 !important;
+    color: #fff !important;
+    box-shadow: none;
+}
+html.tpz-native-workspace .fi-main:has(:is(.tpz-reference-inventory,.tpz-reference-sales,.tpz-b74-dashboard)) {
+    width: 100%; max-width: none !important; min-width: 0;
+    padding-inline: clamp(.75rem,1.4vw,1.4rem);
+}
+html.tpz-native-workspace :is(.tpz-reference-inventory,.tpz-reference-sales) {
+    width: 100%; max-width: none; min-width: 0;
+}
+html:not(.dark).tpz-native-workspace .fi-main:has(:is(.tpz-reference-inventory,.tpz-reference-sales,.tpz-b74-dashboard)) {
+    background: #f3f6fa;
+}
+html.tpz-native-workspace .tpz-b74-overview-inventory .tpz-b74-movement-table {
+    min-width: 32rem; width: 100%; table-layout: fixed;
+}
+.tpz-b74-movement-table .tpz-move-time { width: 14%; }
+.tpz-b74-movement-table .tpz-move-type { width: 25%; }
+.tpz-b74-movement-table .tpz-move-product { width: 39%; }
+.tpz-b74-movement-table .tpz-move-qty { width: 8%; }
+.tpz-b74-movement-table .tpz-move-actor { width: 14%; }
+html.tpz-native-workspace .tpz-b74-overview-inventory .tpz-b74-movement-table :is(th,td) {
+    padding: .42rem .35rem; vertical-align: middle; white-space: normal;
+    overflow-wrap: normal; word-break: normal;
+}
+html.tpz-native-workspace .tpz-b74-overview-inventory .tpz-b74-movement-table th,
+html.tpz-native-workspace .tpz-b74-overview-inventory .tpz-b74-movement-table td:nth-child(4) {
+    white-space: nowrap;
+}
+.tpz-b74-movement-table td:nth-child(3) a { white-space: nowrap; }
+.tpz-b74-movement-table td:nth-child(3) small {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    overflow: hidden; overflow-wrap: anywhere; line-height: 1.3;
+}
+.tpz-b74-movement-table .tpz-reference-status-badge {
+    display: inline-block; white-space: normal; overflow-wrap: normal; line-height: 1.3;
+}
+.tpz-b74-overview-inventory .tpz-native-list-panel:has(.tpz-b74-movement-table) .tpz-native-record-table-wrap {
+    max-width: 100%; overflow-x: auto;
+}
+@media (min-width: 981px) {
+    html.tpz-native-workspace .tpz-b74-overview-inventory .tpz-native-overview-columns:has(.tpz-b74-movement-table) {
+        grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    }
+    html.tpz-native-workspace .tpz-b74-overview-inventory .tpz-native-overview-columns > .tpz-native-list-panel:has(.tpz-b74-movement-table) {
+        grid-column: 1 / -1;
+    }
+}
+@media (min-width: 1750px) {
+    html.tpz-native-workspace .tpz-b74-overview-inventory .tpz-native-overview-columns:has(.tpz-b74-movement-table) {
+        grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(32rem,1.65fr);
+    }
+    html.tpz-native-workspace .tpz-b74-overview-inventory .tpz-native-overview-columns > .tpz-native-list-panel:has(.tpz-b74-movement-table) {
+        grid-column: auto;
+    }
+}
+.tpz-b74-holding-image { width: 96px; height: 72px; }
+.tpz-b74-holding-image img { padding: .2rem; }
+.fi-modal-window:is(.tpz-b74-request-modal,.tpz-b74-transfer-modal,.tpz-b74-sales-order-modal,.tpz-b74-dialog) > .fi-modal-header {
+    background: #104681 !important; color: #fff; border-radius: .8rem .8rem 0 0;
+}
+.fi-modal-window:is(.tpz-b74-request-modal,.tpz-b74-transfer-modal,.tpz-b74-sales-order-modal,.tpz-b74-dialog) > .fi-modal-header :is(.fi-modal-heading,.fi-modal-description,.fi-modal-header-heading,.fi-modal-close-btn,.fi-icon-btn) {
+    color: #fff !important;
+}
+.fi-modal-window:is(.tpz-b74-request-modal,.tpz-b74-transfer-modal) {
+    width: min(76rem,calc(100vw - 2rem)) !important;
+    max-width: calc(100vw - 2rem);
+}
+.fi-modal-window.tpz-b74-transfer-modal .tpz-workspace-record-page .fi-header-heading {
+    font-size: 1rem;
+}
+.fi-modal-window:is(.tpz-b74-request-modal,.tpz-b74-transfer-modal) :is(.fi-section-header,.fi-section-content) {
+    padding: .65rem .8rem;
+}
+.fi-modal-window:is(.tpz-b74-request-modal,.tpz-b74-transfer-modal) .fi-fo-repeater-item-content {
+    padding: .65rem;
+}
+html.tpz-native-workspace :is(.tpz-reference-inventory,.tpz-reference-sales,.tpz-b74-dashboard,.tpz-b74-request-modal,.tpz-b74-transfer-modal,.tpz-b74-dialog,.tpz-b74-sales-order-modal) .fi-btn:is(.fi-color-primary,.fi-btn-color-primary):not(.fi-outlined) {
+    background: #0969da !important; color: #fff !important; border-color: #0969da;
+}
+html.tpz-native-workspace :is(.tpz-reference-inventory,.tpz-reference-sales,.tpz-b74-dashboard,.tpz-b74-request-modal,.tpz-b74-transfer-modal,.tpz-b74-dialog,.tpz-b74-sales-order-modal) .fi-btn:is(.fi-color-primary,.fi-btn-color-primary):not(.fi-outlined):hover {
+    background: #0759b4 !important;
+}
+html:not(.dark).tpz-native-workspace .tpz-b74-dashboard .tpz-home-kpi.blue,
+html:not(.dark).tpz-native-workspace .tpz-b74-dashboard .tpz-dashboard-inventory-unified > .tpz-native-mini-metric:not(.tpz-native-mini-metric--teal,.tpz-native-mini-metric--violet,.tpz-native-mini-metric--amber,.tpz-native-mini-metric--rose) {
+    background: #eaf3ff; border-color: #cbdff7; color: #1463c6;
+}
+html:not(.dark).tpz-native-workspace .tpz-b74-dashboard :is(.tpz-home-kpi.green,.tpz-dashboard-inventory-unified > .tpz-native-mini-metric--teal) {
+    background: #eaf8ef; border-color: #cbe8d4; color: #15803d;
+}
+html:not(.dark).tpz-native-workspace .tpz-b74-dashboard :is(.tpz-home-kpi.amber,.tpz-dashboard-inventory-unified > .tpz-native-mini-metric--amber) {
+    background: #fff5e5; border-color: #f4dfb8; color: #a65b08;
+}
+html:not(.dark).tpz-native-workspace .tpz-b74-dashboard :is(.tpz-home-kpi.indigo,.tpz-dashboard-inventory-unified > .tpz-native-mini-metric--violet) {
+    background: #f1efff; border-color: #ded8f7; color: #6349a8;
+}
+html:not(.dark).tpz-native-workspace .tpz-b74-dashboard :is(.tpz-home-kpi.rose,.tpz-dashboard-inventory-unified > .tpz-native-mini-metric--rose) {
+    background: #fff0f0; border-color: #f5d4d4; color: #b91c1c;
+}
+html:not(.dark) .tpz-notification-dropdown .tpz-notification-unread {
+    background: #f0f6ff; border-inline-start: 2px solid #1463c6;
+}
+
+
+/* Platform identity is not fulfillment status. Brand-inspired accessible
+   foregrounds on pale backgrounds; unknown channels use neutral grey. */
+.tpz-reference-sales .tpz-platform-badge {
+    display: inline-block; max-width: 100%; padding: .23rem .55rem;
+    border: 1px solid var(--tpz-platform-line,#cbd5e1); border-radius: .55rem;
+    background: var(--tpz-platform-bg,#f1f5f9); color: var(--tpz-platform-ink,#475569);
+    font-size: .75rem; font-weight: 650; line-height: 1.3;
+    overflow-wrap: normal; word-break: normal;
+}
+.tpz-platform-badge--amazon { --tpz-platform-bg: #fff3dd; --tpz-platform-line: #ffd48a; --tpz-platform-ink: #754300; }
+.tpz-platform-badge--noon { --tpz-platform-bg: #fff6a3; --tpz-platform-line: #e5cd30; --tpz-platform-ink: #393000; }
+.tpz-platform-badge--temu { --tpz-platform-bg: #fff0e6; --tpz-platform-line: #ffc49d; --tpz-platform-ink: #a83700; }
+.tpz-platform-badge--trendyol { --tpz-platform-bg: #ffebd9; --tpz-platform-line: #f6b47b; --tpz-platform-ink: #9a3700; }
+.tpz-platform-badge--whatsapp { --tpz-platform-bg: #e4faec; --tpz-platform-line: #aee5be; --tpz-platform-ink: #08663d; }
+.tpz-platform-badge--sharafdg { --tpz-platform-bg: #eaf5df; --tpz-platform-line: #c6df9c; --tpz-platform-ink: #385913; }
+.tpz-platform-badge--carrefour { --tpz-platform-bg: #e8f0ff; --tpz-platform-line: #b5cbf1; --tpz-platform-ink: #124595; }
+.tpz-platform-badge--microless { --tpz-platform-bg: #eef2ff; --tpz-platform-line: #c7d2fe; --tpz-platform-ink: #39498d; }
+.tpz-platform-badge--website { --tpz-platform-bg: #eaf3ff; --tpz-platform-line: #bfd9f7; --tpz-platform-ink: #1454a0; }
+.dark .tpz-platform-badge--neutral { --tpz-platform-bg: #334155; --tpz-platform-line: #52647b; --tpz-platform-ink: #e2e8f0; }
+
+
+/* Keep inventory cells readable at 100% zoom; scroll the table, never the page. */
+html.tpz-native-workspace .tpz-workspace-table.tpz-b74-inventory-table { table-layout: auto; min-width: 100%; width: max-content; }
+html.tpz-native-workspace .tpz-b74-inventory-table :is(th,td) { padding: .42rem .5rem; }
+.tpz-b74-inventory-table .tpz-b74-product { display: flex; align-items: center; gap: .55rem; min-width: 18rem; max-width: 30rem; }
+.tpz-b74-inventory-table .tpz-b74-product > div { min-width: 0; overflow-wrap: anywhere; }
+.tpz-b74-inventory-image { width: 80px; height: 60px; }
+.tpz-b74-inventory-table :is(.tpz-inventory-nowrap,.fi-btn,.fi-btn-label,.fi-badge,.fi-badge-label,.tabular-nums) { white-space: nowrap; overflow: visible; text-overflow: clip; max-width: none; }
+.tpz-b74-inventory-table td[title] { white-space: nowrap; }
+.tpz-platform-badge, .tpz-reference-sales .tpz-platform-badge {
+    display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap;
+    padding: .22rem .45rem; border-radius: .45rem; line-height: 1.3;
+    border: 1px solid var(--tpz-platform-line,#cbd5e1);
+    color: var(--tpz-platform-ink,#475569); background: var(--tpz-platform-bg,#f1f5f9);
+    font-size: .75rem; font-weight: 650;
+}
+.tpz-platform-mark {
+    display: inline-grid; place-items: center; flex: none; width: 1.15rem; height: 1.15rem;
+    border-radius: .25rem; background: var(--tpz-platform-ink,#475569); color: var(--tpz-platform-bg,#f1f5f9);
+    font-size: .66rem; font-weight: 850; letter-spacing: -.04em;
+}
+.tpz-platform-mark svg { width: .9rem; height: .9rem; }

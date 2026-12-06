@@ -6,7 +6,9 @@ use App\Actions\Orders\ReserveDraftOrder;
 use App\Actions\Orders\SaveAsShippedOrder;
 use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\SaveAndReserveOrderData;
+use App\Enums\EmployeeRole;
 use App\Enums\InventoryPermission;
+use App\Enums\InventoryReservationStatus;
 use App\Enums\OrderPermission;
 use App\Enums\OrderStatus;
 use App\Enums\QcPermission;
@@ -26,6 +28,7 @@ use App\Filament\Resources\Quotations\QuotationResource;
 use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use App\Filament\Resources\WebSalesOrders\Pages\CreateWebSalesOrder;
 use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
+use App\Models\InventoryReservation;
 use App\Models\Order;
 use App\Models\Quotation;
 use App\Models\TaxInvoice;
@@ -35,7 +38,9 @@ use App\Services\Authorization\OrderAuthorization;
 use App\Services\Authorization\QcAuthorization;
 use App\Services\Authorization\QuotationAuthorization;
 use App\Services\Authorization\WebSalesAuthorization;
+use App\Services\BusinessTimezone;
 use App\Services\Dashboard\ErpDashboardService;
+use App\Services\Inventory\InventoryReadService;
 use App\Services\Invoices\MarketplaceOrderInvoiceService;
 use App\Services\Invoices\TaxInvoiceDocumentService;
 use App\Services\Invoices\TaxInvoiceService;
@@ -51,6 +56,7 @@ use App\Services\Orders\WebSalesReadService;
 use App\Services\Orders\WebSalesService;
 use App\Services\Qc\RenewedQcDispatchService;
 use App\Services\Quotations\QuotationService;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
@@ -65,6 +71,7 @@ use Filament\Support\Exceptions\Halt;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -313,7 +320,7 @@ class SalesWorkspace extends Page
                 ->label('Create Sales Order')
                 ->modalHeading('Create Sales Order')
                 ->modalWidth('7xl')
-                ->extraModalWindowAttributes(['class' => 'tpz-sales-entry-modal'])
+                ->extraModalWindowAttributes(['class' => 'tpz-sales-entry-modal tpz-b74-sales-order-modal'])
                 ->schema(OrderForm::components())
                 ->visible(fn (): bool => OrderResource::canCreate())
                 ->modalSubmitAction(false)
@@ -477,6 +484,10 @@ class SalesWorkspace extends Page
         $ordersQuery = $canOrders ? app(OrderReadService::class)->standardOrders($user) : null;
         $webSalesQuery = $canWebSales ? app(WebSalesReadService::class)->orders($user) : null;
 
+        $canReserveStock = app(InventoryAuthorization::class)->allows($user, InventoryPermission::View)
+            && app(InventoryAuthorization::class)->allows($user, InventoryPermission::ViewLocationBalances)
+            && app(InventoryAuthorization::class)->allows($user, InventoryPermission::Reserve);
+
         // Quantities are operational data; selling amounts retain their
         // independent Access Control gates inside the existing read services.
         $ordersQuery?->withCount('items')->withSum('items as total_units', 'ordered_quantity');
@@ -488,12 +499,6 @@ class SalesWorkspace extends Page
 
             if ($this->status !== 'all' && in_array($this->status, array_column(OrderStatus::cases(), 'value'), true)) {
                 $query->where('orders.status', $this->status);
-            }
-            if ($this->from !== '' && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $this->from)) {
-                $query->whereDate('orders.order_date', '>=', $this->from);
-            }
-            if ($this->to !== '' && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $this->to)) {
-                $query->whereDate('orders.order_date', '<=', $this->to);
             }
             if (trim($this->search) !== '') {
                 app(SalesOrderQueryService::class)->search($query, $this->search);
@@ -517,13 +522,39 @@ class SalesWorkspace extends Page
             }
         }
 
+        // Clone the same filtered, authorized queries before adding the selected date range.
+        $previousOrders = $ordersQuery === null ? null : clone $ordersQuery;
+        $previousWebSales = $webSalesQuery === null ? null : clone $webSalesQuery;
+        foreach ([$ordersQuery, $webSalesQuery] as $query) {
+            if ($query !== null) {
+                $this->applyOverviewDates($query, 'orders.order_date');
+            }
+        }
+
+        $overviewSalesValue = null;
+        if ($this->activeTab === 'overview' && $user->employee?->role === EmployeeRole::Owner
+            && $ordersQuery !== null && $webSalesQuery !== null
+            && app(OrderAuthorization::class)->allows($user, OrderPermission::ViewSellingPrice)
+            && app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::ViewRevenue)) {
+            // Fulfilled order totals only, using the same channel and date scopes as the overview.
+            $overviewSalesValue = bcadd(
+                (string) (clone $ordersQuery)->where('orders.status', OrderStatus::Fulfilled)->sum('orders.grand_total'),
+                (string) (clone $webSalesQuery)->where('orders.status', OrderStatus::Fulfilled)->sum('orders.grand_total'),
+                2,
+            );
+        }
+
         // Pagination executes against the pre-existing responsibility-scoped queries.
         // Explicit page names prevent Sales and Web Sales from interfering with one another.
         // Only paginate the table currently visible (or both on Overview,
         // which uses their first rows for recent updates). Inactive modules
         // retain permission-scoped counts without loading their record pages.
+        if ($this->activeTab === 'overview') {
+            $ordersQuery?->with('platform:id,name');
+            $webSalesQuery?->with(['platform:id,name', 'items:id,order_id,product_id,sku,product_name,ordered_quantity']);
+        }
         $orders = $ordersQuery !== null && in_array($this->activeTab, ['overview', 'orders'], true)
-            ? $ordersQuery->with('items:id,order_id,product_name,sku')->latest('orders.order_date')->orderByDesc('orders.id')->paginate(10, pageName: 'sales-page')
+            ? $ordersQuery->with('items:id,order_id,product_id,product_name,sku,ordered_quantity')->latest('orders.order_date')->orderByDesc('orders.id')->paginate(10, pageName: 'sales-page')
             : collect();
         $webSales = $webSalesQuery !== null && in_array($this->activeTab, ['overview', 'webSales'], true)
             ? $webSalesQuery->latest('orders.order_date')->orderByDesc('orders.id')->paginate(10, pageName: 'web-sales-page')
@@ -534,6 +565,11 @@ class SalesWorkspace extends Page
             : collect();
 
         $salesCounts = [];
+        $salesReservations = null;
+        if ($this->activeTab === 'overview' && $canOrders && app(InventoryAuthorization::class)->allows($user, InventoryPermission::View)) {
+            $salesReservations = app(InventoryReadService::class)->salesReservations($user);
+            $salesCounts['reservations'] = (clone $salesReservations)->where('status', InventoryReservationStatus::Active)->count();
+        }
         if ($canOrders) {
             $salesCounts['orders'] = $orders instanceof LengthAwarePaginator
                 ? $orders->total() : ($ordersQuery?->count() ?? 0);
@@ -543,16 +579,56 @@ class SalesWorkspace extends Page
                 ? $webSales->total() : ($webSalesQuery?->count() ?? 0);
         }
         if ($canQuotations) {
-            $salesCounts['quotations'] = QuotationResource::getEloquentQuery()->count();
+            $query = QuotationResource::getEloquentQuery();
+            if ($this->activeTab === 'overview') {
+                $this->applyOverviewDates($query, 'quotation_date');
+            }
+            $salesCounts['quotations'] = $query->count();
         }
         if (TaxInvoiceResource::canViewAny()) {
-            $salesCounts['taxInvoices'] = TaxInvoiceResource::getEloquentQuery()->count();
+            $query = TaxInvoiceResource::getEloquentQuery();
+            if ($this->activeTab === 'overview') {
+                $this->applyOverviewDates($query, 'invoice_date');
+            }
+            $salesCounts['taxInvoices'] = $query->count();
+        }
+
+        $salesTrends = [];
+        if ($this->activeTab === 'overview' && $this->validOverviewDates() && $this->from !== '' && $this->to !== '') {
+            $start = CarbonImmutable::createFromFormat('!Y-m-d', $this->from);
+            $end = CarbonImmutable::createFromFormat('!Y-m-d', $this->to);
+            $days = (int) $start->diffInDays($end) + 1;
+            $previousStart = $start->subDays($days)->toDateString();
+            $previousEnd = $start->subDay()->toDateString();
+            $comparison = [
+                'orders' => [$previousOrders, 'orders.order_date'],
+                'webSales' => [$previousWebSales, 'orders.order_date'],
+                'quotations' => [$canQuotations ? QuotationResource::getEloquentQuery() : null, 'quotation_date'],
+                'taxInvoices' => [TaxInvoiceResource::canViewAny() ? TaxInvoiceResource::getEloquentQuery() : null, 'invoice_date'],
+            ];
+            foreach ($comparison as $key => [$query, $column]) {
+                if ($query === null || ! isset($salesCounts[$key])) {
+                    continue;
+                }
+
+                $previous = $query->whereDate($column, '>=', $previousStart)->whereDate($column, '<=', $previousEnd)->count();
+                $salesTrends[$key] = $this->overviewTrend($salesCounts[$key], $previous);
+            }
+            if ($overviewSalesValue !== null && $previousOrders !== null && $previousWebSales !== null) {
+                $previous = bcadd(
+                    (string) (clone $previousOrders)->where('orders.status', OrderStatus::Fulfilled)->sum('orders.grand_total'),
+                    (string) (clone $previousWebSales)->where('orders.status', OrderStatus::Fulfilled)->sum('orders.grand_total'),
+                    2,
+                );
+                $salesTrends['value'] = $this->overviewTrend((float) $overviewSalesValue, (float) $previous);
+            }
         }
 
         // Reference-style overview panels use only already authorized
         // read-service records. Financial values remain separately gated.
         $salesAttention = collect();
         $salesRecentUpdates = collect();
+        $salesActivity = collect();
         if ($this->activeTab === 'overview') {
             $salesAttention = app(ErpDashboardService::class)
                 ->forUser($user, widgetKeys: ['attention'])['attention']
@@ -603,6 +679,10 @@ class SalesWorkspace extends Page
                         'date' => $order->order_date?->format('d M Y') ?? '—',
                         'timestamp' => $order->updated_at?->timestamp ?? 0,
                         'source' => 'Sales Order',
+                        'platform' => $order->platform?->name ?? 'Manual',
+                        'product' => $order->items->first(),
+                        'item_count' => $order->items->count(),
+                        'amount' => $user->employee?->role === EmployeeRole::Owner && array_key_exists('grand_total', $order->getAttributes()) ? $order->grand_total : null,
                         'customer' => '—',
                         'status' => $order->status?->getLabel() ?? 'Unknown',
                         'units' => (int) ($order->total_units ?? 0),
@@ -619,6 +699,10 @@ class SalesWorkspace extends Page
                         'date' => $order->order_date?->format('d M Y') ?? '—',
                         'timestamp' => $order->updated_at?->timestamp ?? 0,
                         'source' => $order->web_sales_channel?->getLabel() ?? 'Web Sales',
+                        'platform' => $order->platform?->name ?? $order->web_sales_channel?->getLabel() ?? 'Web Sales',
+                        'product' => $order->items->first(),
+                        'item_count' => $order->items->count(),
+                        'amount' => $user->employee?->role === EmployeeRole::Owner && array_key_exists('grand_total', $order->getAttributes()) ? $order->grand_total : null,
                         'customer' => $order->customer_name ?? '—',
                         'status' => $order->status?->getLabel() ?? 'Unknown',
                         'units' => (int) ($order->units ?? 0),
@@ -628,6 +712,34 @@ class SalesWorkspace extends Page
             }
             $salesRecentUpdates = $salesRecentUpdates
                 ->sortBy([['timestamp', 'desc'], ['id', 'desc']])->take(8)->values();
+            $salesActivity = $salesRecentUpdates->map(fn (array $row): array => [
+                'reference' => $row['reference'], 'status' => $row['status'], 'source' => $row['source'],
+                'date' => $row['date'], 'timestamp' => $row['timestamp'], 'url' => $row['url'],
+                'detail' => number_format($row['units']).' unit(s)', 'icon' => 'heroicon-o-shopping-bag',
+            ]);
+            if ($salesReservations !== null && InventoryReservationResource::canViewAny()) {
+                $salesActivity = $salesActivity->concat((clone $salesReservations)->latest('updated_at')->orderByDesc('id')->limit(5)->get()
+                    ->map(fn (InventoryReservation $reservation): array => [
+                        'reference' => $reservation->reference, 'status' => ucfirst($reservation->status->value),
+                        'source' => 'Stock Reservation', 'date' => $reservation->updated_at?->format('d M Y') ?? '—',
+                        'timestamp' => $reservation->updated_at?->timestamp ?? 0,
+                        'url' => InventoryReservationResource::getUrl('view', ['record' => $reservation]),
+                        'detail' => number_format($reservation->quantity).' unit(s)', 'icon' => 'heroicon-o-bookmark',
+                    ]));
+            }
+            if ($canQuotations) {
+                $query = QuotationResource::getEloquentQuery();
+                $this->applyOverviewDates($query, 'quotation_date');
+                $salesActivity = $salesActivity->concat($query->latest('updated_at')->orderByDesc('id')->limit(5)->get()
+                    ->map(fn (Quotation $quotation): array => [
+                        'reference' => $quotation->reference, 'status' => ucfirst($quotation->status->value),
+                        'source' => 'Quotation / Proforma', 'date' => $quotation->updated_at?->format('d M Y') ?? '—',
+                        'timestamp' => $quotation->updated_at?->timestamp ?? 0,
+                        'url' => QuotationResource::getUrl('view', ['record' => $quotation]),
+                        'detail' => '', 'icon' => 'heroicon-o-document-text',
+                    ]));
+            }
+            $salesActivity = $salesActivity->sortByDesc('timestamp')->take(5)->values();
         }
 
         $selectedExtra = $this->activeTab === 'extra' && $this->activeExtraModule !== null
@@ -646,6 +758,12 @@ class SalesWorkspace extends Page
                 && app(OrderAuthorization::class)->allows($user, OrderPermission::View),
             'extraPreview' => $extraPreview,
             'salesCounts' => $salesCounts,
+            'canReserveStock' => $canReserveStock,
+            'salesTrends' => $salesTrends,
+            'salesActivity' => $salesActivity,
+            'overviewDatesValid' => $this->validOverviewDates(),
+            'overviewSalesValue' => $overviewSalesValue,
+            'canSeeOverviewAmounts' => $user->employee?->role === EmployeeRole::Owner && ($canOrders && app(OrderAuthorization::class)->allows($user, OrderPermission::ViewSellingPrice) || $canWebSales && app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::ViewRevenue)),
             'salesAttention' => $salesAttention,
             'salesRecentUpdates' => $salesRecentUpdates,
             'quotations' => $quotations,
@@ -1010,6 +1128,54 @@ class SalesWorkspace extends Page
         $this->resetPage('sales-page');
         $this->resetPage('web-sales-page');
         $this->resetPage('quotation-page');
+    }
+
+    private function validOverviewDates(): bool
+    {
+        return validator(
+            ['from' => $this->from, 'to' => $this->to],
+            ['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d']],
+        )->passes() && ($this->from === '' || $this->to === '' || $this->from <= $this->to);
+    }
+
+    private function overviewTrend(float $current, float $previous): string
+    {
+        if ($previous == 0) {
+            return $current == 0 ? '0%' : 'New activity';
+        }
+
+        return sprintf('%+.1f%%', 100 * ($current - $previous) / $previous);
+    }
+
+    private function applyOverviewDates(Builder $query, string $column): void
+    {
+        if (! $this->validOverviewDates()) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        if ($this->from !== '' && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $this->from)) {
+            $query->whereDate($column, '>=', $this->from);
+        }
+        if ($this->to !== '' && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $this->to)) {
+            $query->whereDate($column, '<=', $this->to);
+        }
+    }
+
+    public function setOverviewPeriod(string $period): void
+    {
+        abort_unless(static::canAccess() && $this->activeTab === 'overview' && in_array($period, ['today', 'week', 'month', 'all'], true), 403);
+        $today = now(app(BusinessTimezone::class)->name());
+        $this->from = match ($period) {
+            'today' => $today->toDateString(),
+            'week' => $today->copy()->startOfWeek()->toDateString(),
+            'month' => $today->copy()->startOfMonth()->toDateString(),
+            default => '',
+        };
+        $this->to = $period === 'all' ? '' : $today->toDateString();
+        $this->resetPage('sales-page');
+        $this->resetPage('web-sales-page');
     }
 
     public function clearFilters(): void

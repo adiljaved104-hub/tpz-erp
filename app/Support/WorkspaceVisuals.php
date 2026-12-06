@@ -8,7 +8,6 @@ namespace App\Support;
  */
 final class WorkspaceVisuals
 {
-
     /**
      * Replace generic external-link arrows in workspace tabs with recognizable
      * module icons. This is presentation-only; URL and access remain unchanged.
@@ -66,9 +65,9 @@ final class WorkspaceVisuals
 
         return match (true) {
             str_contains($name, 'damage'), str_contains($name, 'complaint'),
-                str_contains($name, 'overdue') => 'danger',
+            str_contains($name, 'overdue') => 'danger',
             str_contains($name, 'claim'), str_contains($name, 'return'),
-                str_contains($name, 'repair'), str_contains($name, 'qc') => 'warning',
+            str_contains($name, 'repair'), str_contains($name, 'qc') => 'warning',
             default => 'info',
         };
     }
@@ -79,12 +78,12 @@ final class WorkspaceVisuals
 
         return match (true) {
             str_contains($value, 'fulfill'), str_contains($value, 'complet'),
-                str_contains($value, 'receiv'), str_contains($value, 'approved'),
-                str_contains($value, 'posted') => 'success',
+            str_contains($value, 'receiv'), str_contains($value, 'approved'),
+            str_contains($value, 'posted') => 'success',
             str_contains($value, 'cancel'), str_contains($value, 'reject'),
-                str_contains($value, 'fail'), str_contains($value, 'damage') => 'danger',
+            str_contains($value, 'fail'), str_contains($value, 'damage') => 'danger',
             str_contains($value, 'pending'), str_contains($value, 'review'),
-                str_contains($value, 'await'), str_contains($value, 'hold') => 'warning',
+            str_contains($value, 'await'), str_contains($value, 'hold') => 'warning',
             str_contains($value, 'draft') => 'neutral',
             str_contains($value, 'reserve'), str_contains($value, 'process') => 'info',
             default => 'violet',

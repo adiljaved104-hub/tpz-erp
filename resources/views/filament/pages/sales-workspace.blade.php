@@ -275,27 +275,42 @@
             <section class="tpz-native-list-panel tpz-reference-records-panel" aria-label="Recent Sales Updates">
                     <div class="tpz-native-panel-title">
                         <span class="tpz-native-overview-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-document-text')" class="size-5" /></span>
-                        <h2>Recent Sales Updates</h2>
+                        <h2>Recent Sales Orders</h2>
                         @if(isset($links['orders']))<a class="tpz-reference-panel-view" href="{{ $links['orders'] }}">View Sales Orders →</a>@endif
+                    </div>
+                    <div class="tpz-b74-period-controls">
+                        <label>Search <x-filament::input.wrapper><x-filament::input type="search" wire:model.live.debounce.350ms="search" placeholder="Order ID, SKU or product" aria-label="Search recent sales" /></x-filament::input.wrapper></label>
+                        <label>Status <x-filament::input.wrapper><x-filament::input.select wire:model.live="status" aria-label="Filter recent sales status"><option value="all">All statuses</option>@foreach(\App\Enums\OrderStatus::cases() as $orderStatus)<option value="{{ $orderStatus->value }}">{{ $orderStatus->getLabel() }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
                     </div>
                     <div class="tpz-native-record-table-wrap">
                         <table class="tpz-native-record-table">
-                            <thead><tr><th>Reference</th><th>External Order ID</th><th>Source / Channel</th><th>Customer</th><th>Units</th><th>Status</th><th>Order Date</th><th>Action</th></tr></thead>
+                            <thead><tr><th>Reference</th><th>Product</th><th>External Order ID</th><th>Platform / Channel</th><th>Customer</th><th>Units</th>@if($canSeeOverviewAmounts)<th>Amount</th>@endif<th>Status</th><th>Order Date</th><th>Action</th></tr></thead>
                             <tbody>
                                 @foreach($salesRecentUpdates as $update)
                                     <tr wire:key="sales-overview-update-{{ $loop->index }}">
                                         <td><strong>{{ $update['reference'] }}</strong></td>
+                                        <td>
+                                            @if($update['product'])
+                                                <div class="tpz-b74-product">
+                                                    <span class="tpz-b74-image-fallback tpz-b74-image-fallback--option" aria-hidden="true"><x-filament::icon icon="heroicon-o-photo" class="size-5" />@if($update['product']->product_id)<img src="{{ route('product-images.show', $update['product']->product_id) }}" alt="" width="52" height="40" loading="lazy" onerror="this.style.display='none'" />@endif</span>
+                                                    <div><x-products.operational-snapshot :original-title="$update['product']->product_name ?: 'Product'" /><small>{{ $update['product']->sku }}</small>@if($update['item_count'] > 1)<small class="block">+{{ $update['item_count'] - 1 }} more line(s)</small>@endif</div>
+                                                </div>
+                                            @else
+                                                —
+                                            @endif
+                                        </td>
                                         <td title="{{ $update['external_order_id'] }}" class="max-w-48 break-all">{{ $update['external_order_id'] }}</td>
-                                        <td>{{ $update['source'] }}</td>
+                                        <td><span class="tpz-reference-status-badge">{{ $update['platform'] }}</span></td>
                                         <td>{{ $update['customer'] }}</td>
                                         <td>{{ number_format($update['units']) }}</td>
+                                        @if($canSeeOverviewAmounts)<td>{{ $update['amount'] !== null ? 'AED '.number_format((float) $update['amount'], 2) : '—' }}</td>@endif
                                         <td><span class="tpz-reference-status-badge tpz-reference-status-badge--{{ \App\Support\WorkspaceVisuals::recordTone($update['status']) }}">{{ $update['status'] }}</span></td>
                                         <td>{{ $update['date'] }}</td>
                                         <td><a href="{{ $update['url'] }}">View →</a></td>
                                     </tr>
                                 @endforeach
                                 @if($salesRecentUpdates->isEmpty())
-                                    <tr><td colspan="8" class="tpz-native-no-preview">No recent authorized sales records.</td></tr>
+                                    <tr><td colspan="{{ $canSeeOverviewAmounts ? 10 : 9 }}" class="tpz-native-no-preview">No recent authorized sales records.</td></tr>
                                 @endif
                             </tbody>
                         </table>

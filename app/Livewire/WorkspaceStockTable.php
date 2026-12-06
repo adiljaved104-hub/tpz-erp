@@ -410,6 +410,21 @@ class WorkspaceStockTable extends Component
             ? InventoryAllocationEvent::query()->where('product_inventory_id', $details->id)
                 ->when($service->isEmployeeView($user), fn ($q) => $q->where(fn ($q) => $q->whereHas('fromAccount', fn ($q) => $q->where('employee_id', $user->employee->id))->orWhereHas('toAccount', fn ($q) => $q->where('employee_id', $user->employee->id))))
                 ->with(['fromAccount:id,name', 'toAccount:id,name'])->latest('id')->limit(30)->get() : collect();
+        // Only expose order information permitted by the existing channel and
+        // current-responsibility read scopes; the ledger itself remains immutable.
+        $eventOrderIds = $events->pluck('order_id')->filter()->unique()->values();
+        $eventOrders = collect();
+        if ($eventOrderIds->isNotEmpty()) {
+            if (app(\App\Services\Authorization\OrderAuthorization::class)->allows($user, \App\Enums\OrderPermission::View)) {
+                $eventOrders = app(\App\Services\Orders\OrderReadService::class)->standardOrders($user)
+                    ->whereIn('orders.id', $eventOrderIds)->with('platform:id,name')->get()->keyBy('id');
+            }
+            if (app(\App\Services\Authorization\WebSalesAuthorization::class)->allows($user, \App\Enums\WebSalesPermission::View)) {
+                $eventOrders = $eventOrders->union(app(\App\Services\Orders\WebSalesReadService::class)->scoped($user)
+                    ->whereIn('orders.id', $eventOrderIds)->select(['orders.id', 'orders.reference', 'orders.web_sales_channel', 'orders.marketplace_platform_id'])
+                    ->with('platform:id,name')->get()->keyBy('id'));
+            }
+        }
         $receipts = collect();
         if ($details && app(InventoryAuthorization::class)->allows($user, InventoryPermission::ViewAllocations)) {
             $ownAccountIds = InventoryAllocationAccount::query()->where('employee_id', $user->employee->id)->pluck('id');
@@ -437,7 +452,7 @@ class WorkspaceStockTable extends Component
                 : collect(),
             'averageCosts' => $financial ? DB::table('product_inventories')->whereIn('id', $pageInventoryIds)->pluck('average_cost', 'id') : collect(),
             'breakdown' => $details ? app(InventoryAllocationBreakdownReadService::class)->forInventory($user, $details) : null,
-            'reservationRows' => $reservationRows, 'events' => $events,
+            'reservationRows' => $reservationRows, 'events' => $events, 'eventOrders' => $eventOrders,
             'provenanceReceipts' => $receipts,
             'historyData' => $details && $this->history && $costHistory ? app(PurchaseCostHistoryService::class)->summaryForProduct($details->product_id, $user) : null,
             'locations' => $this->query(false)->get()->pluck('warehouse')->unique('id')->pluck('name', 'id'),

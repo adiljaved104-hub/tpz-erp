@@ -305,7 +305,7 @@
                                             @endif
                                         </td>
                                         <td title="{{ $update['external_order_id'] }}" class="max-w-48 break-all">{{ $update['external_order_id'] }}</td>
-                                        <td><span class="tpz-platform-badge tpz-platform-badge--{{ \App\Support\WorkspaceVisuals::platformTone((string) $update['platform']) }}">{{ $update['platform'] }}</span></td>
+                                        <td><x-platform-badge :label="$update['platform']" /></td>
                                         <td>{{ $update['customer'] }}</td>
                                         <td>{{ number_format($update['units']) }}</td>
                                         @if($canSeeOverviewAmounts)<td>{{ $update['amount'] !== null ? 'AED '.number_format((float) $update['amount'], 2) : '—' }}</td>@endif
@@ -446,7 +446,7 @@
                                     <td class="font-semibold text-gray-950 dark:text-white">{{ $order->reference }}</td>
                                     <td>{{ $order->customer_name ?? '—' }}</td>
                                     <td class="max-w-xs"><button type="button" class="text-left" wire:click="openOrderQuickView('webSales', {{ $order->id }})" aria-label="View products for {{ $order->reference }}"><x-products.operational-order-items :items="$order->items" /></button></td>
-                                    <td>{{ $order->web_sales_channel?->getLabel() ?? '—' }}</td>
+                                    <td><x-platform-badge :label="$order->web_sales_channel?->getLabel() ?? '—'" /></td>
                                     <td>{{ $order->order_date?->format('d M Y') ?? '—' }}</td>
                                     <td class="text-right tabular-nums">{{ number_format($order->units ?? 0) }}</td>
                                     @if($canSeeWebSalesValues)<td class="text-right font-semibold tabular-nums">{{ number_format((float) ($order->grand_total ?? 0), 2) }}</td>@endif
@@ -554,7 +554,7 @@
                     <div><dt class="text-gray-500">Order date</dt><dd class="font-semibold text-gray-950 dark:text-white">{{ $quickViewOrder['date'] }}</dd></div>
                     <div><dt class="text-gray-500">Warehouse</dt><dd class="font-semibold text-gray-950 dark:text-white">{{ $quickViewOrder['warehouse'] }}</dd></div>
                     @if($quickViewOrder['type'] === 'webSales')
-                        <div><dt class="text-gray-500">Channel</dt><dd class="font-semibold text-gray-950 dark:text-white">{{ $quickViewOrder['channel'] }}</dd></div>
+                        <div><dt class="text-gray-500">Channel</dt><dd class="font-semibold text-gray-950 dark:text-white"><x-platform-badge :label="$quickViewOrder['channel']" /></dd></div>
                         <div class="col-span-2"><dt class="text-gray-500">Customer</dt><dd class="font-semibold text-gray-950 dark:text-white">{{ $quickViewOrder['customer'] }}</dd></div>
                     @endif
                 </dl>

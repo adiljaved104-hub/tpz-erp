@@ -26,7 +26,7 @@ class StockTransferForm
         $locations = fn (): array => Warehouse::query()->where('status', true)->where('location_type', '!=', InventoryLocationType::Transit)->orderBy('name')->pluck('name', 'id')->all();
 
         return $schema->components([
-            Section::make('Transfer')->columns(2)->schema([
+            Section::make('Transfer')->columnSpanFull()->columns(['default' => 1, 'sm' => 2, 'lg' => 4])->schema([
                 Select::make('source_warehouse_id')->label('From')->options($locations)->searchable()->required()->live()
                     ->afterStateUpdated(function (mixed $state, Get $get, Set $set): void {
                         if ((int) $state === (int) $get('destination_warehouse_id')) {
@@ -45,7 +45,7 @@ class StockTransferForm
                 Select::make('handled_by_employee_id')->label('Handled By')->options(fn (): array => Employee::query()->where('status', true)->orderBy('name')->get(['id', 'employee_id', 'name'])->mapWithKeys(fn (Employee $employee): array => [$employee->id => "{$employee->employee_id} · {$employee->name}"])->all())->searchable()
                     ->default(fn (): ?int => auth()->user()?->employee?->id),
             ]),
-            Section::make('Products')->schema([
+            Section::make('Products')->columnSpanFull()->schema([
                 Repeater::make('items')->minItems(1)->defaultItems(1)->addActionLabel('Add Product')->columns(['default' => 1, 'md' => 12])->schema([
                     Select::make('product_id')->label('Product')->options(function (Get $get): array {
                         $sourceId = (int) $get('../../source_warehouse_id');
@@ -58,8 +58,8 @@ class StockTransferForm
                             ->whereHas('inventories', fn ($inventories) => $inventories->where('warehouse_id', $sourceId)->whereRaw('available_quantity - reserved_quantity > 0'))
                             ->orderBy('name')->get(['id', 'sku', 'name'])
                             ->mapWithKeys(fn (Product $product): array => [$product->id => "{$product->sku} · {$product->name}"])->all();
-                    })->searchable()->wrapOptionLabels()->required()->distinct()->live()->columnSpan(['default' => 1, 'md' => 7]),
-                    TextInput::make('quantity')->numeric()->integer()->minValue(1)->default(1)->required()->columnSpan(['default' => 1, 'md' => 2]),
+                    })->searchable()->wrapOptionLabels()->required()->distinct()->live()->columnSpan(['default' => 1, 'md' => 8]),
+                    TextInput::make('quantity')->numeric()->integer()->minValue(1)->default(1)->required()->columnSpan(['default' => 1, 'md' => 4]),
                     Placeholder::make('stock_context')->label('Source Stock Context')->content(function ($get): string {
                         $productId = $get('product_id');
                         $sourceId = $get('../../source_warehouse_id');
@@ -69,7 +69,7 @@ class StockTransferForm
                         $inventory = ProductInventory::query()->select(['available_quantity', 'reserved_quantity'])->where('product_id', $productId)->where('warehouse_id', $sourceId)->first();
 
                         return $inventory ? "Available {$inventory->available_quantity} · Reserved {$inventory->reserved_quantity} · Sellable {$inventory->sellableQuantity()}" : 'No stock at source.';
-                    })->columnSpan(['default' => 1, 'md' => 3]),
+                    })->columnSpanFull(),
                 ]),
             ]),
             Textarea::make('notes')->maxLength(5000)->columnSpanFull(),

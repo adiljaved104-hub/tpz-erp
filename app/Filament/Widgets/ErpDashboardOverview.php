@@ -6,6 +6,7 @@ use App\Enums\CustomerReturnPermission;
 use App\Enums\InventoryPermission;
 use App\Enums\OrderPermission;
 use App\Enums\WebSalesPermission;
+use App\Filament\Concerns\OpensWorkspaceRecordDialog;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Purchases\PurchaseResource;
@@ -19,6 +20,7 @@ use App\Services\Authorization\OrderAuthorization;
 use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\Dashboard\DashboardPreferenceService;
 use App\Services\Dashboard\DashboardWidgetRegistry;
+use App\Services\Dashboard\EmployeeStockHoldingsReadService;
 use App\Services\Dashboard\ErpDashboardService;
 use App\Services\Inventory\InventoryReadService;
 use App\Services\Inventory\StockRequestService;
@@ -29,14 +31,59 @@ use App\Services\Returns\CustomerReturnReadService;
 use App\Services\StockTransfers\StockTransferReadService;
 use App\Services\UserTimezoneResolver;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
+use Filament\Actions\Concerns\InteractsWithActions;
+use Filament\Actions\Contracts\HasActions;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Concerns\InteractsWithSchemas;
+use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Widgets\Widget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\On;
 
-class ErpDashboardOverview extends Widget
+class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
 {
+    use InteractsWithActions;
+    use InteractsWithSchemas;
+    use OpensWorkspaceRecordDialog;
+
+    public static function canAccess(): bool
+    {
+        return static::canView() && app(NavigationPreferenceService::class)->workspaceModeEnabled(auth()->user());
+    }
+
+    #[On('workspace-records-updated')]
+    public function refreshDashboardMetrics(): void
+    {
+        abort_unless(static::canView(), 403);
+    }
+
+    public function employeeHoldingsAction(): Action
+    {
+        return Action::make('employeeHoldings')
+            ->label('Employee Stock Holdings')
+            ->modalHeading('Employee Stock Holdings — Main Warehouse')
+            ->modalWidth('6xl')->extraModalWindowAttributes(['class' => 'tpz-b74-dialog'])
+            ->modalSubmitAction(false)->modalCancelActionLabel('Close')
+            ->authorize(fn (): bool => app(EmployeeStockHoldingsReadService::class)->allowed(auth()->user()))
+            ->modalContent(fn (array $arguments) => view('filament.widgets.dashboard.employee-holdings-dialog', [
+                'employeeId' => isset($arguments['employeeId']) ? (int) $arguments['employeeId'] : null,
+            ]));
+    }
+
+    public function stockAdjustmentAction(): Action
+    {
+        return Action::make('stockAdjustment')->label('Stock Adjustment')
+            ->modalHeading('Stock Adjustment')->modalWidth('6xl')
+            ->extraModalWindowAttributes(['class' => 'tpz-b74-dialog'])
+            ->modalSubmitAction(false)->modalCancelActionLabel('Close')
+            ->authorize(fn (): bool => static::canAccess()
+                && app(InventoryAuthorization::class)->allows(auth()->user(), InventoryPermission::AdjustStock))
+            ->modalContent(fn () => view('filament.widgets.dashboard.stock-adjustment-dialog'));
+    }
+
     protected string $view = 'filament.widgets.erp-dashboard-overview';
 
     protected int|string|array $columnSpan = 'full';
@@ -238,6 +285,7 @@ class ErpDashboardOverview extends Widget
                 : collect($layout)->map(fn (string $key): array => $authorizedDefinitions->get($key))->filter()->values(),
             'widget_definitions' => $authorizedDefinitions,
             'customize_mode' => $this->customizeMode,
+            'employee_holdings' => app(EmployeeStockHoldingsReadService::class)->cards($user),
             'quick_actions' => $this->authorizedQuickActions($user),
             'recent_activity' => $this->authorizedRecentActivity($user),
         ];
@@ -413,7 +461,11 @@ class ErpDashboardOverview extends Widget
             [CustomerReturnResource::class, 'Record Customer Return', 'heroicon-o-arrow-uturn-left'],
         ] as [$resource, $label, $icon]) {
             if ($resource::canCreate()) {
-                $actions[] = ['label' => $label, 'url' => $resource::getUrl('create'), 'icon' => $icon];
+                $actions[] = ['label' => $label, 'url' => $resource::getUrl('create'), 'icon' => $icon, 'module' => match ($resource) {
+                    OrderResource::class => 'orders', PurchaseResource::class => 'purchases',
+                    StockRequestResource::class => 'stock-requests', StockTransferResource::class => 'stock-transfers',
+                    CustomerReturnResource::class => 'customer-returns',
+                }];
             }
         }
 

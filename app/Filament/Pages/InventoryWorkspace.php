@@ -484,6 +484,7 @@ class InventoryWorkspace extends Page
             'ownershipCategoryOptions' => $ownershipCategoryOptions,
             'ownershipWarehouseOptions' => $ownershipWarehouseOptions,
             'locationRows' => $locationRows,
+            'overviewWarehouses' => $inventoryDashboard['warehouse_breakdown'] ?? [],
             'inventoryCards' => $inventoryCards,
             'inventoryAttention' => $inventoryAttention,
             'tabCounts' => $tabCounts,

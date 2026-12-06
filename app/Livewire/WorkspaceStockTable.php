@@ -39,6 +39,9 @@ class WorkspaceStockTable extends Component
     #[Locked]
     public string $mode = 'locations';
 
+    #[Locked]
+    public ?int $quickViewId = null;
+
     public string $search = '';
 
     public string $location = '';
@@ -214,6 +217,17 @@ class WorkspaceStockTable extends Component
     {
         $this->reset('search', 'location', 'holder', 'stock', 'scope', 'applied', 'showTransitInfo', 'metricSelection');
         $this->resetPage('workspace-stock-page');
+    }
+
+    public function quickView(int $inventoryId): void
+    {
+        $this->query(false)->findOrFail($inventoryId);
+        $this->quickViewId = $inventoryId;
+    }
+
+    public function closeQuickView(): void
+    {
+        $this->quickViewId = null;
     }
 
     public function details(int $inventoryId, string $section = 'allocation'): void

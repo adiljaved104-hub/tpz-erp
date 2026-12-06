@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div class="tpz-workspace tpz-reference-inventory">
+    <div class="tpz-workspace tpz-reference-inventory {{ $activeTab === 'overview' ? 'tpz-b74-overview-inventory' : '' }}">
         <header class="tpz-workspace-header tpz-workspace-header--plain flex flex-wrap items-start justify-between gap-4">
             <div>
                 <nav class="tpz-native-breadcrumb" aria-label="Breadcrumb"><span>Inventory & Warehouse</span><span aria-hidden="true">/</span><span aria-current="page">Inventory Workspace</span></nav>
@@ -122,7 +122,7 @@
             </section>
         @endif
 
-        @if($activeTab === 'overview' && ($inventoryAttention->isNotEmpty() || (isset($links['movements']) && $recentMovements->isNotEmpty())))
+        @if($activeTab === 'overview' && ($inventoryCards->isNotEmpty() || $inventoryAttention->isNotEmpty() || isset($links['movements'])))
             <div class="tpz-native-overview-columns tpz-reference-inventory-panels">
                 @if($inventoryAttention->isNotEmpty())
                     <section class="tpz-native-list-panel" aria-label="Needs Attention" x-data="{ expanded: true }">
@@ -139,6 +139,16 @@
                                     <strong>{{ number_format($alert['count']) }}</strong>
                                     <small>View</small>
                                 </a>
+                            @endforeach
+                        </div>
+                    </section>
+                @endif
+                @if(!empty($overviewWarehouses['warehouses']))
+                    <section class="tpz-native-list-panel" aria-label="Warehouse and Locations">
+                        <div class="tpz-native-panel-title"><span class="tpz-native-overview-icon"><x-filament::icon icon="heroicon-o-building-office-2" class="size-5" /></span><h2>Warehouse & Locations</h2></div>
+                        <div class="tpz-b74-warehouse-grid">
+                            @foreach($overviewWarehouses['warehouses'] as $warehouse)
+                                <a href="{{ $warehouse['url'] }}"><x-filament::icon icon="heroicon-o-building-storefront" class="size-5" /><span>{{ $warehouse['name'] }}<strong>{{ number_format($warehouse['units']) }}</strong></span></a>
                             @endforeach
                         </div>
                     </section>
@@ -169,6 +179,10 @@
                     </section>
                 @endif
             </div>
+        @endif
+
+        @if($activeTab === 'overview' && app(\App\Services\Dashboard\EmployeeStockHoldingsReadService::class)->allowed(auth()->user()))
+            @livewire('employee-stock-holdings-panel', key('inventory-overview-holdings'))
         @endif
 
         @if($activeTab === 'overview' && isset($links['movements']) && $recentMovements->isNotEmpty())
@@ -589,12 +603,16 @@
                     </div>
                     <x-filament::button color="gray" size="sm" wire:click="closeInventoryQuickView">Close</x-filament::button>
                 </div>
+                @if(app(\App\Services\Dashboard\EmployeeStockHoldingsReadService::class)->allowed(auth()->user()))
+                    <div class="mt-4">@livewire('inventory-quick-view', ['inventoryId' => $quickViewInventoryId], key('overview-location-quick-'.$quickViewInventoryId))</div>
+                @else
                 <dl class="mt-5 grid grid-cols-2 gap-4 text-sm">
                     <div class="col-span-2"><dt class="text-gray-500">Warehouse</dt><dd class="font-semibold text-gray-950 dark:text-white">{{ $quickViewInventory['warehouse'] }}</dd></div>
                     <div><dt class="text-gray-500">{{ $quickViewInventory['personal'] ? 'My Allocated' : 'Warehouse Stock' }}</dt><dd class="text-lg font-semibold tabular-nums text-gray-950 dark:text-white">{{ number_format($quickViewInventory['available']) }}</dd></div>
                     <div><dt class="text-gray-500">{{ $quickViewInventory['personal'] ? 'My Reserved' : 'Reserved' }}</dt><dd class="text-lg font-semibold tabular-nums text-gray-950 dark:text-white">{{ number_format($quickViewInventory['reserved']) }}</dd></div>
                     @unless($quickViewInventory['personal'])<div><dt class="text-gray-500">Damaged</dt><dd class="text-lg font-semibold tabular-nums text-gray-950 dark:text-white">{{ number_format($quickViewInventory['damaged']) }}</dd></div>@endunless
                 </dl>
+                @endif
                 @if(count($quickViewInventory['reservationRows']) > 0)
                     <h3 class="mt-7 border-b border-gray-200 pb-2 font-semibold text-gray-950 dark:border-gray-700 dark:text-white">Active reservation details (authorized scope)</h3>
                     <div class="mt-3 space-y-2">

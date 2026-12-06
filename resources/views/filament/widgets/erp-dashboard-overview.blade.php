@@ -183,7 +183,7 @@
            consistently sized cards and the reference's stronger pastel accents. */
         .tpz-reference-home .tpz-dashboard-inventory-unified {
             display: grid;
-            grid-template-columns: repeat(8, minmax(0, 1fr));
+            grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: .4rem;
             min-width: 0;
             align-items: stretch;
@@ -191,7 +191,7 @@
         .tpz-reference-home .tpz-dashboard-inventory-unified > .tpz-native-mini-metric {
             box-sizing: border-box;
             min-width: 0;
-            min-height: 4.25rem;
+            min-height: 4rem;
             padding: .4rem;
             border: 1px solid #d3e5f6;
             border-radius: .8rem;
@@ -337,7 +337,7 @@
 
     <div class="erp-dashboard-stack" data-dashboard-role="{{ $role_label }}" data-dashboard-customizing="{{ $customize_mode ? 'true' : 'false' }}">
         @if ($nativeMode)
-            <div class="tpz-reference-home tpz-reference-home--final">
+            <div class="tpz-reference-home tpz-reference-home--final tpz-b74-dashboard">
 
                 @php
                     // Use the user's display timezone, falling back to the company timezone.
@@ -477,13 +477,16 @@
                     <x-filament::section compact heading="Quick Actions">
                         <div class="tpz-home-actions">
                             @forelse ($quick_actions as $action)
-                                <a href="{{ $action['url'] }}">
+                                <button type="button" wire:click="openWorkspaceRecordDialog('{{ $action['module'] }}', 'create')" wire:loading.attr="disabled">
                                     <x-filament::icon :icon="$action['icon']" class="tpz-native-action-icon size-4" />
                                     <span>{{ $action['label'] }}</span>
-                                </a>
+                                </button>
                             @empty
                                 <div class="tpz-empty">No authorized actions available.</div>
                             @endforelse
+                            @if(app(\App\Services\Authorization\InventoryAuthorization::class)->allows(auth()->user(), \App\Enums\InventoryPermission::AdjustStock))
+                                <button type="button" wire:click="mountAction('stockAdjustment')"><x-filament::icon icon="heroicon-o-adjustments-horizontal" class="size-4" /><span>Stock Adjustment</span></button>
+                            @endif
                         </div>
                     </x-filament::section>
 
@@ -501,6 +504,7 @@
                     </x-filament::section>
                 @endif
 
+                @include('filament.widgets.dashboard.employee-holdings-section')
                 @include('filament.widgets.dashboard.native-operational-sections')
                 @if(in_array('inventory_intelligence', $visible_widget_keys, true) && $inventory_intelligence !== null)
                     <div class="tpz-native-intelligence" aria-label="Inventory Intelligence">
@@ -653,4 +657,5 @@
         @endif
         @endunless
     </div>
+    <x-filament-actions::modals />
 </x-filament-widgets::widget>

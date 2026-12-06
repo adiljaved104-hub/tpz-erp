@@ -8,6 +8,9 @@ use App\Livewire\Workspaces\Records;
 final class WorkspaceRecordPages
 {
     private const PAGES = [
+        Records\EmbeddedCreateCustomerReturn::class => ['customer-returns', 'create'],
+        Records\EmbeddedCreateStockRequest::class => ['stock-requests', 'create'],
+        Records\EmbeddedCreateOrder::class => ['orders', 'create'],
         Records\EmbeddedCreateComponent::class => ['components', 'create'],
         Records\EmbeddedEditComponent::class => ['components', 'edit'],
         Records\EmbeddedCreateExpense::class => ['expenses', 'create'],

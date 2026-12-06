@@ -74,7 +74,7 @@ class Workspace209Test extends TestCase
             ->assertViewHas('summary', fn ($s) => $s['held'] === 10 && $s['reserved'] === 2 && $s['sellable'] === 8)
             ->set('search', 'not-a-product')->call('applyFilters')->assertViewHas('summary', fn ($s) => $s['rows'] === 0)
             ->call('resetFilters')->assertSee($f['product']->sku)->call('details', $f['inventory']->id)->assertSee('Stock breakdown')
-            ->assertSee('Scrollable product details')->assertSeeHtml('x-trap.noscroll="true"')
+            ->assertSee('Scrollable product details')->assertSeeHtml('x-trap.noscroll="!$wire.quickViewId"')
             ->call('closeDetails')->assertDontSee('Scrollable product details');
     }
 

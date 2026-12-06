@@ -1,0 +1,37 @@
+# B7.4 Dashboard and operational popup review
+
+## Baseline and scope
+
+Read AGENTS.md before editing. Isolated branch `feature/b74-dashboard-20261206` starts at verified GitHub Staging `80ad89af709155408f7adb9cbd4db273dd9aa645`. GitHub Main separately verified `9a84cb2c566e4e2537c737acb7732c60c4791cce`. Both remained unchanged at pre-PR recheck on 2026-12-06. Existing root checkout and other tasks were left untouched.
+
+The three owner-approved references guide only Dashboard, Sales Workspace Overview and Inventory & Warehouse Overview. Existing branding, navigation, operational tabs, record pages and tables remain. Live data and existing calculation services supply the cards; reference figures and employee names are never seeded in application code. Existing features absent from the pictures remain accessible. Date filtering retains existing behaviour; no new financial/KPI definitions are inferred from the illustrations.
+
+Dashboard actions embed the original create-page classes behind the existing resource/workspace allowlist and authorization. Their original writers, validation and save options remain authoritative. Successful original redirects become close/refresh events in the adapter only. Stock Adjustment reuses the existing grid and its grants. No Sales Order draft action is added.
+
+The Sales dropdown ancestor `overflow:hidden` was the clipping root; native select positioning/flip and keyboard behaviour remain. Scoped operational ancestor overflow and bounded scroll correction applies only to those dialogs. No global z-index increase. Product search keeps the original responsibility matcher and category-aware display, adds a batched image-presence lookup, and separates quantities from specifications. Selected text no longer repeats the stock helper.
+
+Holdings are a read-only allocation-ledger projection at warehouse code MAIN. One grouped query produces employee cards. Regular employees retain their own balances; colleague balances are restricted to current responsibility/explicit existing holder scope. Ended responsibility never exposes predecessor/successor colleagues. This does not grant consumption or transfer access. Physical totals/valuation never add allocations a second time.
+
+Inventory by Location opens an independent selected-location Quick View instead of rebinding the parent Product Details ID. Both locations and holder components reauthorize on render. Overview Quick View also reuses this summary while retaining its existing authorized reservation/movement details. No financial fields are added.
+
+## Validation
+
+All data writes for validation used disposable SQLite demo/test data, never Main or Staging databases. Existing locked PHP/Node runtime copies were reused; no package or environment-file changes. Asset build and Blade compilation passed.
+
+- Final entry-point batch: 13 tests, 103 assertions passed (five real original save paths, no redirects, authorization, scoped holders, reconciliation, independent Quick View, KPI refresh). Includes the one-query employee-card regression. Hosted results are reported on the PR.
+- Existing embedded adapters and category/product display: 23 tests, 746 assertions passed.
+- Existing Sales selector and stock detail/Quick View subset: 4 tests, 40 assertions passed.
+- Five failures and one error in the wider Dashboard/LocationBalances suite also reproduce on a separate clean untouched Staging checkout at the exact base: missing historical marketplace inventory card; missing reserved_quantity column metadata; physical/holder/filter/discrepancy expectations in LocationBalancesVisibilityTest. No assertions or guards for these inherited failures were relaxed. The separate baseline checkout remains tracked-clean.
+- An introduced label encoding regression found during comparison was corrected and its existing owner holder-label regression passed (1 test, 5 assertions).
+
+A dedicated non-deploying QA workflow runs the focused paths against disposable MySQL and SQLite, syntax/Pint, Blade and locked assets. It rejects migrations, dependency changes and protected transaction-writer/PDF paths. All existing workflows and branch protections remain unchanged.
+
+## Browser evidence and limits
+
+Signed-in Chrome local demo at http://127.0.0.1:8764/admin using synthetic users/products/ledger balances and fake stored ERP images. Normal email MFA completed through the local log mail sink; authentication was not disabled. No real customer or catalog data copied.
+
+Observed desktop Dashboard with three balanced top panels, two action columns (computed 184.812px each), 4-column warehouse metrics, dynamic employee cards and all remaining attention/service/HR/intelligence sections. Opened Sales Order in place at 60vw, searched Demo, observed SKU/specification/available/reserved/OOS rows, selected by Down/Enter, and verified the platform list and Cancel without navigation. Opened all-employee holdings with product photos, quantities and search/filter. Overview Quick View showed Main Warehouse on hand 10, reserved 2, available 8 and scoped allocation lines. Sales and Inventory overview screenshots were captured. At 390x844 Sales overview stacks its panels and scrolls existing navigation/tables; Dashboard actions remain two-column and the operational form expands to viewport width. Dark Dashboard was checked via the existing theme control, then system theme restored. Viewport reset.
+
+Screenshots are actual browser captures in the task activity, not reconstructed mockups. Export to persistent screenshot files is currently blocked by the computer-use runtime's read-only filesystem (EPERM); no alternate browser-control or filesystem bypass was used. Downloadable screenshot artifacts and final pixel-level Owner acceptance remain required if that restriction persists. Browser checks are local synthetic acceptance, not Staging deployment acceptance.
+
+No merge or deployment is authorized by this PR. Zero migrations and zero dependency changes. No production photos, inventory, settings or permissions were changed.

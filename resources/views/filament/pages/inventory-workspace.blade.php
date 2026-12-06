@@ -3,11 +3,11 @@
         <header class="tpz-workspace-header tpz-workspace-header--plain flex flex-wrap items-start justify-between gap-4">
             <div>
                 <nav class="tpz-native-breadcrumb" aria-label="Breadcrumb"><span>Inventory & Warehouse</span><span aria-hidden="true">/</span><span aria-current="page">Inventory Workspace</span></nav>
-                <h1 class="tpz-workspace-title">Inventory &amp; Warehouse</h1>
+                <h1 class="tpz-workspace-title tpz-b74-icon-heading">@if($activeTab === 'overview')<x-filament::icon icon="heroicon-o-cube" class="size-7" />@endif Inventory &amp; Warehouse</h1>
                 <p class="tpz-workspace-subtitle">Available Stock, reservations and actions within your authorized responsibility.</p>
             </div>
             <div class="tpz-workspace-context-actions flex flex-wrap gap-2" aria-label="Actions for selected inventory section">
-                @if(\App\Filament\Resources\Orders\OrderResource::canCreate())<x-filament::button tag="a" :href="\App\Filament\Resources\Orders\OrderResource::getUrl('create')" icon="heroicon-o-plus">Create New Order</x-filament::button>@endif
+                @if($activeTab !== 'overview' && \App\Filament\Resources\Orders\OrderResource::canCreate())<x-filament::button tag="a" :href="\App\Filament\Resources\Orders\OrderResource::getUrl('create')" icon="heroicon-o-plus">Create New Order</x-filament::button>@endif
                 @if($activeTab === 'extra' && $activeExtraModule !== null && isset($extraModules[$activeExtraModule]))
                     <x-filament::button tag="a" :href="$extraModules[$activeExtraModule]['url']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-arrow-up-right')">
                         Open {{ $extraModules[$activeExtraModule]['label'] }}
@@ -16,13 +16,11 @@
                     @if(\App\Filament\Resources\StockRequests\StockRequestResource::canCreate())
                         <x-filament::button type="button" wire:click="mountAction('createStockRequest')" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-plus')">Create Stock Request</x-filament::button>
                     @endif
-                    @if(isset($links['transfers']))
-                        <details class="tpz-reference-actions-menu">
-                            <summary>More Actions <span aria-hidden="true">⌄</span></summary>
-                            <div class="tpz-reference-actions-options">
-                                <a href="{{ $links['transfers'] }}">Stock Transfers</a>
-                            </div>
-                        </details>
+                    @if(isset($links['createTransfer']))
+                        <x-filament::button type="button" wire:click="openWorkspaceRecordDialog('stock-transfers', 'create')" icon="heroicon-o-arrows-right-left">Stock Transfer</x-filament::button>
+                    @endif
+                    @if(isset($links['adjustments']))
+                        <x-filament::button type="button" wire:click="setTab('adjustments')" icon="heroicon-o-adjustments-horizontal">Stock Adjustments</x-filament::button>
                     @endif
                 @elseif($activeTab === 'products')
                     @if(isset($links['createProduct']))
@@ -118,6 +116,13 @@
                             </a>
                         @endif
                     @endforeach
+                    @if($canSeeSummary && isset($links['locations']))
+                        <a href="{{ $links['locations'] }}" class="tpz-native-overview-metric tpz-native-overview-metric--amber">
+                            <span class="tpz-native-overview-icon"><x-filament::icon icon="heroicon-o-bookmark" class="size-5" /></span>
+                            <span class="tpz-native-overview-label">Reserved Stock</span>
+                            <strong>{{ number_format($summary['reserved']) }}</strong>
+                        </a>
+                    @endif
                 </div>
             </section>
         @endif
@@ -149,7 +154,7 @@
                         <div class="tpz-native-panel-title"><span class="tpz-native-overview-icon"><x-filament::icon icon="heroicon-o-building-office-2" class="size-5" /></span><h2>Warehouse & Locations</h2></div>
                         <div class="tpz-b74-warehouse-grid">
                             @foreach($overviewWarehouses['warehouses'] as $warehouse)
-                                <a href="{{ $warehouse['url'] }}"><x-filament::icon icon="heroicon-o-building-storefront" class="size-5" /><span>{{ $warehouse['name'] }}<strong>{{ number_format($warehouse['units']) }}</strong></span></a>
+                                <a href="{{ $warehouse['url'] }}"><x-filament::icon icon="heroicon-o-building-storefront" class="size-5" /><span>{{ $warehouse['name'] }}<strong>{{ number_format($warehouse['units']) }}</strong><small>{{ number_format(($overviewWarehouses['on_location'] ?? 0) > 0 ? 100 * $warehouse['units'] / $overviewWarehouses['on_location'] : 0, 1) }}% of on-location stock</small></span></a>
                             @endforeach
                         </div>
                     </section>

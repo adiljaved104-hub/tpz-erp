@@ -104,7 +104,7 @@
             <section class="tpz-unified-overview-panel" aria-label="Inventory operational overview">
                 <div class="tpz-unified-section-title">
                     <h2>Operational Overview</h2>
-                    <span>Live, permission-scoped totals</span>
+                    <span>Current stock snapshot · permission-scoped totals</span>
                 </div>
                 <div class="tpz-native-overview-metrics tpz-native-overview-metrics--primary">
                     @php
@@ -183,6 +183,14 @@
                             <h2>Recent Stock Movements</h2>
                             <a href="{{ $links['movements'] }}" class="tpz-reference-panel-view">View all →</a>
                         </div>
+                        <div class="tpz-b74-period-controls" aria-label="Stock movement date range">
+                            @foreach(['today' => 'Today', 'week' => 'Week', 'month' => 'Month', 'all' => 'All'] as $period => $label)
+                                <x-filament::button size="xs" color="gray" type="button" wire:click="setMovementPeriod('{{ $period }}')">{{ $label }}</x-filament::button>
+                            @endforeach
+                            <label>From <input type="date" wire:model.live="movementFrom" aria-label="Stock movements from date" /></label>
+                            <label>To <input type="date" wire:model.live="movementTo" aria-label="Stock movements to date" /></label>
+                        </div>
+                        @unless($movementDatesValid)<p class="text-xs text-danger-600">Enter a valid date range.</p>@endunless
                         <div class="tpz-native-record-table-wrap">
                             <table class="tpz-native-record-table tpz-b74-movement-table">
                                 <thead><tr><th>Time</th><th>Transaction</th><th>SKU / Product</th><th>Qty</th><th>By</th></tr></thead>
@@ -236,6 +244,12 @@
                             </x-filament::input.select>
                         </x-filament::input.wrapper>
                     </div>
+                    @if($overviewBrandOptions->isNotEmpty())
+                        <div>
+                            <label for="tpz-overview-brand" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Brand</label>
+                            <x-filament::input.wrapper><x-filament::input.select id="tpz-overview-brand" wire:model.live="inventoryBrandFilter"><option value="">All Brands</option>@foreach($overviewBrandOptions as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper>
+                        </div>
+                    @endif
                     @if($inventoryHolderOptions !== [])
                         <div>
                             <label for="tpz-holder-filter" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">Employee Stock Holder</label>

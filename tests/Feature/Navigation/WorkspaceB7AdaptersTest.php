@@ -7,9 +7,13 @@ use App\Actions\Purchases\CreatePurchase;
 use App\DTOs\Purchases\ApprovePurchaseData;
 use App\DTOs\Purchases\CreatePurchaseData;
 use App\DTOs\Purchases\PurchaseItemData;
+use App\Enums\AccountingPermission;
+use App\Enums\DamagedStockPermission;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
 use App\Enums\ExpensePermission;
+use App\Enums\ProductPermission;
+use App\Enums\QcPermission;
 use App\Filament\Pages\Finance\AccountingHome;
 use App\Filament\Pages\Inventory\DamagedItems;
 use App\Livewire\OperationalResourceTable;
@@ -94,7 +98,19 @@ class WorkspaceB7AdaptersTest extends TestCase
         $this->assertDatabaseCount('stock_movements', 0);
         $page->call('save')->assertForbidden();
         app(NavigationPreferenceService::class)->setWorkspaceMode($owner, false);
+        Livewire::test(EmbeddedEditProduct::class, ['record' => $product->id])->assertOk();
+
+        $admin = Employee::factory()->role(EmployeeRole::Admin)->create()->user;
+        EmployeePermissionOverride::query()->create([
+            'employee_id' => $admin->employee->id,
+            'permission_key' => ProductPermission::Update->value,
+            'effect' => EmployeePermissionEffect::Deny,
+            'granted_by_user_id' => $owner->id, 'reason' => 'Synthetic B7 denied product edit',
+        ]);
+        $this->actingAs($admin);
         Livewire::test(EmbeddedEditProduct::class, ['record' => $product->id])->assertForbidden();
+        $this->assertSame('B7 verified compact heading', $product->refresh()->internal_display_title);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     public function test_queue_shortcuts_preserve_search_and_use_existing_resource_filters(): void
@@ -181,8 +197,20 @@ class WorkspaceB7AdaptersTest extends TestCase
         $this->assertDatabaseCount('qc_certificates', 0);
         $this->assertDatabaseCount('stock_movements', 0);
         app(NavigationPreferenceService::class)->setWorkspaceMode($owner, false);
-        $page->call('save')->assertForbidden();
+        Livewire::test(EmbeddedEditQcInspection::class, ['record' => $inspection->id])->assertOk();
+
+        $admin = Employee::factory()->role(EmployeeRole::Admin)->create()->user;
+        EmployeePermissionOverride::query()->create([
+            'employee_id' => $admin->employee->id,
+            'permission_key' => QcPermission::Update->value,
+            'effect' => EmployeePermissionEffect::Deny,
+            'granted_by_user_id' => $owner->id, 'reason' => 'Synthetic B7 denied QC update',
+        ]);
+        $this->actingAs($admin);
+        Livewire::test(EmbeddedEditQcInspection::class, ['record' => $inspection->id])->assertForbidden();
+        $this->assertNotSame('completed', $inspection->refresh()->status->value);
         $this->assertDatabaseCount('qc_certificates', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     public function test_embedded_operational_and_financial_panels_preserve_original_page_permissions(): void
@@ -204,8 +232,25 @@ class WorkspaceB7AdaptersTest extends TestCase
         }
         $this->assertDatabaseCount('stock_movements', 0);
         app(NavigationPreferenceService::class)->setWorkspaceMode($owner, false);
+        Livewire::test(EmbeddedDamagedItems::class)->assertOk();
+        Livewire::test(EmbeddedAccountingGeneralLedger::class)->assertOk();
+
+        $admin = Employee::factory()->role(EmployeeRole::Admin)->create()->user;
+        $this->actingAs($admin);
+        Livewire::test(EmbeddedDamagedItems::class)->assertOk();
+        Livewire::test(EmbeddedAccountingGeneralLedger::class)->assertOk();
+        foreach ([DamagedStockPermission::View->value, AccountingPermission::ViewGeneralLedger->value] as $permission) {
+            EmployeePermissionOverride::query()->create([
+                'employee_id' => $admin->employee->id,
+                'permission_key' => $permission,
+                'effect' => EmployeePermissionEffect::Deny,
+                'granted_by_user_id' => $owner->id, 'reason' => 'Synthetic B7 denied panel access',
+            ]);
+        }
+        $this->actingAs($admin->fresh());
         Livewire::test(EmbeddedDamagedItems::class)->assertForbidden();
         Livewire::test(EmbeddedAccountingGeneralLedger::class)->assertForbidden();
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     public function test_read_only_expense_grant_never_exposes_amounts_or_authorizes_popup_mutations(): void

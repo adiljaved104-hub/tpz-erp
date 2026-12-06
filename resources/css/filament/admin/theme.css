@@ -3903,3 +3903,25 @@ html.dark .tpz-notification-dropdown .tpz-notification-unread { background: #223
 @media (max-width: 640px) {
     .fi-modal-window.tpz-b74-sales-order-modal { width: calc(100vw - 1rem); max-width: calc(100vw - 1rem); }
 }
+
+/* B7.4 final Inventory overview: grouped native controls and compact stock tables. */
+html.tpz-native-workspace .tpz-b74-overview-inventory .tpz-b74-group-tab {
+    display: flex; align-items: center; flex: 0 0 auto; gap: .4rem; padding-inline: .6rem;
+    border-inline-end: 1px solid #dce7f0; color: #153e75;
+}
+.tpz-b74-group-tab select {
+    max-width: 12rem; min-height: 2.6rem; border: 0; border-radius: .35rem; padding-inline: .25rem;
+    background: transparent; color: inherit; font-size: .78rem; font-weight: 650; cursor: pointer;
+}
+.tpz-b74-group-tab select:focus-visible { outline: 2px solid #1680ed; outline-offset: 2px; }
+.tpz-b74-group-tab select option { color: #142c41; background: #fff; }
+html.dark.tpz-native-workspace .tpz-b74-overview-inventory .tpz-b74-group-tab { color: #e7f1ff; border-color: #405b74; }
+html.dark .tpz-b74-group-tab select option { color: #e7f1ff; background: #20384e; }
+html.tpz-native-workspace .tpz-b74-overview-inventory .tpz-b74-movement-table { min-width: 0; width: 100%; font-size: .71rem; }
+.tpz-b74-movement-table :is(td,th) { white-space: normal; padding: .38rem .25rem; overflow-wrap: anywhere; }
+.tpz-b74-movement-table td small { display: block; color: #64748b; font-size: .68rem; }
+.tpz-b74-movement-table .tpz-reference-status-badge { white-space: normal; max-width: 100%; }
+.dark .tpz-b74-movement-table td small { color: #bcd1e3; }
+.tpz-b74-inventory-table { min-width: 940px; width: 100%; }
+.tpz-b74-inventory-table :is(td,th) { padding: .45rem .55rem; }
+.tpz-b74-inventory-table .tpz-b74-product { min-width: 13rem; }

@@ -91,6 +91,25 @@ final class WorkspaceVisuals
         };
     }
 
+    /** Brand-inspired channel colours; independent from operational status. */
+    public static function platformTone(string $label): string
+    {
+        $name = strtolower(preg_replace('/[^a-z0-9]+/i', '', $label) ?? '');
+
+        return match (true) {
+            str_contains($name, 'amazon') => 'amazon',
+            str_contains($name, 'noon') => 'noon',
+            str_contains($name, 'temu') => 'temu',
+            str_contains($name, 'trendyol') => 'trendyol',
+            str_contains($name, 'whatsapp') => 'whatsapp',
+            str_contains($name, 'sharafdg') => 'sharafdg',
+            str_contains($name, 'carrefour') => 'carrefour',
+            str_contains($name, 'microless') => 'microless',
+            $name === 'website' => 'website',
+            default => 'neutral',
+        };
+    }
+
     public static function movementIcon(string $label): string
     {
         $name = strtolower($label);

@@ -4038,3 +4038,24 @@ html:not(.dark).tpz-native-workspace .tpz-b74-dashboard :is(.tpz-home-kpi.rose,.
 html:not(.dark) .tpz-notification-dropdown .tpz-notification-unread {
     background: #f0f6ff; border-inline-start: 2px solid #1463c6;
 }
+
+
+/* Platform identity is not fulfillment status. Brand-inspired accessible
+   foregrounds on pale backgrounds; unknown channels use neutral grey. */
+.tpz-reference-sales .tpz-platform-badge {
+    display: inline-block; max-width: 100%; padding: .23rem .55rem;
+    border: 1px solid var(--tpz-platform-line,#cbd5e1); border-radius: .55rem;
+    background: var(--tpz-platform-bg,#f1f5f9); color: var(--tpz-platform-ink,#475569);
+    font-size: .75rem; font-weight: 650; line-height: 1.3;
+    overflow-wrap: normal; word-break: normal;
+}
+.tpz-platform-badge--amazon { --tpz-platform-bg: #fff3dd; --tpz-platform-line: #ffd48a; --tpz-platform-ink: #754300; }
+.tpz-platform-badge--noon { --tpz-platform-bg: #fff6a3; --tpz-platform-line: #e5cd30; --tpz-platform-ink: #393000; }
+.tpz-platform-badge--temu { --tpz-platform-bg: #fff0e6; --tpz-platform-line: #ffc49d; --tpz-platform-ink: #a83700; }
+.tpz-platform-badge--trendyol { --tpz-platform-bg: #ffebd9; --tpz-platform-line: #f6b47b; --tpz-platform-ink: #9a3700; }
+.tpz-platform-badge--whatsapp { --tpz-platform-bg: #e4faec; --tpz-platform-line: #aee5be; --tpz-platform-ink: #08663d; }
+.tpz-platform-badge--sharafdg { --tpz-platform-bg: #eaf5df; --tpz-platform-line: #c6df9c; --tpz-platform-ink: #385913; }
+.tpz-platform-badge--carrefour { --tpz-platform-bg: #e8f0ff; --tpz-platform-line: #b5cbf1; --tpz-platform-ink: #124595; }
+.tpz-platform-badge--microless { --tpz-platform-bg: #eef2ff; --tpz-platform-line: #c7d2fe; --tpz-platform-ink: #39498d; }
+.tpz-platform-badge--website { --tpz-platform-bg: #eaf3ff; --tpz-platform-line: #bfd9f7; --tpz-platform-ink: #1454a0; }
+.dark .tpz-platform-badge--neutral { --tpz-platform-bg: #334155; --tpz-platform-line: #52647b; --tpz-platform-ink: #e2e8f0; }

@@ -305,7 +305,7 @@
                                             @endif
                                         </td>
                                         <td title="{{ $update['external_order_id'] }}" class="max-w-48 break-all">{{ $update['external_order_id'] }}</td>
-                                        <td><span class="tpz-reference-status-badge">{{ $update['platform'] }}</span></td>
+                                        <td><span class="tpz-platform-badge tpz-platform-badge--{{ \App\Support\WorkspaceVisuals::platformTone((string) $update['platform']) }}">{{ $update['platform'] }}</span></td>
                                         <td>{{ $update['customer'] }}</td>
                                         <td>{{ number_format($update['units']) }}</td>
                                         @if($canSeeOverviewAmounts)<td>{{ $update['amount'] !== null ? 'AED '.number_format((float) $update['amount'], 2) : '—' }}</td>@endif

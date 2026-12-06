@@ -9,6 +9,10 @@ use App\DTOs\Responsibilities\DeactivateResponsibilityAssignmentData;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryPermission;
+use App\Enums\OrderPermission;
+use App\Filament\Pages\CustomizeNavigation;
+use App\Filament\Pages\InventoryWorkspace;
+use App\Filament\Pages\SalesWorkspace;
 use App\Filament\Widgets\ErpDashboardOverview;
 use App\Livewire\EmployeeStockHoldings;
 use App\Livewire\InventoryQuickView;
@@ -29,6 +33,7 @@ use App\Services\Dashboard\EmployeeStockHoldingsReadService;
 use App\Services\Inventory\InventoryAllocationBreakdownReadService;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Navigation\NavigationPreferenceService;
+use App\Services\Preferences\UserUiPreferenceService;
 use App\Services\Responsibilities\ResponsibilityAssignmentService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -42,10 +47,55 @@ class DashboardB74Test extends TestCase
     use RefreshDatabase;
     use ResponsibilityTestFoundation;
 
+    public function test_new_dashboard_is_default_and_legacy_mode_links_cannot_restore_classic(): void
+    {
+        $this->withoutVite();
+        $owner = $this->responsibilityUser(EmployeeRole::Owner);
+        $navigation = app(NavigationPreferenceService::class);
+        $preferences = app(UserUiPreferenceService::class);
+        $this->actingAs($owner);
+        $this->assertTrue($navigation->workspaceModeEnabled($owner));
+        $this->get('/admin')->assertOk()->assertSee('Recent Activity')->assertSee('Quick Actions')
+            ->assertSee('Sales Orders')->assertSeeHtml('tpz-b74-dashboard')->assertDontSeeHtml('class="tpz-interface-switcher"');
+
+        $preferences->put($owner, UserUiPreferenceService::NAVIGATION_WORKSPACE_MODE, []);
+        $this->get('/admin?mode=classic&view=classic')->assertOk()->assertSee('Recent Activity')->assertSee('Quick Actions');
+        $this->get('/admin/dashboard?view=classic')->assertRedirect(route('filament.admin.pages.dashboard'));
+        $this->post(route('erp.interface-mode'), ['mode' => 'classic'])->assertRedirect();
+        $this->assertSame([], $preferences->get($owner, UserUiPreferenceService::NAVIGATION_WORKSPACE_MODE));
+        $this->assertTrue($navigation->workspaceModeEnabled($owner));
+        $this->assertTrue(SalesWorkspace::canAccess());
+        $this->assertTrue(InventoryWorkspace::canAccess());
+        $this->get(CustomizeNavigation::getUrl())->assertOk()->assertDontSee('Enable for me')->assertDontSee('Switch to Classic');
+    }
+
+    public function test_restricted_employees_receive_new_dashboard_without_denied_data_or_actions(): void
+    {
+        $owner = $this->responsibilityUser(EmployeeRole::Owner);
+        foreach ([EmployeeRole::Manager, EmployeeRole::Staff] as $role) {
+            $employee = $this->responsibilityUser($role);
+            $overrides = app(EmployeePermissionOverrideService::class);
+            foreach ([OrderPermission::View, OrderPermission::Create, InventoryPermission::ViewMovements, InventoryPermission::AdjustStock] as $permission) {
+                $overrides->change($employee->employee, $permission->value, EmployeePermissionEffect::Deny, 'Synthetic B7.4 role denial', $owner);
+            }
+            $employee->refresh();
+            $this->assertTrue(app(NavigationPreferenceService::class)->workspaceModeEnabled($employee));
+            Livewire::actingAs($employee)->test(ErpDashboardOverview::class)
+                ->assertSee('Recent Activity')->assertSee('Quick Actions')->assertSee('No authorized activity available.')
+                ->assertDontSee('Create Sales Order')->assertDontSee('Inventory Value')->assertDontSee('Stock Adjustment')
+                ->assertViewHas('reference_kpis', fn ($kpis) => ! collect($kpis)->contains('label', 'Sales Orders'))
+                ->call('openWorkspaceRecordDialog', 'orders', 'create')->assertForbidden();
+        }
+        $technician = $this->responsibilityUser(EmployeeRole::Technician);
+        $this->actingAs($technician);
+        $this->assertFalse(app(NavigationPreferenceService::class)->workspaceModeEnabled($technician));
+        $this->assertFalse(ErpDashboardOverview::canView());
+    }
+
     public function test_dashboard_quick_actions_mount_existing_forms_without_navigation_or_records(): void
     {
         $owner = $this->responsibilityUser(EmployeeRole::Owner);
-        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, true);
+        app(UserUiPreferenceService::class)->put($owner, UserUiPreferenceService::NAVIGATION_WORKSPACE_MODE, []);
         $this->actingAs($owner);
         $widget = Livewire::test(ErpDashboardOverview::class)->assertSee('Quick Actions');
         foreach (['orders', 'purchases', 'stock-requests', 'stock-transfers', 'customer-returns'] as $module) {

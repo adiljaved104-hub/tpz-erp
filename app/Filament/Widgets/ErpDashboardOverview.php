@@ -51,7 +51,7 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
 
     public static function canAccess(): bool
     {
-        return static::canView() && app(NavigationPreferenceService::class)->workspaceModeEnabled(auth()->user());
+        return static::canView();
     }
 
     #[On('workspace-records-updated')]
@@ -120,11 +120,12 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
     {
         $user = auth()->user();
 
-        return $user instanceof User && $user->employee?->status === true;
+        return $user instanceof User && app(NavigationPreferenceService::class)->eligibleForWorkspaceMode($user);
     }
 
     public function mount(): void
     {
+        abort_unless(static::canView(), 403);
         $this->loadPreferenceState();
     }
 
@@ -251,6 +252,7 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
     /** @return array<string, mixed> */
     protected function getViewData(): array
     {
+        abort_unless(static::canView(), 403);
         /** @var User $user */
         $user = auth()->user();
 
@@ -294,12 +296,7 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
     /** @return array<int, array{label: string, value: int, url: string, tone: string}> */
     private function nativeReferenceKpis(User $user, Collection $cards): array
     {
-        // Classic remains unchanged. Native preview uses each existing scoped
-        // service and independent Access Control permission before counting.
-        if (! app(NavigationPreferenceService::class)->workspaceModeEnabled($user)) {
-            return [];
-        }
-
+        // Each KPI uses its existing scoped service and independent Access Control permission.
         // Native KPI counts and comparisons use the selected dashboard period.
         // Inventory position is intentionally a current-state metric.
         [$thisPeriod, $end] = $this->nativeDashboardDateRange($user);
@@ -434,8 +431,7 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
     /** @return array{enabled: bool, movements: Collection} */
     private function authorizedRecentActivity(User $user): array
     {
-        $enabled = app(NavigationPreferenceService::class)->workspaceModeEnabled($user)
-            && app(InventoryAuthorization::class)->allows($user, InventoryPermission::ViewMovements);
+        $enabled = app(InventoryAuthorization::class)->allows($user, InventoryPermission::ViewMovements);
 
         return [
             'enabled' => $enabled,
@@ -445,13 +441,9 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
         ];
     }
 
-    /** @return array<int, array{label: string, url: string, icon: string}> */
+    /** @return array<int, array{label: string, url: string, icon: string, module: string}> */
     private function authorizedQuickActions(User $user): array
     {
-        if (! app(NavigationPreferenceService::class)->workspaceModeEnabled($user)) {
-            return [];
-        }
-
         $actions = [];
         foreach ([
             [OrderResource::class, 'Create Sales Order', 'heroicon-o-shopping-bag'],

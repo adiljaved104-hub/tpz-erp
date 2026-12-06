@@ -176,19 +176,32 @@
             <section class="tpz-unified-overview-panel">
                 <div class="tpz-unified-section-title">
                     <h2>Operational Overview</h2>
-                    <span>Live, permission-scoped totals</span>
+                    <div class="tpz-b74-period-controls" aria-label="Sales overview date range">
+                        @foreach(['today' => 'Today', 'week' => 'Week', 'month' => 'Month', 'all' => 'All'] as $period => $label)
+                            <x-filament::button size="sm" color="gray" type="button" wire:click="setOverviewPeriod('{{ $period }}')">{{ $label }}</x-filament::button>
+                        @endforeach
+                        <label>From <input type="date" wire:model.live="from" aria-label="Sales overview from date" /></label>
+                        <label>To <input type="date" wire:model.live="to" aria-label="Sales overview to date" /></label>
+                    </div>
                 </div>
                 <div class="tpz-native-overview-metrics tpz-native-overview-metrics--primary">
                     @php
                         $salesMetrics = [
                         ['key' => 'orders', 'label' => 'Sales Orders', 'icon' => 'heroicon-o-shopping-bag', 'tone' => 'blue', 'url' => $links['orders'] ?? null],
                         ['key' => 'webSales', 'label' => 'Web Sales', 'icon' => 'heroicon-o-globe-alt', 'tone' => 'green', 'url' => $links['webSales'] ?? null],
+                        ['key' => 'reservations', 'label' => 'Active Sales Reservations', 'icon' => 'heroicon-o-bookmark', 'tone' => 'violet', 'url' => null],
                         ['key' => 'quotations', 'label' => 'Quotations', 'icon' => 'heroicon-o-document-text', 'tone' => 'amber', 'url' => $links['quotations'] ?? null],
                         ['key' => 'taxInvoices', 'label' => 'Tax Invoices', 'icon' => 'heroicon-o-receipt-percent', 'tone' => 'violet', 'url' => \App\Filament\Resources\TaxInvoices\TaxInvoiceResource::canViewAny() ? \App\Filament\Resources\TaxInvoices\TaxInvoiceResource::getUrl() : null],
                         ];
                     @endphp
                     @foreach($salesMetrics as $metric)
-                        @if(isset($salesCounts[$metric['key']]) && $metric['url'])
+                        @if($metric['key'] === 'reservations' && isset($salesCounts['reservations']))
+                            <button type="button" wire:click="setTab('reservations')" class="tpz-native-overview-metric tpz-native-overview-metric--violet text-left" title="Current active Sales reservation records; not limited by order date">
+                                <span class="tpz-native-overview-icon"><x-filament::icon icon="heroicon-o-bookmark" class="size-5" /></span>
+                                <span class="tpz-native-overview-label">Active Sales Reservations</span>
+                                <strong>{{ number_format($salesCounts['reservations']) }}</strong>
+                            </button>
+                        @elseif(isset($salesCounts[$metric['key']]) && $metric['url'])
                             <a href="{{ $metric['url'] }}" class="tpz-native-overview-metric tpz-native-overview-metric--{{ $metric['tone'] }}">
                                 <span class="tpz-native-overview-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve($metric['icon'])" class="size-5" /></span>
                                 <span class="tpz-native-overview-label">{{ $metric['label'] }}</span>
@@ -196,7 +209,15 @@
                             </a>
                         @endif
                     @endforeach
+                    @if($overviewSalesValue !== null)
+                        <div class="tpz-native-overview-metric tpz-native-overview-metric--blue" title="Fulfilled standard Sales Orders and Web Sales only; filtered by order date">
+                            <span class="tpz-native-overview-icon"><x-filament::icon icon="heroicon-o-currency-dollar" class="size-5" /></span>
+                            <span class="tpz-native-overview-label">Fulfilled Sales Value</span>
+                            <strong>AED {{ number_format((float) $overviewSalesValue, 2) }}</strong>
+                        </div>
+                    @endif
                 </div>
+                <p class="text-xs text-gray-500 dark:text-gray-400">Date range applies to sales, quotations and invoice dates. Active reservations are a current stock snapshot.</p>
             </section>
         @endif
 

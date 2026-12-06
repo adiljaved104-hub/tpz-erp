@@ -100,7 +100,7 @@ class NavigationPreferenceService
     /** @return array<int, array{label: string, url: string, icon: string}> */
     public function workspaceModuleLinks(User $user, string $workspace): array
     {
-        if (!$this->workspaceModeEnabled($user)) {
+        if (! $this->workspaceModeEnabled($user)) {
             return [];
         }
 
@@ -115,7 +115,7 @@ class NavigationPreferenceService
                 ? 'Inventory & Warehouse'
                 : $this->workspaceTarget($groupLabel);
 
-            if ($target === $workspace && $url !== '' && !str_contains($path, 'workspace')) {
+            if ($target === $workspace && $url !== '' && ! str_contains($path, 'workspace')) {
                 // Mirror the icon of the existing authorized ERP navigation
                 // item instead of showing the same generic arrow everywhere.
                 $icon = $item->getIcon();
@@ -198,7 +198,7 @@ class NavigationPreferenceService
                 // though its original resource is registered under Purchasing.
                 $path = trim((string) (parse_url((string) $item->getUrl(), PHP_URL_PATH) ?? ''), '/');
                 $target = $path === 'admin/products' ? 'Inventory & Warehouse' : $label;
-                if (!isset($result[$target])) {
+                if (! isset($result[$target])) {
                     // Keep every authorized resource, but begin with compact
                     // workspace groups. Filament lets users expand any group.
                     $result[$target] = NavigationGroup::make($target)
@@ -243,6 +243,7 @@ class NavigationPreferenceService
                     $firstLevel[] = $dashboard;
                 }
                 $uncovered = [...$uncovered, ...$items->reject(fn (NavigationItem $item): bool => $item === $dashboard)->all()];
+
                 continue;
             }
             $name = $workspaceNames[$label] ?? null;
@@ -337,7 +338,7 @@ class NavigationPreferenceService
     {
         $item = clone $item;
         $key = $this->itemKey($item, $group, $parent);
-        if (!$this->isProtected($item) && $this->itemIsHidden($item, $group, $parent, $hidden)) {
+        if (! $this->isProtected($item) && $this->itemIsHidden($item, $group, $parent, $hidden)) {
             return null;
         }
 
@@ -469,8 +470,8 @@ class NavigationPreferenceService
             foreach ($groups as $group) {
                 foreach ($this->itemDefinitions(collect($group->getItems()), $group->getLabel() ?? 'Other', '', []) as $item) {
                     $advanced = $group->getLabel() === 'Administration';
-                    $specialistReport = $group->getLabel() === 'Reports' && !in_array($item['label'], ['Reports', 'Responsibility Reports'], true);
-                    if (!$item['protected'] && ($advanced || $specialistReport || $item['label'] === 'Web Sales Dashboard')) {
+                    $specialistReport = $group->getLabel() === 'Reports' && ! in_array($item['label'], ['Reports', 'Responsibility Reports'], true);
+                    if (! $item['protected'] && ($advanced || $specialistReport || $item['label'] === 'Web Sales Dashboard')) {
                         $defaults[] = $item['key'];
                     }
                 }

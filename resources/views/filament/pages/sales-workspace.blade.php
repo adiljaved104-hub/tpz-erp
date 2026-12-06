@@ -100,7 +100,7 @@
         <header class="tpz-workspace-header tpz-workspace-header--plain flex flex-wrap items-start justify-between gap-4">
             <div>
                 <nav class="tpz-native-breadcrumb" aria-label="Breadcrumb"><span>Sales</span><span aria-hidden="true">/</span><span aria-current="page">Sales Workspace</span></nav>
-                <h1 class="tpz-workspace-title">Sales Workspace</h1>
+                <h1 class="tpz-workspace-title tpz-b74-icon-heading">@if($activeTab === 'overview')<x-filament::icon icon="heroicon-o-shopping-cart" class="size-7" />@endif Sales Workspace</h1>
                 <p class="tpz-workspace-subtitle">Orders, Web Sales and quotation work within your authorized scope.</p>
             </div>
             <div class="tpz-workspace-context-actions flex flex-wrap gap-2" aria-label="Actions for selected sales section">
@@ -114,6 +114,12 @@
                 @elseif($activeTab === 'overview')
                     @if(isset($links['createOrder']))
                         <x-filament::button type="button" wire:click="mountAction('createSalesOrder')" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-plus')">Create Sales Order</x-filament::button>
+                    @endif
+                    @if($canViewReservations)
+                        <x-filament::button type="button" color="gray" wire:click="setTab('reservations')" icon="heroicon-o-bookmark">Reservations</x-filament::button>
+                    @endif
+                    @if(\App\Filament\Resources\TaxInvoices\TaxInvoiceResource::canCreate())
+                        <x-filament::button type="button" color="gray" wire:click="mountAction('createWorkspaceTaxInvoice')" icon="heroicon-o-document-text">Create Invoice</x-filament::button>
                     @endif
                     @if(isset($links['dashboard']))
                         <details class="tpz-reference-actions-menu">
@@ -151,13 +157,13 @@
         </header>
 
         <nav class="tpz-workspace-tabs" aria-label="Sales workspace sections" tabindex="0" title="Scroll horizontally or use the left/right arrow keys to see more modules" x-on:keydown.arrow-right.stop="$el.scrollBy({left: 190, behavior: 'smooth'})" x-on:keydown.arrow-left.stop="$el.scrollBy({left: -190, behavior: 'smooth'})">
-            @if($canViewReservations)<button type="button" class="tpz-workspace-tab {{ $activeTab === 'reservations' ? 'is-active' : '' }}" wire:click="setTab('reservations')">Reservations</button>@endif
             <button type="button" class="tpz-workspace-tab {{ $activeTab === 'overview' ? 'is-active' : '' }}" aria-selected="{{ $activeTab === 'overview' ? 'true' : 'false' }}" wire:click="setTab('overview')"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-squares-2x2')" class="tpz-native-tab-icon size-4" /> Overview</button>
             @foreach (['orders' => 'Sales Orders', 'webSales' => 'Web Sales', 'quotations' => 'Quotations'] as $key => $label)
                 @if(isset($links[$key]))
                     <button type="button" class="tpz-workspace-tab {{ $activeTab === $key ? 'is-active' : '' }}" aria-selected="{{ $activeTab === $key ? 'true' : 'false' }}" wire:click="setTab('{{ $key }}')"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve((['orders' => 'heroicon-o-shopping-bag', 'webSales' => 'heroicon-o-globe-alt', 'quotations' => 'heroicon-o-document-text'][$key] ?? 'heroicon-o-document-text'))" class="tpz-native-tab-icon size-4" /> <span class="tpz-native-tab-copy"><span>{{ $label }}</span>@if(isset($salesCounts[$key]))<strong class="tpz-native-tab-count">{{ number_format($salesCounts[$key]) }}</strong>@endif</span></button>
                 @endif
             @endforeach
+            @if($canViewReservations)<button type="button" class="tpz-workspace-tab {{ $activeTab === 'reservations' ? 'is-active' : '' }}" wire:click="setTab('reservations')"><x-filament::icon icon="heroicon-o-bookmark" class="tpz-native-tab-icon size-4" /> Reservations</button>@endif
             @foreach($extraModules as $index => $module)
                 <button type="button" wire:key="extra-module-tab-{{ $index }}"
                     class="tpz-workspace-tab {{ $activeTab === 'extra' && $activeExtraModule === $index ? 'is-active' : '' }}"

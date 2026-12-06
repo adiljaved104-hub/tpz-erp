@@ -51,7 +51,7 @@
             </div>
         </header>
 
-        <nav class="tpz-workspace-tabs" aria-label="Inventory workspace sections" >
+        <nav class="tpz-workspace-tabs" aria-label="Inventory workspace sections" x-data="{}">
             <button type="button" class="tpz-workspace-tab {{ $activeTab === 'overview' ? 'is-active' : '' }}" aria-selected="{{ $activeTab === 'overview' ? 'true' : 'false' }}" wire:click="setTab('overview')"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-squares-2x2')" class="tpz-native-tab-icon size-4" /> Overview</button>
             @foreach (['products' => 'Products'] as $key => $label)
                 @if(isset($links[$key]))

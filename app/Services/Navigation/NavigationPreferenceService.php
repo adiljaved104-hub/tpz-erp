@@ -417,6 +417,11 @@ class NavigationPreferenceService
             'Activity Logs' => ['Reports', 'Analytics'],
             default => [],
         };
+        // Flattened fallback links retain their historical inventory preference keys.
+        if ($group === 'Workplace Tools' && in_array($path, ['admin/product-inventories', 'admin/my-inventory', 'admin/inventory-overview'], true)) {
+            $previousGroups = [...$previousGroups, 'Inventory', 'Inventory & Warehouse'];
+        }
+
         $groups = array_unique([$group, ...$this->legacyGroupLabels($group), ...$previousGroups]);
         $keys = [];
 

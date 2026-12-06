@@ -92,6 +92,31 @@ class DashboardB74Test extends TestCase
         $this->assertFalse(ErpDashboardOverview::canView());
     }
 
+    public function test_sales_overview_period_and_financial_visibility_preserve_existing_scopes(): void
+    {
+        $owner = $this->responsibilityUser(EmployeeRole::Owner);
+        $this->actingAs($owner);
+        $workspace = Livewire::test(SalesWorkspace::class)
+            ->assertSee('Active Sales Reservations')
+            ->assertSee('Fulfilled Sales Value')
+            ->assertViewHas('overviewSalesValue', '0.00')
+            ->call('setOverviewPeriod', 'today')
+            ->assertSet('from', now(app(\App\Services\BusinessTimezone::class)->name())->toDateString())
+            ->assertSet('to', now(app(\App\Services\BusinessTimezone::class)->name())->toDateString())
+            ->call('setOverviewPeriod', 'all')
+            ->assertSet('from', '')
+            ->assertSet('to', '');
+        $workspace->call('setOverviewPeriod', 'invalid')->assertForbidden();
+
+        $staff = $this->responsibilityUser(EmployeeRole::Staff);
+        Livewire::actingAs($staff)->test(SalesWorkspace::class)
+            ->assertDontSee('Fulfilled Sales Value')
+            ->assertViewHas('overviewSalesValue', null)
+            ->assertViewHas('canSeeOverviewAmounts', false);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
     public function test_dashboard_quick_actions_mount_existing_forms_without_navigation_or_records(): void
     {
         $owner = $this->responsibilityUser(EmployeeRole::Owner);

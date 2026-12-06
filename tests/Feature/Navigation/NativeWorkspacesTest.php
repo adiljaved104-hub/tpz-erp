@@ -576,8 +576,18 @@ class NativeWorkspacesTest extends TestCase
         ]);
 
         Livewire::test(InventoryWorkspace::class)
+            ->assertSee('Recent Stock Movements')
             ->assertSee('Recent Stock Updates')
-            ->assertSee('View Inventory');
+            ->assertSee('View Inventory')
+            ->assertSee('SM-REFERENCE-DESIGN-001')
+            ->set('movementFrom', '2099-01-01')
+            ->assertDontSee('SM-REFERENCE-DESIGN-001')
+            ->assertSee('Authorized Inventory')
+            ->assertSee($inventory->product->sku)
+            ->call('setMovementPeriod', 'all')
+            ->assertSee('SM-REFERENCE-DESIGN-001')
+            ->call('setMovementPeriod', 'invalid')->assertForbidden();
+        $this->assertDatabaseCount('stock_movements', 1);
     }
 
     public function test_owner_sees_existing_product_and_original_module_link_without_modifying_records(): void

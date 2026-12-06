@@ -145,6 +145,7 @@ class InventoryWorkspace extends Page
             Action::make('createStockRequest')
                 ->label('Create Stock Request')
                 ->modalHeading('Request Stock')
+                ->extraModalWindowAttributes(['class' => 'tpz-b74-request-modal'])
                 ->modalDescription('Choose authorized products, enter quantities and submit for approval. No stock moves until approved and executed.')
                 ->modalWidth('6xl')
                 ->modalSubmitActionLabel('Submit Stock Request')

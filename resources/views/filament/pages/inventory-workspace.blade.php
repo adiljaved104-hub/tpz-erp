@@ -193,6 +193,7 @@
                         @unless($movementDatesValid)<p class="text-xs text-danger-600">Enter a valid date range.</p>@endunless
                         <div class="tpz-native-record-table-wrap">
                             <table class="tpz-native-record-table tpz-b74-movement-table">
+                                <colgroup><col class="tpz-move-time"><col class="tpz-move-type"><col class="tpz-move-product"><col class="tpz-move-qty"><col class="tpz-move-actor"></colgroup>
                                 <thead><tr><th>Time</th><th>Transaction</th><th>SKU / Product</th><th>Qty</th><th>By</th></tr></thead>
                                 <tbody>
                                     @forelse($recentMovements->take(5) as $movement)
@@ -200,7 +201,7 @@
                                             <tr wire:key="reference-movement-{{ $movement->id }}">
                                                 <td>{{ $movement->occurred_at?->diffForHumans() ?? '—' }}</td>
                                                 <td><span class="tpz-reference-status-badge tpz-reference-status-badge--{{ \App\Support\WorkspaceVisuals::movementTone($movement->movement_type?->label() ?? 'Movement') }}">{{ $movement->movement_type?->label() ?? 'Movement' }}</span></td>
-                                                <td><a href="{{ \App\Filament\Resources\StockMovements\StockMovementResource::getUrl('view', ['record' => $movement]) }}"><strong>{{ $movement->product?->sku ?? $movement->reference ?? '—' }}</strong></a><small>{{ $movement->product?->name ?? 'Stock movement' }}</small></td>
+                                                <td><a href="{{ \App\Filament\Resources\StockMovements\StockMovementResource::getUrl('view', ['record' => $movement]) }}"><strong>{{ $movement->product?->sku ?? $movement->reference ?? '—' }}</strong></a><small title="{{ $movement->product?->name ?? 'Stock movement' }}">{{ $movement->product?->name ?? 'Stock movement' }}</small></td>
                                                 <td>{{ number_format($movement->quantity) }}</td>
                                                 <td>{{ $movement->actor?->name ?? 'System' }}</td>
                                             </tr>

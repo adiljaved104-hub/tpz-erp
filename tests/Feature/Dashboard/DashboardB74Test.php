@@ -29,6 +29,7 @@ use App\Models\ResponsibilityAssignment;
 use App\Models\Supplier;
 use App\Models\Warehouse;
 use App\Services\Authorization\EmployeePermissionOverrideService;
+use App\Services\BusinessTimezone;
 use App\Services\Dashboard\EmployeeStockHoldingsReadService;
 use App\Services\Inventory\InventoryAllocationBreakdownReadService;
 use App\Services\Inventory\InventoryAllocationService;
@@ -90,6 +91,31 @@ class DashboardB74Test extends TestCase
         $this->actingAs($technician);
         $this->assertFalse(app(NavigationPreferenceService::class)->workspaceModeEnabled($technician));
         $this->assertFalse(ErpDashboardOverview::canView());
+    }
+
+    public function test_sales_overview_period_and_financial_visibility_preserve_existing_scopes(): void
+    {
+        $owner = $this->responsibilityUser(EmployeeRole::Owner);
+        $this->actingAs($owner);
+        $workspace = Livewire::test(SalesWorkspace::class)
+            ->assertSee('Active Sales Reservations')
+            ->assertSee('Fulfilled Sales Value')
+            ->assertViewHas('overviewSalesValue', '0.00')
+            ->call('setOverviewPeriod', 'today')
+            ->assertSet('from', now(app(BusinessTimezone::class)->name())->toDateString())
+            ->assertSet('to', now(app(BusinessTimezone::class)->name())->toDateString())
+            ->call('setOverviewPeriod', 'all')
+            ->assertSet('from', '')
+            ->assertSet('to', '');
+        $workspace->call('setOverviewPeriod', 'invalid')->assertForbidden();
+
+        $staff = $this->responsibilityUser(EmployeeRole::Staff);
+        Livewire::actingAs($staff)->test(SalesWorkspace::class)
+            ->assertDontSee('Fulfilled Sales Value')
+            ->assertViewHas('overviewSalesValue', null)
+            ->assertViewHas('canSeeOverviewAmounts', false);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     public function test_dashboard_quick_actions_mount_existing_forms_without_navigation_or_records(): void

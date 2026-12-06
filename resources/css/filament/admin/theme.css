@@ -3812,3 +3812,116 @@ html.tpz-native-workspace .tpz-b61-sales-table :is(th,td) { padding: .5rem .55re
 .tpz-b61-invoice-status :is(a,button) { white-space: nowrap; }
 .tpz-b61-invoice-status button { padding: .2rem .4rem; border: 1px solid #cbddeb; border-radius: .3rem; background: #f0f7ff; }
 .dark .tpz-b61-invoice-status button { background: #1e3a5f; border-color: #334e68; }
+
+/* B7.4 final reference: scoped overview density and readable notification panel. */
+html.tpz-native-workspace .fi-main:has(:is(.tpz-b74-dashboard,.tpz-b74-overview-sales,.tpz-b74-overview-inventory)) {
+    max-width: none !important;
+    width: 100%;
+    padding-inline: clamp(.75rem, 1.6vw, 1.5rem);
+}
+html.tpz-native-workspace :is(.tpz-b74-overview-sales,.tpz-b74-overview-inventory) .tpz-workspace-tabs > .tpz-workspace-tab.is-active {
+    color: #fff; background: #0666ce; border-color: #0666ce; border-radius: .55rem;
+}
+html.tpz-native-workspace :is(.tpz-b74-overview-sales,.tpz-b74-overview-inventory) .tpz-workspace-tabs > .tpz-workspace-tab.is-active :is(.tpz-native-tab-icon,.tpz-native-tab-count) {
+    color: #fff;
+}
+html.tpz-native-workspace :is(.tpz-b74-overview-sales,.tpz-b74-overview-inventory) .tpz-native-overview-columns > .tpz-native-list-panel {
+    min-height: 0; min-width: 0; padding: .65rem .8rem;
+}
+html.tpz-native-workspace :is(.tpz-b74-overview-sales,.tpz-b74-overview-inventory) .tpz-native-overview-columns {
+    align-items: start;
+}
+html.tpz-native-workspace :is(.tpz-b74-overview-sales,.tpz-b74-overview-inventory) .tpz-reference-attention-grid {
+    grid-template-columns: minmax(0,1fr);
+}
+html.tpz-native-workspace :is(.tpz-b74-overview-sales,.tpz-b74-overview-inventory) .tpz-reference-attention-row > .tpz-reference-alert-label {
+    white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+}
+html.tpz-native-workspace .tpz-b74-dashboard .tpz-home-panels { align-items: start; }
+html.tpz-native-workspace .tpz-b74-dashboard .tpz-home-panels > .fi-section { min-height: 0; height: auto; }
+.tpz-b74-image-fallback {
+    position: relative; display: grid; place-items: center; flex: none; width: 64px; height: 48px;
+    color: #64748b; background: #edf3fa; border: 1px solid #d9e4ef; border-radius: .35rem; overflow: hidden;
+}
+.tpz-b74-image-fallback--option { width: 52px; height: 40px; }
+.tpz-b74-image-fallback img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.dark .tpz-b74-image-fallback { color: #c4d4e5; background: #243c54; border-color: #435c73; }
+
+/* The navy topbar's text rule must not leak into its light dropdown. */
+html:not(.dark) .tpz-notification-dropdown { color: #142c41; background: #fff; }
+html:not(.dark) .tpz-notification-dropdown .tpz-notification-title { color: #102541 !important; }
+html:not(.dark) .tpz-notification-dropdown .tpz-notification-message,
+html:not(.dark) .tpz-notification-dropdown :is(span,button) { color: #475569 !important; }
+html:not(.dark) .tpz-notification-dropdown a { color: #0759b4 !important; }
+html:not(.dark) .tpz-notification-dropdown .tpz-notification-unread { background: #edf5ff; }
+html.dark .tpz-notification-dropdown { color: #e7effa; background: #172b43; }
+html.dark .tpz-notification-dropdown .tpz-notification-title { color: #f1f5f9 !important; }
+html.dark .tpz-notification-dropdown .tpz-notification-message,
+html.dark .tpz-notification-dropdown :is(span,button) { color: #cbd5e1 !important; }
+html.dark .tpz-notification-dropdown a { color: #93c5fd !important; }
+html.dark .tpz-notification-dropdown .tpz-notification-unread { background: #223f5f; }
+
+/* Reference overview headings and date controls; retain native action handlers. */
+.tpz-b74-icon-heading { display: flex; align-items: center; gap: .55rem; }
+.tpz-b74-icon-heading > svg { flex: none; color: #0666ce; }
+.dark .tpz-b74-icon-heading > svg { color: #83bfff; }
+.tpz-b74-period-controls { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .4rem; }
+.tpz-b74-period-controls label { display: flex; align-items: center; gap: .3rem; font-size: .72rem; }
+.tpz-b74-period-controls input { min-width: 0; border: 1px solid #cad9e8; border-radius: .4rem; padding: .25rem .4rem; background: #fff; color: #142c41; font-size: .75rem; }
+.dark .tpz-b74-period-controls input { background: #20384e; color: #e7f1ff; border-color: #405b74; }
+.tpz-b74-warehouse-grid small { display: block; font-size: .68rem; color: #526478; }
+.dark .tpz-b74-warehouse-grid small { color: #c4d4e5; }
+@media (min-width: 1500px) {
+    html.tpz-native-workspace .tpz-b74-overview-sales.tpz-reference-sales .tpz-native-overview-metrics--primary { grid-template-columns: repeat(6,minmax(0,1fr)) !important; }
+}
+@media (max-width: 700px) {
+    .tpz-b74-period-controls { justify-content: flex-start; }
+}
+
+/* Shared Sales entry appearance, limited to explicitly named order dialogs. */
+.fi-modal-window.tpz-b74-sales-order-modal > .fi-modal-header {
+    background: #073f83 !important; color: #fff; border-radius: .8rem .8rem 0 0;
+}
+.fi-modal-window.tpz-b74-sales-order-modal .fi-modal-header :is(.fi-modal-heading,.fi-modal-header-heading,.fi-modal-close-btn,.fi-icon-btn) {
+    color: #fff !important;
+}
+.fi-modal-window.tpz-b74-sales-order-modal .fi-modal-footer-actions,
+.fi-modal-window.tpz-b74-sales-order-modal .fi-form-actions .fi-ac {
+    justify-content: flex-end;
+}
+.fi-modal-window.tpz-b74-sales-order-modal .fi-sc-section-content { padding: .7rem .9rem; }
+.fi-modal-window.tpz-b74-sales-order-modal .fi-sc-section-content .fi-sc { row-gap: .65rem; }
+
+.fi-modal-window.tpz-b74-sales-order-modal {
+    width: min(70rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem);
+}
+.fi-modal-window.tpz-b74-sales-order-modal .fi-modal-footer .fi-ac,
+.fi-modal-window.tpz-b74-sales-order-modal .fi-form-actions,
+.fi-modal-window.tpz-b74-sales-order-modal .fi-form-actions .fi-ac {
+    justify-content: flex-end;
+}
+@media (max-width: 640px) {
+    .fi-modal-window.tpz-b74-sales-order-modal { width: calc(100vw - 1rem); max-width: calc(100vw - 1rem); }
+}
+
+/* B7.4 final Inventory overview: grouped native controls and compact stock tables. */
+html.tpz-native-workspace .tpz-b74-overview-inventory .tpz-b74-group-tab {
+    display: flex; align-items: center; flex: 0 0 auto; gap: .4rem; padding-inline: .6rem;
+    border-inline-end: 1px solid #dce7f0; color: #153e75;
+}
+.tpz-b74-group-tab select {
+    max-width: 12rem; min-height: 2.6rem; border: 0; border-radius: .35rem; padding-inline: .25rem;
+    background: transparent; color: inherit; font-size: .78rem; font-weight: 650; cursor: pointer;
+}
+.tpz-b74-group-tab select:focus-visible { outline: 2px solid #1680ed; outline-offset: 2px; }
+.tpz-b74-group-tab select option { color: #142c41; background: #fff; }
+html.dark.tpz-native-workspace .tpz-b74-overview-inventory .tpz-b74-group-tab { color: #e7f1ff; border-color: #405b74; }
+html.dark .tpz-b74-group-tab select option { color: #e7f1ff; background: #20384e; }
+html.tpz-native-workspace .tpz-b74-overview-inventory .tpz-b74-movement-table { min-width: 0; width: 100%; font-size: .71rem; }
+.tpz-b74-movement-table :is(td,th) { white-space: normal; padding: .38rem .25rem; overflow-wrap: anywhere; }
+.tpz-b74-movement-table td small { display: block; color: #64748b; font-size: .68rem; }
+.tpz-b74-movement-table .tpz-reference-status-badge { white-space: normal; max-width: 100%; }
+.dark .tpz-b74-movement-table td small { color: #bcd1e3; }
+.tpz-b74-inventory-table { min-width: 940px; width: 100%; }
+.tpz-b74-inventory-table :is(td,th) { padding: .45rem .55rem; }
+.tpz-b74-inventory-table .tpz-b74-product { min-width: 13rem; }

@@ -21,6 +21,7 @@ use App\Filament\Resources\StockRequests\StockRequestResource;
 use App\Filament\Resources\StockTransfers\StockTransferResource;
 use App\Models\InventoryAllocationAccount;
 use App\Models\InventoryReservation;
+use App\Models\Product;
 use App\Models\ProductBrand;
 use App\Models\ProductCategory;
 use App\Models\StockRequest;
@@ -30,6 +31,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Authorization\ProductAuthorization;
+use App\Services\BusinessTimezone;
 use App\Services\Dashboard\ErpDashboardService;
 use App\Services\Inventory\EmployeeOwnedInventoryReadService;
 use App\Services\Inventory\InventoryAllocationBreakdownReadService;
@@ -44,6 +46,7 @@ use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\Navigation\WorkspaceRecordPreviewService;
 use App\Services\Products\OperationalProductDisplay;
 use App\Services\Search\SearchQuery;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -88,6 +91,12 @@ class InventoryWorkspace extends Page
     public string $inventoryStockFilter = 'all';
 
     public string $inventoryHolderFilter = '';
+
+    public string $inventoryBrandFilter = '';
+
+    public string $movementFrom = '';
+
+    public string $movementTo = '';
 
     public string $productSearch = '';
 
@@ -236,6 +245,20 @@ class InventoryWorkspace extends Page
             ? app(InventoryReadService::class)->inventories($user)->with(OperationalProductDisplay::eagerLoads())
             : null;
 
+        $overviewBrandOptions = collect();
+        if ($this->activeTab === 'overview' && $inventoryQuery !== null) {
+            $overviewBrandOptions = ProductBrand::query()
+                ->whereIn('id', Product::query()->whereIn('id', (clone $inventoryQuery)->select('product_inventories.product_id'))->select('brand_id'))
+                ->orderBy('name')->pluck('name', 'id');
+            if ($this->inventoryBrandFilter !== '') {
+                if (ctype_digit($this->inventoryBrandFilter) && $overviewBrandOptions->has((int) $this->inventoryBrandFilter)) {
+                    $inventoryQuery->whereHas('product', fn ($product) => $product->where('brand_id', (int) $this->inventoryBrandFilter));
+                } else {
+                    $inventoryQuery->whereRaw('1 = 0');
+                }
+            }
+        }
+
         if ($inventoryQuery !== null && trim($this->search) !== '') {
             $needle = addcslashes(trim($this->search), '%_\\\\');
             $inventoryQuery->whereHas('product', function ($query) use ($needle): void {
@@ -300,9 +323,26 @@ class InventoryWorkspace extends Page
         // Movement history must remain inside BOTH the existing responsibility scope
         // and the independent inventory.view_movements Access Control grant.
         $canSeeMovements = $authorization->allows($user, InventoryPermission::ViewMovements);
-        $recentMovements = $this->activeTab === 'overview' && $canSeeMovements
-            ? app(InventoryReadService::class)->movements($user)->with(OperationalProductDisplay::eagerLoads())->latest('occurred_at')->orderByDesc('id')->limit(6)->get()
-            : collect();
+        $recentMovements = collect();
+        $movementDatesValid = true;
+        if ($this->activeTab === 'overview' && $canSeeMovements) {
+            $movementDatesValid = validator(
+                ['from' => $this->movementFrom, 'to' => $this->movementTo],
+                ['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d']],
+            )->passes() && ($this->movementFrom === '' || $this->movementTo === '' || $this->movementFrom <= $this->movementTo);
+            if ($movementDatesValid) {
+                $timezone = app(BusinessTimezone::class)->name();
+                $movementQuery = app(InventoryReadService::class)->movements($user)
+                    ->with([...OperationalProductDisplay::eagerLoads(), 'actor:id,name', 'warehouse:id,name']);
+                if ($this->movementFrom !== '') {
+                    $movementQuery->where('occurred_at', '>=', CarbonImmutable::parse($this->movementFrom, $timezone)->startOfDay()->utc());
+                }
+                if ($this->movementTo !== '') {
+                    $movementQuery->where('occurred_at', '<', CarbonImmutable::parse($this->movementTo, $timezone)->startOfDay()->addDay()->utc());
+                }
+                $recentMovements = $movementQuery->latest('occurred_at')->orderByDesc('id')->limit(6)->get();
+            }
+        }
 
         // The same configurable threshold used by ERP stock intelligence;
         // product data already comes from the responsibility-scoped overview.
@@ -469,6 +509,8 @@ class InventoryWorkspace extends Page
         return [
             'employeeInventoryView' => $employeeInventoryView,
             'inventoryHolderOptions' => $inventoryHolderOptions,
+            'overviewBrandOptions' => $overviewBrandOptions,
+            'movementDatesValid' => $movementDatesValid,
             'inventoryOwnBalances' => $inventoryOwnBalances,
             'quickViewInventory' => $this->loadInventoryQuickView($user, $authorization),
             'pendingExecutionRequest' => $this->pendingExecutionRequest($user),
@@ -1073,6 +1115,26 @@ class InventoryWorkspace extends Page
             'adjustments' => StockAdjustments::canAccess(),
             default => false,
         };
+    }
+
+    public function setMovementPeriod(string $period): void
+    {
+        abort_unless(static::canAccess() && $this->activeTab === 'overview'
+            && app(InventoryAuthorization::class)->allows(auth()->user(), InventoryPermission::ViewMovements)
+            && in_array($period, ['today', 'week', 'month', 'all'], true), 403);
+        $today = now(app(BusinessTimezone::class)->name());
+        $this->movementFrom = match ($period) {
+            'today' => $today->toDateString(),
+            'week' => $today->copy()->startOfWeek()->toDateString(),
+            'month' => $today->copy()->startOfMonth()->toDateString(),
+            default => '',
+        };
+        $this->movementTo = $period === 'all' ? '' : $today->toDateString();
+    }
+
+    public function updatedInventoryBrandFilter(): void
+    {
+        $this->resetPage('inventory-page');
     }
 
     public function updatedInventoryHolderFilter(): void

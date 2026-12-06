@@ -84,7 +84,7 @@
     @endif
     <div class="p-3">{{ $rows->links() }}</div>
     @if($details)
-        <div role="dialog" aria-modal="true" aria-label="Stock breakdown" class="tpz-stock-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50" x-data x-trap.noscroll="true">
+        <div role="dialog" aria-modal="true" aria-label="Stock breakdown" class="tpz-stock-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/50" x-data x-trap.noscroll="!$wire.quickViewId" x-on:keydown.escape.window="if (!$wire.quickViewId) $wire.closeDetails()">
             <div class="tpz-stock-details tpz-stock-dialog {{ $detailTab === 'reserve' ? 'tpz-operational-form-dialog' : '' }} bg-white text-gray-950 dark:bg-gray-900 dark:text-white">
                 <div class="tpz-stock-dialog-header flex items-center justify-between gap-4">
                     <div class="min-w-0"><h2 class="tpz-stock-dialog-title"><x-filament::icon icon="heroicon-o-cube" class="size-5"/> {{ $detailTab === 'reserve' ? 'Reserve Stock' : 'Product Details' }}</h2><p class="mt-1 whitespace-normal break-words text-sm font-semibold" aria-label="Product summary title">{{ $details->product?->name }}</p></div>
@@ -182,7 +182,7 @@
                                         <td><button class="tpz-ref-link" wire:click="details({{ $place->id }}, 'reservations')">{{ number_format((int) $place->reserved_quantity) }}</button></td>
                                         <td>{{ number_format(max(0, (int) $place->available_quantity - (int) $place->reserved_quantity)) }}</td>
                                         @if($financial)<td class="tpz-ref-cost-cell">{{ $detailRowCosts->get($place->id) === null ? '—' : \App\Support\AedMoney::format($detailRowCosts->get($place->id)) }}</td><td>{{ $detailRowCosts->get($place->id) === null ? '—' : \App\Support\AedMoney::format(bcmul((string) $detailRowCosts->get($place->id), (string) $place->available_quantity, 4)) }}</td>@endif
-                                        <td><button class="tpz-stock-view" wire:click="details({{ $place->id }})"><x-filament::icon icon="heroicon-o-eye" class="size-4"/> Quick View</button></td>
+                                        <td><button type="button" class="tpz-stock-view" wire:click="quickView({{ $place->id }})"><x-filament::icon icon="heroicon-o-eye" class="size-4"/> Quick View</button></td>
                                     </tr>
                                 @empty<tr><td colspan="7">No authorized locations.</td></tr>@endforelse</tbody>
                                 <tfoot><tr><th>Total</th><th>{{ number_format((int) $detailTotals['held']) }}</th><th>{{ number_format((int) $detailTotals['reserved']) }}</th><th>{{ number_format((int) $detailTotals['sellable']) }}</th>@if($financial)<th>—</th><th>{{ \App\Support\AedMoney::format((string) $detailTotalValue) }}</th>@endif<th></th></tr></tfoot>
@@ -266,18 +266,20 @@
                 </div>
                 <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
                     <table class="tpz-workspace-table w-full text-sm">
-                        <thead><tr><th>Date</th><th>Movement</th><th>From → To</th><th>Qty</th><th>Reference</th></tr></thead>
+                        <thead><tr><th>Date</th><th>Movement</th><th>From → To</th><th>Platform / Channel</th><th>Qty</th><th>Reference</th></tr></thead>
                         <tbody>
                             @forelse($events as $event)
                                 <tr wire:key="allocation-history-{{ $event->id }}">
                                     <td class="whitespace-nowrap">{{ $event->created_at?->format('d M Y, H:i') ?? '—' }}</td>
                                     <td class="whitespace-normal">{{ str_replace('_', ' ', ucfirst((string) $event->event_type)) }}</td>
                                     <td class="whitespace-normal">{{ $event->fromAccount?->name ?? 'Receipt / external' }} → {{ $event->toAccount?->name ?? 'Consumed / dispatched' }}</td>
+                                    @php($eventOrder = $eventOrders->get($event->order_id))
+                                    <td>@if($eventOrder)<x-platform-badge :label="$eventOrder->web_sales_channel?->getLabel() ?? $eventOrder->platform?->name ?? 'Manual'" />@else — @endif</td>
                                     <td class="tabular-nums">{{ number_format((int) $event->quantity) }}</td>
-                                    <td class="whitespace-nowrap">Event #{{ $event->id }}</td>
+                                    <td class="whitespace-nowrap">@if($eventOrder)<span class="block font-semibold">{{ $eventOrder->reference }}</span>@endif<small>Event #{{ $event->id }}</small></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5" class="py-4 text-gray-500">No allocation movements visible in your authorized scope.</td></tr>
+                                <tr><td colspan="6" class="py-4 text-gray-500">No allocation movements visible in your authorized scope.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -303,5 +305,14 @@
             @endif
             </div>
         </div></div>
+    @endif
+    @if($quickViewId)
+        <div class="tpz-b74-quick-overlay" role="dialog" aria-modal="true" aria-labelledby="tpz-b74-quick-heading" x-data x-trap.inert.noscroll="true" x-on:keydown.escape.stop="$wire.closeQuickView()">
+            <section class="tpz-b74-quick-dialog" wire:key="quick-view-dialog-{{ $quickViewId }}">
+                <header><h2 id="tpz-b74-quick-heading">Inventory — Quick View</h2><button type="button" wire:click="closeQuickView" aria-label="Close Inventory Quick View">×</button></header>
+                <div class="tpz-b74-quick-body">@livewire('inventory-quick-view', ['inventoryId' => $quickViewId], key('inventory-quick-view-'.$quickViewId))</div>
+                <footer><button type="button" class="tpz-stock-view" wire:click="closeQuickView">Close</button></footer>
+            </section>
+        </div>
     @endif
 </section>

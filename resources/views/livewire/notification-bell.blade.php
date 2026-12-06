@@ -39,17 +39,17 @@
             </button>
         </x-slot>
 
-        <div class="w-80 max-w-[calc(100vw-2rem)]">
+        <div class="tpz-notification-dropdown w-80 max-w-[calc(100vw-2rem)]">
             <div class="flex items-center justify-between border-b border-gray-200 px-3 py-2 dark:border-white/10">
-                <p class="text-sm font-semibold text-gray-950 dark:text-white">Notifications</p>
+                <p class="tpz-notification-title text-sm font-semibold text-gray-950 dark:text-white">Notifications</p>
                 <button type="button" class="text-xs font-medium text-gray-500 hover:text-primary-600" x-on:click="toggleSound" x-text="soundOn ? 'Sound On' : 'Sound Off'" aria-label="Toggle notification sound"></button>
             </div>
 
             <div class="max-h-96 overflow-y-auto">
                 @forelse ($notifications as $notification)
-                    <div @class(['border-b border-gray-100 px-3 py-2.5 last:border-0 dark:border-white/5', 'bg-primary-50/50 dark:bg-primary-950/20' => $notification->unread()])>
-                        <p class="truncate text-sm font-medium text-gray-950 dark:text-white">{{ data_get($notification->data, 'title', 'Notification') }}</p>
-                        <p class="mt-0.5 line-clamp-2 text-xs text-gray-600 dark:text-gray-300">{{ $notificationMessages[(string) $notification->id] ?? data_get($notification->data, 'message') }}</p>
+                    <div @class(['border-b border-gray-100 px-3 py-2.5 last:border-0 dark:border-white/5', 'tpz-notification-unread bg-primary-50/50 dark:bg-primary-950/20' => $notification->unread()])>
+                        <p class="tpz-notification-title truncate text-sm font-medium text-gray-950 dark:text-white">{{ data_get($notification->data, 'title', 'Notification') }}</p>
+                        <p class="tpz-notification-message mt-0.5 line-clamp-2 text-xs text-gray-600 dark:text-gray-300">{{ $notificationMessages[(string) $notification->id] ?? data_get($notification->data, 'message') }}</p>
                         <div class="mt-1.5 flex items-center justify-between gap-2">
                             <span class="text-[11px] text-gray-500">{{ $notification->created_at?->diffForHumans() }}</span>
                             <div class="flex items-center gap-2">

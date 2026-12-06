@@ -53,24 +53,24 @@ class OrderFilamentTest extends TestCase
             ->first(fn ($field): bool => $field->getName() === 'product_id');
 
         $this->assertInstanceOf(Select::class, $productField);
-        $this->assertSame('Search by SKU or product name', $productField->getPlaceholder());
+        $this->assertSame('Search SKU, title, model or manufacturer identifier', $productField->getPlaceholder());
         $this->assertSame('Type at least 2 characters to search active Products in your authorized scope.', (string) $productField->getSearchPrompt());
         $this->assertSame('No active Products found within your authorized Responsibility and fulfilment scope.', (string) $productField->getNoSearchResultsMessage());
         $this->assertSame([], $productField->getSearchResults('T'));
 
         $results = $productField->getSearchResults('deliberately');
         $this->assertArrayHasKey($product->id, $results);
-        $document = new DOMDocument;
-        $this->assertTrue($document->loadHTML('<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>'.$results[$product->id].'</body></html>'));
-        $labels = $document->getElementsByTagName('span');
-        $this->assertCount(1, $labels);
-        $label = $labels->item(0);
-        $this->assertSame('white-space:pre-line', $label->getAttribute('style'));
-        $this->assertSame($product->name, $label->getAttribute('title'));
-        $labelText = $label->textContent;
-        $this->assertStringStartsWith("{$product->sku} · A deliberately long laptop product title", $labelText);
-        $this->assertStringContainsString($product->name, $labelText);
-        $this->assertStringContainsString('Available: 10 | Reserved: 3 | Sellable: 7 | QC Pending: 0', $labelText);
+        $dom = new \DOMDocument;
+        @$dom->loadHTML('<?xml encoding="UTF-8">'.$results[$product->id]);
+        $xpath = new \DOMXPath($dom);
+        $option = $xpath->query('//span[contains(@class, "tpz-b74-product-option")]')->item(0);
+        $this->assertNotNull($option);
+        $this->assertSame($product->name, $option->getAttribute('title'));
+        $text = preg_replace('/\s+/u', ' ', $option->textContent);
+        $this->assertStringContainsString($product->sku, $text);
+        $this->assertStringContainsString('A deliberately long laptop product title', $text);
+        $this->assertStringContainsString('Available: 7 | Reserved: 3', $text);
+        $this->assertSame(1, $xpath->query('//span[contains(@class, "tpz-b74-option-stock")]')->length);
         $component->assertDontSee('Save Draft');
     }
 

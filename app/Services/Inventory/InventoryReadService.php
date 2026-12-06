@@ -85,6 +85,24 @@ class InventoryReadService
             });
     }
 
+    /**
+     * Sales workspace holds: standard sales orders and proven independent
+     * manual reservations, within the existing current-responsibility scope.
+     */
+    public function salesReservations(User $user): Builder
+    {
+        return $this->reservations($user)
+            ->where(function (Builder $query): void {
+                $query->whereHas('orderItem.order', fn ($order) => $order->whereNull('web_sales_channel'))
+                    ->orWhere(function (Builder $manual): void {
+                        $manual->whereNull('order_item_id')->whereNull('order_item_upgrade_selection_id')
+                            ->whereNull('upgrade_recipe_line_id')
+                            ->where('reservation_key', 'like', ManualStockReservationService::KEY_PREFIX.'%')
+                            ->whereNotIn('id', StockTransferReservation::query()->select('inventory_reservation_id'));
+                    });
+            });
+    }
+
     public function movements(User $user): Builder
     {
         $fields = [

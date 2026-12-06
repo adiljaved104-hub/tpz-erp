@@ -2,6 +2,7 @@
 
 namespace App\Filament\Concerns;
 
+use App\Filament\Widgets\ErpDashboardOverview;
 use App\Support\WorkspaceModules;
 use App\Support\WorkspaceRecordPages;
 use Filament\Actions\Action;
@@ -56,7 +57,17 @@ trait OpensWorkspaceRecordDialog
     {
         return Action::make('workspaceRecordDialog')->label('Record Details')
             ->extraAttributes(['class' => 'hidden'])
-            ->modalWidth('6xl')->extraModalWindowAttributes(['class' => 'tpz-operational-form-dialog'])
+            ->modalWidth('6xl')
+            ->extraModalWindowAttributes(fn (): array => [
+                'class' => 'tpz-operational-form-dialog'.($this instanceof ErpDashboardOverview ? ' tpz-b74-dialog' : '')
+                    .($this instanceof ErpDashboardOverview && $this->recordDialogModule === 'orders' && $this->recordDialogOperation === 'create' ? ' tpz-b74-sales-order-modal' : '')
+                    .($this->recordDialogModule === 'stock-transfers' && $this->recordDialogOperation === 'create' ? ' tpz-b74-transfer-modal' : ''),
+            ])
+            ->modalHeading(fn (): string => $this instanceof ErpDashboardOverview || ($this->recordDialogModule === 'stock-transfers' && $this->recordDialogOperation === 'create') ? match ($this->recordDialogModule) {
+                'orders' => 'Create Sales Order', 'purchases' => 'Create Purchase',
+                'stock-requests' => 'Create Stock Request', 'stock-transfers' => 'Create Stock Transfer',
+                'customer-returns' => 'Record Customer Return', default => 'Record Details',
+            } : 'Record Details')
             ->modalSubmitAction(false)->modalCancelAction(false)
             ->modalContent(fn () => view('filament.pages.partials.workspace-record-page', $this->authorizedWorkspaceDialog()));
     }

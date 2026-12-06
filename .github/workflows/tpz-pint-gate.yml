@@ -1,0 +1,150 @@
+name: TPZ Pint formatting gate
+
+on:
+  pull_request:
+    branches: [staging, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tpz-pint-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      needs_fix: ${{ steps.pint.outputs.needs_fix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, pdo_sqlite, gd
+          coverage: none
+      - name: Install locked development dependencies without scripts
+        run: composer install --no-interaction --prefer-dist --no-progress --no-scripts --no-plugins
+      - name: Format changed PHP and verify
+        id: pint
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          bash scripts/quality/pint-changed.sh --base "$BASE_SHA" --fix
+          git diff --check
+          if git diff --quiet; then
+            echo "needs_fix=false" >> "$GITHUB_OUTPUT"
+            echo "Pint: submitted commit already formatted." >> "$GITHUB_STEP_SUMMARY"
+          else
+            git diff --binary --no-ext-diff --no-textconv > "$RUNNER_TEMP/tpz-pint.patch"
+            echo "needs_fix=true" >> "$GITHUB_OUTPUT"
+            echo "Pint corrected files. The submitted commit must be corrected before acceptance; see the patch artifact." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: steps.pint.outputs.needs_fix == 'true'
+        with:
+          name: tpz-pint-correction
+          path: ${{ runner.temp }}/tpz-pint.patch
+          if-no-files-found: error
+          retention-days: 7
+
+  auto-fix:
+    needs: format
+    # Explicit opt-in; never write to forks, protected branches or Main-targeted PRs.
+    if: >-
+      needs.format.outputs.needs_fix == 'true' &&
+      vars.TPZ_PINT_AUTOFIX == 'true' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'staging' &&
+      (startsWith(github.event.pull_request.head.ref, 'feature/') ||
+       startsWith(github.event.pull_request.head.ref, 'codex/') ||
+       startsWith(github.event.pull_request.head.ref, 'fix/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tpz-pint-correction
+          path: ${{ runner.temp }}/tpz-pint
+      - name: Validate patch and prepare a correction-only commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ && "$HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$HEAD_REF" =~ ^(feature|codex|fix)/[A-Za-z0-9._/-]+$ ]]
+          git check-ref-format "refs/heads/$HEAD_REF"
+          [[ "$(git rev-parse HEAD)" == "$HEAD_SHA" ]]
+          merge_base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+          patch="$RUNNER_TEMP/tpz-pint/tpz-pint.patch"
+          git apply --check "$patch"
+          git apply "$patch"
+          git diff --check
+          [[ -z "$(git diff --summary)" ]]
+          [[ -z "$(git ls-files --others --exclude-standard)" ]]
+          mapfile -d '' paths < <(git diff --name-only -z)
+          (( ${#paths[@]} > 0 ))
+          for path in "${paths[@]}"; do
+            [[ "$path" == *.php && "$path" != *.blade.php && -f "$path" && ! -L "$path" ]]
+            git ls-files --error-unmatch -- "$path" >/dev/null
+            if git diff --quiet "$merge_base" "$HEAD_SHA" -- "$path"; then
+              echo "Formatter attempted a path outside the PR change set." >&2
+              exit 1
+            fi
+          done
+          git add -- "${paths[@]}"
+          git -c core.hooksPath=/dev/null -c commit.gpgsign=false \
+            -c user.name="TPZ Pint Bot" -c user.email="tpz-pint-bot@users.noreply.github.com" \
+            commit -m "Apply locked Laravel Pint formatting"
+      - name: Push only if original development branch head still matches
+        env:
+          BOT_TOKEN: ${{ secrets.TPZ_PINT_BOT_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          [[ -n "$BOT_TOKEN" ]] || { echo "Configure TPZ_PINT_BOT_TOKEN or turn off auto-fix." >&2; exit 1; }
+          [[ "$HEAD_REF" =~ ^(feature|codex|fix)/[A-Za-z0-9._/-]+$ ]]
+          [[ "$(git rev-parse HEAD^)" == "$HEAD_SHA" ]]
+          auth=$(printf 'x-access-token:%s' "$BOT_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          remote_head=$(git ls-remote --exit-code origin "refs/heads/$HEAD_REF" | cut -f1)
+          [[ "$remote_head" == "$HEAD_SHA" ]] || { echo "Branch advanced; no correction pushed." >&2; exit 1; }
+          git -c core.hooksPath=/dev/null push origin "HEAD:refs/heads/$HEAD_REF"
+          echo "Formatting-only commit pushed; verify new-head CI." >> "$GITHUB_STEP_SUMMARY"
+
+  pint-gate:
+    needs: format
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require the submitted commit itself to pass Pint
+        env:
+          FORMAT_RESULT: ${{ needs.format.result }}
+          NEEDS_FIX: ${{ needs.format.outputs.needs_fix }}
+        run: |
+          set -euo pipefail
+          [[ "$FORMAT_RESULT" == success && "$NEEDS_FIX" == false ]] || {
+            echo "Formatting is not verified on this commit. Apply correction artifact or review the bot commit, then rerun on the new head." >&2
+            exit 1
+          }
+          echo "PINT_GATE=PASS"

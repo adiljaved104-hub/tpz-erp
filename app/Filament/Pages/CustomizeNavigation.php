@@ -76,9 +76,10 @@ class CustomizeNavigation extends Page
         abort_unless(auth()->user()?->employee?->role === EmployeeRole::Owner, 403);
         /** @var User $user */
         $user = auth()->user();
-        app(NavigationPreferenceService::class)->setWorkspaceMode($user, ! $this->workspaceMode);
+        // A stale Livewire page may still call this action. It cannot restore Classic.
+        app(NavigationPreferenceService::class)->setWorkspaceMode($user, true);
         $this->loadPreference();
-        Notification::make()->success()->title($this->workspaceMode ? 'Workspace navigation enabled for you' : 'Legacy navigation restored')->send();
+        Notification::make()->success()->title('New ERP navigation is active')->send();
         // Full reload is needed because Filament builds the sidebar outside this Livewire page.
         $this->redirect(static::getUrl(), navigate: false);
     }

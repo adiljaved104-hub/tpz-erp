@@ -79,7 +79,11 @@ Route::middleware(['guest', 'panel:admin'])->group(function (): void {
     Route::post('/admin/reset-password', [EmailOtpAuthenticationController::class, 'resetPassword'])->name('auth.password.update');
 });
 
-// Employee opt-in, CSRF-protected interface switch. No module access is granted.
+// Legacy Dashboard bookmarks resolve to the single New ERP Dashboard.
+Route::get('/admin/dashboard', fn () => redirect()->route('filament.admin.pages.dashboard'))
+    ->middleware(['auth', EnforceWebSecurityPolicy::class]);
+
+// Retained for stale, CSRF-protected interface forms. Neither mode changes access or presentation.
 Route::post('/admin/interface-mode', function (Request $request) {
     $user = $request->user();
     abort_unless($user instanceof User

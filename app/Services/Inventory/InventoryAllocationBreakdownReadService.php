@@ -8,8 +8,8 @@ use App\Models\InventoryAllocationBalance;
 use App\Models\ProductInventory;
 use App\Models\User;
 use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Responsibilities\ResponsibilityProductScopeService;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 
 /** Read-only warehouse-scoped projection of the existing allocation ledger. */
@@ -20,6 +20,27 @@ class InventoryAllocationBreakdownReadService
         private readonly EmployeeOwnedInventoryReadService $ownership,
     ) {}
 
+    /** Current operational product/location scope plus existing explicit holder grants.
+     * This projection is read-only and must never authorize consumption or transfers.
+     */
+    public function visibleBalances(User $user): Builder
+    {
+        $query = InventoryAllocationBalance::query()
+            ->where(fn (Builder $q) => $q->where('allocated_quantity', '>', 0)->orWhere('reserved_quantity', '>', 0));
+        if (! $this->canViewLocation($user)) {
+            return $query->whereRaw('1 = 0');
+        }
+        if ($this->ownership->isEmployeeView($user)) {
+            $current = app(ResponsibilityProductScopeService::class)->inventoryIds($user);
+            $holders = $this->ownership->warehouseHolderVisibleInventoryIds($user)->select('product_inventories.id');
+            $query->where(fn (Builder $q) => $q->whereIn('product_inventory_id', $current)
+                ->orWhereIn('product_inventory_id', $holders)
+                ->orWhere('account_id', $this->ownAccountId($user) ?? 0));
+        }
+
+        return $query;
+    }
+
     public function canView(User $user, ProductInventory $inventory): bool
     {
         if (! $this->canViewLocation($user)) {
@@ -27,7 +48,7 @@ class InventoryAllocationBreakdownReadService
         }
 
         return ! $this->ownership->isEmployeeView($user)
-            || $this->ownership->canViewWarehouseAssignedInventory($user, (int) $inventory->getKey());
+            || $this->ownership->locationVisibleInventoryIds($user)->whereKey($inventory->id)->exists();
     }
 
     /**
@@ -45,19 +66,7 @@ class InventoryAllocationBreakdownReadService
             return collect();
         }
 
-        $warehouseVisible = $this->ownership->isEmployeeView($user)
-            && $this->ownership->canViewWarehouseAssignedInventory($user, (int) $inventory->getKey());
-        if ($warehouseVisible && ! $this->ownership->canViewWarehouseStockHolders($user, (int) $inventory->getKey())) {
-            return collect();
-        }
-
-        $balances = InventoryAllocationBalance::query();
-
-        if ($this->ownership->isEmployeeView($user) && ! $warehouseVisible) {
-            $balances = $this->ownership->balances($user);
-        }
-
-        return $balances
+        return $this->visibleBalances($user)
             ->with(['account.employee', 'account.team'])
             ->where('product_inventory_id', $inventory->getKey())
             ->where(fn (Builder $query) => $query->where('allocated_quantity', '>', 0)->orWhere('reserved_quantity', '>', 0))
@@ -74,26 +83,7 @@ class InventoryAllocationBreakdownReadService
             return [];
         }
 
-        $balances = InventoryAllocationBalance::query()
-            ->with(['account.employee', 'account.team'])
-            ->where(fn (Builder $query) => $query->where('allocated_quantity', '>', 0)->orWhere('reserved_quantity', '>', 0));
-
-        if ($this->ownership->isEmployeeView($user)) {
-            $ownAccountId = $this->ownAccountId($user);
-            $warehouseInventoryIds = $this->ownership->warehouseHolderVisibleInventoryIds($user)
-                ->select('product_inventories.id');
-            $hasWarehouseAssignment = $this->ownership->hasActiveWarehouseAssignment($user);
-
-            $balances->where(function (Builder $query) use ($hasWarehouseAssignment, $ownAccountId, $user, $warehouseInventoryIds): void {
-                $query->whereIn('product_inventory_id', $warehouseInventoryIds);
-
-                if (! $hasWarehouseAssignment && $ownAccountId !== null) {
-                    $query->orWhere(fn (Builder $own) => $own
-                        ->where('account_id', $ownAccountId)
-                        ->whereIn('product_inventory_id', $this->ownership->inventoryIds($user)->select('product_inventory_id')));
-                }
-            });
-        }
+        $balances = $this->visibleBalances($user);
 
         $accountIds = $balances->select('account_id')->distinct()->pluck('account_id');
 
@@ -111,35 +101,9 @@ class InventoryAllocationBreakdownReadService
     /** Safe server-side record IDs for a holder filter, including crafted requests. */
     public function inventoryIdsForHolder(User $user, int $accountId): Builder
     {
-        $query = ProductInventory::query()->select('product_inventories.id')
-            ->whereExists(function (QueryBuilder $balances) use ($accountId): void {
-                $balances->selectRaw('1')
-                    ->from('inventory_allocation_balances as holder_balance')
-                    ->whereColumn('holder_balance.product_inventory_id', 'product_inventories.id')
-                    ->where('holder_balance.account_id', $accountId)
-                    ->where(fn (QueryBuilder $quantity) => $quantity->where('holder_balance.allocated_quantity', '>', 0)
-                        ->orWhere('holder_balance.reserved_quantity', '>', 0));
-            });
-
-        if (! $this->canViewLocation($user)) {
-            return $query->whereRaw('1 = 0');
-        }
-
-        if ($this->ownership->isEmployeeView($user)) {
-            $warehouseInventoryIds = $this->ownership->warehouseHolderVisibleInventoryIds($user)
-                ->select('product_inventories.id');
-            $hasWarehouseAssignment = $this->ownership->hasActiveWarehouseAssignment($user);
-
-            $query->where(function (Builder $scope) use ($accountId, $hasWarehouseAssignment, $user, $warehouseInventoryIds): void {
-                $scope->whereIn('product_inventories.id', $warehouseInventoryIds);
-
-                if (! $hasWarehouseAssignment && $accountId === $this->ownAccountId($user)) {
-                    $scope->orWhereIn('product_inventories.id', $this->ownership->inventoryIds($user)->select('product_inventory_id'));
-                }
-            });
-        }
-
-        return $query;
+        return ProductInventory::query()->select('product_inventories.id')
+            ->whereIn('product_inventories.id', $this->visibleBalances($user)
+                ->where('account_id', $accountId)->select('product_inventory_id'));
     }
 
     /** @return array{total_stock:int,allocated:int,reserved:int,sellable:int,ledger_reserved:int,allocation_gap:int,reserved_gap:int,reconciled:bool,lines:Collection<int,array{label:string,allocated:int,reserved:int,sellable:int,is_system:bool}>}|null */
@@ -162,15 +126,11 @@ class InventoryAllocationBreakdownReadService
             ->orderBy('account_id')
             ->get();
 
-        $lines = $balances->map(fn (InventoryAllocationBalance $balance): array => [
-            ...$this->line($balance),
-        ]);
-
         $canSeeHolders = ! $this->ownership->isEmployeeView($user)
-            || $this->ownership->canViewWarehouseStockHolders($user, (int) $physical->id);
-        if (! $canSeeHolders) {
-            $lines = collect();
-        }
+            || $this->visibleBalances($user)->where('product_inventory_id', $physical->id)
+                ->where('account_id', '!=', $this->ownAccountId($user) ?? 0)->exists();
+        $visibleAccountIds = $this->visibleBalances($user)->where('product_inventory_id', $physical->id)->pluck('account_id');
+        $lines = $balances->whereIn('account_id', $visibleAccountIds)->map(fn ($balance): array => $this->line($balance));
 
         if ($canSeeHolders && ! $lines->contains(fn (array $line): bool => $line['is_system'])) {
             $lines->push([

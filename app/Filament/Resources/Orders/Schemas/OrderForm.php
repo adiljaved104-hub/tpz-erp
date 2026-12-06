@@ -41,6 +41,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class OrderForm
@@ -56,7 +57,7 @@ class OrderForm
         return [
             Section::make('Order Details')->icon('heroicon-o-document-text')->extraAttributes(['class' => 'tpz-b6-order-section'])->schema([
                 Select::make('marketplace_platform_id')
-                    ->label('Platform')
+                    ->label('Platform')->extraAttributes(['class' => 'tpz-operational-select'])
                     ->placeholder('Manual / No Platform')
                     ->options(fn (): array => MarketplacePlatform::query()->active()->orderBy('name')->pluck('name', 'id')->all())
                     ->searchable()->live()
@@ -114,7 +115,8 @@ class OrderForm
                         Grid::make(['default' => 1, 'lg' => 12])->extraAttributes(['class' => 'tpz-b61-product-row'])->schema([
                             Select::make('product_id')
                                 ->label('Product')
-                                ->placeholder('Search by SKU or product name')
+                                ->placeholder('Search SKU, title, model or manufacturer identifier')
+                                ->extraAttributes(['class' => 'tpz-operational-select tpz-product-select'])
                                 ->searchable()
                                 ->allowHtml()
                                 ->wrapOptionLabels()
@@ -365,7 +367,9 @@ class OrderForm
             ->get(['product_id', 'available_quantity', 'reserved_quantity', 'qc_pending_quantity'])
             ->keyBy('product_id');
 
-        return collect($options)->map(function (string $label, int $productId) use ($products, $inventories): string {
+        $imageIds = DB::table('product_images')->whereIn('product_id', array_keys($options))->pluck('product_id')->all();
+
+        return collect($options)->map(function (string $label, int $productId) use ($products, $inventories, $imageIds): string {
             $product = $products->get($productId);
             $firstSeparator = mb_strpos($label, ' · ');
             $secondSeparator = $firstSeparator === false ? false : mb_strpos($label, ' · ', $firstSeparator + 3);
@@ -376,24 +380,16 @@ class OrderForm
                 return $label;
             }
 
-            $formatted = app(OperationalProductDisplay::class)->format($product);
-            $parts = ["{$product->sku} · ".implode("\n", array_filter([
-                $formatted['heading'], $formatted['specifications'], $formatted['details'], $formatted['identifiers'],
-            ]))];
-            if ($suffix !== '') {
-                $parts[] = $suffix;
-            }
-            $parts[] = self::stockContextFromInventory($inventories->get($productId));
+            $inventory = $inventories->get($productId);
+            $stock = self::stockContextFromInventory($inventory);
 
-            $display = implode(' · ', $parts);
-            // Match the subdued zero-stock presentation of Web Sales while
-            // preserving the established ability to save an unreserved draft.
-            // Escape product titles and marketplace details before HTML output.
-            if (str_contains($display, ' — Out of stock') || str_contains($display, ' — Awaiting QC')) {
-                return '<span style="opacity:0.48;filter:grayscale(1);white-space:pre-line" title="'.e($product->name).'">'.e($display).'</span>';
-            }
-
-            return '<span style="white-space:pre-line" title="'.e($product->name).'">'.e($display).'</span>';
+            return view('filament.orders.product-option', [
+                'product' => $product,
+                'formatted' => app(OperationalProductDisplay::class)->format($product),
+                'inventory' => $inventory, 'stock' => $stock, 'suffix' => $suffix,
+                'hasImage' => in_array($productId, $imageIds, true),
+                'outOfStock' => str_contains($stock, 'Out of stock') || str_contains($stock, 'Awaiting QC'),
+            ])->render();
         })->all();
     }
 
@@ -409,18 +405,17 @@ class OrderForm
 
         $product = app(OrderResponsibilityScopeService::class)
             ->applyProducts(Product::query()->active()->products()->whereKey($id), $user, $platformId, $warehouseId)
-            ->first(['id', 'sku', 'name']);
+            ->with(['brandRelation:id,name', 'categoryRelation:id,name'])
+            ->first(OperationalProductDisplay::COLUMNS);
 
         if ($product === null) {
             return null;
         }
 
-        $inventory = ProductInventory::query()
-            ->where('product_id', $id)
-            ->where('warehouse_id', $warehouseId)
-            ->first(['available_quantity', 'reserved_quantity', 'qc_pending_quantity']);
+        // Stock already has its own helper; keep the selected value compact.
+        $display = app(OperationalProductDisplay::class)->format($product);
 
-        return e("{$product->sku} · ".trim($product->name).' · '.self::stockContextFromInventory($inventory));
+        return e($product->sku.' · '.$display['heading']);
     }
 
     private static function loadStockContext(mixed $state, Get $get, Set $set): void

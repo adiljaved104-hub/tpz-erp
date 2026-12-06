@@ -35,3 +35,7 @@ Observed desktop Dashboard with three balanced top panels, two action columns (c
 Screenshots are actual browser captures in the task activity, not reconstructed mockups. Export to persistent screenshot files is currently blocked by the computer-use runtime's read-only filesystem (EPERM); no alternate browser-control or filesystem bypass was used. Downloadable screenshot artifacts and final pixel-level Owner acceptance remain required if that restriction persists. Browser checks are local synthetic acceptance, not Staging deployment acceptance.
 
 No merge or deployment is authorized by this PR. Zero migrations and zero dependency changes. No production photos, inventory, settings or permissions were changed.
+
+## Hosted follow-up
+
+The first MySQL run correctly rejected an invalid synthetic ended-assignment fixture that retained active_fingerprint. The fixture now calls the original deactivation service; no database constraint was altered. Three existing stock workflows also reached the same two Staff/Manager assertions expecting all current-product holder names to be hidden. Those expectations are explicitly superseded by B7.4 shared-product read visibility: the test now asserts the precise scoped holder and quantities while retaining all own-only balances, approval/execution and stock invariance checks. Unrelated/ended-scope and mutation denials remain independently covered. No workflow was disabled or relaxed.

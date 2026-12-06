@@ -5,6 +5,7 @@ namespace Tests\Feature\Dashboard;
 use App\Actions\Orders\SaveAsShippedOrder;
 use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\SaveAndReserveOrderData;
+use App\DTOs\Responsibilities\DeactivateResponsibilityAssignmentData;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryPermission;
@@ -28,6 +29,7 @@ use App\Services\Dashboard\EmployeeStockHoldingsReadService;
 use App\Services\Inventory\InventoryAllocationBreakdownReadService;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Navigation\NavigationPreferenceService;
+use App\Services\Responsibilities\ResponsibilityAssignmentService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -126,7 +128,10 @@ class DashboardB74Test extends TestCase
         $this->allow($owner, $a, InventoryPermission::View);
         $this->allow($owner, $a, InventoryPermission::ViewLocationBalances);
         $a->refresh();
-        ResponsibilityAssignment::query()->where('employee_id', $a->employee->id)->update(['status' => 'inactive', 'ended_at' => now()]);
+        $assignment = ResponsibilityAssignment::query()->where('employee_id', $a->employee->id)->firstOrFail();
+        app(ResponsibilityAssignmentService::class)->deactivate(
+            $assignment, new DeactivateResponsibilityAssignmentData('Synthetic scope ended'), $owner,
+        );
         $remaining = app(EmployeeStockHoldingsReadService::class)->cards($a);
         $this->assertCount(1, $remaining);
         $this->assertSame($a->employee->id, $remaining->first()['employee_id']);

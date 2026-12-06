@@ -539,8 +539,12 @@ class SalesWorkspace extends Page
         // Only paginate the table currently visible (or both on Overview,
         // which uses their first rows for recent updates). Inactive modules
         // retain permission-scoped counts without loading their record pages.
+        if ($this->activeTab === 'overview') {
+            $ordersQuery?->with('platform:id,name');
+            $webSalesQuery?->with(['platform:id,name', 'items:id,order_id,product_id,sku,product_name,ordered_quantity']);
+        }
         $orders = $ordersQuery !== null && in_array($this->activeTab, ['overview', 'orders'], true)
-            ? $ordersQuery->with('items:id,order_id,product_name,sku')->latest('orders.order_date')->orderByDesc('orders.id')->paginate(10, pageName: 'sales-page')
+            ? $ordersQuery->with('items:id,order_id,product_id,product_name,sku,ordered_quantity')->latest('orders.order_date')->orderByDesc('orders.id')->paginate(10, pageName: 'sales-page')
             : collect();
         $webSales = $webSalesQuery !== null && in_array($this->activeTab, ['overview', 'webSales'], true)
             ? $webSalesQuery->latest('orders.order_date')->orderByDesc('orders.id')->paginate(10, pageName: 'web-sales-page')
@@ -634,6 +638,10 @@ class SalesWorkspace extends Page
                         'date' => $order->order_date?->format('d M Y') ?? '—',
                         'timestamp' => $order->updated_at?->timestamp ?? 0,
                         'source' => 'Sales Order',
+                        'platform' => $order->platform?->name ?? 'Manual',
+                        'product' => $order->items->first(),
+                        'item_count' => $order->items->count(),
+                        'amount' => $user->employee?->role === EmployeeRole::Owner && array_key_exists('grand_total', $order->getAttributes()) ? $order->grand_total : null,
                         'customer' => '—',
                         'status' => $order->status?->getLabel() ?? 'Unknown',
                         'units' => (int) ($order->total_units ?? 0),
@@ -650,6 +658,10 @@ class SalesWorkspace extends Page
                         'date' => $order->order_date?->format('d M Y') ?? '—',
                         'timestamp' => $order->updated_at?->timestamp ?? 0,
                         'source' => $order->web_sales_channel?->getLabel() ?? 'Web Sales',
+                        'platform' => $order->platform?->name ?? $order->web_sales_channel?->getLabel() ?? 'Web Sales',
+                        'product' => $order->items->first(),
+                        'item_count' => $order->items->count(),
+                        'amount' => $user->employee?->role === EmployeeRole::Owner && array_key_exists('grand_total', $order->getAttributes()) ? $order->grand_total : null,
                         'customer' => $order->customer_name ?? '—',
                         'status' => $order->status?->getLabel() ?? 'Unknown',
                         'units' => (int) ($order->units ?? 0),
@@ -678,6 +690,7 @@ class SalesWorkspace extends Page
             'extraPreview' => $extraPreview,
             'salesCounts' => $salesCounts,
             'overviewSalesValue' => $overviewSalesValue,
+            'canSeeOverviewAmounts' => $user->employee?->role === EmployeeRole::Owner && ($canOrders && app(OrderAuthorization::class)->allows($user, OrderPermission::ViewSellingPrice) || $canWebSales && app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::ViewRevenue)),
             'salesAttention' => $salesAttention,
             'salesRecentUpdates' => $salesRecentUpdates,
             'quotations' => $quotations,

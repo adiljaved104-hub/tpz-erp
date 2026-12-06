@@ -3891,3 +3891,15 @@ html.dark .tpz-notification-dropdown .tpz-notification-unread { background: #223
 }
 .fi-modal-window.tpz-b74-sales-order-modal .fi-sc-section-content { padding: .7rem .9rem; }
 .fi-modal-window.tpz-b74-sales-order-modal .fi-sc-section-content .fi-sc { row-gap: .65rem; }
+
+.fi-modal-window.tpz-b74-sales-order-modal {
+    width: min(70rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem);
+}
+.fi-modal-window.tpz-b74-sales-order-modal .fi-modal-footer .fi-ac,
+.fi-modal-window.tpz-b74-sales-order-modal .fi-form-actions,
+.fi-modal-window.tpz-b74-sales-order-modal .fi-form-actions .fi-ac {
+    justify-content: flex-end;
+}
+@media (max-width: 640px) {
+    .fi-modal-window.tpz-b74-sales-order-modal { width: calc(100vw - 1rem); max-width: calc(100vw - 1rem); }
+}

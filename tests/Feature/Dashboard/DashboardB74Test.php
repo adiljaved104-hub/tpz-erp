@@ -9,7 +9,9 @@ use App\DTOs\Responsibilities\DeactivateResponsibilityAssignmentData;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryPermission;
+use App\Enums\InvoicePermission;
 use App\Enums\OrderPermission;
+use App\Enums\WebSalesPermission;
 use App\Filament\Pages\CustomizeNavigation;
 use App\Filament\Pages\InventoryWorkspace;
 use App\Filament\Pages\SalesWorkspace;
@@ -132,6 +134,36 @@ class DashboardB74Test extends TestCase
         $this->assertDatabaseCount('orders', 0);
         $this->assertDatabaseCount('purchases', 0);
         $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_dashboard_additional_quick_links_reuse_sales_forms_and_open_stock_tab(): void
+    {
+        $owner = $this->responsibilityUser(EmployeeRole::Owner);
+        $this->actingAs($owner);
+        Livewire::test(ErpDashboardOverview::class)
+            ->assertSee('Create Web Sales Order')->assertSee('Create Tax Invoice')
+            ->assertSee('Stock Inventory')
+            ->assertSeeHtml(InventoryWorkspace::getUrl(['tab' => 'locations']))
+            ->mountAction('createWorkspaceWebSale')->assertMountedActionExists('createWorkspaceWebSale')
+            ->unmountAction()
+            ->mountAction('createWorkspaceTaxInvoice')->assertMountedActionExists('createWorkspaceTaxInvoice');
+        Livewire::withQueryParams(['tab' => 'locations'])->test(InventoryWorkspace::class)
+            ->assertSet('activeTab', 'locations');
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertDatabaseCount('tax_invoices', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_dashboard_additional_quick_links_respect_create_permissions(): void
+    {
+        $owner = $this->responsibilityUser(EmployeeRole::Owner);
+        $staff = $this->responsibilityUser(EmployeeRole::Staff);
+        foreach ([WebSalesPermission::Create, InvoicePermission::Create] as $permission) {
+            app(EmployeePermissionOverrideService::class)->change($staff->employee, $permission->value, EmployeePermissionEffect::Deny, 'Synthetic B7.5 denial', $owner);
+        }
+        Livewire::actingAs($staff->fresh())->test(ErpDashboardOverview::class)
+            ->assertDontSee('Create Web Sales Order')->assertDontSee('Create Tax Invoice')
+            ->assertActionHidden('createWorkspaceWebSale')->assertActionHidden('createWorkspaceTaxInvoice');
     }
 
     public function test_dashboard_rejects_arbitrary_module_or_operation(): void

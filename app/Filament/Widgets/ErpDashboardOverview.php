@@ -6,12 +6,16 @@ use App\Enums\CustomerReturnPermission;
 use App\Enums\InventoryPermission;
 use App\Enums\OrderPermission;
 use App\Enums\WebSalesPermission;
+use App\Filament\Concerns\CreatesWorkspaceSalesDocuments;
 use App\Filament\Concerns\OpensWorkspaceRecordDialog;
+use App\Filament\Pages\InventoryWorkspace;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
 use App\Filament\Resources\Orders\OrderResource;
+use App\Filament\Resources\ProductInventories\ProductInventoryResource;
 use App\Filament\Resources\Purchases\PurchaseResource;
 use App\Filament\Resources\StockRequests\StockRequestResource;
 use App\Filament\Resources\StockTransfers\StockTransferResource;
+use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
 use App\Models\User;
 use App\Services\Authorization\CustomerReturnAuthorization;
@@ -45,6 +49,7 @@ use Livewire\Attributes\On;
 
 class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
 {
+    use CreatesWorkspaceSalesDocuments;
     use InteractsWithActions;
     use InteractsWithSchemas;
     use OpensWorkspaceRecordDialog;
@@ -458,6 +463,22 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
                     StockRequestResource::class => 'stock-requests', StockTransferResource::class => 'stock-transfers',
                     CustomerReturnResource::class => 'customer-returns',
                 }];
+            }
+        }
+
+        if (WebSalesOrderResource::canCreate()) {
+            $actions[] = ['label' => 'Create Web Sales Order', 'url' => '', 'icon' => 'heroicon-o-globe-alt', 'module' => 'createWorkspaceWebSale'];
+        }
+        if (TaxInvoiceResource::canCreate()) {
+            $actions[] = ['label' => 'Create Tax Invoice', 'url' => '', 'icon' => 'heroicon-o-document-text', 'module' => 'createWorkspaceTaxInvoice'];
+        }
+        if (InventoryWorkspace::canAccess()) {
+            $inventory = app(InventoryAuthorization::class);
+            $tab = $inventory->allows($user, InventoryPermission::View) && $inventory->allows($user, InventoryPermission::ViewLocationBalances)
+                ? 'locations'
+                : (ProductInventoryResource::canViewAny() ? 'myInventory' : null);
+            if ($tab !== null) {
+                $actions[] = ['label' => 'Stock Inventory', 'url' => InventoryWorkspace::getUrl(['tab' => $tab]), 'icon' => 'heroicon-o-cube', 'module' => 'stockInventory'];
             }
         }
 

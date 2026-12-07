@@ -15,7 +15,7 @@
     $cardsByKey = $cards->keyBy('key');
 @endphp
 
-<x-filament-widgets::widget>
+<x-filament-widgets::widget x-data="{}" x-on:tpz-tax-invoice-reopen.window="setTimeout(() => $wire.mountAction('createWorkspaceTaxInvoice'), 250)">
     <style>
         .erp-dashboard-stack { display: grid; min-width: 0; max-width: 100%; gap: 1rem; }
         .erp-dashboard-header-actions, .erp-dashboard-period, .erp-dashboard-attention-action { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
@@ -321,10 +321,22 @@
                     <x-filament::section compact heading="Quick Actions">
                         <div class="tpz-home-actions">
                             @forelse ($quick_actions as $action)
+                                @if($action['module'] === 'stockInventory')
+                                    <a href="{{ $action['url'] }}">
+                                        <x-filament::icon :icon="$action['icon']" class="tpz-native-action-icon size-4" />
+                                        <span>{{ $action['label'] }}</span>
+                                    </a>
+                                @elseif(in_array($action['module'], ['createWorkspaceWebSale', 'createWorkspaceTaxInvoice'], true))
+                                    <button type="button" wire:click="mountAction('{{ $action['module'] }}')" wire:loading.attr="disabled">
+                                        <x-filament::icon :icon="$action['icon']" class="tpz-native-action-icon size-4" />
+                                        <span>{{ $action['label'] }}</span>
+                                    </button>
+                                @else
                                 <button type="button" wire:click="openWorkspaceRecordDialog('{{ $action['module'] }}', 'create')" wire:loading.attr="disabled">
                                     <x-filament::icon :icon="$action['icon']" class="tpz-native-action-icon size-4" />
                                     <span>{{ $action['label'] }}</span>
                                 </button>
+                                @endif
                             @empty
                                 <div class="tpz-empty">No authorized actions available.</div>
                             @endforelse

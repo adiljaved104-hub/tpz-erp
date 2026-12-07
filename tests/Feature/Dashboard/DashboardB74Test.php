@@ -144,9 +144,11 @@ class DashboardB74Test extends TestCase
             ->assertSee('Create Web Sales Order')->assertSee('Create Tax Invoice')
             ->assertSee('Stock Inventory')
             ->assertSeeHtml(InventoryWorkspace::getUrl(['tab' => 'locations']))
-            ->mountAction('createWorkspaceWebSale')->assertMountedActionExists('createWorkspaceWebSale')
-            ->unmountAction()
-            ->mountAction('createWorkspaceTaxInvoice')->assertMountedActionExists('createWorkspaceTaxInvoice');
+            ->mountAction('createWorkspaceWebSale')->assertSet('mountedActions.0.name', 'createWorkspaceWebSale')
+            ->assertSee('Save & Confirm')
+            ->call('unmountAction')
+            ->mountAction('createWorkspaceTaxInvoice')->assertSet('mountedActions.0.name', 'createWorkspaceTaxInvoice')
+            ->assertSee('Save, Download & New')->assertSee('Save Invoice');
         Livewire::withQueryParams(['tab' => 'locations'])->test(InventoryWorkspace::class)
             ->assertSet('activeTab', 'locations');
         $this->assertDatabaseCount('orders', 0);

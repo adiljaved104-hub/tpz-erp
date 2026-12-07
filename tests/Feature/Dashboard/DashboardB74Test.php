@@ -140,15 +140,23 @@ class DashboardB74Test extends TestCase
     {
         $owner = $this->responsibilityUser(EmployeeRole::Owner);
         $this->actingAs($owner);
-        Livewire::test(ErpDashboardOverview::class)
+        $widget = Livewire::test(ErpDashboardOverview::class)
             ->assertSee('Create Web Sales Order')->assertSee('Create Tax Invoice')
             ->assertSee('Stock Inventory')
             ->assertSeeHtml(InventoryWorkspace::getUrl(['tab' => 'locations']))
-            ->mountAction('createWorkspaceWebSale')->assertSet('mountedActions.0.name', 'createWorkspaceWebSale')
-            ->assertSee('Save & Confirm')
-            ->call('unmountAction')
-            ->mountAction('createWorkspaceTaxInvoice')->assertSet('mountedActions.0.name', 'createWorkspaceTaxInvoice')
-            ->assertSee('Save, Download & New')->assertSee('Save Invoice');
+            ->mountAction('createWorkspaceWebSale')->assertActionMounted('createWorkspaceWebSale');
+        // Filament renders action modals in a separate Livewire partial.
+        $webSale = $widget->instance()->getMountedAction();
+        $this->assertSame('Save & Confirm', $webSale->getModalSubmitAction()->getLabel());
+        $widget->assertSet('mountedActions.0.data.idempotency_key', fn ($key): bool => filled($key));
+        $widget->call('unmountAction')
+            ->mountAction('createWorkspaceTaxInvoice')->assertActionMounted('createWorkspaceTaxInvoice')
+            ->assertSet('mountedActions.0.data.payment_status', 'unpaid')
+            ->assertSet('mountedActions.0.data.idempotency_key', fn ($key): bool => filled($key));
+        $invoiceAction = $widget->instance()->getMountedAction();
+        $labels = collect($invoiceAction->getModalFooterActions())->map(fn ($action) => $action->getLabel())->all();
+        $this->assertContains('Save, Download & New', $labels);
+        $this->assertContains('Save Invoice', $labels);
         Livewire::withQueryParams(['tab' => 'locations'])->test(InventoryWorkspace::class)
             ->assertSet('activeTab', 'locations');
         $this->assertDatabaseCount('orders', 0);

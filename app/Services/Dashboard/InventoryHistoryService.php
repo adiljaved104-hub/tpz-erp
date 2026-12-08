@@ -53,7 +53,6 @@ final class InventoryHistoryService
             array_push($bucketColumns, 'value_before', 'value_after', 'value_delta');
         }
         $buckets = DB::table('stock_movement_bucket_changes')->whereIn('stock_movement_id', $movements->pluck('id'))->get($bucketColumns)->groupBy('stock_movement_id');
-        $groups = $movements->groupBy('product_inventory_id');
         $locations = DB::table('warehouses')->whereIn('id', $inventories->pluck('warehouse_id'))->pluck('code', 'id');
         $now = CarbonImmutable::now();
         $end = $end->min($now);
@@ -65,56 +64,11 @@ final class InventoryHistoryService
         for ($i = 1; $i <= 12; $i++) {
             $points[] = $start->addSeconds((int) floor($seconds * $i / 12))->subSecond();
         }
-        $states = [];
-        foreach ($inventories as $inventory) {
-            $states[$inventory->id] = $this->statesAt($inventory, $groups->get($inventory->id, collect())->all(), $buckets->all(), $points, $financial);
-            if ($states[$inventory->id] === null) {
-                return ['reason' => 'Ledger coverage or reconciliation is incomplete for the selected range.'];
-            }
-        }
-        $samples = [];
-        foreach ($points as $index => $point) {
-            $totals = ['inventory_units' => 0, 'sellable_inventory' => 0, 'damaged' => 0, 'qc_pending' => 0];
-            if ($financial) {
-                $totals['inventory_value'] = '0.0000';
-            }
-            foreach ($inventories as $inventory) {
-                $state = $states[$inventory->id][$index];
-                if ($state === null) {
-                    return ['reason' => 'Ledger coverage or reconciliation is incomplete for the selected range.'];
-                }
-                $owned = $state['available'] + $state['damaged'] + $state['qc_pending'] + $state['marketplace_non_sellable'];
-                $totals['inventory_units'] += $owned;
-                $totals['sellable_inventory'] += $state['available'] - $state['reserved'];
-                $totals['damaged'] += $state['damaged'];
-                $totals['qc_pending'] += $state['qc_pending'];
-                $location = 'warehouse:'.$locations->get($inventory->warehouse_id);
-                $totals[$location] = ($totals[$location] ?? 0) + $owned;
-                if ($financial) {
-                    if ($state['cost'] === null || $state['qc_value'] === null || $state['non_sellable_value'] === null) {
-                        $totals['inventory_value'] = null;
-                    } elseif ($totals['inventory_value'] !== null) {
-                        $totals['inventory_value'] = bcadd($totals['inventory_value'], bcadd(bcmul((string) ($state['available'] + $state['damaged']), $state['cost'], 4), bcadd($state['qc_value'], $state['non_sellable_value'], 4), 4), 4);
-                    }
-                }
-            }
-            $samples[] = $totals;
-        }
-        $result = ['reason' => 'Historical product eligibility and stock thresholds require snapshots.'];
-        foreach (array_keys($samples[0]) as $metric) {
-            $values = array_column($samples, $metric);
-            if (in_array(null, $values, true)) {
-                $result['unavailable'][$metric] = 'Historical valuation is incomplete; current costs are never backdated.';
-
-                continue;
-            }
-            $result[$metric] = $this->series(array_slice($values, 1), $values[0], in_array($metric, ['damaged', 'qc_pending'], true), $start, $end);
-        }
-        // Company-owned KPIs include in-transit units/value. Physical movement
-        // balances alone cannot prove historical outstanding shipments/losses.
-        $productIds = $inventories->pluck('product_id');
-        $hasTransfers = DB::table('stock_transfer_items')->whereIn('product_id', $productIds)->exists()
-            || DB::table('marketplace_return_removal_items')->whereIn('product_id', $productIds)->exists();
+        $result = $this->evaluate($inventories->all(), $movements->all(), $buckets->flatten(1)->all(), $locations->all(), $points, $financial, $start, $end);
+        // Transit remains a separate unverified component of company units/value.
+        $inventoryIds = $inventories->pluck('id');
+        $hasTransfers = DB::table('stock_transfer_items')->whereIn('source_product_inventory_id', $inventoryIds)->exists()
+            || DB::table('marketplace_return_removal_items')->whereIn('source_product_inventory_id', $inventoryIds)->exists();
         if ($hasTransfers) {
             unset($result['inventory_units'], $result['inventory_value']);
             $result['unavailable']['inventory_units'] = 'Historical in-transit stock requires reconciled shipment history or snapshots.';
@@ -124,83 +78,186 @@ final class InventoryHistoryService
         return $result;
     }
 
-    /** All before/after links must reconcile to the current projection. */
-    public function statesAt(object $inventory, array $movements, array $buckets, array $points, bool $financial): ?array
+    /** No database access: each metric requires every row in its own authorized dataset. */
+    public function evaluate(array $inventories, array $movements, array $bucketRows, array $locations, array $points, bool $financial, CarbonImmutable $start, CarbonImmutable $end): array
     {
-        if ($movements === []) {
-            return null;
-        }
-        $first = $movements[0];
-        if ($points[0]->lessThan(CarbonImmutable::parse($first->occurred_at, 'UTC'))) {
-            return null;
-        }
-        $state = ['available' => (int) $first->available_before, 'reserved' => (int) $first->reserved_before, 'damaged' => (int) $first->damaged_before, 'cost' => $financial ? $first->average_cost_before : null];
-        foreach (['qc_pending' => 'qc_value', 'marketplace_non_sellable' => 'non_sellable_value'] as $bucket => $value) {
-            $changes = [];
-            foreach ($movements as $movement) {
-                foreach ($buckets[$movement->id] ?? [] as $change) {
-                    if ($change->bucket === $bucket) {
-                        $changes[] = $change;
-                        if ((int) $change->quantity_before !== 0 && $points[0]->lessThan(CarbonImmutable::parse($movement->occurred_at, 'UTC')) && count($changes) === 1) {
-                            return null;
-                        }
-                    }
-                }
-            }
-            // With no bucket events, nonzero current stock has no proven origin.
-            $state[$bucket] = $changes === [] ? 0 : (int) $changes[0]->quantity_before;
-            $state[$value] = $financial ? ($changes === [] ? '0.0000' : $changes[0]->value_before) : null;
-        }
-        $atPoints = [];
-        $pointIndex = 0;
+        $groups = [];
+        $buckets = [];
+        $baselines = [];
         foreach ($movements as $movement) {
-            while (isset($points[$pointIndex]) && CarbonImmutable::parse($movement->occurred_at, 'UTC')->greaterThan($points[$pointIndex])) {
-                $atPoints[$pointIndex++] = $state;
-            }
-            foreach (['available', 'reserved', 'damaged'] as $field) {
-                if ($state[$field] !== (int) $movement->{$field.'_before'} || (int) $movement->{$field.'_after'} !== (int) $movement->{$field.'_before'} + (int) $movement->{$field.'_delta'}) {
-                    return null;
-                }
-                $state[$field] = (int) $movement->{$field.'_after'};
-            }
-            if ($financial) {
-                if (! $this->sameCost($state['cost'], $movement->average_cost_before)) {
-                    return null;
-                }
-                $state['cost'] = $movement->average_cost_after;
-            }
-            foreach ($buckets[$movement->id] ?? [] as $change) {
-                $field = $change->bucket;
-                if (! in_array($field, ['qc_pending', 'marketplace_non_sellable'], true)
-                    || $state[$field] !== (int) $change->quantity_before
-                    || (int) $change->quantity_after !== (int) $change->quantity_before + (int) $change->quantity_delta) {
-                    return null;
-                }
-                $state[$field] = (int) $change->quantity_after;
-                if ($financial) {
-                    $value = $field === 'qc_pending' ? 'qc_value' : 'non_sellable_value';
-                    if (! $this->sameCost($state[$value], $change->value_before) || ! $this->sameCost(bcadd($change->value_before, $change->value_delta, 4), $change->value_after)) {
-                        return null;
-                    }
-                    $state[$value] = $change->value_after;
-                }
-            }
+            $groups[$movement->product_inventory_id][] = $movement;
         }
-        foreach (['available', 'reserved', 'damaged', 'qc_pending', 'marketplace_non_sellable'] as $field) {
-            if ($state[$field] !== (int) $inventory->{$field.'_quantity'}) {
-                return null;
+        $times = [];
+        foreach ($movements as $movement) {
+            $times[$movement->id] = $movement->occurred_at;
+        }
+        foreach ($bucketRows as $bucket) {
+            $buckets[$bucket->stock_movement_id][] = $bucket;
+            $time = $times[$bucket->stock_movement_id];
+            $baselines[$bucket->bucket] = isset($baselines[$bucket->bucket]) ? min($baselines[$bucket->bucket], $time) : $time;
+        }
+        $rows = [];
+        foreach ($inventories as $inventory) {
+            $rows[] = ['warehouse' => $locations[$inventory->warehouse_id], 'fields' => $this->fieldsAt($inventory, $groups[$inventory->id] ?? [], $buckets, $points, $financial, $baselines)];
+        }
+        $required = [
+            'inventory_units' => ['available', 'damaged', 'qc_pending', 'marketplace_non_sellable'],
+            'sellable_inventory' => ['available', 'reserved'],
+            'damaged' => ['damaged'], 'qc_pending' => ['qc_pending'],
+        ];
+        if ($financial) {
+            $required['inventory_value'] = $required['inventory_units'];
+        }
+        $result = ['reason' => 'Historical coverage is incomplete; product eligibility and stock thresholds require snapshots.'];
+        foreach (array_unique(array_column($rows, 'warehouse')) as $code) {
+            $required['warehouse:'.$code] = $required['inventory_units'];
+        }
+        foreach ($required as $metric => $fields) {
+            $scope = str_starts_with($metric, 'warehouse:') ? array_values(array_filter($rows, fn ($row) => $row['warehouse'] === substr($metric, 10))) : $rows;
+            $values = $this->aggregate($scope, $fields, $metric, count($points));
+            if ($values === null) {
+                $result['unavailable'][$metric] = 'Incomplete required ledger coverage or reconciliation for this metric and scope.';
+
+                continue;
             }
-        }
-        if ($financial && (! $this->sameCost($state['cost'], $inventory->average_cost)
-            || ! $this->sameCost($state['qc_value'], $inventory->qc_pending_value)
-            || ! $this->sameCost($state['non_sellable_value'], $inventory->marketplace_non_sellable_value))) {
-            return null;
-        }
-        while (isset($points[$pointIndex])) {
-            $atPoints[$pointIndex++] = $state;
+            $result[$metric] = $this->series(array_slice($values, 1), $values[0], in_array($metric, ['damaged', 'qc_pending'], true), $start, $end);
         }
 
-        return $atPoints;
+        return $result;
+    }
+
+    private function aggregate(array $rows, array $required, string $metric, int $count): ?array
+    {
+        if ($rows === []) {
+            return null;
+        }
+        $values = array_fill(0, $count, $metric === 'inventory_value' ? '0.0000' : 0);
+        foreach ($rows as $row) {
+            $fields = $row['fields'];
+            foreach ($required as $field) {
+                if ($fields[$field] === null) {
+                    return null;
+                }
+            }
+            for ($i = 0; $i < $count; $i++) {
+                if ($metric === 'inventory_value') {
+                    $pooled = $fields['available'][$i] + $fields['damaged'][$i];
+                    $cost = $fields['cost'][$i] ?? null;
+                    $qc = $fields['qc_value'][$i] ?? null;
+                    $nonSellable = $fields['non_sellable_value'][$i] ?? null;
+                    if (($pooled !== 0 && $cost === null) || $qc === null || $nonSellable === null) {
+                        return null;
+                    }
+                    $value = bcadd(bcmul((string) $pooled, $cost ?? '0', 4), bcadd($qc, $nonSellable, 4), 4);
+                    $values[$i] = bcadd($values[$i], $value, 4);
+                } else {
+                    $values[$i] += match ($metric) {
+                        'sellable_inventory' => $fields['available'][$i] - $fields['reserved'][$i],
+                        'damaged' => $fields['damaged'][$i], 'qc_pending' => $fields['qc_pending'][$i],
+                        default => $fields['available'][$i] + $fields['damaged'][$i] + $fields['qc_pending'][$i] + $fields['marketplace_non_sellable'][$i],
+                    };
+                }
+            }
+        }
+
+        return $values;
+    }
+
+    /** Independent field histories; null means unavailable, never an omitted row. */
+    public function fieldsAt(object $inventory, array $movements, array $buckets, array $points, bool $financial, array $baselines = []): array
+    {
+        $fields = [];
+        $events = [];
+        $first = $movements[0] ?? null;
+        $birth = isset($inventory->created_at) ? CarbonImmutable::parse($inventory->created_at, 'UTC') : null;
+        $newRow = $first !== null && $birth !== null && $birth->greaterThan($points[0]) && $birth->lessThanOrEqualTo(CarbonImmutable::parse($first->occurred_at, 'UTC'));
+        foreach (['available', 'reserved', 'damaged'] as $field) {
+            $events[$field] = array_map(fn ($move) => ['time' => $move->occurred_at, 'before' => (int) $move->{$field.'_before'}, 'after' => (int) $move->{$field.'_after'}, 'delta' => (int) $move->{$field.'_delta'}], $movements);
+            $fields[$field] = $this->trace((int) $inventory->{$field.'_quantity'}, $events[$field], $points, false, $newRow);
+        }
+        if ($financial) {
+            $costEvents = array_map(fn ($move) => ['time' => $move->occurred_at, 'before' => $move->average_cost_before, 'after' => $move->average_cost_after, 'delta' => null], $movements);
+            $fields['cost'] = $this->trace($inventory->average_cost, $costEvents, $points, true, $newRow, null);
+        }
+        foreach (['qc_pending' => 'qc_value', 'marketplace_non_sellable' => 'non_sellable_value'] as $bucket => $value) {
+            $quantityEvents = [];
+            $valueEvents = [];
+            foreach ($movements as $move) {
+                foreach ($buckets[$move->id] ?? [] as $change) {
+                    if ($change->bucket !== $bucket) {
+                        continue;
+                    }
+                    $quantityEvents[] = ['time' => $move->occurred_at, 'before' => (int) $change->quantity_before, 'after' => (int) $change->quantity_after, 'delta' => (int) $change->quantity_delta];
+                    if ($financial) {
+                        $valueEvents[] = ['time' => $move->occurred_at, 'before' => $change->value_before, 'after' => $change->value_after, 'delta' => $change->value_delta];
+                    }
+                }
+            }
+            // Zero defaults may be replayed only inside the known bucket ledger
+            // baseline (or this physical row's proven lifetime), never arbitrarily backwards.
+            $baseline = $baselines[$bucket] ?? $first?->occurred_at;
+            $zeroOrigin = $newRow || ($baseline !== null && CarbonImmutable::parse($baseline, 'UTC')->lessThanOrEqualTo($points[0]));
+            $fields[$bucket] = $this->trace((int) $inventory->{$bucket.'_quantity'}, $quantityEvents, $points, false, $zeroOrigin);
+            if ($financial) {
+                $current = $bucket === 'qc_pending' ? $inventory->qc_pending_value : $inventory->marketplace_non_sellable_value;
+                $fields[$value] = $this->trace($current, $valueEvents, $points, true, $zeroOrigin, '0.0000');
+            }
+        }
+
+        return $fields;
+    }
+
+    /** Validate the complete tail from today's projection through a recorded opening.
+     * Older breaks before that opening cannot contaminate this verified interval.
+     */
+    private function trace(int|string|null $current, array $events, array $points, bool $money, bool $allowOrigin = false, int|string|null $origin = 0): ?array
+    {
+        $state = $current;
+        $values = [];
+        $index = count($points) - 1;
+        foreach (array_reverse($events) as $event) {
+            $equal = $money ? $this->sameCost($state, $event['after']) : $state === $event['after'];
+            $validDelta = $event['delta'] === null || ($money
+                ? $this->sameCost(bcadd($event['before'], $event['delta'], 4), $event['after'])
+                : $event['after'] === $event['before'] + $event['delta']);
+            if (! $equal || ! $validDelta) {
+                return null;
+            }
+            $time = CarbonImmutable::parse($event['time'], 'UTC');
+            while ($index >= 0 && $points[$index]->greaterThanOrEqualTo($time)) {
+                $values[$index--] = $state;
+            }
+            if ($index < 0) {
+                ksort($values);
+
+                return array_values($values);
+            }
+            $state = $event['before'];
+        }
+        if (! $allowOrigin || ! ($money ? $this->sameCost($state, $origin) : $state === $origin)) {
+            return null;
+        }
+        while ($index >= 0) {
+            $values[$index--] = $origin;
+        }
+        ksort($values);
+
+        return array_values($values);
+    }
+
+    /** Compatibility contract for complete row consumers; Dashboard uses fields independently. */
+    public function statesAt(object $inventory, array $movements, array $buckets, array $points, bool $financial): ?array
+    {
+        $fields = $this->fieldsAt($inventory, $movements, $buckets, $points, $financial);
+        if (in_array(null, $fields, true)) {
+            return null;
+        }
+        $states = [];
+        foreach ($points as $index => $point) {
+            $states[] = array_map(fn ($series) => $series[$index], $fields);
+        }
+
+        return $states;
     }
 
     private function sameCost(?string $left, ?string $right): bool

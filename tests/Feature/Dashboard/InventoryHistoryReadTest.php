@@ -3,8 +3,10 @@
 namespace Tests\Feature\Dashboard;
 
 use App\Enums\EmployeeRole;
+use App\Enums\InventoryPermission;
 use App\Models\ProductInventory;
 use App\Models\StockMovement;
+use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Dashboard\InventoryHistoryService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,6 +40,26 @@ class InventoryHistoryReadTest extends TestCase
         $earlier = app(InventoryHistoryService::class)->forUser($owner, CarbonImmutable::parse('2026-11-01', 'UTC'), CarbonImmutable::parse('2026-11-02', 'UTC'));
         $this->assertArrayNotHasKey('inventory_units', $earlier);
         $this->assertStringContainsString('incomplete', $earlier['reason']);
+    }
+
+    public function test_nonfinancial_reader_never_selects_historical_cost_columns(): void
+    {
+        $owner = $this->responsibilityUser(EmployeeRole::Owner);
+        $this->mock(InventoryAuthorization::class, function ($mock): void {
+            $mock->shouldReceive('allows')->andReturnUsing(fn ($user, $permission) => $permission !== InventoryPermission::ViewFinancials);
+        });
+        $row = ProductInventory::factory()->create(['available_quantity' => 1, 'reserved_quantity' => 0, 'damaged_quantity' => 0]);
+        StockMovement::factory()->create(['product_inventory_id' => $row->id, 'actor_user_id' => $owner->id, 'available_before' => 0, 'available_after' => 1, 'available_delta' => 1, 'reserved_before' => 0, 'reserved_after' => 0, 'reserved_delta' => 0, 'occurred_at' => '2026-12-01 10:00:00']);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $result = app(InventoryHistoryService::class)->forUser($owner, CarbonImmutable::parse('2026-12-02', 'UTC'), CarbonImmutable::parse('2026-12-03', 'UTC'));
+        $queries = collect(DB::getQueryLog())->pluck('query')->implode(' ');
+        DB::disableQueryLog();
+        $this->assertArrayNotHasKey('inventory_value', $result);
+        foreach (['average_cost', 'qc_pending_value', 'value_before', 'value_after'] as $column) {
+            $this->assertStringNotContainsString($column, $queries);
+        }
+        $this->assertSame(1, $result['inventory_units']['value']);
     }
 
     public function test_employee_history_never_substitutes_physical_company_balances(): void

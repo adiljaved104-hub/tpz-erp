@@ -20,13 +20,16 @@
         : $value;
 @endphp
 @if($url)
-    <a href="{{ $url }}" class="tpz-native-mini-metric tpz-native-mini-metric--{{ $tone }}" aria-label="{{ $label }}: {{ $formatted }}">
+    <a href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($url) }}" class="tpz-native-mini-metric tpz-native-mini-metric--{{ $tone }}" aria-label="{{ $label }}: {{ $formatted }}">
 @else
     <div class="tpz-native-mini-metric tpz-native-mini-metric--{{ $tone }}">
 @endif
     <span class="tpz-native-mini-icon"><x-filament::icon :icon="$icon" class="size-5" /></span>
     <span class="tpz-native-mini-label">{{ $label }}</span>
     <strong title="{{ $formatted }}">{{ $formatted }}</strong>
+    @if(in_array($key, ['inventory_units', 'sellable_inventory', 'inventory_value', 'low_stock', 'out_of_stock', 'damaged', 'qc_pending'], true))
+        <small class="tpz-history-unavailable" title="Current stock snapshot; reliable historical snapshots are not available">Current snapshot</small>
+    @endif
     @if ($key === 'marketplace_inventory' && ! empty($card['warehouse_breakdown']))
         <span class="tpz-dashboard-marketplace-chips">
             @foreach ($card['warehouse_breakdown'] as $warehouse)

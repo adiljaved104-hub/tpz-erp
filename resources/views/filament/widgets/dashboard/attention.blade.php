@@ -20,7 +20,7 @@
                         </div>
                         <div class="erp-dashboard-attention-action">
                             <x-filament::badge color="warning">{{ number_format($item['count']) }}</x-filament::badge>
-                            <x-filament::button tag="a" size="xs" color="gray" outlined :href="$item['url']">View</x-filament::button>
+                            <x-filament::button tag="a" size="xs" color="gray" outlined :href="app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($item['url'])">View</x-filament::button>
                         </div>
                     </div>
                 </x-filament::section>

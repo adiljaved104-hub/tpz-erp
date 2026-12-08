@@ -230,7 +230,7 @@
                                 default => 'heroicon-o-arrow-uturn-left',
                             };
                         @endphp
-                        <a href="{{ $kpi['url'] }}" class="tpz-home-kpi {{ $kpi['tone'] }}" aria-label="{{ $kpi['label'] }}: {{ number_format($kpi['value']) }}">
+                        <a href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($kpi['url']) }}" class="tpz-home-kpi {{ $kpi['tone'] }}" aria-label="{{ $kpi['label'] }}: {{ number_format($kpi['value']) }}">
                             <x-filament::icon :icon="$icon" class="size-5" />
                             <div class="tpz-native-kpi-copy">
                                 <span>{{ $kpi['label'] }}</span>
@@ -245,6 +245,7 @@
                                     {{ $kpi['trend']['label'] }}
                                 </span>
                             @endif
+                            <x-dashboard.sparkline :values="$kpi['series'] ?? []" :label="$kpi['seriesLabel'] ?? 'Activity'" />
                         </a>
                     @empty
                         <p class="tpz-empty">No KPI cards are available for your permissions.</p>
@@ -256,7 +257,7 @@
                     <x-filament::section compact heading="My Workspace">
                         <div class="tpz-home-list">
                             @forelse ($attention->take(5) as $item)
-                                <a href="{{ $item['url'] }}">
+                                <a href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($item['url']) }}">
                                     @php
                                         $workLabel = strtolower((string) $item['label']);
                                         $workIcon = match (true) {
@@ -322,7 +323,7 @@
                         <div class="tpz-home-actions">
                             @forelse ($quick_actions as $action)
                                 @if($action['module'] === 'stockInventory')
-                                    <a href="{{ $action['url'] }}">
+                                    <a href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($action['url']) }}">
                                         <x-filament::icon :icon="$action['icon']" class="tpz-native-action-icon size-4" />
                                         <span>{{ $action['label'] }}</span>
                                     </a>

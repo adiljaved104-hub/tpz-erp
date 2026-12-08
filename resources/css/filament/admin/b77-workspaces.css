@@ -1,0 +1,66 @@
+/* B7.7: workspace-only presentation, plus the approved shared sidebar accent. */
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn { position: relative; box-shadow: inset 4px 0 #12c99a; }
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; border-radius: 4px 0 0 4px; background: #12c99a; }
+.fi-sidebar-item > .fi-sidebar-item-btn { transition: background-color .15s ease; }
+.tpz-home-kpi { position: relative; flex-wrap: wrap; }
+.tpz-home-kpi .tpz-kpi-sparkline { flex: 0 0 100%; width: 100%; height: 25px; margin-top: .35rem; color: #0875ef; }
+.tpz-home-kpi.green .tpz-kpi-sparkline { color: #089b36; }
+.tpz-home-kpi.amber .tpz-kpi-sparkline { color: #ed8d00; }
+.tpz-home-kpi.indigo .tpz-kpi-sparkline { color: #8650ee; }
+.tpz-home-kpi.rose .tpz-kpi-sparkline { color: #ff315a; }
+.tpz-history-unavailable { font-size: .65rem; color: #64748b; }
+.tpz-b77-workspace { min-width: 0; gap: .85rem; }
+.tpz-b77-workspace .tpz-workspace-header { margin-bottom: .15rem; }
+.tpz-b77-workspace .tpz-workspace-title { color: #061b41; font-size: clamp(1.4rem, 2vw, 1.95rem); }
+.tpz-b77-workspace .tpz-workspace-tabs { overflow-x: auto; flex-wrap: nowrap; background: linear-gradient(180deg,#fff,#f1f7ff); border: 1px solid #ccddf2; border-radius: .7rem; padding: .25rem; box-shadow: 0 2px 4px #12376414; }
+.tpz-b77-workspace .tpz-workspace-tab { white-space: nowrap; flex-shrink: 0; font-size: .8rem; padding: .7rem .85rem; border-radius: .45rem; color: #08244d; }
+.tpz-b77-workspace .tpz-workspace-tab.is-active { background: #005ed7; color: #fff; box-shadow: 0 2px 4px #005ed733; }
+.tpz-b77-workspace .tpz-b77-subtabs { margin-top: -.25rem; }
+.tpz-b77-workspace :is(.tpz-unified-overview-panel,.tpz-native-list-panel) { border: 1px solid #d4e2f3; border-radius: .8rem; box-shadow: 0 2px 5px #0b33500d; }
+.tpz-b77-workspace .tpz-native-overview-metric { min-height: 76px; padding: .8rem; border-radius: .7rem; }
+.tpz-b77-workspace .tpz-native-overview-metric--blue { background: linear-gradient(120deg,#f0f9ff,#e0f1ff); border-color: #badcff; }
+.tpz-b77-workspace .tpz-native-overview-metric--green { background: linear-gradient(120deg,#f0fdf8,#e0f8ee); border-color: #bdebdc; }
+.tpz-b77-workspace .tpz-native-overview-metric--violet { background: linear-gradient(120deg,#f7f3ff,#eee6ff); border-color: #ddd1ff; }
+.tpz-b77-workspace .tpz-native-overview-metric--amber { background: linear-gradient(120deg,#fffbef,#fff1d6); border-color: #f5dfab; }
+.tpz-b77-workspace .tpz-native-overview-metric--rose { background: linear-gradient(120deg,#fff7f9,#ffe8ef); border-color: #f9d4df; }
+.tpz-b77-workspace :is(.fi-ta-cell,.fi-ta-header-cell) { padding-block: .55rem; font-size: .8rem; }
+.tpz-b77-workspace .fi-ta-header-cell { background: #edf3fb; }
+.tpz-b77-data-note { font-size: .75rem; color: #52647b; margin: 0; }
+/* Retain book selection and every existing action; hide only duplicated embedded navigation. */
+.tpz-b77-workspace .tpz-accounting-workspace { display: block; min-height: 0; border: 0; }
+.tpz-b77-workspace :is(.tpz-accounting-sidebar,.tpz-accounting-tabs,.tpz-accounting-search,.tpz-accounting-avatar,.tpz-accounting-exit) { display: none; }
+.tpz-b77-workspace .tpz-accounting-main { margin: 0; min-width: 0; }
+.tpz-b77-workspace .tpz-accounting-content { padding: .75rem; }
+.tpz-b77-workspace .tpz-accounting-topbar { min-height: 0; padding: .45rem .75rem; }
+.tpz-b77-workspace .tpz-accounting-page-head h1 { font-size: 1.1rem; }
+.dark .tpz-b77-workspace .tpz-workspace-title { color: #e0eeff; }
+.dark .tpz-b77-workspace .tpz-workspace-tabs { background: #11243d; border-color: #314762; }
+.dark .tpz-b77-workspace .tpz-workspace-tab { color: #e2edff; }
+.dark .tpz-b77-workspace .tpz-workspace-tab.is-active { background: #0066df; }
+.dark .tpz-b77-workspace :is(.tpz-unified-overview-panel,.tpz-native-list-panel) { background: #101f33; border-color: #314762; }
+.dark .tpz-b77-workspace .tpz-native-overview-metric { background: #142b46; border-color: #345474; }
+.dark .tpz-b77-workspace .fi-ta-header-cell { background: #162b44; }
+.dark :is(.tpz-b77-data-note,.tpz-history-unavailable) { color: #a6b8ce; }
+@media(max-width: 767px) { .tpz-b77-workspace .tpz-native-overview-columns { grid-template-columns: 1fr; } .tpz-b77-workspace .tpz-workspace-tab { padding: .65rem; } }
+
+@keyframes tpz-created-fade { 0%, 40% { background-color: #d8f7e9; } 100% { background-color: transparent; } }
+.tpz-created-record { animation: tpz-created-fade 8s ease-out both; }
+@media(prefers-reduced-motion: reduce) { .tpz-created-record { animation: none; outline: 2px solid #12a981; outline-offset: -2px; } }
+
+.tpz-b77-workspace .tpz-kpi-sparkline { grid-column: 1 / -1; width: 100%; height: 24px; color: #0875ef; }
+.tpz-b77-workspace .tpz-b77-metric-trend { font-size: .7rem; color: #15803d; }
+.tpz-b77-table-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem; font-size: .75rem; border: 1px solid #d5e2f2; border-radius: .6rem; margin-bottom: .6rem; }
+.tpz-b77-table-toolbar label { display: flex; align-items: center; gap: .3rem; }
+.tpz-b77-table-toolbar :is(input[type=search], select, button, summary) { border: 1px solid #cbd8e9; border-radius: .4rem; padding: .35rem .55rem; }
+.tpz-b77-table-toolbar small { flex-basis: 100%; color: #64748b; }
+.tpz-b77-table-toolbar details { position: relative; }
+.tpz-b77-column-menu { position: absolute; z-index: 5; top: 100%; right: 0; padding: .6rem; background: white; border: 1px solid #cbd8e9; border-radius: .5rem; min-width: 12rem; max-height: 18rem; overflow-y: auto; box-shadow: 0 4px 12px #0f244329; }
+.tpz-b77-column-menu label { padding: .2rem; }
+.dark .tpz-b77-column-menu { background: #142b46; }
+.dark .tpz-b77-table-toolbar { border-color: #345474; }
+
+.tpz-home-kpi .tpz-kpi-sparkline { grid-column: 1 / -1; }
+.tpz-b77-workspace .tpz-native-overview-metric small { grid-column: 1 / -1; font-size: .68rem; color: #64748b; }
+.tpz-b77-workspace .tpz-b77-metric-trend.is-down { color: #dc264a; }
+.tpz-b77-workspace .tpz-b77-metric-trend.is-flat { color: #64748b; }
+.dark .tpz-b77-workspace .tpz-native-overview-metric small { color: #a6b8ce; }

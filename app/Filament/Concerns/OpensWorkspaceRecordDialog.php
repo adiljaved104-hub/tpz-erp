@@ -50,7 +50,9 @@ trait OpensWorkspaceRecordDialog
             }
         }
 
-        return ['component' => $component, 'parameters' => $operation === 'create' ? [] : ['record' => $this->recordDialogId]];
+        return ['component' => $component, 'parameters' => $operation === 'create'
+            ? ['dashboardAfterSave' => $this instanceof ErpDashboardOverview]
+            : ['record' => $this->recordDialogId]];
     }
 
     protected function workspaceRecordDialogAction(): Action

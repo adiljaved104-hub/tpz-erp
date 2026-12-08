@@ -85,6 +85,9 @@ class InventoryWorkspace extends Page
     #[Url(as: 'module', history: true)]
     public ?int $activeExtraModule = null;
 
+    #[Url(as: 'created')]
+    public int $createdRecordId = 0;
+
     public string $search = '';
 
     // This is a view filter only. Never mutate stock or allocation balances.
@@ -364,6 +367,11 @@ class InventoryWorkspace extends Page
             'transfers' => StockTransferResource::canViewAny() ? StockTransferResource::getEloquentQuery() : null,
             default => null,
         };
+        if ($moduleQuery !== null && $this->createdRecordId > 0 && in_array($this->activeTab, ['requests', 'transfers'], true)) {
+            $key = $moduleQuery->getModel()->getQualifiedKeyName();
+            $moduleQuery->orderByRaw('CASE WHEN '.$key.' = ? THEN 0 ELSE 1 END', [$this->createdRecordId]);
+        }
+
         if ($this->activeTab === 'myInventory' && $moduleQuery !== null && trim($this->myInventorySearch) !== '') {
             $needle = addcslashes(trim($this->myInventorySearch), '%_\\\\');
             $moduleQuery->whereHas('product', function ($query) use ($needle): void {
@@ -1007,6 +1015,15 @@ class InventoryWorkspace extends Page
                     'remaining' => max(0, (int) $line->proposed_quantity - (int) $line->approved_quantity),
                 ])->all(),
         ];
+    }
+
+    public static function extraDestinationLinks(): array
+    {
+        $links = (new static)->extraModules();
+
+        return $links->mapWithKeys(fn (array $tab, int $index): array => [
+            rtrim((string) parse_url($tab['url'], PHP_URL_PATH), '/') => static::getUrl(['tab' => 'extra', 'module' => $index]),
+        ])->all();
     }
 
     private function extraModules(): Collection

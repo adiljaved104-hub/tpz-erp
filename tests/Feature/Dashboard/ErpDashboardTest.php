@@ -81,8 +81,8 @@ class ErpDashboardTest extends TestCase
         $this->assertSame((string) $amazon->id, $amazonQuery['filters']['warehouse_id']['value'] ?? null);
 
         Livewire::actingAs($owner)->test(ErpDashboardOverview::class)
-            ->assertSee(app(WorkspaceDestination::class)->forUrl($noonUrl), false)
-            ->assertSee(app(WorkspaceDestination::class)->forUrl($amazonUrl), false);
+            ->assertSee(app(WorkspaceDestination::class)->forUrl($noonUrl))
+            ->assertSee(app(WorkspaceDestination::class)->forUrl($amazonUrl));
     }
 
     public function test_active_employee_dashboard_renders_compact_operational_cards_and_period_switches(): void

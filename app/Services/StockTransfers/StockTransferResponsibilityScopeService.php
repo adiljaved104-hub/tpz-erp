@@ -24,6 +24,15 @@ class StockTransferResponsibilityScopeService
         return $this->orders->applyStockTransfers($query, $user);
     }
 
+    public function applyProducts(Builder $query, User $user, Warehouse $source, Warehouse $destination): Builder
+    {
+        $platformId = $destination->location_type === InventoryLocationType::MarketplaceFulfilment
+            ? $destination->marketplace_platform_id
+            : ($source->location_type === InventoryLocationType::MarketplaceFulfilment ? $source->marketplace_platform_id : null);
+
+        return $this->orders->applyProducts($query, $user, $platformId, $source->id);
+    }
+
     /** @param iterable<int> $productIds */
     public function canAccessProducts(User $user, iterable $productIds, Warehouse $source, Warehouse $destination): bool
     {

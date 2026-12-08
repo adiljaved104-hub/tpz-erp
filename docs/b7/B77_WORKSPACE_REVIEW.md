@@ -24,7 +24,7 @@ QC Inspection Records counts `QcInspectionResource` records. Dashboard QC pendin
 
 ## Validation and limitations
 
-Local evidence is under ignored `storage/logs/b77-*` files. Initial Dashboard regression: 18 tests / 180 assertions passed. Initial B7.7 entry-point/query/navigation regression: 5 tests / 117 assertions passed. Expanded final coverage and hosted CI results must be checked on the submitted head.
+Local evidence is under ignored `storage/logs/b77-*` files. Initial Dashboard regression: 18 tests / 180 assertions passed. Initial B7.7 entry-point/query/navigation regression: 5 tests / 117 assertions passed. Expanded local run: 59 tests / 509 assertions, 57 passed. All 49 B7.7/native workspace/adapter tests passed. The two AccountingFoundation SQLite failures (decimal formatting and journal replay content hash) reproduced with verified untouched Staging classes; accounting code/tests remain unchanged. Hosted strict MySQL exposed inherited projection columns in the new aggregate; the aggregate now explicitly replaces that projection while retaining the scoped query and regression coverage. Hosted results must still be checked on the submitted head.
 
 Browser visual acceptance is **outstanding**: supported Chrome connection returned `Debugger unattached` after a timeout. No completed Dashboard/Returns/Finance screenshots or desktop/narrow/dark browser comparison can be claimed. The loopback-only synthetic demo is separate from Main/Staging. Native report table controls still require interactive browser acceptance, especially after Livewire filtering.
 
@@ -87,3 +87,5 @@ Inventory history and unsupported financial balance/trend integrations are delib
 - `resources/views/filament/widgets/dashboard/warehouse-overview.blade.php`
 - `resources/views/filament/widgets/erp-dashboard-overview.blade.php`
 - `tests/Feature/Dashboard/DashboardB77Test.php`
+
+- `tests/Feature/Dashboard/ErpDashboardTest.php` (warehouse links retain exact warehouse filters and now assert workspace destinations).

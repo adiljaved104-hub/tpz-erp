@@ -97,8 +97,9 @@ class DashboardB77Test extends TestCase
         }
         DB::enableQueryLog();
         DB::flushQueryLog();
-        $series = app(DashboardTrendSeries::class)->summarize(Product::query()->where('sku', 'like', 'B77-TREND-%'), 'created_at', $start, $end);
+        $series = app(DashboardTrendSeries::class)->summarize(Product::query()->select(['id', 'sku'])->where('sku', 'like', 'B77-TREND-%'), 'created_at', $start, $end);
         $this->assertCount(1, DB::getQueryLog());
+        $this->assertDoesNotMatchRegularExpression('/^select\\s+(?:"id"|`id`)/i', DB::getQueryLog()[0]['query']);
         DB::disableQueryLog();
         $this->assertSame(2, $series['value']);
         $this->assertSame(2, array_sum($series['series']));

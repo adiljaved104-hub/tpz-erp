@@ -29,7 +29,7 @@ final class DashboardTrendSeries
             $sql[] = "COALESCE(SUM(CASE WHEN {$field} >= ? AND {$field} < ? THEN 1 ELSE 0 END), 0) AS bucket_{$i}";
             array_push($bindings, $format($from), $format($to));
         }
-        $row = (clone $query)->reorder()->where($column, '>=', $format($prior))->where($column, '<', $format($end))->selectRaw(implode(', ', $sql), $bindings)->toBase()->first();
+        $row = (clone $query)->reorder()->where($column, '>=', $format($prior))->where($column, '<', $format($end))->select([])->selectRaw(implode(', ', $sql), $bindings)->toBase()->first();
         $current = (int) $row->current;
         $previous = (int) $row->previous;
         $values = [];

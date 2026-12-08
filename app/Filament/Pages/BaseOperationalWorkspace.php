@@ -21,6 +21,7 @@ use Filament\Resources\Resource;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 
 /**
@@ -37,6 +38,47 @@ abstract class BaseOperationalWorkspace extends Page
     protected static ?int $navigationSort = 0;
 
     public string $activeModule = 'overview';
+
+    #[Url(as: 'module', history: true, except: 'overview')]
+    public string $moduleKey = 'overview';
+
+    public static function destinationLinks(): array
+    {
+        return static::authorizedModuleTabs()->mapWithKeys(fn (array $tab): array => [
+            rtrim((string) parse_url($tab['url'], PHP_URL_PATH), '/') => static::getUrl(['module' => basename((string) parse_url($tab['url'], PHP_URL_PATH))]),
+        ])->all();
+    }
+
+    public static function moduleUrlFor(string $url, ?int $created = null): ?string
+    {
+        $path = rtrim((string) parse_url($url, PHP_URL_PATH), '/');
+        foreach (static::authorizedModuleTabs() as $tab) {
+            if ($path === rtrim((string) parse_url($tab['url'], PHP_URL_PATH), '/')) {
+                parse_str((string) parse_url($url, PHP_URL_QUERY), $filters);
+
+                return static::getUrl(array_merge($filters, ['module' => basename($path)], $created ? ['created' => $created] : []));
+            }
+        }
+
+        return null;
+    }
+
+    public function updatedModuleKey(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $this->activeModule = 'overview';
+        $this->restoreModuleKey();
+    }
+
+    protected function restoreModuleKey(): void
+    {
+        if ($this->moduleKey === 'overview') {
+            return;
+        }
+        $index = static::authorizedModuleTabs()->search(fn (array $tab): bool => basename((string) parse_url($tab['url'], PHP_URL_PATH)) === $this->moduleKey);
+        abort_if($index === false, 403);
+        $this->activeModule = (string) $index;
+    }
 
     public string $recordSearch = '';
 
@@ -100,6 +142,7 @@ abstract class BaseOperationalWorkspace extends Page
     public function mount(): void
     {
         abort_unless(static::canAccess(), 403);
+        $this->restoreModuleKey();
     }
 
     /** @return array<string, mixed> */
@@ -108,15 +151,21 @@ abstract class BaseOperationalWorkspace extends Page
         abort_unless(static::canAccess(), 403);
 
         return [
+            'b77Presentation' => $this instanceof ReturnsQcWorkspace || $this instanceof FinanceWorkspace,
             'workspace' => static::workspaceDefinition(),
             'sections' => static::authorizedSections(),
-            'metrics' => static::authorizedMetrics(),
+            'metrics' => $this->overviewMetrics(),
             'quickActions' => static::authorizedQuickActions(),
             'recentRecords' => static::authorizedRecentRecords(),
             'moduleTabs' => static::authorizedModuleTabs(),
             'selectedModuleData' => $this->selectedModuleData(),
             'workspaceAttention' => $this->activeModule === 'overview' ? static::workspaceAttention() : collect(),
         ];
+    }
+
+    protected function overviewMetrics(): Collection
+    {
+        return static::authorizedMetrics();
     }
 
     /** @return Collection<int,array{label:string,count:int,url:string,priority:int}> */
@@ -304,6 +353,7 @@ abstract class BaseOperationalWorkspace extends Page
         $this->resetPage('workspace-records');
         if ($index === 'overview') {
             $this->activeModule = 'overview';
+            $this->moduleKey = 'overview';
 
             return;
         }
@@ -311,6 +361,7 @@ abstract class BaseOperationalWorkspace extends Page
         abort_unless(ctype_digit($index)
             && static::authorizedModuleTabs()->has((int) $index), 403);
         $this->activeModule = $index;
+        $this->moduleKey = basename((string) parse_url(static::authorizedModuleTabs()->get((int) $index)['url'], PHP_URL_PATH));
     }
 
     /** @return Collection<int, array<string, mixed>> */
@@ -361,7 +412,7 @@ abstract class BaseOperationalWorkspace extends Page
     }
 
     /** @return Collection<int, array<string, mixed>> */
-    private static function authorizedMetrics(): Collection
+    protected static function authorizedMetrics(): Collection
     {
         // Build the same compact operational KPI row across workspaces.
         // Use only resources from the already authorized workspace sections.
@@ -384,7 +435,7 @@ abstract class BaseOperationalWorkspace extends Page
             // Resource Eloquent query retains its existing permission / owner scope.
             'value' => $item['class']::getEloquentQuery()->count(),
             'icon' => $item['icon'],
-            'url' => $item['class']::getUrl(),
+            'url' => static::moduleUrlFor($item['class']::getUrl()) ?? $item['class']::getUrl(),
         ])->values();
 
         // Non-resource workspaces such as Administration may have no record

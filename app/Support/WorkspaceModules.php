@@ -16,8 +16,10 @@ use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
 use App\Filament\Resources\Employees\EmployeeResource;
 use App\Filament\Resources\Expenses\ExpenseResource;
 use App\Filament\Resources\InternalRepairs\InternalRepairResource;
+use App\Filament\Resources\InventoryReservations\InventoryReservationResource;
 use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource;
 use App\Filament\Resources\Orders\OrderResource;
+use App\Filament\Resources\ProductInventories\ProductInventoryResource;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\PurchaseReceipts\PurchaseReceiptResource;
 use App\Filament\Resources\Purchases\PurchaseResource;
@@ -37,6 +39,8 @@ use Filament\Actions\Action;
 final class WorkspaceModules
 {
     private const MODULES = [
+        'product-inventories' => [ProductInventoryResource::class, InventoryWorkspace::class],
+        'inventory-reservations' => [InventoryReservationResource::class, FinanceWorkspace::class],
         'orders' => [OrderResource::class, SalesWorkspace::class],
         'customer-returns' => [CustomerReturnResource::class, ReturnsQcWorkspace::class],
         'qc-inspections' => [QcInspectionResource::class, ReturnsQcWorkspace::class],

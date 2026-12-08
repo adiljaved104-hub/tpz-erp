@@ -406,7 +406,7 @@
                         <thead><tr><th>Reference</th><th>External Order ID</th><th>Product Name</th><th>Order date</th><th>Source</th><th class="text-right">Items / Units</th>@if($canSeeOrderValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Tax Invoice</th><th>Action</th></tr></thead>
                         <tbody>
                             @forelse($orders as $order)
-                                <tr wire:key="sales-order-{{ $order->id }}">
+                                <tr wire:key="sales-order-{{ $order->id }}" class="{{ $createdRecordId === (int) $order->id ? 'tpz-created-record' : '' }}">
                                     <td class="tpz-b61-reference font-semibold text-gray-950 dark:text-white">{{ $order->reference }}</td>
                                     <td class="tpz-b61-external text-xs text-gray-700 dark:text-gray-300" title="{{ $order->external_order_number }}">{{ $order->external_order_number ?: "—" }}</td>
                                     <td class="max-w-xs"><button type="button" class="text-left" wire:click="openOrderQuickView('orders', {{ $order->id }})" aria-label="View products for {{ $order->reference }}"><x-products.operational-order-items :items="$order->items" /></button></td>
@@ -442,7 +442,7 @@
                         <thead><tr><th>Reference</th><th>Customer</th><th>Product</th><th>Channel</th><th>Order date</th><th class="text-right">Units</th>@if($canSeeWebSalesValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Action</th></tr></thead>
                         <tbody>
                             @forelse($webSales as $order)
-                                <tr wire:key="web-sales-order-{{ $order->id }}">
+                                <tr wire:key="web-sales-order-{{ $order->id }}" class="{{ $createdRecordId === (int) $order->id ? 'tpz-created-record' : '' }}">
                                     <td class="font-semibold text-gray-950 dark:text-white">{{ $order->reference }}</td>
                                     <td>{{ $order->customer_name ?? '—' }}</td>
                                     <td class="max-w-xs"><button type="button" class="text-left" wire:click="openOrderQuickView('webSales', {{ $order->id }})" aria-label="View products for {{ $order->reference }}"><x-products.operational-order-items :items="$order->items" /></button></td>

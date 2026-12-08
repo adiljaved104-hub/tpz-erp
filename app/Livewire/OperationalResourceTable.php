@@ -3,8 +3,10 @@
 namespace App\Livewire;
 
 use App\Services\Products\OperationalProductDisplay;
+use App\Services\UserTimezoneResolver;
 use App\Support\WorkspaceModules;
 use App\Support\WorkspaceRecordPages;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\Concerns\InteractsWithActions;
@@ -44,10 +46,24 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
     #[Locked]
     public string $module;
 
+    #[Locked]
+    public int $createdRecordId = 0;
+
+    #[Locked]
+    public array $dashboardDateRange = [];
+
     public function mount(string $module): void
     {
         $this->module = $module;
         $this->resource();
+        $dates = request()->only(['from', 'to']);
+        if (validator($dates, ['from' => ['required', 'date_format:Y-m-d'], 'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from']])->passes()) {
+            $this->dashboardDateRange = $dates;
+        }
+        $filters = request()->query('filters');
+        if (is_array($filters)) {
+            $this->tableFilters = $filters;
+        }
     }
 
     private function resource(): string
@@ -115,6 +131,15 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
         return $table
             ->query(function () {
                 $query = ($this->resource())::getEloquentQuery();
+                if ($this->dashboardDateRange !== []) {
+                    $timezone = app(UserTimezoneResolver::class)->resolve(auth()->user());
+                    $query->where($query->getModel()->qualifyColumn('created_at'), '>=', CarbonImmutable::parse($this->dashboardDateRange['from'], $timezone)->startOfDay()->utc())
+                        ->where($query->getModel()->qualifyColumn('created_at'), '<', CarbonImmutable::parse($this->dashboardDateRange['to'], $timezone)->startOfDay()->addDay()->utc());
+                }
+                if ($this->createdRecordId > 0) {
+                    $key = $query->getModel()->getQualifiedKeyName();
+                    $query->orderByRaw('CASE WHEN '.$key.' = ? THEN 0 ELSE 1 END', [$this->createdRecordId]);
+                }
                 if (method_exists($query->getModel(), 'product')) {
                     $query->with(OperationalProductDisplay::eagerLoads());
                 }
@@ -125,6 +150,7 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
             })
             ->queryStringIdentifier($this->module)
             ->recordUrl(null)
+            ->recordClasses(fn (Model $record): string => $this->createdRecordId === (int) $record->getKey() ? 'tpz-created-record' : '')
             ->recordAction('view')
             ->recordActions([
                 ViewAction::make()->label('Quick View')->modalWidth('6xl')->visible($this->module !== 'expenses')

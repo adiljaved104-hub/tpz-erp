@@ -23,6 +23,7 @@ use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\Dashboard\DashboardPreferenceService;
+use App\Services\Dashboard\DashboardTrendSeries;
 use App\Services\Dashboard\DashboardWidgetRegistry;
 use App\Services\Dashboard\EmployeeStockHoldingsReadService;
 use App\Services\Dashboard\ErpDashboardService;
@@ -42,7 +43,6 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Widgets\Widget;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
@@ -305,14 +305,12 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
         // Native KPI counts and comparisons use the selected dashboard period.
         // Inventory position is intentionally a current-state metric.
         [$thisPeriod, $end] = $this->nativeDashboardDateRange($user);
-        $lastPeriod = $thisPeriod->subDays($thisPeriod->diffInDays($end));
         $kpis = [];
         if (app(OrderAuthorization::class)->allows($user, OrderPermission::View)) {
             $orders = app(OrderReadService::class)->standardOrders($user);
             $kpis[] = [
                 'label' => 'Sales Orders',
-                'value' => (clone $orders)->where('orders.order_date', '>=', $thisPeriod->toDateString())->where('orders.order_date', '<', $end->toDateString())->count(),
-                'trend' => $this->nativeTrend($orders, 'orders.order_date', $lastPeriod, $thisPeriod, $end, true),
+                ...app(DashboardTrendSeries::class)->summarize($orders, 'orders.order_date', $thisPeriod, $end, true),
                 'url' => OrderResource::getUrl(),
                 'tone' => 'blue',
             ];
@@ -321,8 +319,7 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
             $webSales = app(WebSalesReadService::class)->scoped($user);
             $kpis[] = [
                 'label' => 'Web Sales',
-                'value' => (clone $webSales)->where('orders.order_date', '>=', $thisPeriod->toDateString())->where('orders.order_date', '<', $end->toDateString())->count(),
-                'trend' => $this->nativeTrend($webSales, 'orders.order_date', $lastPeriod, $thisPeriod, $end, true),
+                ...app(DashboardTrendSeries::class)->summarize($webSales, 'orders.order_date', $thisPeriod, $end, true),
                 'url' => WebSalesOrderResource::getUrl(),
                 'tone' => 'green',
             ];
@@ -331,8 +328,7 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
             $stockRequests = app(StockRequestService::class)->visibleQuery($user);
             $kpis[] = [
                 'label' => 'Stock Requests',
-                'value' => (clone $stockRequests)->where('created_at', '>=', $thisPeriod->utc()->toDateTimeString())->where('created_at', '<', $end->utc()->toDateTimeString())->count(),
-                'trend' => $this->nativeTrend($stockRequests, 'created_at', $lastPeriod, $thisPeriod, $end),
+                ...app(DashboardTrendSeries::class)->summarize($stockRequests, 'created_at', $thisPeriod, $end),
                 'url' => StockRequestResource::getUrl(),
                 'tone' => 'amber',
             ];
@@ -341,8 +337,7 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
             $transfers = app(StockTransferReadService::class)->query($user);
             $kpis[] = [
                 'label' => 'Transfers (In/Out)',
-                'value' => (clone $transfers)->where('stock_transfers.created_at', '>=', $thisPeriod->utc()->toDateTimeString())->where('stock_transfers.created_at', '<', $end->utc()->toDateTimeString())->count(),
-                'trend' => $this->nativeTrend($transfers, 'stock_transfers.created_at', $lastPeriod, $thisPeriod, $end),
+                ...app(DashboardTrendSeries::class)->summarize($transfers, 'stock_transfers.created_at', $thisPeriod, $end),
                 'url' => StockTransferResource::getUrl(),
                 'tone' => 'indigo',
             ];
@@ -359,22 +354,25 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
                     ->whereNotIn('status', ['completed', 'cancelled']);
                 $kpis[] = [
                     'label' => 'Returns / QC',
-                    'value' => (clone $activeReturns)->where('created_at', '>=', $thisPeriod->utc()->toDateTimeString())->where('created_at', '<', $end->utc()->toDateTimeString())->count(),
-                    'trend' => $this->nativeTrend($activeReturns, 'created_at', $lastPeriod, $thisPeriod, $end),
+                    ...app(DashboardTrendSeries::class)->summarize($activeReturns, 'created_at', $thisPeriod, $end),
                     'url' => $returns['url'],
                     'tone' => 'rose',
                 ];
             }
             $kpis[] = [
                 'label' => 'Total Returns',
-                'value' => (clone $allReturns)->where('created_at', '>=', $thisPeriod->utc()->toDateTimeString())->where('created_at', '<', $end->utc()->toDateTimeString())->count(),
-                'trend' => $this->nativeTrend($allReturns, 'created_at', $lastPeriod, $thisPeriod, $end),
+                ...app(DashboardTrendSeries::class)->summarize($allReturns, 'created_at', $thisPeriod, $end),
                 'url' => CustomerReturnResource::getUrl(),
                 'tone' => 'rose',
             ];
         }
 
-        return $kpis;
+        return array_map(function (array $kpi) use ($thisPeriod, $end): array {
+            $separator = str_contains($kpi['url'], '?') ? '&' : '?';
+            $kpi['url'] .= $separator.http_build_query(['from' => $thisPeriod->toDateString(), 'to' => $end->subDay()->toDateString()]);
+
+            return $kpi;
+        }, $kpis);
     }
 
     /**
@@ -399,38 +397,6 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
             'month' => [$today->startOfMonth(), $today->startOfMonth()->addMonth()],
             default => [$today, $today->addDay()],
         };
-    }
-
-    /**
-     * Compare the selected date range to the preceding equal-length range.
-     * Inventory position is not historically filtered.
-     *
-     * @return array{label:string, direction:string, title:string}
-     */
-    private function nativeTrend(
-        Builder $base,
-        string $column,
-        CarbonImmutable $priorStart,
-        CarbonImmutable $currentStart,
-        CarbonImmutable $end,
-        bool $dateOnly = false,
-    ): array {
-        $start = $dateOnly ? $priorStart->toDateString() : $priorStart->utc()->toDateTimeString();
-        $middle = $dateOnly ? $currentStart->toDateString() : $currentStart->utc()->toDateTimeString();
-        $finish = $dateOnly ? $end->toDateString() : $end->utc()->toDateTimeString();
-
-        $previous = (clone $base)->where($column, '>=', $start)->where($column, '<', $middle)->count();
-        $current = (clone $base)->where($column, '>=', $middle)->where($column, '<', $finish)->count();
-
-        $label = $previous === 0
-            ? ($current > 0 ? 'New' : '—')
-            : sprintf('%+.0f%%', (($current - $previous) / $previous) * 100);
-
-        return [
-            'label' => $label,
-            'direction' => $current > $previous ? 'up' : ($current < $previous ? 'down' : 'flat'),
-            'title' => "Selected period: {$current} · Previous equal period: {$previous}",
-        ];
     }
 
     /** @return array{enabled: bool, movements: Collection} */

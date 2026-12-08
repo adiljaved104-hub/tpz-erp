@@ -27,6 +27,7 @@ use App\Services\Dashboard\DashboardTrendSeries;
 use App\Services\Dashboard\DashboardWidgetRegistry;
 use App\Services\Dashboard\EmployeeStockHoldingsReadService;
 use App\Services\Dashboard\ErpDashboardService;
+use App\Services\Dashboard\InventoryHistoryService;
 use App\Services\Inventory\InventoryReadService;
 use App\Services\Inventory\StockRequestService;
 use App\Services\Navigation\NavigationPreferenceService;
@@ -281,6 +282,25 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
             filled($this->inventoryEmployeeId) ? (int) $this->inventoryEmployeeId : null,
             $visible,
         );
+
+        if (in_array('inventory', $visible, true)) {
+            [$historyStart, $historyEnd] = $this->nativeDashboardDateRange($user);
+            $inventoryHistory = $this->inventoryScope === 'company'
+                ? app(InventoryHistoryService::class)->forUser($user, $historyStart, $historyEnd)
+                : ['reason' => 'Historical team/employee scope requires scoped snapshots.'];
+            $dashboardData['cards'] = $dashboardData['cards']->map(function (array $card) use ($inventoryHistory): array {
+                if (in_array($card['key'], ['inventory_units', 'sellable_inventory', 'inventory_value', 'low_stock', 'out_of_stock', 'damaged', 'qc_pending'], true)) {
+                    $card['history'] = $inventoryHistory[$card['key']] ?? null;
+                    $card['historyReason'] = $inventoryHistory['unavailable'][$card['key']] ?? $inventoryHistory['reason'] ?? 'Historical transit or valuation coverage is unavailable.';
+                }
+
+                return $card;
+            });
+            foreach ($dashboardData['warehouse_breakdown']['warehouses'] ?? [] as $index => $warehouse) {
+                $dashboardData['warehouse_breakdown']['warehouses'][$index]['history'] = $inventoryHistory['warehouse:'.$warehouse['code']] ?? null;
+                $dashboardData['warehouse_breakdown']['warehouses'][$index]['historyReason'] = $inventoryHistory['reason'] ?? 'Historical location coverage is unavailable.';
+            }
+        }
 
         return $dashboardData + [
             'reference_kpis' => $this->nativeReferenceKpis($user, $dashboardData['cards']),

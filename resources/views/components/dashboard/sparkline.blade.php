@@ -1,6 +1,6 @@
-@props(['values' => [], 'label' => 'Activity in the selected period'])
+@props(['values' => [], 'label' => 'Activity in the selected period', 'decimal' => false])
 @php
-    $points = array_values(array_map('intval', $values));
+    $points = array_values(array_map($decimal ? 'floatval' : 'intval', $values));
     $maximum = $points === [] ? 0 : max($points);
     $coordinates = [];
     foreach ($points as $i => $value) {

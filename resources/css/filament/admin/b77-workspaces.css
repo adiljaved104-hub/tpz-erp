@@ -102,3 +102,22 @@ html.dark.tpz-native-workspace .tpz-home-kpi.green { --tpz-sparkline-color: #4ad
 html.dark.tpz-native-workspace .tpz-home-kpi.amber { --tpz-sparkline-color: #fbbf24; }
 html.dark.tpz-native-workspace .tpz-home-kpi.indigo { --tpz-sparkline-color: #c4b5fd; }
 html.dark.tpz-native-workspace .tpz-home-kpi.rose { --tpz-sparkline-color: #fb7185; }
+
+/* Inventory analytics only: preserve the approved upper KPI geometry. */
+html.tpz-native-workspace .tpz-dashboard-inventory-unified .tpz-inventory-history { grid-column: 2; min-width: 0; display: block; }
+html.tpz-native-workspace .tpz-dashboard-inventory-unified .tpz-inventory-history > svg.tpz-kpi-sparkline { width: 100%; height: 1.6rem; padding: 0; background: transparent; color: #1675c1; }
+.tpz-inventory-history-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem; font-size: .65rem; }
+.tpz-history-trend--good { color: #15803d; }
+.tpz-history-trend--bad { color: #dc2626; }
+.tpz-history-trend--neutral { color: #64748b; }
+.dark .tpz-history-trend--good { color: #86efac; }
+.dark .tpz-history-trend--bad { color: #fda4af; }
+.dark .tpz-history-trend--neutral { color: #cbd5e1; }
+/* Final specificity covers Filament button aliases and aria-current, light/dark. */
+html.tpz-native-workspace body:not(.tpz-accounting-body) .fi-sidebar :is(.fi-sidebar-item-active,.fi-sidebar-item.fi-active) > :is(.fi-sidebar-item-button,.fi-sidebar-item-btn),
+html.tpz-native-workspace body:not(.tpz-accounting-body) .fi-sidebar :is(.fi-sidebar-item-button,.fi-sidebar-item-btn)[aria-current="page"] { border-inline-start: 4px solid #12c99a; }
+
+html.tpz-native-workspace .tpz-dashboard-inventory-unified .tpz-native-mini-metric--teal .tpz-inventory-history > svg.tpz-kpi-sparkline { color: #168454; }
+html.tpz-native-workspace .tpz-dashboard-inventory-unified .tpz-native-mini-metric--violet .tpz-inventory-history > svg.tpz-kpi-sparkline { color: #7252c1; }
+html.tpz-native-workspace .tpz-dashboard-inventory-unified .tpz-native-mini-metric--amber .tpz-inventory-history > svg.tpz-kpi-sparkline { color: #c48613; }
+html.tpz-native-workspace .tpz-dashboard-inventory-unified .tpz-native-mini-metric--rose .tpz-inventory-history > svg.tpz-kpi-sparkline { color: #e4466a; }

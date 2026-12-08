@@ -238,7 +238,7 @@
                             </div>
                             @if(isset($kpi['trend']))
                                 <span
-                                    class="tpz-native-kpi-trend is-{{ $kpi['trend']['direction'] }}"
+                                    class="tpz-native-kpi-trend is-{{ in_array($kpi['label'], ['Returns / QC', 'Total Returns'], true) ? ($kpi['trend']['direction'] === 'up' ? 'down' : ($kpi['trend']['direction'] === 'down' ? 'up' : 'flat')) : (in_array($kpi['label'], ['Stock Requests', 'Transfers (In/Out)'], true) ? 'flat' : $kpi['trend']['direction']) }}"
                                     title="{{ $kpi['trend']['title'] }}. The large number is the total currently visible."
                                     aria-label="{{ $kpi['trend']['title'] }}">
                                     {{ $kpi['trend']['direction'] === 'up' ? '↑' : ($kpi['trend']['direction'] === 'down' ? '↓' : '→') }}

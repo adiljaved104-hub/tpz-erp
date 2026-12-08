@@ -4,6 +4,10 @@
     $key = $card['key'] ?? '';
     $label = $card['label'] ?? 'Metric';
     $value = $card['value'] ?? 0;
+    $currentValue = $value;
+    if (! empty($card['history'])) {
+        $value = $key === 'inventory_value' ? 'AED '.number_format((float) $card['history']['value'], 2) : $card['history']['value'];
+    }
     $url = $card['url'] ?? null;
     $icon = $icons[$key] ?? 'heroicon-o-chart-bar';
     $tone = match($key) {
@@ -26,9 +30,9 @@
 @endif
     <span class="tpz-native-mini-icon"><x-filament::icon :icon="$icon" class="size-5" /></span>
     <span class="tpz-native-mini-label">{{ $label }}</span>
-    <strong title="{{ $formatted }}">{{ $formatted }}</strong>
+    <strong title="Current balance: {{ $currentValue }}{{ ! empty($card['history']) ? '; displayed balance follows the selected period' : '' }}">{{ $formatted }}</strong>
     @if(in_array($key, ['inventory_units', 'sellable_inventory', 'inventory_value', 'low_stock', 'out_of_stock', 'damaged', 'qc_pending'], true))
-        <small class="tpz-history-unavailable" title="Current stock snapshot; reliable historical snapshots are not available">Current snapshot</small>
+        <x-dashboard.inventory-history :history="$card['history'] ?? null" :reason="$card['historyReason'] ?? 'Historical coverage unavailable'" />
     @endif
     @if ($key === 'marketplace_inventory' && ! empty($card['warehouse_breakdown']))
         <span class="tpz-dashboard-marketplace-chips">

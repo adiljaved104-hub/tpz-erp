@@ -1,0 +1,191 @@
+inventory_id,field,classification,movement_id,effective_at_utc,confirmed_evidence
+1,chronology,incomplete_legacy_history,,2026-06-22 10:00:00,Effective movement predates inventory row creation; historical provenance is not established; not proof of operator error
+1,available,missing_opening_balance,,2026-06-22 10:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+1,available,incomplete_legacy_history,1,2026-09-06 16:09:23,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+1,available,incomplete_legacy_history,185,2026-08-23 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+1,available,incomplete_legacy_history,65,2026-08-17 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+1,available,incomplete_legacy_history,144,2026-08-02 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+1,available,incomplete_legacy_history,3,2026-06-22 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+1,reserved,incomplete_legacy_history,1,2026-09-06 16:09:23,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+1,reserved,incomplete_legacy_history,185,2026-08-23 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+1,reserved,incomplete_legacy_history,65,2026-08-17 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+1,reserved,incomplete_legacy_history,144,2026-08-02 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+1,cost,historical_cost_inconsistency,1,2026-09-06 16:09:23,Historical average-cost links do not join; no current-cost backfill permitted
+1,cost,historical_cost_inconsistency,185,2026-08-23 10:30:00,Historical average-cost links do not join; no current-cost backfill permitted
+1,cost,historical_cost_inconsistency,144,2026-08-02 14:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+1,cost,historical_cost_inconsistency,3,2026-06-22 10:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+2,chronology,incomplete_legacy_history,,2026-06-22 10:00:00,Effective movement predates inventory row creation; historical provenance is not established; not proof of operator error
+2,available,missing_opening_balance,,2026-06-22 10:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+2,available,incomplete_legacy_history,2,2026-09-06 16:09:23,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+2,available,incomplete_legacy_history,39,2026-08-10 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+2,available,incomplete_legacy_history,145,2026-07-26 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+2,available,incomplete_legacy_history,4,2026-06-22 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+2,reserved,incomplete_legacy_history,2,2026-09-06 16:09:23,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+2,reserved,incomplete_legacy_history,145,2026-07-26 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+2,cost,historical_cost_inconsistency,2,2026-09-06 16:09:23,Historical average-cost links do not join; no current-cost backfill permitted
+2,cost,historical_cost_inconsistency,39,2026-08-10 10:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+2,cost,historical_cost_inconsistency,145,2026-07-26 14:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+2,cost,historical_cost_inconsistency,4,2026-06-22 10:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+5,chronology,incomplete_legacy_history,,2026-06-21 14:00:00,Effective movement predates inventory row creation; historical provenance is not established; not proof of operator error
+5,available,missing_opening_balance,,2026-06-21 14:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+5,available,incomplete_legacy_history,40,2026-08-10 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+5,available,incomplete_legacy_history,146,2026-07-19 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+5,available,incomplete_legacy_history,5,2026-06-22 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+5,available,incomplete_legacy_history,108,2026-06-21 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+5,reserved,incomplete_legacy_history,40,2026-08-10 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+5,reserved,incomplete_legacy_history,146,2026-07-19 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+5,reserved,incomplete_legacy_history,5,2026-06-22 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+5,reserved,incomplete_legacy_history,108,2026-06-21 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+5,cost,historical_cost_inconsistency,146,2026-07-19 14:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+5,cost,historical_cost_inconsistency,5,2026-06-22 10:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+5,cost,historical_cost_inconsistency,108,2026-06-21 14:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+6,available,incomplete_legacy_history,177,2026-08-15 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+6,available,incomplete_legacy_history,71,2026-08-10 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+6,available,incomplete_legacy_history,70,2026-08-09 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+6,available,incomplete_legacy_history,147,2026-07-12 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+6,available,incomplete_legacy_history,6,2026-06-22 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+6,reserved,incomplete_legacy_history,302,2026-11-05 10:44:44,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+6,reserved,incomplete_legacy_history,301,2026-11-05 10:44:44,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+6,reserved,incomplete_legacy_history,111,2026-09-07 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+6,reserved,incomplete_legacy_history,177,2026-08-15 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+6,reserved,incomplete_legacy_history,71,2026-08-10 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+6,reserved,incomplete_legacy_history,41,2026-08-10 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+6,reserved,incomplete_legacy_history,70,2026-08-09 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+6,reserved,incomplete_legacy_history,147,2026-07-12 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+6,damaged,incomplete_legacy_history,111,2026-09-07 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+6,damaged,incomplete_legacy_history,177,2026-08-15 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+6,cost,historical_cost_inconsistency,70,2026-08-09 14:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+6,cost,historical_cost_inconsistency,6,2026-06-22 10:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+7,available,incomplete_legacy_history,186,2026-08-26 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+7,available,incomplete_legacy_history,43,2026-08-17 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+7,available,incomplete_legacy_history,73,2026-08-03 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+7,available,incomplete_legacy_history,148,2026-07-05 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+7,available,incomplete_legacy_history,7,2026-06-22 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+7,reserved,incomplete_legacy_history,113,2026-08-31 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+7,reserved,incomplete_legacy_history,186,2026-08-26 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+7,reserved,incomplete_legacy_history,43,2026-08-17 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+7,reserved,incomplete_legacy_history,148,2026-07-05 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+7,cost,historical_cost_inconsistency,73,2026-08-03 16:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+7,cost,historical_cost_inconsistency,7,2026-06-22 10:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+8,chronology,incomplete_legacy_history,,2026-06-28 14:00:00,Effective movement predates inventory row creation; historical provenance is not established; not proof of operator error
+8,available,missing_opening_balance,,2026-06-28 14:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+8,available,projection_mismatch,115,2026-08-24 16:00:00,Latest after-state differs from current projection
+8,available,incomplete_legacy_history,44,2026-08-17 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+8,available,incomplete_legacy_history,75,2026-07-27 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+8,available,incomplete_legacy_history,8,2026-06-29 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+8,available,incomplete_legacy_history,149,2026-06-28 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+8,reserved,projection_mismatch,115,2026-08-24 16:00:00,Latest after-state differs from current projection
+8,reserved,incomplete_legacy_history,181,2026-08-19 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+8,reserved,incomplete_legacy_history,44,2026-08-17 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+8,reserved,incomplete_legacy_history,149,2026-06-28 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+8,cost,historical_cost_inconsistency,75,2026-07-27 16:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+8,cost,historical_cost_inconsistency,8,2026-06-29 10:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+8,cost,historical_cost_inconsistency,149,2026-06-28 14:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+9,chronology,incomplete_legacy_history,,2026-06-21 14:00:00,Effective movement predates inventory row creation; historical provenance is not established; not proof of operator error
+9,available,missing_opening_balance,,2026-06-21 14:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+9,available,incomplete_legacy_history,45,2026-08-17 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+9,available,incomplete_legacy_history,116,2026-08-16 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+9,available,incomplete_legacy_history,51,2026-07-27 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+9,available,incomplete_legacy_history,77,2026-07-20 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+9,available,incomplete_legacy_history,9,2026-06-29 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+9,available,incomplete_legacy_history,150,2026-06-21 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+9,reserved,incomplete_legacy_history,117,2026-08-17 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+9,reserved,incomplete_legacy_history,45,2026-08-17 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+9,reserved,incomplete_legacy_history,116,2026-08-16 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+9,reserved,incomplete_legacy_history,150,2026-06-21 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+9,cost,historical_cost_inconsistency,116,2026-08-16 14:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+9,cost,historical_cost_inconsistency,9,2026-06-29 10:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+9,cost,historical_cost_inconsistency,150,2026-06-21 14:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+10,available,incomplete_legacy_history,46,2026-08-17 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+10,available,incomplete_legacy_history,119,2026-08-10 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+10,available,incomplete_legacy_history,10,2026-06-29 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+10,cost,historical_cost_inconsistency,119,2026-08-10 16:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+10,cost,historical_cost_inconsistency,10,2026-06-29 10:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+11,available,incomplete_legacy_history,47,2026-08-17 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+11,available,incomplete_legacy_history,121,2026-08-03 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+11,available,incomplete_legacy_history,11,2026-06-29 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+11,cost,historical_cost_inconsistency,121,2026-08-03 16:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+11,cost,historical_cost_inconsistency,11,2026-06-29 10:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+12,chronology,incomplete_legacy_history,,2026-06-28 14:00:00,Effective movement predates inventory row creation; historical provenance is not established; not proof of operator error
+12,available,missing_opening_balance,,2026-06-28 14:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+12,available,incomplete_legacy_history,82,2026-06-28 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+12,reserved,incomplete_legacy_history,173,2026-08-11 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+12,reserved,incomplete_legacy_history,123,2026-07-27 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+12,reserved,incomplete_legacy_history,12,2026-06-29 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+12,reserved,incomplete_legacy_history,82,2026-06-28 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+12,damaged,projection_mismatch,153,2026-08-23 14:00:00,Latest after-state differs from current projection
+12,damaged,incomplete_legacy_history,173,2026-08-11 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+12,cost,historical_cost_inconsistency,82,2026-06-28 14:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+13,chronology,incomplete_legacy_history,,2026-06-21 14:00:00,Effective movement predates inventory row creation; historical provenance is not established; not proof of operator error
+13,available,missing_opening_balance,,2026-06-21 14:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+13,available,incomplete_legacy_history,13,2026-07-06 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+13,available,incomplete_legacy_history,85,2026-06-22 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+13,damaged,missing_opening_balance,,2026-06-21 14:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+13,damaged,incomplete_legacy_history,85,2026-06-22 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+13,cost,historical_cost_inconsistency,85,2026-06-22 16:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+14,available,incomplete_legacy_history,87,2026-09-07 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+14,available,incomplete_legacy_history,155,2026-08-09 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+14,available,incomplete_legacy_history,14,2026-07-06 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+14,reserved,incomplete_legacy_history,291,2026-11-05 09:13:22,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+14,reserved,incomplete_legacy_history,290,2026-11-05 09:13:22,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+14,reserved,incomplete_legacy_history,87,2026-09-07 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+14,reserved,incomplete_legacy_history,155,2026-08-09 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+15,chronology,incomplete_legacy_history,,2026-07-05 14:00:00,Effective movement predates inventory row creation; historical provenance is not established; not proof of operator error
+15,available,missing_opening_balance,,2026-07-05 14:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+15,available,projection_mismatch,89,2026-08-31 16:00:00,Latest after-state differs from current projection
+15,available,incomplete_legacy_history,157,2026-08-02 18:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+15,available,incomplete_legacy_history,15,2026-07-06 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+15,available,incomplete_legacy_history,128,2026-07-05 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+15,reserved,incomplete_legacy_history,15,2026-07-06 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+15,reserved,incomplete_legacy_history,128,2026-07-05 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+15,cost,historical_cost_inconsistency,128,2026-07-05 14:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+16,chronology,incomplete_legacy_history,,2026-06-28 14:00:00,Effective movement predates inventory row creation; historical provenance is not established; not proof of operator error
+16,available,missing_opening_balance,,2026-06-28 14:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+16,available,projection_mismatch,91,2026-08-24 16:00:00,Latest after-state differs from current projection
+16,available,incomplete_legacy_history,159,2026-07-26 18:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+16,available,incomplete_legacy_history,16,2026-07-06 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+16,available,incomplete_legacy_history,131,2026-06-29 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+16,cost,historical_cost_inconsistency,131,2026-06-29 16:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+17,chronology,incomplete_legacy_history,,2026-06-21 14:00:00,Effective movement predates inventory row creation; historical provenance is not established; not proof of operator error
+17,available,missing_opening_balance,,2026-06-21 14:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+17,available,incomplete_legacy_history,93,2026-08-17 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+17,available,incomplete_legacy_history,161,2026-07-19 18:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+17,available,incomplete_legacy_history,17,2026-07-06 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+17,available,incomplete_legacy_history,133,2026-06-22 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+17,cost,historical_cost_inconsistency,133,2026-06-22 16:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+18,chronology,incomplete_legacy_history,,2026-07-12 14:00:00,Effective movement predates inventory row creation; historical provenance is not established; not proof of operator error
+18,available,missing_opening_balance,,2026-07-12 14:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+18,available,incomplete_legacy_history,175,2026-08-13 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+18,available,incomplete_legacy_history,95,2026-08-10 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+18,available,incomplete_legacy_history,163,2026-07-12 18:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+18,damaged,incomplete_legacy_history,135,2026-09-07 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+18,damaged,incomplete_legacy_history,175,2026-08-13 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+18,cost,historical_cost_inconsistency,163,2026-07-12 18:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+19,chronology,incomplete_legacy_history,,2026-07-05 14:00:00,Effective movement predates inventory row creation; historical provenance is not established; not proof of operator error
+19,available,missing_opening_balance,,2026-07-05 14:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+19,available,incomplete_legacy_history,165,2026-07-05 18:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+19,cost,historical_cost_inconsistency,165,2026-07-05 18:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+20,chronology,incomplete_legacy_history,,2026-06-28 14:00:00,Effective movement predates inventory row creation; historical provenance is not established; not proof of operator error
+20,available,missing_opening_balance,,2026-06-28 14:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+20,available,incomplete_legacy_history,167,2026-06-28 18:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+20,cost,historical_cost_inconsistency,167,2026-06-28 18:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+21,chronology,incomplete_legacy_history,,2026-06-21 14:00:00,Effective movement predates inventory row creation; historical provenance is not established; not proof of operator error
+21,available,missing_opening_balance,,2026-06-21 14:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+21,available,incomplete_legacy_history,179,2026-08-17 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+21,available,incomplete_legacy_history,140,2026-08-16 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+21,available,incomplete_legacy_history,178,2026-08-16 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+21,available,incomplete_legacy_history,101,2026-07-20 16:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+21,available,incomplete_legacy_history,169,2026-06-21 18:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+21,reserved,incomplete_legacy_history,179,2026-08-17 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+21,reserved,incomplete_legacy_history,140,2026-08-16 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+21,damaged,projection_mismatch,141,2026-08-17 16:00:00,Latest after-state differs from current projection
+21,damaged,incomplete_legacy_history,179,2026-08-17 10:30:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+21,cost,historical_cost_inconsistency,169,2026-06-21 18:00:00,Historical average-cost links do not join; no current-cost backfill permitted
+22,chronology,incomplete_legacy_history,,2026-07-12 14:00:00,Effective movement predates inventory row creation; historical provenance is not established; not proof of operator error
+22,available,missing_opening_balance,,2026-07-12 14:00:00,First recorded before-balance is nonzero; earlier origin is not recorded in this chain
+22,available,incomplete_legacy_history,102,2026-07-12 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+22,reserved,projection_mismatch,297,2026-11-05 09:50:02,Latest after-state differs from current projection
+22,reserved,incomplete_legacy_history,296,2026-11-05 09:50:02,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+22,reserved,incomplete_legacy_history,22,2026-07-13 10:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+22,reserved,incomplete_legacy_history,102,2026-07-12 14:00:00,Adjacent movement before/after states do not join; individual delta arithmetic is valid
+22,cost,historical_cost_inconsistency,102,2026-07-12 14:00:00,Historical average-cost links do not join; no current-cost backfill permitted

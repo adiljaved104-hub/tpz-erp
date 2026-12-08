@@ -1,5 +1,6 @@
 @import '../../../../vendor/filament/filament/resources/css/theme.css';
 @import './b74-dashboard.css';
+@import './b77-workspaces.css';
 
 /* B7 operational product information: no document/PDF selectors. */
 .tpz-product-display { display: block; max-width: 34rem; min-width: 12rem; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
@@ -208,7 +209,7 @@ html.dark.tpz-native-workspace .fi-ta-table tbody tr:hover { background: rgb(255
 @media (max-width: 40rem) { .tpz-workspace-heading { flex-direction: column; }.tpz-kpi-grid, .tpz-panel-grid { grid-template-columns: 1fr; }.tpz-title { font-size: 1.35rem; } }
 .tpz-reference-home { display: grid; gap: 1rem; }
 .tpz-home-welcome { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: .25rem .25rem 0; }.tpz-home-welcome h1 { margin-top: .2rem; color: #102b4e; font-size: 1.65rem; font-weight: 760; }.tpz-home-welcome p { margin-top: .25rem; color: #64748b; font-size: .875rem; }.tpz-home-welcome time { color: #102b4e; font-size: .8rem; font-weight: 650; }
-.tpz-home-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .7rem; }.tpz-home-kpi { display: flex; align-items: center; gap: .65rem; min-width: 0; padding: .8rem; border: 1px solid #dbe5ef; border-radius: .75rem; }.tpz-home-kpi > svg { flex: none; width: 1.35rem; height: 1.35rem; }.tpz-home-kpi span { display: block; color: #334155; font-size: .72rem; font-weight: 650; }.tpz-home-kpi strong { display: block; margin-top: .15rem; color: #102b4e; font-size: 1.35rem; }.tpz-home-kpi.blue { background: #edf7ff; color: #1674c4; }.tpz-home-kpi.green { background: #edfbf3; color: #16945b; }.tpz-home-kpi.amber { background: #fff8eb; color: #b7791f; }.tpz-home-kpi.indigo { background: #f1f0ff; color: #5654cb; }.tpz-home-kpi.rose { background: #fff0f3; color: #cf4c67; }
+.tpz-home-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .7rem; }.tpz-home-kpi { display: flex; align-items: center; gap: .65rem; min-width: 0; padding: .8rem; border: 1px solid #dbe5ef; border-radius: .75rem; }.tpz-home-kpi > svg:not(.tpz-kpi-sparkline) { flex: none; width: 1.35rem; height: 1.35rem; }.tpz-home-kpi span { display: block; color: #334155; font-size: .72rem; font-weight: 650; }.tpz-home-kpi strong { display: block; margin-top: .15rem; color: #102b4e; font-size: 1.35rem; }.tpz-home-kpi.blue { background: #edf7ff; color: #1674c4; }.tpz-home-kpi.green { background: #edfbf3; color: #16945b; }.tpz-home-kpi.amber { background: #fff8eb; color: #b7791f; }.tpz-home-kpi.indigo { background: #f1f0ff; color: #5654cb; }.tpz-home-kpi.rose { background: #fff0f3; color: #cf4c67; }
 .tpz-home-panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }.tpz-home-list { display: grid; gap: .3rem; }.tpz-home-list a { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .6rem .15rem; border-bottom: 1px solid #edf1f5; color: #102b4e; font-size: .8rem; }.tpz-home-list a:last-child { border-bottom: 0; }.tpz-home-list a b { display: grid; min-width: 1.4rem; height: 1.4rem; place-items: center; border-radius: 999px; background: #ef4444; color: #fff; font-size: .7rem; }.tpz-home-list small { display: block; color: #64748b; font-size: .7rem; }.tpz-home-actions { display: grid; gap: .45rem; }.tpz-home-actions a { display: block; padding: .55rem .7rem; border: 1px solid #cbd5e1; border-radius: .5rem; color: #102b4e; font-size: .8rem; font-weight: 650; }.tpz-home-actions a:first-child { border-color: #087fb9; background: #087fb9; color: #fff; }
 @media (max-width: 72rem) { .tpz-home-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tpz-home-panels { grid-template-columns: 1fr; } }
 @media (max-width: 40rem) { .tpz-home-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tpz-home-welcome { flex-direction: column; } }
@@ -1147,7 +1148,7 @@ html.tpz-native-workspace .tpz-home-kpi.green { background:#eaf9ef; border-color
 html.tpz-native-workspace .tpz-home-kpi.amber { background:#fff5e3; border-color:#f8e7c4; color:#93651c; }
 html.tpz-native-workspace .tpz-home-kpi.indigo { background:#f1edff; border-color:#e3ddf7; color:#5b4e9e; }
 html.tpz-native-workspace .tpz-home-kpi.rose { background:#fff0f2; border-color:#f7dce2; color:#a34f6b; }
-html.tpz-native-workspace .tpz-home-kpi svg { flex:none; background:rgb(255 255 255 / 65%); width:2.5rem; height:2.5rem; padding:.55rem; border-radius:.75rem; }
+html.tpz-native-workspace .tpz-home-kpi svg:not(.tpz-kpi-sparkline) { flex:none; background:rgb(255 255 255 / 65%); width:2.5rem; height:2.5rem; padding:.55rem; border-radius:.75rem; }
 html.tpz-native-workspace .tpz-home-kpi span { display:block; font-size:.76rem; color:#536a79; font-weight:600; }
 html.tpz-native-workspace .tpz-home-kpi strong { display:block; color:#172f47; line-height:1.2; font-weight:780; margin-top:.25rem; font-size:1.65rem; font-variant-numeric:tabular-nums; }
 html.tpz-native-workspace .tpz-home-panels { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
@@ -1558,7 +1559,7 @@ html.dark.tpz-native-workspace .tpz-reference-home--final .tpz-home-kpi span:not
 html.dark.tpz-native-workspace .tpz-reference-home--final .tpz-home-kpi strong {
     color: #ffffff;
 }
-html.dark.tpz-native-workspace .tpz-reference-home--final .tpz-home-kpi svg {
+html.dark.tpz-native-workspace .tpz-reference-home--final .tpz-home-kpi svg:not(.tpz-kpi-sparkline) {
     background: #284b64;
     color: #9be2ee;
 }
@@ -1785,7 +1786,7 @@ html.tpz-native-workspace .tpz-reference-home--final .tpz-home-kpis { gap: .45re
 html.tpz-native-workspace .tpz-reference-home--final .tpz-home-kpi {
     min-height: 4.6rem; padding: .55rem .65rem; gap: .45rem; border-radius: .7rem;
 }
-html.tpz-native-workspace .tpz-reference-home--final .tpz-home-kpi svg {
+html.tpz-native-workspace .tpz-reference-home--final .tpz-home-kpi svg:not(.tpz-kpi-sparkline) {
     width: 2rem; height: 2rem; padding: .42rem; border-radius: .55rem;
 }
 html.tpz-native-workspace .tpz-reference-home--final .tpz-home-kpi span:not(.tpz-native-kpi-trend) {

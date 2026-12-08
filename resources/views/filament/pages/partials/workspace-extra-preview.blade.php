@@ -2,7 +2,7 @@
     @if(isset($extraPreview['embeddedPage']))
         @livewire($extraPreview['embeddedPage'], [], key('extra-page-'.$extraPreview['embeddedPage']))
     @elseif(isset($extraPreview['embeddedModule']))
-        @livewire(\App\Livewire\OperationalResourceTable::class, ['module' => $extraPreview['embeddedModule']], key('extra-table-'.$extraPreview['embeddedModule']))
+        @livewire(\App\Livewire\OperationalResourceTable::class, ['module' => $extraPreview['embeddedModule'], 'createdRecordId' => max(0, (int) request()->query('created', 0))], key('extra-table-'.$extraPreview['embeddedModule']))
     @else
     <section class="tpz-unified-overview-panel" aria-label="{{ $extraPreview['label'] }} records">
         <div class="tpz-native-module-header">

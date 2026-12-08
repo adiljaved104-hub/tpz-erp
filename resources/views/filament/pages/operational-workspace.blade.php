@@ -21,7 +21,7 @@
             .dark .tpz-return-workspace-modal .fi-sc-section-header-heading { color: #dbeafe; }
         </style>
     @endonce
-    <div class="tpz-workspace tpz-unified-workspace tpz-reference-workspace">
+    <div class="tpz-workspace tpz-unified-workspace tpz-reference-workspace {{ $b77Presentation ? 'tpz-b77-workspace' : '' }}">
         <header class="tpz-workspace-header tpz-workspace-header--plain flex flex-wrap items-center justify-between gap-4">
             <div class="tpz-native-workspace-heading">
                 <nav class="tpz-native-breadcrumb" aria-label="Breadcrumb">
@@ -39,8 +39,24 @@
             </div>
             @if($this instanceof \App\Filament\Pages\ReturnsQcWorkspace)
                 <div class="flex flex-wrap gap-2">
-                    @if(($activeModule === 'overview' || ($selectedModuleData['label'] ?? null) === 'Customer Returns') && \App\Filament\Resources\CustomerReturns\CustomerReturnResource::canCreate())
+                    @if($activeModule === 'overview')
+                        @foreach(['today' => 'Today', 'week' => 'Week', 'month' => 'Month', 'custom' => 'Custom'] as $periodKey => $periodLabel)
+                            <x-filament::button size="sm" :color="$period === $periodKey ? 'primary' : 'gray'" wire:click="setOverviewPeriod('{{ $periodKey }}')">{{ $periodLabel }}</x-filament::button>
+                        @endforeach
+                        @if($period === 'custom')
+                            <label class="text-xs">From <input type="date" wire:model.live="from" aria-label="Returns from date"></label>
+                            <label class="text-xs">To <input type="date" wire:model.live="to" aria-label="Returns to date"></label>
+                            @if(! $from || ! $to || $from > $to)<small role="status">Choose a valid date range to show historical counts.</small>@endif
+                        @endif
+                    @endif
+                    @if(($activeModule === 'overview') && \App\Filament\Resources\CustomerReturns\CustomerReturnResource::canCreate())
                         <x-filament::button type="button" wire:click="mountAction('createCustomerReturn')" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-plus')">Create Customer Return</x-filament::button>
+                    @endif
+                    @if($activeModule === 'overview' && \App\Filament\Resources\QcInspections\QcInspectionResource::canCreate())
+                        <x-filament::button type="button" color="gray" wire:click="openWorkspaceRecordDialog('qc-inspections', 'create')" icon="heroicon-o-plus">Create QC Inspection</x-filament::button>
+                    @endif
+                    @if($activeModule === 'overview' && \App\Filament\Resources\Complaints\ComplaintResource::canCreate())
+                        <x-filament::button type="button" color="gray" wire:click="openWorkspaceRecordDialog('complaints', 'create')" icon="heroicon-o-plus">Create Complaint</x-filament::button>
                     @endif
                     @if(($selectedModuleData['label'] ?? null) === 'Marketplace Return Removals' && \App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource::canCreate())
                         <x-filament::button type="button" wire:click="mountAction('createMarketplaceRemoval')" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-plus')">Create Marketplace Removal</x-filament::button>
@@ -48,7 +64,7 @@
                 </div>
             @elseif($this instanceof \App\Filament\Pages\PurchasingWorkspace && \App\Filament\Pages\Purchasing\QuickStockPurchase::canAccess())
                 <x-filament::button type="button" wire:click="mountAction('quickPurchase')">Quick Purchase</x-filament::button>
-            @elseif($activeModule !== 'overview' && $selectedModuleData)
+            @elseif($activeModule !== 'overview' && $selectedModuleData && ! $b77Presentation)
                 <x-filament::button tag="a" :href="$selectedModuleData['url']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-arrow-up-right')">
                     Open {{ $selectedModuleData['label'] }}
                 </x-filament::button>
@@ -71,6 +87,9 @@
             @endif
         </header>
 
+        @if($b77Presentation)
+            @include('filament.pages.partials.b77-workspace-navigation')
+        @else
         <nav class="tpz-workspace-tabs" aria-label="{{ $workspace['title'] }} sections" >
             <button type="button" class="tpz-workspace-tab {{ $activeModule === 'overview' ? 'is-active' : '' }}"
                 aria-selected="{{ $activeModule === 'overview' ? 'true' : 'false' }}"
@@ -100,11 +119,17 @@
                 </button>
             @endforeach
         </nav>
+        @endif
 
         @if($this instanceof \App\Filament\Pages\PurchasingWorkspace && $activeModule === 'products')
             @include('filament.pages.partials.workspace-products')
         @endif
         @if($activeModule === 'overview')
+            @if($this instanceof \App\Filament\Pages\FinanceWorkspace)
+                <p class="tpz-b77-data-note">AED accounting and PKR office finance remain separate. Financial balances and trends are available only in their authorized books and reports; record counts below are not balances. Existing posting controls remain in force.</p>
+            @elseif($this instanceof \App\Filament\Pages\ReturnsQcWorkspace)
+                <p class="tpz-b77-data-note">QC Inspections counts inspection records. Items awaiting QC counts stock units in the inventory QC queue; these datasets can differ.</p>
+            @endif
             @if($metrics->isNotEmpty())
                 <section class="tpz-unified-overview-panel" aria-label="Operational overview">
                     <div class="tpz-unified-section-title">
@@ -118,7 +143,12 @@
                                 wire:key="metric-{{ $loop->index }}">
                                 <span class="tpz-native-overview-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve($metric['icon'])" class="size-5" /></span>
                                 <span class="tpz-native-overview-label">{{ $metric['label'] }}</span>
-                                <strong>{{ number_format($metric['value']) }}</strong>
+                                <strong>{{ $metric['value'] === null ? 'Unavailable' : number_format($metric['value']) }}</strong>
+                                @if(isset($metric['note']))<small>{{ $metric['note'] }}</small>@endif
+                                @if(isset($metric['series']))
+                                    <span class="tpz-b77-metric-trend is-{{ $metric['trend']['direction'] }}" title="{{ $metric['trend']['title'] }}">{{ $metric['trend']['label'] }}</span>
+                                    <x-dashboard.sparkline :values="$metric['series']" :label="$metric['seriesLabel']" />
+                                @endif
                             </a>
                         @endforeach
                     </div>
@@ -134,7 +164,7 @@
                             </div>
                             <div class="tpz-reference-attention-grid" id="tpz-needs-attention-items" x-show="expanded">
                                 @foreach($workspaceAttention as $alert)
-                                    <a href="{{ $alert['url'] }}" class="tpz-reference-attention-row tpz-reference-attention-row--{{ \App\Support\WorkspaceVisuals::alertTone($alert['label']) }}">
+                                    <a href="{{ $b77Presentation ? app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($alert['url']) : $alert['url'] }}" class="tpz-reference-attention-row tpz-reference-attention-row--{{ \App\Support\WorkspaceVisuals::alertTone($alert['label']) }}">
                                         <span class="tpz-native-overview-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve(\App\Support\WorkspaceVisuals::alertIcon($alert['label']))" class="size-4" /></span>
                                         <span class="tpz-reference-alert-label" title="{{ $alert['label'] }}">{{ $alert['label'] }}</span>
                                         <strong>{{ number_format($alert['count']) }}</strong>
@@ -195,12 +225,18 @@
             @endif
         @elseif($selectedModuleData && isset($selectedModuleData['embeddedPage']))
             <section class="tpz-unified-overview-panel" aria-label="{{ $selectedModuleData['label'] }} operations">
-                @livewire($selectedModuleData['embeddedPage'], [], key('operational-page-'.$selectedModuleData['embeddedPage']))
+                @if($b77Presentation)
+                    <x-workspaces.table-tools>
+                        @livewire($selectedModuleData['embeddedPage'], [], key('operational-page-'.$selectedModuleData['embeddedPage']))
+                    </x-workspaces.table-tools>
+                @else
+                    @livewire($selectedModuleData['embeddedPage'], [], key('operational-page-'.$selectedModuleData['embeddedPage']))
+                @endif
             </section>
         @elseif($selectedModuleData && isset($selectedModuleData['embeddedModule']))
             <section class="tpz-unified-overview-panel" aria-label="{{ $selectedModuleData['label'] }} records">
                 <h2 class="mb-3 text-base font-semibold">{{ $selectedModuleData['label'] }}</h2>
-                @livewire(\App\Livewire\OperationalResourceTable::class, ['module' => $selectedModuleData['embeddedModule']], key('operational-table-'.$selectedModuleData['embeddedModule']))
+                @livewire(\App\Livewire\OperationalResourceTable::class, ['module' => $selectedModuleData['embeddedModule'], 'createdRecordId' => max(0, (int) request()->query('created', 0))], key('operational-table-'.$selectedModuleData['embeddedModule']))
             </section>
         @elseif($selectedModuleData)
             <section class="tpz-unified-overview-panel" aria-label="{{ $selectedModuleData['label'] }} details">

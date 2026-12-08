@@ -4,6 +4,10 @@
     $key = $card['key'] ?? '';
     $label = $card['label'] ?? 'Metric';
     $value = $card['value'] ?? 0;
+    $currentValue = $value;
+    if (! empty($card['history'])) {
+        $value = $key === 'inventory_value' ? 'AED '.number_format((float) $card['history']['value'], 2) : $card['history']['value'];
+    }
     $url = $card['url'] ?? null;
     $icon = $icons[$key] ?? 'heroicon-o-chart-bar';
     $tone = match($key) {
@@ -20,13 +24,16 @@
         : $value;
 @endphp
 @if($url)
-    <a href="{{ $url }}" class="tpz-native-mini-metric tpz-native-mini-metric--{{ $tone }}" aria-label="{{ $label }}: {{ $formatted }}">
+    <a href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($url) }}" class="tpz-native-mini-metric tpz-native-mini-metric--{{ $tone }}" aria-label="{{ $label }}: {{ $formatted }}">
 @else
     <div class="tpz-native-mini-metric tpz-native-mini-metric--{{ $tone }}">
 @endif
     <span class="tpz-native-mini-icon"><x-filament::icon :icon="$icon" class="size-5" /></span>
     <span class="tpz-native-mini-label">{{ $label }}</span>
-    <strong title="{{ $formatted }}">{{ $formatted }}</strong>
+    <strong title="Current balance: {{ $currentValue }}{{ ! empty($card['history']) ? '; displayed balance follows the selected period' : '' }}">{{ $formatted }}</strong>
+    @if(in_array($key, ['inventory_units', 'sellable_inventory', 'inventory_value', 'low_stock', 'out_of_stock', 'damaged', 'qc_pending'], true))
+        <x-dashboard.inventory-history :history="$card['history'] ?? null" :reason="$card['historyReason'] ?? 'Historical coverage unavailable'" />
+    @endif
     @if ($key === 'marketplace_inventory' && ! empty($card['warehouse_breakdown']))
         <span class="tpz-dashboard-marketplace-chips">
             @foreach ($card['warehouse_breakdown'] as $warehouse)

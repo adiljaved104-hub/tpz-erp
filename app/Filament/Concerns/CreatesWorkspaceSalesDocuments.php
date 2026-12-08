@@ -6,10 +6,12 @@ use App\Filament\Pages\SalesWorkspace;
 use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use App\Filament\Resources\WebSalesOrders\Pages\CreateWebSalesOrder;
 use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
+use App\Filament\Widgets\ErpDashboardOverview;
 use App\Models\Order;
 use App\Models\TaxInvoice;
 use App\Services\Invoices\TaxInvoiceDocumentService;
 use App\Services\Invoices\TaxInvoiceService;
+use App\Services\Navigation\WorkspaceDestination;
 use App\Services\Orders\WebSalesService;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -57,6 +59,9 @@ trait CreatesWorkspaceSalesDocuments
                 }
                 Notification::make()->success()->title('Web Sale confirmed')
                     ->body('Order '.$order->reference.' created.')->send();
+                if ($this instanceof ErpDashboardOverview) {
+                    $this->redirect(app(WorkspaceDestination::class)->forUrl(WebSalesOrderResource::getUrl(), $order->getKey()));
+                }
             });
     }
 
@@ -101,6 +106,10 @@ trait CreatesWorkspaceSalesDocuments
                 if (($arguments['downloadAndNew'] ?? false) === false) {
                     Notification::make()->success()->title('Tax Invoice created')
                         ->body("Invoice {$invoice->invoice_number} saved.")->send();
+
+                    if ($this instanceof ErpDashboardOverview) {
+                        $this->redirect(app(WorkspaceDestination::class)->forUrl(TaxInvoiceResource::getUrl(), $invoice->getKey()));
+                    }
 
                     return null;
                 }

@@ -62,7 +62,7 @@
 <script>
 (() => {
     const root = document.querySelector('.tpz-accounting-workspace');
-    if (!root) return;
+    if (!root || root.closest('.tpz-b77-workspace')) return;
     const known = [...root.querySelectorAll('.tpz-accounting-nav-item[href]')].map(item => ({url: item.href, title: item.innerText.trim()}));
     const current = {url: root.dataset.accountingUrl, title: root.dataset.accountingTitle};
     if (!current.url) return;

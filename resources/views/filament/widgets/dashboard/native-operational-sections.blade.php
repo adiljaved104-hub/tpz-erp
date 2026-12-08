@@ -61,7 +61,7 @@
                                     default => 'heroicon-o-exclamation-circle',
                                 };
                             @endphp
-                            <a href="{{ $item['url'] }}" class="tpz-native-attention-link" aria-label="{{ $item['label'] }}: {{ number_format($item['count']) }}. View">
+                            <a href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($item['url']) }}" class="tpz-native-attention-link" aria-label="{{ $item['label'] }}: {{ number_format($item['count']) }}. View">
                                 <x-filament::icon :icon="$attentionIcon" class="tpz-native-attention-icon size-4" />
                                 <span title="{{ $item['label'] }}">{{ $item['label'] }}</span>
                                 <b>{{ number_format($item['count']) }}</b>

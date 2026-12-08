@@ -34,3 +34,10 @@ A production-like Staging ledger coverage assessment is still needed; synthetic 
 - No live database writes or Staging/Main deployments performed. Browser visual acceptance and live Staging ledger coverage remain unverified.
 - Upper KPI layout, line shapes and palette stay unchanged; return/QC rises are adverse, decreases favourable. Stock request/transfer volume changes are neutral rather than automatically green. Monetary/warehouse balance changes are neutral. No comparison percentage is invented against a zero opening balance.
 - Historical comparisons require ledger coverage before the opening instant of the selected range. A missing opening balance suppresses the full curve rather than connecting unknown history with zeros.
+
+
+## Independent coverage follow-up (baseline 0b21182e)
+
+The combined row validator is replaced in the Dashboard read path by field-, metric- and warehouse-specific complete interval coverage. Proven row births with zero origins can establish zero before existence; no arbitrary pre-ledger extrapolation. Costs never gate quantities. See `INVENTORY_INDEPENDENT_COVERAGE_REVIEW.md` for exact safeguards and actual read-only candidate results. This supersedes the old all-lifetime/all-row suppression description above.
+
+The final reviewed schema specification/ER diagram is `INVENTORY_ANALYTICS_SCHEMA.md` / `inventory-analytics-er.mmd`; it supersedes the preliminary three-table sketch. No schema or schedule is implemented. Current source cost, stock, reservations, allocations and accounting posting remain unchanged.

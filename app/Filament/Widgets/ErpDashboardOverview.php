@@ -298,7 +298,7 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
             });
             foreach ($dashboardData['warehouse_breakdown']['warehouses'] ?? [] as $index => $warehouse) {
                 $dashboardData['warehouse_breakdown']['warehouses'][$index]['history'] = $inventoryHistory['warehouse:'.$warehouse['code']] ?? null;
-                $dashboardData['warehouse_breakdown']['warehouses'][$index]['historyReason'] = $inventoryHistory['reason'] ?? 'Historical location coverage is unavailable.';
+                $dashboardData['warehouse_breakdown']['warehouses'][$index]['historyReason'] = $inventoryHistory['unavailable']['warehouse:'.$warehouse['code']] ?? $inventoryHistory['reason'] ?? 'Historical location coverage is unavailable.';
             }
         }
 

@@ -74,6 +74,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 
 class SalesWorkspace extends Page
@@ -94,24 +95,37 @@ class SalesWorkspace extends Page
 
     protected static ?int $navigationSort = 0;
 
+    #[Url(as: 'tab')]
     public string $activeTab = 'overview';
 
     public ?int $activeExtraModule = null;
 
+    #[Url(as: 'module', except: '')]
+    public string $selectedModule = '';
+
+    #[Url(as: 'status')]
     public string $status = 'all';
 
+    #[Url(as: 'created')]
+    public int $createdRecordId = 0;
+
+    #[Url(as: 'search')]
     public string $search = '';
 
     public string $customer = '';
 
     public string $channel = '';
 
+    #[Url(as: 'from')]
     public string $from = '';
 
+    #[Url(as: 'to')]
     public string $to = '';
 
+    #[Url(as: 'platformFilter')]
     public string $platformFilter = '';
 
+    #[Url(as: 'handlerFilter')]
     public string $handlerFilter = '';
 
     public string $brandFilter = '';
@@ -365,6 +379,14 @@ class SalesWorkspace extends Page
     public function mount(): void
     {
         abort_unless(static::canAccess(), 403);
+        $module = $this->selectedModule;
+        if (is_string($module) && $module !== '') {
+            $index = $this->extraModules()->search(fn (array $link): bool => basename((string) parse_url($link['url'], PHP_URL_PATH)) === $module);
+            abort_if($index === false, 403);
+            $this->selectExtraModule($index);
+        } elseif ($this->activeTab !== 'overview') {
+            $this->setTab($this->activeTab);
+        }
     }
 
     protected function getViewData(): array
@@ -379,6 +401,10 @@ class SalesWorkspace extends Page
         // Always start with the existing responsibility-scoped read services.
         $ordersQuery = $canOrders ? app(OrderReadService::class)->standardOrders($user) : null;
         $webSalesQuery = $canWebSales ? app(WebSalesReadService::class)->orders($user) : null;
+        if ($this->createdRecordId > 0) {
+            $ordersQuery?->orderByRaw('CASE WHEN orders.id = ? THEN 0 ELSE 1 END', [$this->createdRecordId]);
+            $webSalesQuery?->orderByRaw('CASE WHEN orders.id = ? THEN 0 ELSE 1 END', [$this->createdRecordId]);
+        }
 
         $canReserveStock = app(InventoryAuthorization::class)->allows($user, InventoryPermission::View)
             && app(InventoryAuthorization::class)->allows($user, InventoryPermission::ViewLocationBalances)
@@ -984,6 +1010,15 @@ class SalesWorkspace extends Page
         ];
     }
 
+    public static function extraDestinationLinks(): array
+    {
+        $links = (new static)->extraModules();
+
+        return $links->mapWithKeys(fn (array $tab, int $index): array => [
+            rtrim((string) parse_url($tab['url'], PHP_URL_PATH), '/') => static::getUrl(['module' => basename((string) parse_url($tab['url'], PHP_URL_PATH))]),
+        ])->all();
+    }
+
     private function extraModules(): Collection
     {
         return collect(app(NavigationPreferenceService::class)->workspaceModuleLinks(auth()->user(), 'Sales'))
@@ -1001,6 +1036,7 @@ class SalesWorkspace extends Page
         abort_unless(static::canAccess() && $this->extraModules()->has($index), 403);
         $this->activeTab = 'extra';
         $this->activeExtraModule = $index;
+        $this->selectedModule = basename((string) parse_url($this->extraModules()->get($index)['url'], PHP_URL_PATH));
     }
 
     public function setTab(string $tab): void
@@ -1021,6 +1057,7 @@ class SalesWorkspace extends Page
         abort_unless($permitted, 403);
         $this->activeTab = $tab;
         $this->activeExtraModule = null;
+        $this->selectedModule = '';
         $this->resetPage('sales-page');
         $this->resetPage('web-sales-page');
         $this->resetPage('quotation-page');

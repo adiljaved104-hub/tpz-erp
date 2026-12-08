@@ -18,6 +18,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Dashboard\ErpDashboardService;
+use App\Services\Navigation\WorkspaceDestination;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +48,6 @@ class ErpDashboardTest extends TestCase
         $this->assertNull($cards->firstWhere('key', 'quick_purchase')['value']);
         $this->assertSame('action', $cards->firstWhere('key', 'record_return')['type']);
     }
-
 
     public function test_dashboard_warehouse_tiles_link_to_their_own_filtered_inventory(): void
     {
@@ -81,8 +81,8 @@ class ErpDashboardTest extends TestCase
         $this->assertSame((string) $amazon->id, $amazonQuery['filters']['warehouse_id']['value'] ?? null);
 
         Livewire::actingAs($owner)->test(ErpDashboardOverview::class)
-            ->assertSee($noonUrl, false)
-            ->assertSee($amazonUrl, false);
+            ->assertSee(app(WorkspaceDestination::class)->forUrl($noonUrl))
+            ->assertSee(app(WorkspaceDestination::class)->forUrl($amazonUrl));
     }
 
     public function test_active_employee_dashboard_renders_compact_operational_cards_and_period_switches(): void

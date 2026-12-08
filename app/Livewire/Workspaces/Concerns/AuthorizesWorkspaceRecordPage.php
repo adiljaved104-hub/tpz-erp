@@ -2,6 +2,8 @@
 
 namespace App\Livewire\Workspaces\Concerns;
 
+use App\Filament\Widgets\ErpDashboardOverview;
+use App\Services\Navigation\WorkspaceDestination;
 use App\Support\WorkspaceModules;
 use App\Support\WorkspaceRecordPages;
 use Filament\Actions\Action;
@@ -13,6 +15,9 @@ use Livewire\Attributes\Locked;
 /** Presentation adapter only: the inherited page remains the mutation implementation. */
 trait AuthorizesWorkspaceRecordPage
 {
+    #[Locked]
+    public bool $dashboardAfterSave = false;
+
     #[Locked]
     public bool $workspaceFinished = false;
 
@@ -92,6 +97,13 @@ trait AuthorizesWorkspaceRecordPage
         // A successful original-page workflow closes the workspace modal instead
         // of navigating away. Validation/failed transactions do not reach here.
         $this->workspaceFinished = true;
+        if ($this->dashboardAfterSave) {
+            abort_unless(ErpDashboardOverview::canAccess(), 403);
+
+            return parent::redirect(app(WorkspaceDestination::class)->forUrl(
+                static::getResource()::getUrl('index'), $this->record?->getKey(),
+            ), $navigate);
+        }
         $this->dispatch('workspace-record-page-finished');
         $this->dispatch('workspace-records-updated');
         $this->skipRender();

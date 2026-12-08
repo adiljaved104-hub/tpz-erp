@@ -373,7 +373,12 @@
         @endif
 
         @if(in_array($activeTab, ['myInventory', 'locations', 'inventory'], true) && $canSeeSummary)
-            @livewire(\App\Livewire\WorkspaceStockTable::class, ['mode' => 'unified'], key('workspace-stock-unified'))
+            @if(is_array(request()->query('filters')) && request()->query('filters') !== [])
+                <p class="mb-2 text-xs text-gray-500">Dashboard stock filters are applied using the existing inventory table.</p>
+                @livewire(\App\Livewire\OperationalResourceTable::class, ['module' => 'product-inventories'], key('dashboard-filtered-stock'))
+            @else
+                @livewire(\App\Livewire\WorkspaceStockTable::class, ['mode' => 'unified'], key('workspace-stock-unified'))
+            @endif
         @endif
         @if(in_array($activeTab, ['products', 'requests', 'transfers'], true) && isset($links[$activeTab]))
             @php
@@ -423,7 +428,7 @@
                         </thead>
                         <tbody>
                             @forelse($moduleRecords as $record)
-                                <tr wire:key="native-module-{{ $activeTab }}-{{ $record->getKey() }}">
+                                <tr wire:key="native-module-{{ $activeTab }}-{{ $record->getKey() }}" class="{{ $createdRecordId === (int) $record->getKey() ? 'tpz-created-record' : '' }}">
                                     <td class="font-semibold text-gray-950 dark:text-white">
                                         {{ $activeTab === 'products' ? $record->sku : ($activeTab === 'myInventory' ? ($record->product?->sku ?? '—') : ($record->reference ?? '—')) }}
                                     </td>

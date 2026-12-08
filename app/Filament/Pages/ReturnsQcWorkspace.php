@@ -11,6 +11,8 @@ use App\Enums\CustomerReturnStatus;
 use App\Enums\MarketplaceRemovalSourceStockType;
 use App\Enums\MarketplaceReturnPermission;
 use App\Exceptions\CustomerReturnException;
+use App\Filament\Pages\Service\RepairManagement;
+use App\Filament\Resources\Complaints\ComplaintResource;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
 use App\Filament\Resources\InternalRepairs\InternalRepairResource;
 use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource;
@@ -22,8 +24,11 @@ use App\Models\MarketplaceReturnRemoval;
 use App\Models\User;
 use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Authorization\MarketplaceReturnAuthorization;
+use App\Services\Dashboard\DashboardTrendSeries;
 use App\Services\Returns\CustomerReturnUnifiedWorkflowService;
 use App\Services\Returns\MarketplaceReturnService;
+use App\Services\UserTimezoneResolver;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -35,8 +40,10 @@ use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 
 class ReturnsQcWorkspace extends BaseOperationalWorkspace
 {
@@ -401,6 +408,57 @@ class ReturnsQcWorkspace extends BaseOperationalWorkspace
         ), $actor);
     }
 
+    #[Url]
+    public string $period = 'month';
+
+    #[Url]
+    public string $from = '';
+
+    #[Url]
+    public string $to = '';
+
+    public function setOverviewPeriod(string $period): void
+    {
+        abort_unless(static::canAccess() && in_array($period, ['today', 'week', 'month', 'custom'], true), 403);
+        $this->period = $period;
+    }
+
+    protected function overviewMetrics(): Collection
+    {
+        if ($this->activeModule !== 'overview') {
+            return collect();
+        }
+        $today = CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve(auth()->user()))->startOfDay();
+        [$start, $end] = match ($this->period) {
+            'today' => [$today, $today->addDay()],
+            'week' => [$today->startOfWeek(), $today->startOfWeek()->addWeek()],
+            'custom' => [$today, $today],
+            default => [$today->startOfMonth(), $today->startOfMonth()->addMonth()],
+        };
+        if ($this->period === 'custom') {
+            if (! validator(['from' => $this->from, 'to' => $this->to], ['from' => ['required', 'date_format:Y-m-d'], 'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from']])->passes()) {
+                return collect();
+            }
+            $start = CarbonImmutable::parse($this->from, $today->timezone)->startOfDay();
+            $end = CarbonImmutable::parse($this->to, $today->timezone)->startOfDay()->addDay();
+        }
+
+        return collect([
+            ['label' => 'Customer Returns', 'class' => CustomerReturnResource::class, 'icon' => 'heroicon-o-arrow-uturn-left'],
+            ['label' => 'Marketplace Return Removals', 'class' => MarketplaceReturnRemovalResource::class, 'icon' => 'heroicon-o-truck'],
+            ['label' => 'Safe-T Claims', 'class' => SafetClaimResource::class, 'icon' => 'heroicon-o-shield-check'],
+            ['label' => 'QC Inspection Records', 'class' => QcInspectionResource::class, 'icon' => 'heroicon-o-magnifying-glass'],
+            ['label' => 'Internal Repairs', 'class' => InternalRepairResource::class, 'icon' => 'heroicon-o-wrench-screwdriver'],
+            ['label' => 'Warranty Repairs', 'class' => WarrantyRepairResource::class, 'icon' => 'heroicon-o-cog-6-tooth'],
+        ])->filter(fn (array $item): bool => $item['class']::canViewAny())->map(function (array $item) use ($start, $end): array {
+            $query = $item['class']::getEloquentQuery();
+
+            return $item + app(DashboardTrendSeries::class)->summarize($query, $query->getModel()->qualifyColumn('created_at'), $start, $end) + [
+                'url' => static::moduleUrlFor($item['class']::getUrl()),
+            ];
+        })->values();
+    }
+
     protected static function metricResources(): array
     {
         return [
@@ -438,6 +496,8 @@ class ReturnsQcWorkspace extends BaseOperationalWorkspace
                         ['label' => 'QC Inspections', 'class' => QcInspectionResource::class, 'icon' => 'heroicon-o-clipboard-document-check'],
                         ['label' => 'Internal Repairs', 'class' => InternalRepairResource::class, 'icon' => 'heroicon-o-wrench-screwdriver'],
                         ['label' => 'Warranty Repairs', 'class' => WarrantyRepairResource::class, 'icon' => 'heroicon-o-cog-6-tooth'],
+                        ['label' => 'Repair Management', 'class' => RepairManagement::class, 'icon' => 'heroicon-o-wrench-screwdriver'],
+                        ['label' => 'Complaints', 'class' => ComplaintResource::class, 'icon' => 'heroicon-o-chat-bubble-left-right'],
                     ],
                 ],
             ],

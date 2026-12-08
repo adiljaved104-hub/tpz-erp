@@ -1,0 +1,89 @@
+erDiagram
+    CAPTURES ||--o{ PRODUCTS : owns
+    CAPTURES ||--o{ WAREHOUSES : owns
+    CAPTURES ||--o{ ACCOUNTS : owns
+    CAPTURES ||--o{ WATERMARKS : records
+    PRODUCTS ||--o{ POSITIONS : contains
+    WAREHOUSES ||--o{ POSITIONS : locates
+    POSITIONS ||--o| POSITION_VALUES : values
+    POSITIONS o|--o{ TRANSIT_POSITIONS : source
+    WAREHOUSES o|--o{ TRANSIT_POSITIONS : destination
+    TRANSIT_POSITIONS ||--o| TRANSIT_VALUES : values
+    POSITIONS ||--o{ ALLOCATIONS : partitions
+    ACCOUNTS ||--o{ ALLOCATIONS : holds
+    CAPTURES {
+        bigint id PK
+        string capture_key UK
+        datetime observed_at
+        int low_stock_threshold
+        string valuation_currency
+        int calculation_version
+        datetime published_at
+    }
+    PRODUCTS {
+        bigint capture_id PK,FK
+        bigint product_id PK
+        string status_code
+        string inventory_item_type
+    }
+    WAREHOUSES {
+        bigint capture_id PK,FK
+        bigint warehouse_id PK
+        string code
+        string location_type
+        bigint marketplace_platform_id
+    }
+    POSITIONS {
+        bigint capture_id PK,FK
+        bigint inventory_id PK
+        bigint product_id FK
+        bigint warehouse_id FK
+        bigint available_qty
+        bigint reserved_qty
+        bigint damaged_qty
+        bigint qc_qty
+        bigint non_sellable_qty
+    }
+    POSITION_VALUES {
+        bigint capture_id PK,FK
+        bigint inventory_id PK,FK
+        decimal average_cost
+        decimal qc_value
+        decimal non_sellable_value
+    }
+    TRANSIT_POSITIONS {
+        bigint capture_id PK,FK
+        string source_kind PK
+        bigint source_item_id PK
+        bigint source_inventory_id FK
+        bigint destination_warehouse_id FK
+        bigint outstanding_qty
+    }
+    TRANSIT_VALUES {
+        bigint capture_id PK,FK
+        string source_kind PK,FK
+        bigint source_item_id PK,FK
+        decimal dispatch_unit_cost
+    }
+    ACCOUNTS {
+        bigint capture_id PK,FK
+        bigint account_id PK
+        string account_type
+        bigint employee_id
+        bigint team_id
+    }
+    ALLOCATIONS {
+        bigint capture_id PK,FK
+        bigint inventory_id PK,FK
+        bigint account_id PK,FK
+        bigint allocated_qty
+        bigint reserved_qty
+    }
+    WATERMARKS {
+        bigint capture_id PK,FK
+        string source_code PK
+        bigint max_id
+        bigint source_row_count
+        datetime max_effective_at
+        datetime max_recorded_at
+    }

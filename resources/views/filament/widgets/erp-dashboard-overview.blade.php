@@ -230,7 +230,7 @@
                                 default => 'heroicon-o-arrow-uturn-left',
                             };
                         @endphp
-                        <a href="{{ $kpi['url'] }}" class="tpz-home-kpi {{ $kpi['tone'] }}" aria-label="{{ $kpi['label'] }}: {{ number_format($kpi['value']) }}">
+                        <a href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($kpi['url']) }}" class="tpz-home-kpi {{ $kpi['tone'] }}" aria-label="{{ $kpi['label'] }}: {{ number_format($kpi['value']) }}">
                             <x-filament::icon :icon="$icon" class="size-5" />
                             <div class="tpz-native-kpi-copy">
                                 <span>{{ $kpi['label'] }}</span>
@@ -238,13 +238,14 @@
                             </div>
                             @if(isset($kpi['trend']))
                                 <span
-                                    class="tpz-native-kpi-trend is-{{ $kpi['trend']['direction'] }}"
+                                    class="tpz-native-kpi-trend is-{{ in_array($kpi['label'], ['Returns / QC', 'Total Returns'], true) ? ($kpi['trend']['direction'] === 'up' ? 'down' : ($kpi['trend']['direction'] === 'down' ? 'up' : 'flat')) : (in_array($kpi['label'], ['Stock Requests', 'Transfers (In/Out)'], true) ? 'flat' : $kpi['trend']['direction']) }}"
                                     title="{{ $kpi['trend']['title'] }}. The large number is the total currently visible."
                                     aria-label="{{ $kpi['trend']['title'] }}">
                                     {{ $kpi['trend']['direction'] === 'up' ? '↑' : ($kpi['trend']['direction'] === 'down' ? '↓' : '→') }}
                                     {{ $kpi['trend']['label'] }}
                                 </span>
                             @endif
+                            <x-dashboard.sparkline :values="$kpi['series'] ?? []" :label="$kpi['seriesLabel'] ?? 'Activity'" />
                         </a>
                     @empty
                         <p class="tpz-empty">No KPI cards are available for your permissions.</p>
@@ -256,7 +257,7 @@
                     <x-filament::section compact heading="My Workspace">
                         <div class="tpz-home-list">
                             @forelse ($attention->take(5) as $item)
-                                <a href="{{ $item['url'] }}">
+                                <a href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($item['url']) }}">
                                     @php
                                         $workLabel = strtolower((string) $item['label']);
                                         $workIcon = match (true) {
@@ -322,7 +323,7 @@
                         <div class="tpz-home-actions">
                             @forelse ($quick_actions as $action)
                                 @if($action['module'] === 'stockInventory')
-                                    <a href="{{ $action['url'] }}">
+                                    <a href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($action['url']) }}">
                                         <x-filament::icon :icon="$action['icon']" class="tpz-native-action-icon size-4" />
                                         <span>{{ $action['label'] }}</span>
                                     </a>

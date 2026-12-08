@@ -11,6 +11,7 @@ use App\Services\StockTransfers\StockTransferReservationService;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
+use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Model;
 use Throwable;
@@ -38,12 +39,20 @@ class CreateStockTransfer extends CreateRecord
                 ->label('Create & Ship')
                 ->color('warning')
                 ->requiresConfirmation()
+                ->mountUsing(function (?Schema $schema): void {
+                    $this->form->getState();
+                    $schema?->fill();
+                })
                 ->modalDescription('Create this Draft transfer and immediately ship it using the existing authorization, QC, and inventory safeguards.')
                 ->action(fn (): mixed => $this->createAndShip()),
             Action::make('createAndReserve')
                 ->label('Create & Reserve')
                 ->color('info')
                 ->requiresConfirmation()
+                ->mountUsing(function (?Schema $schema): void {
+                    $this->form->getState();
+                    $schema?->fill();
+                })
                 ->modalDescription('Create this Draft transfer and reserve the requested source stock using existing inventory safeguards.')
                 ->action(fn (): mixed => $this->createAndReserve()),
             $this->getCancelFormAction(),

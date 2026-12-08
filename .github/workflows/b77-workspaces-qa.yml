@@ -2,7 +2,7 @@ name: B7.7 Consolidated Workspaces QA
 
 on:
   pull_request:
-    branches: [staging]
+    branches: [staging, main]
   workflow_dispatch:
 
 permissions:

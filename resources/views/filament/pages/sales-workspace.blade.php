@@ -135,24 +135,16 @@
                     @if(isset($links['createOrder']))
                         <x-filament::button type="button" wire:click="mountAction('createSalesOrder')" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-plus')">Create Sales Order</x-filament::button>
                     @endif
-                    @if(isset($links['orders']))
-                        <x-filament::button tag="a" color="gray" :href="$links['orders']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-shopping-bag')">All Sales Orders</x-filament::button>
-                    @endif
                 @elseif($activeTab === 'webSales')
                     @if(isset($links['createWebSale']))
                         <x-filament::button type="button" wire:click="mountAction('createWorkspaceWebSale')" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-plus')">Create Web Sale</x-filament::button>
                     @endif
                     @if(isset($links['dashboard']))
                         <x-filament::button tag="a" color="gray" :href="$links['dashboard']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-chart-bar')">Web Sales Dashboard</x-filament::button>
-                    @elseif(isset($links['webSales']))
-                        <x-filament::button tag="a" color="gray" :href="$links['webSales']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-globe-alt')">All Web Sales</x-filament::button>
                     @endif
                 @elseif($activeTab === 'quotations')
                     @if(isset($links['createQuotation']))
                         <x-filament::button type="button" wire:click="mountAction('createWorkspaceQuotation')" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-plus')">Create Quotation / Proforma</x-filament::button>
-                    @endif
-                    @if(isset($links['quotations']))
-                        <x-filament::button tag="a" color="gray" :href="$links['quotations']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-document-text')">All Quotations</x-filament::button>
                     @endif
                 @endif
             </div>

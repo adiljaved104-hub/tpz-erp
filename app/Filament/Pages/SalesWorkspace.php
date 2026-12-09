@@ -741,6 +741,16 @@ class SalesWorkspace extends Page
         $this->webSaleQcOverrideKey = null;
     }
 
+    public function openSelectedOrderDetails(): void
+    {
+        abort_unless($this->quickViewOrderId !== null && in_array($this->quickViewOrderType, ['orders', 'webSales'], true), 403);
+
+        $id = $this->quickViewOrderId;
+        $module = $this->quickViewOrderType === 'orders' ? 'orders' : 'web-sales-orders';
+        $this->openWorkspaceRecordDialog($module, 'process', $id);
+        $this->closeOrderQuickView();
+    }
+
     public function closeOrderQuickView(): void
     {
         $this->quickViewOrderId = null;

@@ -6,6 +6,7 @@ use App\Enums\MarketplaceOperationsPermission;
 use App\Models\MarketplaceAccount;
 use App\Models\MarketplaceConnection;
 use App\Models\MarketplacePlatform;
+use App\Models\ProductMarketplaceListing;
 use App\Models\User;
 use App\Services\Authorization\MarketplaceOperationsAuthorization;
 use App\Services\Marketplace\MarketplaceCredentialReferenceService;
@@ -34,6 +35,18 @@ class MarketplaceOperations extends Page
     protected string $view = 'filament.pages.marketplace-operations';
 
     public array $settings = [];
+
+    public string $listingSearch = '';
+
+    public string $listingOffer = '';
+
+    public int $listingLimit = 25;
+
+    public function loadMoreListings(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $this->listingLimit = min(200, max(25, $this->listingLimit) + 25);
+    }
 
     public string $summaryTimes = '09:00, 14:00, 19:00';
 
@@ -148,7 +161,21 @@ class MarketplaceOperations extends Page
 
     public function getViewData(): array
     {
+        abort_unless(static::canAccess(), 403);
+        $search = mb_substr(trim($this->listingSearch), 0, 200);
+        $listings = ProductMarketplaceListing::query()->where('monitor_enabled', true)
+            ->with(['product:id,sku,name', 'platform:id,name', 'account:id,name'])
+            ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
+                ->where('listing_sku', 'like', '%'.addcslashes($search, '%_').'%')
+                ->orWhereHas('product', fn ($product) => $product->where('sku', 'like', '%'.addcslashes($search, '%_').'%')->orWhere('name', 'like', '%'.addcslashes($search, '%_').'%'))))
+            ->when(in_array($this->listingOffer, ['yes', 'no'], true), fn ($query) => $query->where('featured_offer_state', $this->listingOffer))
+            ->when($this->listingOffer === 'unknown', fn ($query) => $query->where(fn ($query) => $query->whereNull('featured_offer_state')->orWhereNotIn('featured_offer_state', ['yes', 'no'])));
+        $limit = min(200, max(25, $this->listingLimit));
+
         return app(MarketplaceOperationsSummaryService::class)->summary() + [
+            'listingCount' => (clone $listings)->count(),
+            'monitoredListings' => $listings->orderByDesc('last_checked_at')->orderByDesc('id')->limit($limit)->get(),
+            'listingLimitEffective' => $limit,
             'canManage' => app(MarketplaceOperationsAuthorization::class)->allows($this->actor(), MarketplaceOperationsPermission::Manage),
             'platforms' => MarketplacePlatform::query()->active()->orderBy('name')->get(),
             'accounts' => MarketplaceAccount::query()->with(['platform', 'connections.capabilities'])->orderBy('marketplace_platform_id')->orderBy('name')->get(),

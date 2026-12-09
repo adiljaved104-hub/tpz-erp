@@ -106,7 +106,6 @@
             <div class="tpz-workspace-context-actions flex flex-wrap gap-2" aria-label="Actions for selected sales section">
                 @if($activeTab === 'extra' && $activeExtraModule !== null && ($extraModules[$activeExtraModule]['url'] ?? '') === \App\Filament\Resources\TaxInvoices\TaxInvoiceResource::getUrl() && \App\Filament\Resources\TaxInvoices\TaxInvoiceResource::canCreate())
                     <x-filament::button type="button" wire:click="mountAction('createWorkspaceTaxInvoice')" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-plus')">Create Tax Invoice</x-filament::button>
-                    <x-filament::button tag="a" color="gray" :href="$extraModules[$activeExtraModule]['url']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-arrow-up-right')">All Tax Invoices</x-filament::button>
                 @elseif($activeTab === 'extra' && $activeExtraModule !== null && isset($extraModules[$activeExtraModule]))
                     <x-filament::button tag="a" :href="$extraModules[$activeExtraModule]['url']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-arrow-up-right')">
                         Open {{ $extraModules[$activeExtraModule]['label'] }}
@@ -390,7 +389,6 @@
             <x-filament::section>
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">Sales Orders</h2>
-                    <a class="text-sm font-medium text-primary-600 hover:underline dark:text-primary-400" href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl() }}">Open full module →</a>
                 </div>
                 <x-workspace-table-controls name="sales-orders" />
                 <div class="overflow-x-auto">
@@ -427,7 +425,6 @@
             <x-filament::section>
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">Web Sales Orders</h2>
-                    <a class="text-sm font-medium text-primary-600 hover:underline dark:text-primary-400" href="{{ \App\Filament\Resources\WebSalesOrders\WebSalesOrderResource::getUrl() }}">Open full module →</a>
                 </div>
                 <x-workspace-table-controls name="web-sales" />
                 <div class="overflow-x-auto">
@@ -463,7 +460,6 @@
             <x-filament::section>
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">Quotations</h2>
-                    <x-filament::button tag="a" :href="\App\Filament\Resources\Quotations\QuotationResource::getUrl()" size="sm" color="gray">Open full module</x-filament::button>
                 </div>
                 <x-workspace-table-controls name="quotations" />
                 <div class="overflow-x-auto">
@@ -526,7 +522,7 @@
         @endif
     </div>
 
-    @if($quickViewOrder)
+    @if($quickViewOrder && $recordDialogModule === null)
         <div class="fixed inset-0 z-[100] flex justify-end" wire:key="sales-quick-view-panel" x-data x-trap.noscroll="true" x-on:keydown.escape.window="$wire.closeOrderQuickView()">
             <button type="button" class="absolute inset-0 bg-gray-950/60" wire:click="closeOrderQuickView" aria-label="Close order quick view"></button>
             <aside role="dialog" aria-modal="true" aria-labelledby="sales-quick-view-title"
@@ -536,7 +532,7 @@
                         <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Read-only {{ $quickViewOrder['type'] === 'webSales' ? 'Web Sale' : 'Sales Order' }} · Quick View</p>
                         <h2 id="sales-quick-view-title" class="mt-1 text-lg font-bold text-gray-950 dark:text-white">{{ $quickViewOrder['reference'] }}</h2>
                     </div>
-                    <x-filament::button color="gray" size="sm" wire:click="closeOrderQuickView">Close</x-filament::button>
+                    <x-filament::button type="button" color="gray" size="sm" wire:click="closeOrderQuickView">Close</x-filament::button>
                 </div>
                 <dl class="mt-5 grid grid-cols-2 gap-4 text-sm">
                     @if($quickViewOrder['marketplaceInvoice'] ?? null)
@@ -649,7 +645,7 @@
                     </div>
                 @endif
                 <div class="mt-auto flex flex-wrap justify-end gap-3 border-t border-gray-200 pt-5 dark:border-gray-700">
-                    <x-filament::button color="gray" wire:click="closeOrderQuickView">Back to workspace</x-filament::button>
+                    <x-filament::button type="button" color="gray" wire:click="closeOrderQuickView">Back to workspace</x-filament::button>
                     <x-filament::button type="button" wire:click="openSelectedOrderDetails">Details &amp; Actions</x-filament::button>
                 </div>
             </aside>

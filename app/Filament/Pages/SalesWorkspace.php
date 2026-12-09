@@ -472,16 +472,16 @@ class SalesWorkspace extends Page
         // which uses their first rows for recent updates). Inactive modules
         // retain permission-scoped counts without loading their record pages.
         if (in_array($this->activeTab, ['overview', 'orders'], true)) {
-            $ordersQuery?->with('platform:id,name');
+            $ordersQuery?->with(['platform:id,name', 'handledBy:id,name']);
         }
         if (in_array($this->activeTab, ['overview', 'webSales'], true)) {
             $webSalesQuery?->with(['platform:id,name', 'items:id,order_id,product_id,sku,product_name,ordered_quantity']);
         }
         $orders = $ordersQuery !== null && in_array($this->activeTab, ['overview', 'orders'], true)
-            ? $ordersQuery->with('items:id,order_id,product_id,product_name,sku,ordered_quantity')->latest('orders.order_date')->orderByDesc('orders.id')->paginate(10, pageName: 'sales-page')
+            ? $ordersQuery->with('items:id,order_id,product_id,product_name,sku,ordered_quantity')->latest('orders.created_at')->orderByDesc('orders.id')->paginate(10, pageName: 'sales-page')
             : collect();
         $webSales = $webSalesQuery !== null && in_array($this->activeTab, ['overview', 'webSales'], true)
-            ? $webSalesQuery->latest('orders.order_date')->orderByDesc('orders.id')->paginate(10, pageName: 'web-sales-page')
+            ? $webSalesQuery->latest('orders.created_at')->orderByDesc('orders.id')->paginate(10, pageName: 'web-sales-page')
             : collect();
 
         $quotations = ($canQuotations && $this->activeTab === 'quotations')

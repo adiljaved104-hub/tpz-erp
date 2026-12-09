@@ -252,7 +252,7 @@
                             </div>
                             <div class="tpz-native-recent-list">
                                 @foreach($salesActivity as $update)
-                                    <a href="{{ $update['url'] }}" @if(in_array($update['type'] ?? null, ['orders', 'webSales'], true)) wire:click.prevent="openOrderQuickView('{{ $update['type'] }}', {{ $update['id'] }})" @elseif(($update['type'] ?? null) === 'quotations') wire:click.prevent="openWorkspaceRecordDialog('quotations', 'process', {{ $update['id'] }})" @endif wire:key="recent-sales-{{ $loop->index }}">
+                                    <a href="{{ $update['url'] }}" @if(in_array($update['type'] ?? null, ['orders', 'webSales'], true)) wire:click.prevent="openOrderQuickView('{{ $update['type'] }}', {{ $update['id'] }})" @elseif(($update['type'] ?? null) === 'reservations') wire:click.prevent="openReservationDetails({{ $update['id'] }})" @elseif(($update['type'] ?? null) === 'quotations') wire:click.prevent="openWorkspaceRecordDialog('quotations', 'process', {{ $update['id'] }})" @endif wire:key="recent-sales-{{ $loop->index }}">
                                         <span class="tpz-native-overview-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-shopping-bag')" class="size-4" /></span>
                                         <span class="tpz-reference-movement-label">
                                             <strong>{{ $update['reference'] }} · {{ $update['status'] }}</strong>
@@ -280,7 +280,7 @@
                     </div>
                     <div class="tpz-native-record-table-wrap">
                         <table class="tpz-native-record-table">
-                            <thead><tr><th>Reference</th><th>Product</th><th>External Order ID</th><th>Platform / Channel</th><th>Customer</th><th>Units</th>@if($canSeeOverviewAmounts)<th>Amount</th>@endif<th>Status</th><th>Order Date</th><th>Action</th></tr></thead>
+                            <thead><tr><th>Reference</th><th>Product</th><th>External Order ID</th><th>Platform / Channel</th><th>Customer</th><th>Handled By</th><th>Units</th>@if($canSeeOverviewAmounts)<th>Amount</th>@endif<th>Status</th><th>Order Date</th><th>Action</th></tr></thead>
                             <tbody>
                                 @foreach($salesRecentUpdates as $update)
                                     <tr wire:key="sales-overview-update-{{ $loop->index }}">
@@ -298,6 +298,7 @@
                                         <td title="{{ $update['external_order_id'] }}" class="max-w-48 break-all">{{ $update['external_order_id'] }}</td>
                                         <td><x-platform-badge :label="$update['platform']" /></td>
                                         <td>{{ $update['customer'] }}</td>
+                                        <td>{{ $update['handler'] ?? '—' }}</td>
                                         <td>{{ number_format($update['units']) }}</td>
                                         @if($canSeeOverviewAmounts)<td>{{ $update['amount'] !== null ? 'AED '.number_format((float) $update['amount'], 2) : '—' }}</td>@endif
                                         <td><span class="tpz-reference-status-badge tpz-reference-status-badge--{{ \App\Support\WorkspaceVisuals::recordTone($update['status']) }}">{{ $update['status'] }}</span></td>
@@ -306,7 +307,7 @@
                                     </tr>
                                 @endforeach
                                 @if($salesRecentUpdates->isEmpty())
-                                    <tr><td colspan="{{ $canSeeOverviewAmounts ? 10 : 9 }}" class="tpz-native-no-preview">No recent authorized sales records.</td></tr>
+                                    <tr><td colspan="{{ $canSeeOverviewAmounts ? 11 : 10 }}" class="tpz-native-no-preview">No recent authorized sales records.</td></tr>
                                 @endif
                             </tbody>
                         </table>
@@ -461,6 +462,14 @@
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">Quotations</h2>
                 </div>
+                <div class="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                    <label class="text-xs">Search<x-filament::input.wrapper><x-filament::input type="search" wire:model.live.debounce.350ms="quotationSearch" placeholder="Reference or customer" /></x-filament::input.wrapper></label>
+                    <label class="text-xs">Document type<x-filament::input.wrapper><x-filament::input.select wire:model.live="quotationType"><option value="">All types</option>@foreach(\App\Enums\QuotationDocumentType::cases() as $type)<option value="{{ $type->value }}">{{ $type->label() }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
+                    <label class="text-xs">Status<x-filament::input.wrapper><x-filament::input.select wire:model.live="quotationStatus"><option value="">All statuses</option>@foreach(\App\Enums\QuotationStatus::cases() as $quoteStatus)<option value="{{ $quoteStatus->value }}">{{ $quoteStatus->label() }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
+                    <label class="text-xs">From<x-filament::input.wrapper><x-filament::input type="date" wire:model.live="from" /></x-filament::input.wrapper></label>
+                    <label class="text-xs">To<x-filament::input.wrapper><x-filament::input type="date" wire:model.live="to" /></x-filament::input.wrapper></label>
+                    <div><x-filament::button type="button" size="sm" color="gray" wire:click="clearFilters">Clear filters</x-filament::button></div>
+                </div>
                 <x-workspace-table-controls name="quotations" />
                 <div class="overflow-x-auto">
                     <table class="tpz-workspace-table">
@@ -474,8 +483,8 @@
                                     <td>{{ $quotation->salesperson?->name ?? '—' }}</td>
                                     <td>{{ $quotation->quotation_date?->format('d M Y') ?? '—' }}</td>
                                     <td>{{ $quotation->valid_until?->format('d M Y') ?? '—' }}</td>
-                                    <td class="tabular-nums">{{ $quotation->grand_total }}</td>
-                                    <td><x-filament::badge color="gray">{{ $quotation->effectiveStatus()->label() }}</x-filament::badge></td>
+                                    <td class="tabular-nums">{{ number_format((float) $quotation->grand_total, 2) }}</td>
+                                    <td><x-filament::badge :color="match($quotation->effectiveStatus()->value) { 'accepted', 'converted' => 'success', 'expired' => 'warning', 'cancelled', 'rejected' => 'danger', default => 'gray' }">{{ $quotation->effectiveStatus()->label() }}</x-filament::badge></td>
                                     <td>
                                         @if(\App\Filament\Resources\Quotations\QuotationResource::canView($quotation))
 
@@ -522,7 +531,7 @@
         @endif
     </div>
 
-    @if($quickViewOrder && $recordDialogModule === null)
+    @if($quickViewOrder && $recordDialogModule === null && empty($this->mountedActions))
         <div class="fixed inset-0 z-[100] flex justify-end" wire:key="sales-quick-view-panel" x-data x-trap.noscroll="true" x-on:keydown.escape.window="$wire.closeOrderQuickView()">
             <button type="button" class="absolute inset-0 bg-gray-950/60" wire:click="closeOrderQuickView" aria-label="Close order quick view"></button>
             <aside role="dialog" aria-modal="true" aria-labelledby="sales-quick-view-title"

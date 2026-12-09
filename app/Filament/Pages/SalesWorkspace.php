@@ -484,9 +484,12 @@ class SalesWorkspace extends Page
             ? $webSalesQuery->latest('orders.created_at')->orderByDesc('orders.id')->paginate(10, pageName: 'web-sales-page')
             : collect();
 
-        $quotations = ($canQuotations && $this->activeTab === 'quotations')
-            ? QuotationResource::getEloquentQuery()->latest('created_at')->orderByDesc('id')->paginate(10, pageName: 'quotation-page')
-            : collect();
+        $quotations = collect();
+        if ($canQuotations && $this->activeTab === 'quotations') {
+            $quotationQuery = QuotationResource::getEloquentQuery()->with('salesperson:id,name');
+            $this->applyOverviewDates($quotationQuery, 'quotation_date');
+            $quotations = $quotationQuery->latest('created_at')->orderByDesc('id')->paginate(10, pageName: 'quotation-page');
+        }
 
         $salesCounts = [];
         $salesReservations = null;

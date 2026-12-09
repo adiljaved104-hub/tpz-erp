@@ -42,6 +42,7 @@ final class WorkspaceModules
     private const MODULES = [
         'product-inventories' => [ProductInventoryResource::class, InventoryWorkspace::class],
         'inventory-reservations' => [InventoryReservationResource::class, FinanceWorkspace::class],
+        'sales-reservations' => [InventoryReservationResource::class, SalesWorkspace::class],
         'orders' => [OrderResource::class, SalesWorkspace::class],
         'web-sales-orders' => [WebSalesOrderResource::class, SalesWorkspace::class],
         'customer-returns' => [CustomerReturnResource::class, ReturnsQcWorkspace::class],

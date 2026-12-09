@@ -193,7 +193,7 @@
                         ['key' => 'webSales', 'label' => 'Web Sales', 'icon' => 'heroicon-o-globe-alt', 'tone' => 'green', 'url' => $links['webSales'] ?? null],
                         ['key' => 'reservations', 'label' => 'Active Sales Reservations', 'icon' => 'heroicon-o-bookmark', 'tone' => 'violet', 'url' => null],
                         ['key' => 'quotations', 'label' => 'Quotations', 'icon' => 'heroicon-o-document-text', 'tone' => 'amber', 'url' => $links['quotations'] ?? null],
-                        ['key' => 'taxInvoices', 'label' => 'Tax Invoices', 'icon' => 'heroicon-o-receipt-percent', 'tone' => 'violet', 'url' => \App\Filament\Resources\TaxInvoices\TaxInvoiceResource::canViewAny() ? \App\Filament\Resources\TaxInvoices\TaxInvoiceResource::getUrl() : null],
+                        ['key' => 'taxInvoices', 'label' => 'Tax Invoices', 'icon' => 'heroicon-o-receipt-percent', 'tone' => 'violet', 'url' => \App\Filament\Resources\TaxInvoices\TaxInvoiceResource::canViewAny() ? \App\Filament\Pages\SalesWorkspace::getUrl(['module' => 'tax-invoices']) : null],
                         ];
                     @endphp
                     @foreach($salesMetrics as $metric)
@@ -261,7 +261,7 @@
                             </div>
                             <div class="tpz-native-recent-list">
                                 @foreach($salesActivity as $update)
-                                    <a href="{{ $update['url'] }}" wire:key="recent-sales-{{ $loop->index }}">
+                                    <a href="{{ $update['url'] }}" @if(in_array($update['type'] ?? null, ['orders', 'webSales'], true)) wire:click.prevent="openOrderQuickView('{{ $update['type'] }}', {{ $update['id'] }})" @elseif(($update['type'] ?? null) === 'quotations') wire:click.prevent="openWorkspaceRecordDialog('quotations', 'process', {{ $update['id'] }})" @endif wire:key="recent-sales-{{ $loop->index }}">
                                         <span class="tpz-native-overview-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-shopping-bag')" class="size-4" /></span>
                                         <span class="tpz-reference-movement-label">
                                             <strong>{{ $update['reference'] }} · {{ $update['status'] }}</strong>
@@ -293,7 +293,7 @@
                             <tbody>
                                 @foreach($salesRecentUpdates as $update)
                                     <tr wire:key="sales-overview-update-{{ $loop->index }}">
-                                        <td><strong>{{ $update['reference'] }}</strong></td>
+                                        <td><button type="button" class="text-left font-semibold text-primary-600 hover:underline" wire:click="openOrderQuickView('{{ $update['type'] }}', {{ $update['id'] }})">{{ $update['reference'] }}</button></td>
                                         <td>
                                             @if($update['product'])
                                                 <div class="tpz-b74-product">
@@ -311,7 +311,7 @@
                                         @if($canSeeOverviewAmounts)<td>{{ $update['amount'] !== null ? 'AED '.number_format((float) $update['amount'], 2) : '—' }}</td>@endif
                                         <td><span class="tpz-reference-status-badge tpz-reference-status-badge--{{ \App\Support\WorkspaceVisuals::recordTone($update['status']) }}">{{ $update['status'] }}</span></td>
                                         <td>{{ $update['date'] }}</td>
-                                        <td><a href="{{ $update['url'] }}">View →</a></td>
+                                        <td><a href="{{ $update['url'] }}" wire:click.prevent="openOrderQuickView('{{ $update['type'] }}', {{ $update['id'] }})">View →</a></td>
                                     </tr>
                                 @endforeach
                                 @if($salesRecentUpdates->isEmpty())
@@ -398,12 +398,12 @@
             <x-filament::section>
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">Sales Orders</h2>
-                    <a class="text-sm font-medium text-primary-600 hover:underline dark:text-primary-400" href="{{ $links['orders'] }}">Open full module →</a>
+                    <a class="text-sm font-medium text-primary-600 hover:underline dark:text-primary-400" href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl() }}">Open full module →</a>
                 </div>
                 <x-workspace-table-controls name="sales-orders" />
                 <div class="overflow-x-auto">
                     <table class="tpz-workspace-table tpz-b61-sales-table">
-                        <thead><tr><th>Reference</th><th>External Order ID</th><th>Product Name</th><th>Order date</th><th>Source</th><th class="text-right">Items / Units</th>@if($canSeeOrderValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Tax Invoice</th><th>Action</th></tr></thead>
+                        <thead><tr><th>Reference</th><th>External Order ID</th><th>Product Name</th><th>Order date</th><th>Platform</th><th class="text-right">Items / Units</th>@if($canSeeOrderValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Tax Invoice</th><th>Action</th></tr></thead>
                         <tbody>
                             @forelse($orders as $order)
                                 <tr wire:key="sales-order-{{ $order->id }}" class="{{ $createdRecordId === (int) $order->id ? 'tpz-created-record' : '' }}">
@@ -411,7 +411,7 @@
                                     <td class="tpz-b61-external text-xs text-gray-700 dark:text-gray-300" title="{{ $order->external_order_number }}">{{ $order->external_order_number ?: "—" }}</td>
                                     <td class="max-w-xs"><button type="button" class="text-left" wire:click="openOrderQuickView('orders', {{ $order->id }})" aria-label="View products for {{ $order->reference }}"><x-products.operational-order-items :items="$order->items" /></button></td>
                                     <td>{{ $order->order_date?->format('d M Y') ?? '—' }}</td>
-                                    <td>{{ $order->source ? str($order->source->value)->headline() : '—' }}</td>
+                                    <td><x-platform-badge :label="$order->platform?->name ?? '—'" /></td>
                                     <td class="text-right tabular-nums">{{ number_format($order->items_count ?? 0) }} / {{ number_format($order->total_units ?? 0) }}</td>
                                     @if($canSeeOrderValues)<td class="text-right font-semibold tabular-nums">{{ number_format((float) ($order->grand_total ?? 0), 2) }}</td>@endif
                                     <td class="tpz-b61-status"><x-filament::badge :color="$order->status?->getColor() ?? 'gray'">{{ $order->status?->getLabel() ?? 'Unknown' }}</x-filament::badge></td>
@@ -434,7 +434,7 @@
             <x-filament::section>
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">Web Sales Orders</h2>
-                    <a class="text-sm font-medium text-primary-600 hover:underline dark:text-primary-400" href="{{ $links['webSales'] }}">Open full module →</a>
+                    <a class="text-sm font-medium text-primary-600 hover:underline dark:text-primary-400" href="{{ \App\Filament\Resources\WebSalesOrders\WebSalesOrderResource::getUrl() }}">Open full module →</a>
                 </div>
                 <x-workspace-table-controls name="web-sales" />
                 <div class="overflow-x-auto">
@@ -469,7 +469,7 @@
             <x-filament::section>
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">Quotations</h2>
-                    <x-filament::button tag="a" :href="$links['quotations']" size="sm" color="gray">Open full module</x-filament::button>
+                    <x-filament::button tag="a" :href="\App\Filament\Resources\Quotations\QuotationResource::getUrl()" size="sm" color="gray">Open full module</x-filament::button>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="tpz-workspace-table">
@@ -486,7 +486,7 @@
                                             @if(\App\Filament\Resources\Quotations\QuotationResource::canEdit($quotation))
                                                 <x-filament::button size="xs" color="gray" wire:click="openWorkspaceRecordDialog('quotations', 'edit', {{ $quotation->id }})">Edit</x-filament::button>
                                             @endif
-                                            <x-filament::button tag="a" size="xs" color="gray" :href="\App\Filament\Resources\Quotations\QuotationResource::getUrl('view', ['record' => $quotation])">View</x-filament::button>
+                                            <x-filament::button type="button" size="xs" color="gray" wire:click="openWorkspaceRecordDialog('quotations', 'process', {{ $quotation->id }})">View</x-filament::button>
                                         @endif
                                     </td>
                                 </tr>

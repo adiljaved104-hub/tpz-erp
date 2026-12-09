@@ -12,7 +12,9 @@ use App\Enums\InventoryReservationStatus;
 use App\Enums\OrderPermission;
 use App\Enums\OrderStatus;
 use App\Enums\QcPermission;
+use App\Enums\QuotationDocumentType;
 use App\Enums\QuotationPermission;
+use App\Enums\QuotationStatus;
 use App\Enums\WebSalesChannel;
 use App\Enums\WebSalesPermission;
 use App\Exceptions\InvalidOrderTransitionException;
@@ -500,12 +502,12 @@ class SalesWorkspace extends Page
                     ->where('reference', 'like', '%'.$needle.'%')
                     ->orWhere('customer_name', 'like', '%'.$needle.'%'));
             }
-            if (in_array($this->quotationType, array_column(\App\Enums\QuotationDocumentType::cases(), 'value'), true)) {
+            if (in_array($this->quotationType, array_column(QuotationDocumentType::cases(), 'value'), true)) {
                 $quotationQuery->where('document_type', $this->quotationType);
             }
             if ($this->quotationStatus === 'expired') {
                 $quotationQuery->effectivelyExpired();
-            } elseif (in_array($this->quotationStatus, array_column(\App\Enums\QuotationStatus::cases(), 'value'), true)) {
+            } elseif (in_array($this->quotationStatus, array_column(QuotationStatus::cases(), 'value'), true)) {
                 $quotationQuery->where('status', $this->quotationStatus);
                 if (in_array($this->quotationStatus, ['draft', 'sent'], true)) {
                     $quotationQuery->whereDate('valid_until', '>=', today());

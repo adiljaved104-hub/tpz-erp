@@ -11,6 +11,8 @@ final class WorkspaceRecordPages
         Records\EmbeddedCreateCustomerReturn::class => ['customer-returns', 'create'],
         Records\EmbeddedCreateStockRequest::class => ['stock-requests', 'create'],
         Records\EmbeddedCreateOrder::class => ['orders', 'create'],
+        Records\EmbeddedViewOrder::class => ['orders', 'process'],
+        Records\EmbeddedViewWebSalesOrder::class => ['web-sales-orders', 'process'],
         Records\EmbeddedCreateComponent::class => ['components', 'create'],
         Records\EmbeddedEditComponent::class => ['components', 'edit'],
         Records\EmbeddedCreateExpense::class => ['expenses', 'create'],

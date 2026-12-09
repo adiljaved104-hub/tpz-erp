@@ -60,6 +60,7 @@ trait OpensWorkspaceRecordDialog
         return Action::make('workspaceRecordDialog')->label('Record Details')
             ->extraAttributes(['class' => 'hidden'])
             ->modalWidth('6xl')
+            ->slideOver(fn (): bool => $this->recordDialogOperation === 'process' && in_array($this->recordDialogModule, ['orders', 'web-sales-orders', 'sales-reservations', 'tax-invoices', 'quotations'], true))
             ->extraModalWindowAttributes(fn (): array => [
                 'class' => 'tpz-operational-form-dialog'.($this instanceof ErpDashboardOverview ? ' tpz-b74-dialog' : '')
                     .($this instanceof ErpDashboardOverview && $this->recordDialogModule === 'orders' && $this->recordDialogOperation === 'create' ? ' tpz-b74-sales-order-modal' : '')

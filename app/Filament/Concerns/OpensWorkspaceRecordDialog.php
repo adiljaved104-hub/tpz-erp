@@ -42,7 +42,7 @@ trait OpensWorkspaceRecordDialog
         if ($operation === 'create') {
             abort_unless($resource::canCreate(), 403);
         } else {
-            $record = $resource::getEloquentQuery()->whereKey($this->recordDialogId)->firstOrFail();
+            $record = WorkspaceModules::recordQuery($module)->whereKey($this->recordDialogId)->firstOrFail();
             abort_unless($resource::canView($record), 403);
             abort_if($operation === 'edit' && ! $resource::canEdit($record), 403);
             if ($operation === 'receive') {

@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Enums\InventoryPermission;
+use App\Enums\OrderPermission;
 use App\Filament\Actions\CustomerReturnOperationalActions;
 use App\Filament\Actions\SupplierOperationalActions;
 use App\Filament\Pages\FinanceWorkspace;
@@ -34,7 +36,12 @@ use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use App\Filament\Resources\Teams\TeamResource;
 use App\Filament\Resources\WarrantyRepairs\WarrantyRepairResource;
 use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
+use App\Models\User;
+use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Authorization\OrderAuthorization;
+use App\Services\Inventory\InventoryReadService;
 use Filament\Actions\Action;
+use Illuminate\Database\Eloquent\Builder;
 
 /** Presentation adapter registry only. Existing Resources/policies/services authorize every operation. */
 final class WorkspaceModules
@@ -77,17 +84,17 @@ final class WorkspaceModules
         return self::MODULES[$module][1] ?? null;
     }
 
-    public static function recordQuery(string $module): \Illuminate\Database\Eloquent\Builder
+    public static function recordQuery(string $module): Builder
     {
         $resource = self::resourceFor($module);
         abort_unless($resource && $resource::canViewAny(), 403);
         if ($module === 'sales-reservations') {
             $user = auth()->user();
-            abort_unless($user instanceof \App\Models\User, 403);
-            app(\App\Services\Authorization\OrderAuthorization::class)->authorize($user, \App\Enums\OrderPermission::View);
-            app(\App\Services\Authorization\InventoryAuthorization::class)->authorize($user, \App\Enums\InventoryPermission::View);
+            abort_unless($user instanceof User, 403);
+            app(OrderAuthorization::class)->authorize($user, OrderPermission::View);
+            app(InventoryAuthorization::class)->authorize($user, InventoryPermission::View);
 
-            return app(\App\Services\Inventory\InventoryReadService::class)->salesReservations($user);
+            return app(InventoryReadService::class)->salesReservations($user);
         }
 
         return $resource::getEloquentQuery();

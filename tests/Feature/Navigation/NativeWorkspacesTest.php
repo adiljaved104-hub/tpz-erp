@@ -339,7 +339,7 @@ class NativeWorkspacesTest extends TestCase
         for ($attempt = 0; $attempt < 2; $attempt++) {
             $workspace->mountAction('createWorkspaceTaxInvoice')
                 ->assertSet('mountedActions.0.data.include_stamp', '1')
-                ->assertSet('mountedActions.0.data.payment_status', 'unpaid')
+                ->assertSet('mountedActions.0.data.payment_status', 'paid')
                 ->set('mountedActions.0.data', $data)
                 ->callMountedAction()->assertHasNoActionErrors();
         }
@@ -373,7 +373,7 @@ class NativeWorkspacesTest extends TestCase
         Livewire::test(SalesWorkspace::class)
             ->mountAction('createWorkspaceTaxInvoice')
             ->assertSet('mountedActions.0.data.include_stamp', '0')
-            ->assertSet('mountedActions.0.data.payment_status', 'unpaid')
+            ->assertSet('mountedActions.0.data.payment_status', 'paid')
             ->set('mountedActions.0.data', [
                 'customer_name' => 'New invoice after download',
                 'customer_address' => 'Dubai',

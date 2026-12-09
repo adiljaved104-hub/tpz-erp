@@ -151,7 +151,7 @@ class DashboardB74Test extends TestCase
         $widget->assertSet('mountedActions.0.data.idempotency_key', fn ($key): bool => filled($key));
         $widget->call('unmountAction')
             ->mountAction('createWorkspaceTaxInvoice')->assertActionMounted('createWorkspaceTaxInvoice')
-            ->assertSet('mountedActions.0.data.payment_status', 'unpaid')
+            ->assertSet('mountedActions.0.data.payment_status', 'paid')
             ->assertSet('mountedActions.0.data.idempotency_key', fn ($key): bool => filled($key));
         $invoiceAction = $widget->instance()->getMountedAction();
         $labels = collect($invoiceAction->getModalFooterActions())->map(fn ($action) => $action->getLabel())->all();

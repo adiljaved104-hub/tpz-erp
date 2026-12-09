@@ -59,10 +59,11 @@ trait OpensWorkspaceRecordDialog
     {
         return Action::make('workspaceRecordDialog')->label('Record Details')
             ->extraAttributes(['class' => 'hidden'])
-            ->modalWidth('6xl')
+            ->modalWidth(fn (): string => $this->recordDialogModule === 'sales-reservations' ? '7xl' : '6xl')
             ->slideOver(fn (): bool => $this->recordDialogOperation === 'process' && in_array($this->recordDialogModule, ['orders', 'web-sales-orders', 'sales-reservations', 'tax-invoices', 'quotations'], true))
             ->extraModalWindowAttributes(fn (): array => [
                 'class' => 'tpz-operational-form-dialog'.($this instanceof ErpDashboardOverview ? ' tpz-b74-dialog' : '')
+                    .(in_array($this->recordDialogModule, ['orders', 'web-sales-orders', 'sales-reservations', 'tax-invoices', 'quotations'], true) && $this->recordDialogOperation === 'process' ? ' tpz-sales-record-dialog' : '')
                     .($this instanceof ErpDashboardOverview && $this->recordDialogModule === 'orders' && $this->recordDialogOperation === 'create' ? ' tpz-b74-sales-order-modal' : '')
                     .($this->recordDialogModule === 'stock-transfers' && $this->recordDialogOperation === 'create' ? ' tpz-b74-transfer-modal' : ''),
             ])
@@ -71,7 +72,7 @@ trait OpensWorkspaceRecordDialog
                 'stock-requests' => 'Create Stock Request', 'stock-transfers' => 'Create Stock Transfer',
                 'customer-returns' => 'Record Customer Return', default => 'Record Details',
             } : 'Record Details')
-            ->modalSubmitAction(false)->modalCancelAction(false)
+            ->modalSubmitAction(false)->modalCancelAction(fn (): bool => $this->recordDialogOperation === 'process')
             ->modalContent(fn () => view('filament.pages.partials.workspace-record-page', $this->authorizedWorkspaceDialog()));
     }
 

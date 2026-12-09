@@ -471,8 +471,10 @@ class SalesWorkspace extends Page
         // Only paginate the table currently visible (or both on Overview,
         // which uses their first rows for recent updates). Inactive modules
         // retain permission-scoped counts without loading their record pages.
-        if ($this->activeTab === 'overview') {
+        if (in_array($this->activeTab, ['overview', 'orders'], true)) {
             $ordersQuery?->with('platform:id,name');
+        }
+        if (in_array($this->activeTab, ['overview', 'webSales'], true)) {
             $webSalesQuery?->with(['platform:id,name', 'items:id,order_id,product_id,sku,product_name,ordered_quantity']);
         }
         $orders = $ordersQuery !== null && in_array($this->activeTab, ['overview', 'orders'], true)
@@ -572,7 +574,7 @@ class SalesWorkspace extends Page
                     if ($count > 0) {
                         $salesAttention->prepend([
                             'label' => $label, 'count' => $count,
-                            'url' => OrderResource::getUrl(), 'priority' => 10,
+                            'url' => static::getUrl(['tab' => 'orders', 'status' => $status]), 'priority' => 10,
                         ]);
                     }
                 }
@@ -584,7 +586,7 @@ class SalesWorkspace extends Page
                     $salesAttention->prepend([
                         'label' => 'Web Sales awaiting review',
                         'count' => $count,
-                        'url' => WebSalesOrderResource::getUrl(),
+                        'url' => static::getUrl(['tab' => 'webSales', 'status' => OrderStatus::PendingReview->value]),
                         'priority' => 10,
                     ]);
                 }
@@ -601,6 +603,7 @@ class SalesWorkspace extends Page
                         'date' => $order->order_date?->format('d M Y') ?? '—',
                         'timestamp' => $order->updated_at?->timestamp ?? 0,
                         'source' => 'Sales Order',
+                        'type' => 'orders',
                         'platform' => $order->platform?->name ?? 'Manual',
                         'product' => $order->items->first(),
                         'item_count' => $order->items->count(),
@@ -621,6 +624,7 @@ class SalesWorkspace extends Page
                         'date' => $order->order_date?->format('d M Y') ?? '—',
                         'timestamp' => $order->updated_at?->timestamp ?? 0,
                         'source' => $order->web_sales_channel?->getLabel() ?? 'Web Sales',
+                        'type' => 'webSales',
                         'platform' => $order->platform?->name ?? $order->web_sales_channel?->getLabel() ?? 'Web Sales',
                         'product' => $order->items->first(),
                         'item_count' => $order->items->count(),
@@ -637,6 +641,7 @@ class SalesWorkspace extends Page
             $salesActivity = $salesRecentUpdates->map(fn (array $row): array => [
                 'reference' => $row['reference'], 'status' => $row['status'], 'source' => $row['source'],
                 'date' => $row['date'], 'timestamp' => $row['timestamp'], 'url' => $row['url'],
+                'id' => $row['id'], 'type' => $row['type'],
                 'detail' => number_format($row['units']).' unit(s)', 'icon' => 'heroicon-o-shopping-bag',
             ]);
             if ($salesReservations !== null && InventoryReservationResource::canViewAny()) {
@@ -657,6 +662,7 @@ class SalesWorkspace extends Page
                         'reference' => $quotation->reference, 'status' => ucfirst($quotation->status->value),
                         'source' => 'Quotation / Proforma', 'date' => $quotation->updated_at?->format('d M Y') ?? '—',
                         'timestamp' => $quotation->updated_at?->timestamp ?? 0,
+                        'id' => $quotation->id, 'type' => 'quotations',
                         'url' => QuotationResource::getUrl('view', ['record' => $quotation]),
                         'detail' => '', 'icon' => 'heroicon-o-document-text',
                     ]));
@@ -695,12 +701,12 @@ class SalesWorkspace extends Page
             'canSeeWebSalesValues' => $canWebSales && app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::ViewRevenue),
             'extraModules' => $this->extraModules(),
             'links' => array_filter([
-                'orders' => $canOrders ? OrderResource::getUrl() : null,
+                'orders' => $canOrders ? static::getUrl(['tab' => 'orders', 'from' => $this->from, 'to' => $this->to, 'status' => $this->status, 'search' => $this->search, 'platformFilter' => $this->platformFilter, 'handlerFilter' => $this->handlerFilter]) : null,
                 'createOrder' => OrderResource::canCreate() ? OrderResource::getUrl('create') : null,
                 'createWebSale' => WebSalesOrderResource::canCreate() ? WebSalesOrderResource::getUrl('create') : null,
                 'createQuotation' => QuotationResource::canCreate() ? QuotationResource::getUrl('create') : null,
-                'webSales' => $canWebSales ? WebSalesOrderResource::getUrl() : null,
-                'quotations' => $canQuotations ? QuotationResource::getUrl() : null,
+                'webSales' => $canWebSales ? static::getUrl(['tab' => 'webSales', 'from' => $this->from, 'to' => $this->to, 'status' => $this->status, 'search' => $this->search]) : null,
+                'quotations' => $canQuotations ? static::getUrl(['tab' => 'quotations', 'from' => $this->from, 'to' => $this->to]) : null,
                 'dashboard' => $canDashboard ? WebSalesDashboard::getUrl() : null,
             ]),
         ];

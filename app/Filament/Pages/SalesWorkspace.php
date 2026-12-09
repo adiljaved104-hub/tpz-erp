@@ -744,6 +744,22 @@ class SalesWorkspace extends Page
         $this->webSaleQcOverrideKey = null;
     }
 
+    #[On('sales-workspace-linked-order')]
+    public function openLinkedReservationOrder(int $id): void
+    {
+        $this->openOrderQuickView('orders', $id);
+    }
+
+    #[On('sales-workspace-reservation-detail')]
+    public function openReservationDetails(int $id): void
+    {
+        abort_unless(static::canAccess() && InventoryReservationResource::canViewAny(), 403);
+        $user = auth()->user();
+        $reservation = app(InventoryReadService::class)->salesReservations($user)->whereKey($id)->firstOrFail();
+        abort_unless(InventoryReservationResource::canView($reservation), 403);
+        $this->openWorkspaceRecordDialog('inventory-reservations', 'process', $id);
+    }
+
     public function openSelectedOrderDetails(): void
     {
         abort_unless($this->quickViewOrderId !== null && in_array($this->quickViewOrderType, ['orders', 'webSales'], true), 403);

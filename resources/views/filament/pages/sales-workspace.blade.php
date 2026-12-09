@@ -482,7 +482,7 @@
                                     <td><x-filament::badge color="gray">{{ $quotation->effectiveStatus()->label() }}</x-filament::badge></td>
                                     <td>
                                         @if(\App\Filament\Resources\Quotations\QuotationResource::canView($quotation))
-                                            
+
                                             @if(\App\Filament\Resources\Quotations\QuotationResource::canEdit($quotation))
                                                 <x-filament::button size="xs" color="gray" wire:click="openWorkspaceRecordDialog('quotations', 'edit', {{ $quotation->id }})">Edit</x-filament::button>
                                             @endif

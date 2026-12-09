@@ -473,18 +473,24 @@
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">Quotations</h2>
                     <x-filament::button tag="a" :href="\App\Filament\Resources\Quotations\QuotationResource::getUrl()" size="sm" color="gray">Open full module</x-filament::button>
                 </div>
+                <x-workspace-table-controls name="quotations" />
                 <div class="overflow-x-auto">
                     <table class="tpz-workspace-table">
-                        <thead><tr><th>Reference</th><th>Created</th><th>Status</th><th>Action</th></tr></thead>
+                        <thead><tr><th>Reference</th><th>Type</th><th>Customer</th><th>Salesperson</th><th>Quotation Date</th><th>Valid Until</th><th>Total (AED)</th><th>Status</th><th>Action</th></tr></thead>
                         <tbody>
                             @forelse($quotations as $quotation)
                                 <tr wire:key="workspace-quotation-{{ $quotation->getKey() }}">
                                     <td class="font-semibold">{{ $quotation->reference ?? '—' }}</td>
-                                    <td>{{ $quotation->created_at?->format('d M Y') ?? '—' }}</td>
-                                    <td>{{ str($quotation->status?->value ?? $quotation->status ?? 'Unknown')->headline() }}</td>
+                                    <td>{{ $quotation->document_type?->label() ?? '—' }}</td>
+                                    <td>{{ $quotation->customer_name ?? '—' }}</td>
+                                    <td>{{ $quotation->salesperson?->name ?? '—' }}</td>
+                                    <td>{{ $quotation->quotation_date?->format('d M Y') ?? '—' }}</td>
+                                    <td>{{ $quotation->valid_until?->format('d M Y') ?? '—' }}</td>
+                                    <td class="tabular-nums">{{ $quotation->grand_total }}</td>
+                                    <td><x-filament::badge color="gray">{{ $quotation->effectiveStatus()->label() }}</x-filament::badge></td>
                                     <td>
                                         @if(\App\Filament\Resources\Quotations\QuotationResource::canView($quotation))
-                                            <x-filament::button size="xs" color="gray" wire:click="openWorkspaceRecordDialog('quotations', 'process', {{ $quotation->id }})">Quick View / Process</x-filament::button>
+                                            
                                             @if(\App\Filament\Resources\Quotations\QuotationResource::canEdit($quotation))
                                                 <x-filament::button size="xs" color="gray" wire:click="openWorkspaceRecordDialog('quotations', 'edit', {{ $quotation->id }})">Edit</x-filament::button>
                                             @endif
@@ -493,7 +499,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4" class="py-8 text-center text-gray-500">No quotations in your authorized scope.</td></tr>
+                                <tr><td colspan="9" class="py-8 text-center text-gray-500">No quotations in your authorized scope.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

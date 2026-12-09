@@ -77,6 +77,22 @@ final class WorkspaceModules
         return self::MODULES[$module][1] ?? null;
     }
 
+    public static function recordQuery(string $module): \Illuminate\Database\Eloquent\Builder
+    {
+        $resource = self::resourceFor($module);
+        abort_unless($resource && $resource::canViewAny(), 403);
+        if ($module === 'sales-reservations') {
+            $user = auth()->user();
+            abort_unless($user instanceof \App\Models\User, 403);
+            app(\App\Services\Authorization\OrderAuthorization::class)->authorize($user, \App\Enums\OrderPermission::View);
+            app(\App\Services\Authorization\InventoryAuthorization::class)->authorize($user, \App\Enums\InventoryPermission::View);
+
+            return app(\App\Services\Inventory\InventoryReadService::class)->salesReservations($user);
+        }
+
+        return $resource::getEloquentQuery();
+    }
+
     public static function moduleForResource(string $resource): ?string
     {
         foreach (self::MODULES as $module => [$class]) {

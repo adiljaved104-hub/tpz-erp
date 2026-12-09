@@ -33,6 +33,7 @@ use App\Filament\Resources\Suppliers\SupplierResource;
 use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use App\Filament\Resources\Teams\TeamResource;
 use App\Filament\Resources\WarrantyRepairs\WarrantyRepairResource;
+use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
 use Filament\Actions\Action;
 
 /** Presentation adapter registry only. Existing Resources/policies/services authorize every operation. */
@@ -42,6 +43,7 @@ final class WorkspaceModules
         'product-inventories' => [ProductInventoryResource::class, InventoryWorkspace::class],
         'inventory-reservations' => [InventoryReservationResource::class, FinanceWorkspace::class],
         'orders' => [OrderResource::class, SalesWorkspace::class],
+        'web-sales-orders' => [WebSalesOrderResource::class, SalesWorkspace::class],
         'customer-returns' => [CustomerReturnResource::class, ReturnsQcWorkspace::class],
         'qc-inspections' => [QcInspectionResource::class, ReturnsQcWorkspace::class],
         'purchase-receipts' => [PurchaseReceiptResource::class, PurchasingWorkspace::class],

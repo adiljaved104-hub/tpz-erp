@@ -122,6 +122,14 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
             ], true)) || ($this->module === 'qc-inspections' && in_array($column->getName(), ['version', 'grade', 'completed_at'], true))) {
                 $column->toggleable(isToggledHiddenByDefault: true);
             }
+            if ($this->module === 'tax-invoices' && $column instanceof TextColumn) {
+                if (in_array($column->getName(), ['created_at', 'createdBy.name'], true)) {
+                    $column->toggleable(isToggledHiddenByDefault: true);
+                }
+                if (in_array($column->getName(), ['customer_name', 'order_reference'], true)) {
+                    $column->wrap();
+                }
+            }
             $columns[] = $column;
         }
         $table->columns($columns);
@@ -151,9 +159,9 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
             ->queryStringIdentifier($this->module)
             ->recordUrl(null)
             ->recordClasses(fn (Model $record): string => $this->createdRecordId === (int) $record->getKey() ? 'tpz-created-record' : '')
-            ->recordAction('view')
+            ->recordAction($this->module === 'tax-invoices' ? 'workspace_process' : 'view')
             ->recordActions([
-                ViewAction::make()->label('Quick View')->modalWidth('6xl')->visible($this->module !== 'expenses')
+                ViewAction::make()->label('Quick View')->modalWidth('6xl')->visible(! in_array($this->module, ['expenses', 'tax-invoices'], true))
                     // Infolists read the scoped record directly. Never serialize its
                     // raw attributes into browser-editable action form state.
                     ->fillForm(fn (): array => [])
@@ -164,7 +172,7 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
                     ...WorkspaceModules::recordActions($this->module),
                     ...$this->recordPageActions(),
                     Action::make('openOperationalRecord')->label('Open to Process')->icon('heroicon-o-arrow-top-right-on-square')
-                        ->visible($this->module !== 'expenses')
+                        ->visible(! in_array($this->module, ['expenses', 'tax-invoices'], true))
                         ->authorize(fn (Model $record): bool => ($this->resource())::canView($record))
                         ->url(fn (Model $record): string => ($this->resource())::getUrl(isset(($this->resource())::getPages()['view']) ? 'view' : 'index', ['record' => $record])),
                 ])->label('Actions')->button(),
@@ -185,10 +193,11 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
     {
         return Action::make('workspace_'.$operation)
             ->label(match ($operation) {
-                'create' => 'Create', 'edit' => 'Edit', 'receive' => 'Receive Stock', default => 'Process'
+                'create' => 'Create', 'edit' => 'Edit', 'receive' => 'Receive Stock', default => $this->module === 'tax-invoices' ? 'Details & Actions' : 'Process'
             })
+            ->slideOver($this->module === 'tax-invoices' && $operation === 'process')
             ->modalWidth('6xl')->extraModalWindowAttributes(['class' => 'tpz-operational-form-dialog'])
-            ->modalSubmitAction(false)->modalCancelAction(false)
+            ->modalSubmitAction(false)->modalCancelAction($this->module === 'tax-invoices' && $operation === 'process')
             ->visible(fn (?Model $record): bool => $this->pageAllowed($operation, $record))
             ->authorize(fn (?Model $record): bool => $this->pageAllowed($operation, $record))
             ->modalContent(function (?Model $record) use ($operation): View {

@@ -12,7 +12,9 @@ use App\Enums\InventoryReservationStatus;
 use App\Enums\OrderPermission;
 use App\Enums\OrderStatus;
 use App\Enums\QcPermission;
+use App\Enums\QuotationDocumentType;
 use App\Enums\QuotationPermission;
+use App\Enums\QuotationStatus;
 use App\Enums\WebSalesChannel;
 use App\Enums\WebSalesPermission;
 use App\Exceptions\InvalidOrderTransitionException;
@@ -133,6 +135,12 @@ class SalesWorkspace extends Page
     public string $conditionFilter = '';
 
     public string $qcFilter = '';
+
+    public string $quotationSearch = '';
+
+    public string $quotationType = '';
+
+    public string $quotationStatus = '';
 
     // Only an ID and a module type live in Livewire state. Every render
     // reloads the requested record through its existing responsibility-scoped
@@ -475,7 +483,7 @@ class SalesWorkspace extends Page
             $ordersQuery?->with(['platform:id,name', 'handledBy:id,name']);
         }
         if (in_array($this->activeTab, ['overview', 'webSales'], true)) {
-            $webSalesQuery?->with(['platform:id,name', 'items:id,order_id,product_id,sku,product_name,ordered_quantity']);
+            $webSalesQuery?->with(['platform:id,name', 'handledBy:id,name', 'items:id,order_id,product_id,sku,product_name,ordered_quantity']);
         }
         $orders = $ordersQuery !== null && in_array($this->activeTab, ['overview', 'orders'], true)
             ? $ordersQuery->with('items:id,order_id,product_id,product_name,sku,ordered_quantity')->latest('orders.created_at')->orderByDesc('orders.id')->paginate(10, pageName: 'sales-page')
@@ -488,6 +496,23 @@ class SalesWorkspace extends Page
         if ($canQuotations && $this->activeTab === 'quotations') {
             $quotationQuery = QuotationResource::getEloquentQuery()->with('salesperson:id,name');
             $this->applyOverviewDates($quotationQuery, 'quotation_date');
+            $needle = mb_substr(trim($this->quotationSearch), 0, 200);
+            if ($needle !== '') {
+                $quotationQuery->where(fn (Builder $query) => $query
+                    ->where('reference', 'like', '%'.$needle.'%')
+                    ->orWhere('customer_name', 'like', '%'.$needle.'%'));
+            }
+            if (in_array($this->quotationType, array_column(QuotationDocumentType::cases(), 'value'), true)) {
+                $quotationQuery->where('document_type', $this->quotationType);
+            }
+            if ($this->quotationStatus === 'expired') {
+                $quotationQuery->effectivelyExpired();
+            } elseif (in_array($this->quotationStatus, array_column(QuotationStatus::cases(), 'value'), true)) {
+                $quotationQuery->where('status', $this->quotationStatus);
+                if (in_array($this->quotationStatus, ['draft', 'sent'], true)) {
+                    $quotationQuery->whereDate('valid_until', '>=', today());
+                }
+            }
             $quotations = $quotationQuery->latest('created_at')->orderByDesc('id')->paginate(10, pageName: 'quotation-page');
         }
 
@@ -611,6 +636,7 @@ class SalesWorkspace extends Page
                         'product' => $order->items->first(),
                         'item_count' => $order->items->count(),
                         'amount' => $user->employee?->role === EmployeeRole::Owner && array_key_exists('grand_total', $order->getAttributes()) ? $order->grand_total : null,
+                        'handler' => $order->handledBy?->name ?? '—',
                         'customer' => '—',
                         'status' => $order->status?->getLabel() ?? 'Unknown',
                         'units' => (int) ($order->total_units ?? 0),
@@ -632,6 +658,7 @@ class SalesWorkspace extends Page
                         'product' => $order->items->first(),
                         'item_count' => $order->items->count(),
                         'amount' => $user->employee?->role === EmployeeRole::Owner && array_key_exists('grand_total', $order->getAttributes()) ? $order->grand_total : null,
+                        'handler' => $order->handledBy?->name ?? '—',
                         'customer' => $order->customer_name ?? '—',
                         'status' => $order->status?->getLabel() ?? 'Unknown',
                         'units' => (int) ($order->units ?? 0),
@@ -653,6 +680,7 @@ class SalesWorkspace extends Page
                         'reference' => $reservation->reference, 'status' => ucfirst($reservation->status->value),
                         'source' => 'Stock Reservation', 'date' => $reservation->updated_at?->format('d M Y') ?? '—',
                         'timestamp' => $reservation->updated_at?->timestamp ?? 0,
+                        'id' => $reservation->id, 'type' => 'reservations',
                         'url' => InventoryReservationResource::getUrl('view', ['record' => $reservation]),
                         'detail' => number_format($reservation->quantity).' unit(s)', 'icon' => 'heroicon-o-bookmark',
                     ]));
@@ -769,8 +797,8 @@ class SalesWorkspace extends Page
 
         $id = $this->quickViewOrderId;
         $module = $this->quickViewOrderType === 'orders' ? 'orders' : 'web-sales-orders';
-        $this->openWorkspaceRecordDialog($module, 'process', $id);
         $this->closeOrderQuickView();
+        $this->openWorkspaceRecordDialog($module, 'process', $id);
     }
 
     public function closeOrderQuickView(): void
@@ -1151,7 +1179,7 @@ class SalesWorkspace extends Page
 
     public function clearFilters(): void
     {
-        $this->reset(['status', 'search', 'customer', 'channel', 'from', 'to', 'platformFilter', 'handlerFilter', 'brandFilter', 'conditionFilter', 'qcFilter']);
+        $this->reset(['status', 'search', 'customer', 'channel', 'from', 'to', 'platformFilter', 'handlerFilter', 'brandFilter', 'conditionFilter', 'qcFilter', 'quotationSearch', 'quotationType', 'quotationStatus']);
         $this->resetPage('sales-page');
         $this->resetPage('web-sales-page');
         $this->resetPage('quotation-page');
@@ -1159,7 +1187,7 @@ class SalesWorkspace extends Page
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['status', 'search', 'customer', 'channel', 'from', 'to', 'platformFilter', 'handlerFilter', 'brandFilter', 'conditionFilter', 'qcFilter'], true)) {
+        if (in_array($property, ['status', 'search', 'customer', 'channel', 'from', 'to', 'platformFilter', 'handlerFilter', 'brandFilter', 'conditionFilter', 'qcFilter', 'quotationSearch', 'quotationType', 'quotationStatus'], true)) {
             $this->resetPage('sales-page');
             $this->resetPage('web-sales-page');
             $this->resetPage('quotation-page');

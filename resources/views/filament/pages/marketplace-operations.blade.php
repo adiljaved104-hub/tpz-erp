@@ -4,6 +4,7 @@
             ['Listings monitored', $listings_monitored, 'primary'],
             ['Featured Offer held', $featured_offer_held, 'success'],
             ['Featured Offer lost', $featured_offer_lost, 'danger'],
+            ['Featured Offer unknown', $featured_offer_unknown, 'gray'],
             ['Active stock exposure', $active_stock_exposure, 'warning'],
             ['Regained (24h)', $featured_offer_regained, 'success'],
             ['Unacknowledged', $unacknowledged, 'warning'],
@@ -13,7 +14,7 @@
             <x-filament::section compact>
                 <p class="text-sm text-gray-500 dark:text-gray-400">{{ $label }}</p>
                 <p class="mt-1 text-2xl font-semibold">{{ number_format($value) }}</p>
-                <x-filament::badge :color="$color" class="mt-2 w-fit">{{ $value > 0 ? 'Requires review' : 'Clear' }}</x-filament::badge>
+                <x-filament::badge :color="$color" class="mt-2 w-fit">{{ match ($label) { 'Listings monitored' => 'Coverage', 'Featured Offer held' => 'Observed held', 'Regained (24h)' => 'Recovered', 'Featured Offer unknown' => 'Unconfirmed', default => $value > 0 ? 'Requires review' : 'None recorded' } }}</x-filament::badge>
             </x-filament::section>
         @endforeach
     </div>

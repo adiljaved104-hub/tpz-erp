@@ -1,9 +1,17 @@
 <x-filament-panels::page>
+    <div x-data="{ section: 'overview' }" class="space-y-4">
+        <nav aria-label="Marketplace workspace" class="flex flex-wrap gap-2 rounded-xl border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-900">
+            @foreach(['overview' => 'Overview', 'listings' => 'Monitored Listings', 'incidents' => 'Active Incidents', 'accounts' => 'Accounts & Connections'] + ($canManage ? ['settings' => 'Monitoring & Notifications'] : []) as $key => $label)
+                <button type="button" x-on:click="section = '{{ $key }}'" x-bind:aria-pressed="section === '{{ $key }}'" x-bind:class="section === '{{ $key }}' ? 'bg-primary-600 text-white' : 'text-gray-600 dark:text-gray-300'" class="rounded-lg px-4 py-2 text-sm font-semibold">{{ $label }}</button>
+            @endforeach
+        </nav>
+        <div x-show="section === 'overview'" class="space-y-4">
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ([
             ['Listings monitored', $listings_monitored, 'primary'],
             ['Featured Offer held', $featured_offer_held, 'success'],
             ['Featured Offer lost', $featured_offer_lost, 'danger'],
+            ['Featured Offer unknown', $featured_offer_unknown, 'gray'],
             ['Active stock exposure', $active_stock_exposure, 'warning'],
             ['Regained (24h)', $featured_offer_regained, 'success'],
             ['Unacknowledged', $unacknowledged, 'warning'],
@@ -13,7 +21,7 @@
             <x-filament::section compact>
                 <p class="text-sm text-gray-500 dark:text-gray-400">{{ $label }}</p>
                 <p class="mt-1 text-2xl font-semibold">{{ number_format($value) }}</p>
-                <x-filament::badge :color="$color" class="mt-2 w-fit">{{ $value > 0 ? 'Requires review' : 'Clear' }}</x-filament::badge>
+                <x-filament::badge :color="$color" class="mt-2 w-fit">{{ match ($label) { 'Listings monitored' => 'Coverage', 'Featured Offer held' => 'Observed held', 'Regained (24h)' => 'Recovered', 'Featured Offer unknown' => 'Unconfirmed', default => $value > 0 ? 'Requires review' : 'None recorded' } }}</x-filament::badge>
             </x-filament::section>
         @endforeach
     </div>
@@ -22,6 +30,48 @@
         <p class="text-sm">Latest successful check: {{ $latest_successful_check ? \Illuminate\Support\Carbon::parse($latest_successful_check)->format('d M Y, h:i A') : 'No successful observations yet' }}</p>
     </x-filament::section>
 
+        </div>
+        <div x-show="section === 'listings'" x-cloak class="space-y-4">
+            <x-filament::section heading="Monitored Listings" description="Last recorded offer state and source health. A failed check does not establish a lost offer.">
+                <div class="mb-4 flex flex-wrap items-end gap-3">
+                    <label class="min-w-48 flex-1 text-sm">Product or SKU
+                        <input type="search" wire:model.live.debounce.400ms="listingSearch" maxlength="200" class="fi-input mt-1 w-full rounded-lg border-gray-300" placeholder="Search monitored listings">
+                    </label>
+                    <label class="text-sm">Offer state
+                        <select wire:model.live="listingOffer" class="fi-input mt-1 block rounded-lg border-gray-300">
+                            <option value="">All states</option><option value="yes">Held</option><option value="no">Lost</option><option value="unknown">Unknown</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead><tr class="border-b dark:border-gray-700"><th class="p-3">Product / SKU</th><th class="p-3">Platform / Account</th><th class="p-3">Last Offer State</th><th class="p-3">Source</th><th class="p-3">Last Successful Check</th></tr></thead>
+                        <tbody>
+                        @forelse($monitoredListings as $listing)
+                            <tr wire:key="monitored-listing-{{ $listing->id }}" class="border-b dark:border-gray-700">
+                                <td class="p-3"><div class="font-semibold">{{ $listing->product?->name ?? 'Unavailable product' }}</div><small>{{ $listing->listing_sku ?: ($listing->product?->sku ?? '—') }}</small></td>
+                                <td class="p-3">{{ $listing->platform?->name ?? '—' }} · {{ $listing->account?->name ?? 'Legacy/default' }}</td>
+                                <td class="p-3"><x-filament::badge :color="match($listing->featured_offer_state) { 'yes' => 'success', 'no' => 'danger', default => 'gray' }">{{ match($listing->featured_offer_state) { 'yes' => 'Held', 'no' => 'Lost', default => 'Unknown' } }}</x-filament::badge></td>
+                                <td class="p-3"><x-filament::badge :color="$listing->last_check_error ? 'warning' : 'gray'">{{ $listing->last_check_error ? 'Check failed' : ($listing->last_successful_observation_at ? 'Observed' : 'Not verified') }}</x-filament::badge></td>
+                                <td class="p-3">{{ $listing->last_successful_observation_at?->format('d M Y, h:i A') ?? 'Not checked' }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5" class="p-6 text-center text-gray-500">No monitored listings match these filters.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-500">
+                    <span>Showing {{ $monitoredListings->count() }} of {{ $listingCount }} listings</span>
+                    @if($listingCount > $listingLimitEffective && $listingLimitEffective < 200)
+                        <x-filament::button size="sm" color="gray" wire:click="loadMoreListings">Load more</x-filament::button>
+                    @elseif($listingCount > $listingLimitEffective)
+                        <span>Refine search to see other listings.</span>
+                    @endif
+                </div>
+            </x-filament::section>
+        </div>
+        <div x-show="section === 'accounts'" x-cloak class="space-y-4">
     <x-filament::section heading="Marketplace accounts & connections" description="Each platform can have New, Renewed, or other accounts with ordered API, Browser, Email, or Feed connections.">
         <div class="space-y-4">
             @forelse ($accounts as $account)
@@ -127,6 +177,8 @@
             </x-filament::section>
         </div>
 
+        </div>
+        <div x-show="section === 'settings'" x-cloak class="space-y-4">
         <x-filament::section heading="Monitoring & notifications">
             <form wire:submit="saveSettings" class="grid gap-4 md:grid-cols-3">
                 <label class="text-sm"><input type="checkbox" wire:model="settings.monitoring_enabled"> Enable Marketplace Watchdog monitoring</label>
@@ -143,11 +195,14 @@
             </form>
         </x-filament::section>
     @endif
-
+        </div>
+        <div x-show="section === 'overview'" class="space-y-4">
     <x-filament::section heading="Account coverage" description="Monitored listings by marketplace platform and account.">
         <div class="flex flex-wrap gap-2">@forelse($account_breakdown as $row)<x-filament::badge color="gray">{{ $row->platform }} · {{ $row->account }}: {{ $row->listings }}</x-filament::badge>@empty<span class="text-sm text-gray-500">No monitored account listings.</span>@endforelse</div>
     </x-filament::section>
 
+        </div>
+        <div x-show="section === 'incidents'" x-cloak class="space-y-4">
     <x-filament::section heading="Active incidents" description="Current incidents grouped by Product, Brand, Platform, Account and responsible Employee/Team.">
         <div class="overflow-x-auto">
             <table class="w-full min-w-[760px] text-sm">
@@ -162,4 +217,6 @@
             </table>
         </div>
     </x-filament::section>
+        </div>
+    </div>
 </x-filament-panels::page>

@@ -34,7 +34,11 @@
                 <td class="font-semibold tabular-nums">{{ number_format((int) $row->quantity) }}</td>
                 <td>
                     @if($canViewOrder)
-                        <a class="font-semibold text-blue-700 hover:underline dark:text-blue-300" href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl('view', ['record'=>$linkedOrder]) }}">{{ $linkedOrder->reference }}</a>
+                        @if($this->salesOnly && $this->includeIndependentSalesHolds)
+                            <button type="button" class="font-semibold text-blue-700 hover:underline dark:text-blue-300" wire:click="$dispatch('sales-workspace-linked-order', { id: {{ $linkedOrder->id }} })">{{ $linkedOrder->reference }}</button>
+                        @else
+                            <a class="font-semibold text-blue-700 hover:underline dark:text-blue-300" href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl('view', ['record'=>$linkedOrder]) }}">{{ $linkedOrder->reference }}</a>
+                        @endif
                     @elseif($linkedOrder)
                         <span class="text-gray-500">Restricted order</span>
                     @else
@@ -44,7 +48,7 @@
                 <td><span class="block whitespace-nowrap">{{ app(\App\Services\UserTimezoneResolver::class)->format($row->reserved_at) }}</span><small class="block text-gray-500">{{ $row->reservedBy?->name ?? '—' }}</small></td>
                 <td><span class="tpz-reservation-status">{{ $row->status->value === 'active' ? 'Reserved' : ucfirst($row->status->value) }}</span></td>
                 <td>
-                @if(\App\Filament\Resources\InventoryReservations\InventoryReservationResource::canView($row))<a class="tpz-stock-view" href="{{ \App\Filament\Resources\InventoryReservations\InventoryReservationResource::getUrl('view', ['record'=>$row]) }}">View</a>@endif
+                @if(\App\Filament\Resources\InventoryReservations\InventoryReservationResource::canView($row))@if($this->salesOnly && $this->includeIndependentSalesHolds)<button type="button" class="tpz-stock-view" wire:click="$dispatch('sales-workspace-reservation-detail', { id: {{ $row->id }} })">View</button>@else<a class="tpz-stock-view" href="{{ \App\Filament\Resources\InventoryReservations\InventoryReservationResource::getUrl('view', ['record'=>$row]) }}">View</a>@endif@endif
                 @if($releaseAllowed->get($row->id, false))<button type="button" class="tpz-stock-view tpz-stock-release" wire:click="prepareRelease({{ $row->id }})">Release</button>@endif
                 @if($conversion->eligible(auth()->user(), $row))<button type="button" class="tpz-stock-view" wire:click="prepareConvert({{ $row->id }})">Convert to Order</button>@endif
                 @if($row->converted_order_id && $canViewOrder)<a class="tpz-stock-view" href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl('view', ['record'=>$linkedOrder]) }}">Open Sales Order</a>@endif

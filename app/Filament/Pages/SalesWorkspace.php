@@ -471,20 +471,25 @@ class SalesWorkspace extends Page
         // Only paginate the table currently visible (or both on Overview,
         // which uses their first rows for recent updates). Inactive modules
         // retain permission-scoped counts without loading their record pages.
-        if ($this->activeTab === 'overview') {
-            $ordersQuery?->with('platform:id,name');
+        if (in_array($this->activeTab, ['overview', 'orders'], true)) {
+            $ordersQuery?->with(['platform:id,name', 'handledBy:id,name']);
+        }
+        if (in_array($this->activeTab, ['overview', 'webSales'], true)) {
             $webSalesQuery?->with(['platform:id,name', 'items:id,order_id,product_id,sku,product_name,ordered_quantity']);
         }
         $orders = $ordersQuery !== null && in_array($this->activeTab, ['overview', 'orders'], true)
-            ? $ordersQuery->with('items:id,order_id,product_id,product_name,sku,ordered_quantity')->latest('orders.order_date')->orderByDesc('orders.id')->paginate(10, pageName: 'sales-page')
+            ? $ordersQuery->with('items:id,order_id,product_id,product_name,sku,ordered_quantity')->latest('orders.created_at')->orderByDesc('orders.id')->paginate(10, pageName: 'sales-page')
             : collect();
         $webSales = $webSalesQuery !== null && in_array($this->activeTab, ['overview', 'webSales'], true)
-            ? $webSalesQuery->latest('orders.order_date')->orderByDesc('orders.id')->paginate(10, pageName: 'web-sales-page')
+            ? $webSalesQuery->latest('orders.created_at')->orderByDesc('orders.id')->paginate(10, pageName: 'web-sales-page')
             : collect();
 
-        $quotations = ($canQuotations && $this->activeTab === 'quotations')
-            ? QuotationResource::getEloquentQuery()->latest('created_at')->orderByDesc('id')->paginate(10, pageName: 'quotation-page')
-            : collect();
+        $quotations = collect();
+        if ($canQuotations && $this->activeTab === 'quotations') {
+            $quotationQuery = QuotationResource::getEloquentQuery()->with('salesperson:id,name');
+            $this->applyOverviewDates($quotationQuery, 'quotation_date');
+            $quotations = $quotationQuery->latest('created_at')->orderByDesc('id')->paginate(10, pageName: 'quotation-page');
+        }
 
         $salesCounts = [];
         $salesReservations = null;
@@ -572,7 +577,7 @@ class SalesWorkspace extends Page
                     if ($count > 0) {
                         $salesAttention->prepend([
                             'label' => $label, 'count' => $count,
-                            'url' => OrderResource::getUrl(), 'priority' => 10,
+                            'url' => static::getUrl(['tab' => 'orders', 'status' => $status]), 'priority' => 10,
                         ]);
                     }
                 }
@@ -584,7 +589,7 @@ class SalesWorkspace extends Page
                     $salesAttention->prepend([
                         'label' => 'Web Sales awaiting review',
                         'count' => $count,
-                        'url' => WebSalesOrderResource::getUrl(),
+                        'url' => static::getUrl(['tab' => 'webSales', 'status' => OrderStatus::PendingReview->value]),
                         'priority' => 10,
                     ]);
                 }
@@ -601,6 +606,7 @@ class SalesWorkspace extends Page
                         'date' => $order->order_date?->format('d M Y') ?? '—',
                         'timestamp' => $order->updated_at?->timestamp ?? 0,
                         'source' => 'Sales Order',
+                        'type' => 'orders',
                         'platform' => $order->platform?->name ?? 'Manual',
                         'product' => $order->items->first(),
                         'item_count' => $order->items->count(),
@@ -621,6 +627,7 @@ class SalesWorkspace extends Page
                         'date' => $order->order_date?->format('d M Y') ?? '—',
                         'timestamp' => $order->updated_at?->timestamp ?? 0,
                         'source' => $order->web_sales_channel?->getLabel() ?? 'Web Sales',
+                        'type' => 'webSales',
                         'platform' => $order->platform?->name ?? $order->web_sales_channel?->getLabel() ?? 'Web Sales',
                         'product' => $order->items->first(),
                         'item_count' => $order->items->count(),
@@ -637,6 +644,7 @@ class SalesWorkspace extends Page
             $salesActivity = $salesRecentUpdates->map(fn (array $row): array => [
                 'reference' => $row['reference'], 'status' => $row['status'], 'source' => $row['source'],
                 'date' => $row['date'], 'timestamp' => $row['timestamp'], 'url' => $row['url'],
+                'id' => $row['id'], 'type' => $row['type'],
                 'detail' => number_format($row['units']).' unit(s)', 'icon' => 'heroicon-o-shopping-bag',
             ]);
             if ($salesReservations !== null && InventoryReservationResource::canViewAny()) {
@@ -657,6 +665,7 @@ class SalesWorkspace extends Page
                         'reference' => $quotation->reference, 'status' => ucfirst($quotation->status->value),
                         'source' => 'Quotation / Proforma', 'date' => $quotation->updated_at?->format('d M Y') ?? '—',
                         'timestamp' => $quotation->updated_at?->timestamp ?? 0,
+                        'id' => $quotation->id, 'type' => 'quotations',
                         'url' => QuotationResource::getUrl('view', ['record' => $quotation]),
                         'detail' => '', 'icon' => 'heroicon-o-document-text',
                     ]));
@@ -695,12 +704,12 @@ class SalesWorkspace extends Page
             'canSeeWebSalesValues' => $canWebSales && app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::ViewRevenue),
             'extraModules' => $this->extraModules(),
             'links' => array_filter([
-                'orders' => $canOrders ? OrderResource::getUrl() : null,
+                'orders' => $canOrders ? static::getUrl(['tab' => 'orders', 'from' => $this->from, 'to' => $this->to, 'status' => $this->status, 'search' => $this->search, 'platformFilter' => $this->platformFilter, 'handlerFilter' => $this->handlerFilter]) : null,
                 'createOrder' => OrderResource::canCreate() ? OrderResource::getUrl('create') : null,
                 'createWebSale' => WebSalesOrderResource::canCreate() ? WebSalesOrderResource::getUrl('create') : null,
                 'createQuotation' => QuotationResource::canCreate() ? QuotationResource::getUrl('create') : null,
-                'webSales' => $canWebSales ? WebSalesOrderResource::getUrl() : null,
-                'quotations' => $canQuotations ? QuotationResource::getUrl() : null,
+                'webSales' => $canWebSales ? static::getUrl(['tab' => 'webSales', 'from' => $this->from, 'to' => $this->to, 'status' => $this->status, 'search' => $this->search]) : null,
+                'quotations' => $canQuotations ? static::getUrl(['tab' => 'quotations', 'from' => $this->from, 'to' => $this->to]) : null,
                 'dashboard' => $canDashboard ? WebSalesDashboard::getUrl() : null,
             ]),
         ];
@@ -733,6 +742,35 @@ class SalesWorkspace extends Page
         $this->webSaleCancellationReason = '';
         $this->webSaleQcOverrideReason = '';
         $this->webSaleQcOverrideKey = null;
+    }
+
+    #[On('sales-workspace-linked-order')]
+    public function openLinkedReservationOrder(int $id): void
+    {
+        $this->openOrderQuickView('orders', $id);
+    }
+
+    #[On('sales-workspace-reservation-detail')]
+    public function openReservationDetails(int $id): void
+    {
+        abort_unless(static::canAccess() && InventoryReservationResource::canViewAny(), 403);
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+        app(OrderAuthorization::class)->authorize($user, OrderPermission::View);
+        abort_unless(app(InventoryAuthorization::class)->allows($user, InventoryPermission::View), 403);
+        $reservation = app(InventoryReadService::class)->salesReservations($user)->whereKey($id)->firstOrFail();
+        abort_unless(InventoryReservationResource::canView($reservation), 403);
+        $this->openWorkspaceRecordDialog('sales-reservations', 'process', $id);
+    }
+
+    public function openSelectedOrderDetails(): void
+    {
+        abort_unless($this->quickViewOrderId !== null && in_array($this->quickViewOrderType, ['orders', 'webSales'], true), 403);
+
+        $id = $this->quickViewOrderId;
+        $module = $this->quickViewOrderType === 'orders' ? 'orders' : 'web-sales-orders';
+        $this->openWorkspaceRecordDialog($module, 'process', $id);
+        $this->closeOrderQuickView();
     }
 
     public function closeOrderQuickView(): void
@@ -1116,6 +1154,7 @@ class SalesWorkspace extends Page
         $this->reset(['status', 'search', 'customer', 'channel', 'from', 'to', 'platformFilter', 'handlerFilter', 'brandFilter', 'conditionFilter', 'qcFilter']);
         $this->resetPage('sales-page');
         $this->resetPage('web-sales-page');
+        $this->resetPage('quotation-page');
     }
 
     public function updated(string $property): void
@@ -1123,6 +1162,7 @@ class SalesWorkspace extends Page
         if (in_array($property, ['status', 'search', 'customer', 'channel', 'from', 'to', 'platformFilter', 'handlerFilter', 'brandFilter', 'conditionFilter', 'qcFilter'], true)) {
             $this->resetPage('sales-page');
             $this->resetPage('web-sales-page');
+            $this->resetPage('quotation-page');
         }
     }
 }

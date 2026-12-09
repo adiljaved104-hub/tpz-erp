@@ -42,7 +42,7 @@ trait OpensWorkspaceRecordDialog
         if ($operation === 'create') {
             abort_unless($resource::canCreate(), 403);
         } else {
-            $record = $resource::getEloquentQuery()->whereKey($this->recordDialogId)->firstOrFail();
+            $record = WorkspaceModules::recordQuery($module)->whereKey($this->recordDialogId)->firstOrFail();
             abort_unless($resource::canView($record), 403);
             abort_if($operation === 'edit' && ! $resource::canEdit($record), 403);
             if ($operation === 'receive') {
@@ -60,6 +60,7 @@ trait OpensWorkspaceRecordDialog
         return Action::make('workspaceRecordDialog')->label('Record Details')
             ->extraAttributes(['class' => 'hidden'])
             ->modalWidth('6xl')
+            ->slideOver(fn (): bool => $this->recordDialogOperation === 'process' && in_array($this->recordDialogModule, ['orders', 'web-sales-orders', 'sales-reservations', 'tax-invoices', 'quotations'], true))
             ->extraModalWindowAttributes(fn (): array => [
                 'class' => 'tpz-operational-form-dialog'.($this instanceof ErpDashboardOverview ? ' tpz-b74-dialog' : '')
                     .($this instanceof ErpDashboardOverview && $this->recordDialogModule === 'orders' && $this->recordDialogOperation === 'create' ? ' tpz-b74-sales-order-modal' : '')

@@ -769,8 +769,8 @@ class SalesWorkspace extends Page
 
         $id = $this->quickViewOrderId;
         $module = $this->quickViewOrderType === 'orders' ? 'orders' : 'web-sales-orders';
-        $this->openWorkspaceRecordDialog($module, 'process', $id);
         $this->closeOrderQuickView();
+        $this->openWorkspaceRecordDialog($module, 'process', $id);
     }
 
     public function closeOrderQuickView(): void

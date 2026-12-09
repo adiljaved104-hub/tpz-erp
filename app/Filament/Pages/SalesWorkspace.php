@@ -1154,6 +1154,7 @@ class SalesWorkspace extends Page
         $this->reset(['status', 'search', 'customer', 'channel', 'from', 'to', 'platformFilter', 'handlerFilter', 'brandFilter', 'conditionFilter', 'qcFilter']);
         $this->resetPage('sales-page');
         $this->resetPage('web-sales-page');
+        $this->resetPage('quotation-page');
     }
 
     public function updated(string $property): void
@@ -1161,6 +1162,7 @@ class SalesWorkspace extends Page
         if (in_array($property, ['status', 'search', 'customer', 'channel', 'from', 'to', 'platformFilter', 'handlerFilter', 'brandFilter', 'conditionFilter', 'qcFilter'], true)) {
             $this->resetPage('sales-page');
             $this->resetPage('web-sales-page');
+            $this->resetPage('quotation-page');
         }
     }
 }

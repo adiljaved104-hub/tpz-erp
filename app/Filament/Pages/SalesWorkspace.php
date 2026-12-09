@@ -755,9 +755,12 @@ class SalesWorkspace extends Page
     {
         abort_unless(static::canAccess() && InventoryReservationResource::canViewAny(), 403);
         $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+        app(OrderAuthorization::class)->authorize($user, OrderPermission::View);
+        abort_unless(app(InventoryAuthorization::class)->allows($user, InventoryPermission::View), 403);
         $reservation = app(InventoryReadService::class)->salesReservations($user)->whereKey($id)->firstOrFail();
         abort_unless(InventoryReservationResource::canView($reservation), 403);
-        $this->openWorkspaceRecordDialog('inventory-reservations', 'process', $id);
+        $this->openWorkspaceRecordDialog('sales-reservations', 'process', $id);
     }
 
     public function openSelectedOrderDetails(): void

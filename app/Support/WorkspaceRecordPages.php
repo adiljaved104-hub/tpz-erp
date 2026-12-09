@@ -47,6 +47,8 @@ final class WorkspaceRecordPages
         Records\EmbeddedEditTeam::class => ['teams', 'edit'],
         Records\EmbeddedEditQuotation::class => ['quotations', 'edit'],
         Records\EmbeddedViewQuotation::class => ['quotations', 'process'],
+        Records\EmbeddedViewInventoryReservation::class => ['inventory-reservations', 'process'],
+        Records\EmbeddedViewTaxInvoice::class => ['tax-invoices', 'process'],
     ];
 
     public static function contextFor(string $component): ?array

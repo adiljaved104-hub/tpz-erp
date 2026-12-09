@@ -106,9 +106,6 @@ class TaxInvoiceResource extends Resource
     {
         return [
             Section::make('Import from Order')
-                ->description($workspace
-                    ? 'Optional: import an ERP or marketplace Order, then review and adjust.'
-                    : 'Optional. Search by ERP Order Number or External / Marketplace Order ID, then review and adjust the Invoice before saving. Manual entry remains available.')
                 ->schema([
                     Select::make('title_mode')
                         ->label('Product Title Mode')
@@ -116,9 +113,6 @@ class TaxInvoiceResource extends Resource
                         ->default(ProductTitleMode::Auto->value)
                         ->required()
                         ->live()
-                        ->helperText($workspace
-                            ? 'Auto selects the appropriate product title from the Order.'
-                            : 'Auto selects the safest customer title from the source Order. The resolved description is snapshotted on issue.')
                         ->afterStateUpdated(function ($state, Get $get, Set $set): void {
                             $user = auth()->user();
                             $sourceOrderId = $get('source_order_id');
@@ -132,7 +126,7 @@ class TaxInvoiceResource extends Resource
                         }),
                     Select::make('source_order_id')
                         ->label('Import from Order')
-                        ->placeholder('Search an Order to prefill this Invoice')
+                        ->placeholder('Search by Order ID (optional)')
                         ->searchable()
                         ->searchPrompt('Type an ERP or External Order ID')
                         ->getSearchResultsUsing(fn (string $search): array => ($user = auth()->user()) instanceof User
@@ -149,9 +143,6 @@ class TaxInvoiceResource extends Resource
                                 : null;
                             if ($prefill === null) {
                                 $set('source_order_id', null);
-                                if ($user instanceof User && app(InvoiceAuthorization::class)->allows($user, InvoicePermission::ManagePaymentStatus)) {
-                                    $set('payment_status', 'unpaid');
-                                }
                                 $items = (array) ($get('items') ?? []);
                                 foreach ($items as &$item) {
                                     unset($item['source_order_item_id']);
@@ -170,19 +161,10 @@ class TaxInvoiceResource extends Resource
                             if (filled($prefill['customer_address'])) {
                                 $set('customer_address', $prefill['customer_address']);
                             }
-                            if (app(InvoiceAuthorization::class)->allows($user, InvoicePermission::ManagePaymentStatus)) {
-                                $set('payment_status', ($prefill['source'] ?? null) === 'marketplace' ? 'paid' : 'unpaid');
-                            }
                             $set('items', $prefill['items']);
                         }),
-                    Placeholder::make('source_order_context')
-                        ->label('Source Order')
-                        ->content(fn (Get $get): string => filled($get('source_order_id'))
-                            ? 'Imported Order lines may be edited or partially invoiced. The source may be used again for another Invoice.'
-                            : 'Enter Invoice details manually, or import an Order above.'),
                 ]),
             Section::make('Customer & Invoice')
-                ->description($workspace ? 'Customer details and invoice reference.' : 'Customer details and the related sales reference for this issued Invoice.')
                 ->columns(['default' => 1, 'md' => 2])
                 ->schema([
                     TextInput::make('customer_name')
@@ -201,18 +183,17 @@ class TaxInvoiceResource extends Resource
                         ->default(fn (): string => app(InvoiceSettingsService::class)->settings()->show_stamp_by_default ? '1' : '0')
                         ->dehydrateStateUsing(fn ($state): bool => (bool) $state)
                         ->inline()
-                        ->required()
-                        ->helperText('This choice is saved in the new invoice snapshot and is used by preview, PDF and print.'),
+                        ->required(),
                     DatePicker::make('supply_date')
                         ->label('Supply Date (Optional)')
-                        ->helperText('Defaults to Invoice Date if blank. Select the actual date if goods/services were supplied on a different day.'),
+                        ->helperText('Defaults to Invoice Date.'),
                     TextInput::make('customer_phone')
                         ->label('Customer Phone (Optional)')
                         ->tel()
                         ->maxLength(40),
                     TextInput::make('customer_trn')
                         ->label('Customer TRN (Optional)')
-                        ->helperText('Enter only an actual 15-digit UAE VAT TRN. Leave blank if the buyer is not registered.')
+                        ->helperText('15-digit UAE VAT TRN.')
                         ->regex('/^[0-9]{15}$/')
                         ->minLength(15)
                         ->maxLength(15),
@@ -229,10 +210,7 @@ class TaxInvoiceResource extends Resource
                         ->label('Terms Profile')
                         ->options(collect(TaxInvoiceTermsProfile::cases())->mapWithKeys(fn (TaxInvoiceTermsProfile $profile): array => [$profile->value => $profile->label()])->all())
                         ->default(TaxInvoiceTermsProfile::Auto->value)
-                        ->required()
-                        ->helperText($workspace
-                            ? 'Auto applies the appropriate Standard or Renewed terms.'
-                            : 'Auto uses only renewed terms when any source Order product is Renewed. Without an Order, Auto uses Standard. Standard uses only standard terms. Renewed uses only renewed terms.'),
+                        ->required(),
                     ...(! $workspace ? [
                         DatePicker::make('invoice_date')
                             ->label('Invoice Date')
@@ -241,7 +219,6 @@ class TaxInvoiceResource extends Resource
                     ] : []),
                 ]),
             Section::make('Items')
-                ->description('Enter VAT-inclusive selling prices. Each line total updates automatically.')
                 ->schema([
                     Repeater::make('items')
                         ->hiddenLabel()
@@ -287,10 +264,10 @@ class TaxInvoiceResource extends Resource
                 ToggleButtons::make('payment_status')
                     ->label('Payment Status')
                     ->options(['paid' => 'Paid', 'unpaid' => 'Unpaid'])
-                    ->default('unpaid')
+                    ->default('paid')
                     ->inline()
                     ->required()
-                    ->helperText('Marketplace Orders default to Paid. Confirm only a received payment; this records an invoice status event and does not post an accounting receipt.')
+                    ->helperText('Paid only if payment received.')
                     ->visible(fn (): bool => ($user = auth()->user()) instanceof User
                         && app(InvoiceAuthorization::class)->allows($user, InvoicePermission::ManagePaymentStatus)),
             ]),

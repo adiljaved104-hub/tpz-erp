@@ -403,15 +403,16 @@
                 <x-workspace-table-controls name="sales-orders" />
                 <div class="overflow-x-auto">
                     <table class="tpz-workspace-table tpz-b61-sales-table">
-                        <thead><tr><th>Reference</th><th>External Order ID</th><th>Product Name</th><th>Order date</th><th>Platform</th><th class="text-right">Items / Units</th>@if($canSeeOrderValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Tax Invoice</th><th>Action</th></tr></thead>
+                        <thead><tr><th>Reference</th><th>External Order ID</th><th>Product Name</th><th>Platform</th><th>Handled By</th><th>Order date</th><th class="text-right">Items / Units</th>@if($canSeeOrderValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Tax Invoice</th><th>Action</th></tr></thead>
                         <tbody>
                             @forelse($orders as $order)
                                 <tr wire:key="sales-order-{{ $order->id }}" class="{{ $createdRecordId === (int) $order->id ? 'tpz-created-record' : '' }}">
-                                    <td class="tpz-b61-reference font-semibold text-gray-950 dark:text-white">{{ $order->reference }}</td>
+                                    <td class="tpz-b61-reference font-semibold"><button type="button" class="text-left text-primary-600 hover:underline" wire:click="openOrderQuickView('orders', {{ $order->id }})">{{ $order->reference }}</button></td>
                                     <td class="tpz-b61-external text-xs text-gray-700 dark:text-gray-300" title="{{ $order->external_order_number }}">{{ $order->external_order_number ?: "—" }}</td>
-                                    <td class="max-w-xs"><button type="button" class="text-left" wire:click="openOrderQuickView('orders', {{ $order->id }})" aria-label="View products for {{ $order->reference }}"><x-products.operational-order-items :items="$order->items" /></button></td>
-                                    <td>{{ $order->order_date?->format('d M Y') ?? '—' }}</td>
+                                    <td class="max-w-xs"><button type="button" class="text-left" wire:click="openOrderQuickView('orders', {{ $order->id }})" aria-label="View products for {{ $order->reference }}"><x-products.operational-order-items :items="$order->items" :show-images="true" /></button></td>
                                     <td><x-platform-badge :label="$order->platform?->name ?? '—'" /></td>
+                                    <td>{{ $order->handledBy?->name ?? '—' }}</td>
+                                    <td>{{ $order->order_date?->format('d M Y') ?? '—' }}</td>
                                     <td class="text-right tabular-nums">{{ number_format($order->items_count ?? 0) }} / {{ number_format($order->total_units ?? 0) }}</td>
                                     @if($canSeeOrderValues)<td class="text-right font-semibold tabular-nums">{{ number_format((float) ($order->grand_total ?? 0), 2) }}</td>@endif
                                     <td class="tpz-b61-status"><x-filament::badge :color="$order->status?->getColor() ?? 'gray'">{{ $order->status?->getLabel() ?? 'Unknown' }}</x-filament::badge></td>
@@ -419,7 +420,7 @@
                                     <td class="tpz-b61-action"><x-filament::button type="button" size="xs" color="gray" wire:click="openOrderQuickView('orders', {{ $order->id }})">Quick View</x-filament::button></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="{{ $canSeeOrderValues ? 10 : 9 }}" class="py-8 text-center text-sm text-gray-500">No Sales Orders match these filters.</td></tr>
+                                <tr><td colspan="{{ $canSeeOrderValues ? 11 : 10 }}" class="py-8 text-center text-sm text-gray-500">No Sales Orders match these filters.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -439,14 +440,15 @@
                 <x-workspace-table-controls name="web-sales" />
                 <div class="overflow-x-auto">
                     <table class="tpz-workspace-table">
-                        <thead><tr><th>Reference</th><th>Customer</th><th>Product</th><th>Channel</th><th>Order date</th><th class="text-right">Units</th>@if($canSeeWebSalesValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Action</th></tr></thead>
+                        <thead><tr><th>Reference</th><th>Customer</th><th>Product</th><th>Channel</th><th>Handled By</th><th>Order date</th><th class="text-right">Units</th>@if($canSeeWebSalesValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Action</th></tr></thead>
                         <tbody>
                             @forelse($webSales as $order)
                                 <tr wire:key="web-sales-order-{{ $order->id }}" class="{{ $createdRecordId === (int) $order->id ? 'tpz-created-record' : '' }}">
-                                    <td class="font-semibold text-gray-950 dark:text-white">{{ $order->reference }}</td>
+                                    <td class="font-semibold"><button type="button" class="text-left text-primary-600 hover:underline" wire:click="openOrderQuickView('webSales', {{ $order->id }})">{{ $order->reference }}</button></td>
                                     <td>{{ $order->customer_name ?? '—' }}</td>
-                                    <td class="max-w-xs"><button type="button" class="text-left" wire:click="openOrderQuickView('webSales', {{ $order->id }})" aria-label="View products for {{ $order->reference }}"><x-products.operational-order-items :items="$order->items" /></button></td>
+                                    <td class="max-w-xs"><button type="button" class="text-left" wire:click="openOrderQuickView('webSales', {{ $order->id }})" aria-label="View products for {{ $order->reference }}"><x-products.operational-order-items :items="$order->items" :show-images="true" /></button></td>
                                     <td><x-platform-badge :label="$order->web_sales_channel?->getLabel() ?? '—'" /></td>
+                                    <td>{{ $order->handledBy?->name ?? '—' }}</td>
                                     <td>{{ $order->order_date?->format('d M Y') ?? '—' }}</td>
                                     <td class="text-right tabular-nums">{{ number_format($order->units ?? 0) }}</td>
                                     @if($canSeeWebSalesValues)<td class="text-right font-semibold tabular-nums">{{ number_format((float) ($order->grand_total ?? 0), 2) }}</td>@endif
@@ -454,7 +456,7 @@
                                     <td><x-filament::button type="button" size="xs" color="gray" wire:click="openOrderQuickView('webSales', {{ $order->id }})">Quick View</x-filament::button></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="{{ $canSeeWebSalesValues ? 9 : 8 }}" class="py-8 text-center text-sm text-gray-500">No Web Sales Orders match these filters.</td></tr>
+                                <tr><td colspan="{{ $canSeeWebSalesValues ? 10 : 9 }}" class="py-8 text-center text-sm text-gray-500">No Web Sales Orders match these filters.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

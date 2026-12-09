@@ -1,6 +1,14 @@
 <x-filament-panels::page>
 @once
 <style>
+.tpz-reference-sales .tpz-reference-sales-panels { align-items: start; }
+.tpz-reference-sales .tpz-reference-sales-panels > .tpz-native-list-panel { min-height: 0; height: auto; }
+.tpz-reference-sales .tpz-reference-records-panel { min-height: 0; }
+.tpz-sales-record-dialog { width: min(100%, 80rem); max-width: 80rem; }
+.tpz-sales-record-dialog .tpz-workspace-record-page { width: 100%; min-width: 0; }
+.tpz-sales-record-dialog .tpz-workspace-record-page .fi-page { max-width: none; width: 100%; }
+.tpz-sales-record-dialog .tpz-workspace-record-page .fi-main { max-width: none; width: 100%; }
+
 /* Tax Invoice popup only. Keep the Classic form and other workspace modals untouched. */
 .tpz-tax-invoice-modal .fi-modal-header { padding-block: .8rem; }
 .tpz-tax-invoice-modal .fi-modal-content { padding-block: .65rem; }
@@ -531,7 +539,7 @@
         @endif
     </div>
 
-    @if($quickViewOrder && $recordDialogModule === null && empty($this->mountedActions))
+    @if($quickViewOrder && empty($this->mountedActions))
         <div class="fixed inset-0 z-[100] flex justify-end" wire:key="sales-quick-view-panel" x-data x-trap.noscroll="true" x-on:keydown.escape.window="$wire.closeOrderQuickView()">
             <button type="button" class="absolute inset-0 bg-gray-950/60" wire:click="closeOrderQuickView" aria-label="Close order quick view"></button>
             <aside role="dialog" aria-modal="true" aria-labelledby="sales-quick-view-title"

@@ -766,6 +766,43 @@ class WebSalesWorkflowV2Test extends TestCase
         $service->updateDetails($order, [...$details, 'invoice_customer_trn' => '100987654321098'], $owner);
     }
 
+    public function test_generate_invoice_service_snapshots_customer_trn_with_details_across_interleaved_edit(): void
+    {
+        [$owner, $order] = $this->invoicePaymentFixture();
+        $sales = app(WebSalesService::class);
+        $first = ['customer_name' => 'Snapshot Customer A', 'customer_phone' => $order->customer_phone,
+            'customer_address' => 'Snapshot Address A', 'invoice_customer_trn' => '100123456789012'];
+        $second = [...$first, 'customer_name' => 'Snapshot Customer B',
+            'customer_address' => 'Snapshot Address B', 'invoice_customer_trn' => '100987654321098'];
+        $order = $sales->updateDetails($order, $first, $owner);
+        $stock = ProductInventory::query()->get()->toArray();
+        // Reference allocation is the existing boundary between preflight and issuance.
+        $references = new class(fn () => $sales->updateDetails($order, $second, $owner)) extends ReferenceSequenceService
+        {
+            public function __construct(private readonly \Closure $interleavedEdit) {}
+
+            public function nextTaxInvoiceNumber(string $prefix, int $startingNumber = 1): string
+            {
+                $number = parent::nextTaxInvoiceNumber($prefix, $startingNumber);
+                ($this->interleavedEdit)();
+
+                return $number;
+            }
+        };
+        $this->app->instance(ReferenceSequenceService::class, $references);
+        $service = app(WebSalesTaxInvoiceService::class);
+        $invoice = $service->generateOrFind($order, $owner);
+        $this->assertSame('Snapshot Customer B', $order->fresh()->customer_name);
+        $this->assertSame('100987654321098', $order->fresh()->invoice_customer_trn);
+        $this->assertSame('Snapshot Customer A', $invoice->customer_name);
+        $this->assertSame('Snapshot Address A', $invoice->customer_address);
+        $this->assertSame('100123456789012', $invoice->customer_trn);
+        $this->assertSame($invoice->id, $service->generateOrFind($order->fresh(), $owner)->id);
+        $this->assertDatabaseCount('tax_invoices', 1);
+        $this->assertDatabaseCount('tax_invoice_payment_events', 1);
+        $this->assertSame($stock, ProductInventory::query()->get()->toArray());
+    }
+
     /** @return array{User, Order} */
     private function invoicePaymentFixture(): array
     {

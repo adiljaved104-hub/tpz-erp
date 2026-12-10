@@ -70,7 +70,8 @@ class WebSalesTaxInvoiceService
                     throw ValidationException::withMessages(['invoice' => 'Add the customer address to this Web Sale before generating its Tax Invoice.']);
                 }
 
-                return $prefill;
+                // Snapshot every customer field while the same order lock is held.
+                return [...$prefill, 'customer_trn' => $locked->invoice_customer_trn];
             }, 5);
 
             if ($preflight instanceof TaxInvoice) {
@@ -95,7 +96,6 @@ class WebSalesTaxInvoiceService
                 return $this->invoices->create([
                     ...$preflight,
                     'customer_address' => $preflight['customer_address'],
-                    'customer_trn' => $locked->invoice_customer_trn,
                     'payment_status' => $paymentStatus,
                     'invoice_date' => now(config('app.timezone'))->toDateString(),
                     'title_mode' => $mode->value,

@@ -269,6 +269,7 @@ use App\Services\Marketplace\MarketplaceMonitorManager;
 use App\Services\Marketplace\NoonUaeMonitorAdapter;
 use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\ProductIntelligence\LocalProductQueryInterpreter;
+use App\Services\Products\ProductListingReadBatch;
 use App\Services\Reports\Providers\CoreReportProvider;
 use App\Services\Reports\Providers\ExpenseReportProvider;
 use App\Services\Reports\Providers\OfficeFinanceReportProvider;
@@ -320,7 +321,7 @@ class AppServiceProvider extends ServiceProvider
             fn ($app): ReportRegistry => new ReportRegistry($app->tagged('reports.providers')),
         );
         $this->app->scoped(ServiceCaseAssigneeService::class);
-        $this->app->scoped(\App\Services\Products\ProductListingReadBatch::class);
+        $this->app->scoped(ProductListingReadBatch::class);
         $this->app->scoped(NavigationPreferenceService::class);
         $this->app->singleton(MarketplaceMonitorManager::class, fn ($app): MarketplaceMonitorManager => new MarketplaceMonitorManager([
             $app->make(AmazonUaeMonitorAdapter::class),

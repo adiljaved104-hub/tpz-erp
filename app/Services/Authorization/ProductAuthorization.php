@@ -52,7 +52,7 @@ class ProductAuthorization
     /**
      * Read-only action presentation for one table render. Writers always use authorize().
      *
-     * @param Collection<int, Product> $products
+     * @param  Collection<int, Product>  $products
      * @return array<int, array<string, bool>>
      */
     public function listingDecisions(User $user, Collection $products): array

@@ -11,6 +11,7 @@ use App\Services\Products\ProductListingReadBatch;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Contracts\Pagination\Paginator;
 
 class ListProducts extends ListRecords
 {
@@ -20,7 +21,7 @@ class ListProducts extends ListRecords
     {
         if (($actor = auth()->user()) instanceof User) {
             $records = $this->getTableRecords();
-            app(ProductListingReadBatch::class)->begin($actor, $records instanceof \Illuminate\Contracts\Pagination\Paginator
+            app(ProductListingReadBatch::class)->begin($actor, $records instanceof Paginator
                 ? $records->getCollection() : $records);
         }
     }

@@ -91,3 +91,8 @@ Schedule::command('erp:backup')
     ->name('erp-database-storage-backup')
     ->withoutOverlapping((int) config('backup.schedule.overlap_minutes', 180))
     ->when(fn (): bool => (bool) app(BackupSettingsService::class)->effective()['enabled']);
+
+// B7.7-H2: registration only. Neither reads nor captures are enabled by deployment.
+Schedule::command('inventory:analytics-capture --scheduled')->hourly()->timezone('UTC')
+    ->name('inventory-analytics-observation')->withoutOverlapping(60)
+    ->when(fn (): bool => (bool) config('inventory_analytics.scheduled_enabled', false));

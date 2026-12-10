@@ -60,7 +60,13 @@ jobs:
           cp .env.example .env
           php artisan key:generate --force
           php artisan package:discover --ansi
-          php artisan migrate --force --no-ansi
+      - name: Migrate disposable schema with existing DDL administrator
+        env:
+          DB_USERNAME: root
+          DB_PASSWORD: root_ci_only
+        run: php artisan migrate --force --no-ansi
+      - name: Verify restricted application connection after migration
+        run: php scripts/quality/verify-ci-application-db.php tpz_qa
       - name: Lint, Pint and compile all Blade views
         run: |
           php -l app/Filament/Auth/Login.php
@@ -69,4 +75,4 @@ jobs:
           vendor/bin/pint --test app/Filament/Auth/Login.php app/Http/Controllers/Auth/EmailOtpAuthenticationController.php tests/Feature/Auth/EnterpriseAuthenticationUiTest.php
           php artisan view:cache --no-ansi
       - name: Isolated auth UI regression smoke tests
-        run: php artisan test --no-ansi tests/Feature/Auth/EnterpriseAuthenticationUiTest.php
+        run: php artisan test --no-ansi --bootstrap tests/Support/RestrictedQaMysqlBootstrap.php tests/Feature/Auth/EnterpriseAuthenticationUiTest.php

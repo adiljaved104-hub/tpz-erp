@@ -1,12 +1,14 @@
-@props(['values' => [], 'label' => 'Activity in the selected period', 'decimal' => false])
+@props(['values' => [], 'label' => 'Activity in the selected period', 'decimal' => false, 'timestamps' => []])
 @php
     $points = array_values(array_map($decimal ? 'floatval' : 'intval', $values));
     $maximum = $points === [] ? 0 : max($points);
+    $times = count($timestamps) === count($points) ? array_map(fn ($time) => \Carbon\CarbonImmutable::parse($time, 'UTC')->getTimestamp(), $timestamps) : [];
+    $duration = count($times) > 1 ? $times[array_key_last($times)] - $times[0] : 0;
     $coordinates = [];
     foreach ($points as $i => $value) {
-        $coordinates[] = [count($points) === 1 ? 50 : 2 + 96 * $i / (count($points) - 1), $maximum > 0 ? 27 - 23 * $value / $maximum : 27];
+        $coordinates[] = [count($points) === 1 ? 50 : ($duration > 0 ? 2 + 96 * ($times[$i] - $times[0]) / $duration : 2 + 96 * $i / (count($points) - 1)), $maximum > 0 ? 27 - 23 * $value / $maximum : 27];
     }
-    if (count($points) === 1) {
+    if (count($points) === 1 && $times === []) {
         $y = $maximum > 0 ? 4 : 27;
         $coordinates = [[2, $y], [98, $y]];
     }
@@ -33,8 +35,12 @@
                 <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
             </linearGradient>
         </defs>
+        @if(count($points) === 1 && $times !== [])
+            <circle cx="50" cy="{{ $coordinates[0][1] }}" r="2" fill="currentColor" />
+        @else
         <path class="tpz-kpi-sparkline-area" d="{{ $line }} L 98 32 L 2 32 Z" fill="url(#{{ $gradient }})" stroke="none" />
         <path class="tpz-kpi-sparkline-line" d="{{ $line }}" fill="none" stroke="currentColor" stroke-width="1.8" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" />
+        @endif
     </svg>
 @else
     <small class="tpz-history-unavailable">Historical trend unavailable</small>

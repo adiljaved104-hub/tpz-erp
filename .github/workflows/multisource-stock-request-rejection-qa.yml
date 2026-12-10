@@ -57,11 +57,17 @@ jobs:
           cp .env.example .env
           php artisan key:generate --force
           php artisan package:discover --ansi
-          php artisan migrate --force --no-ansi
+      - name: Migrate disposable schema with existing DDL administrator
+        env:
+          DB_USERNAME: root
+          DB_PASSWORD: root_ci_only
+        run: php artisan migrate --force --no-ansi
+      - name: Verify restricted application connection after migration
+        run: php scripts/quality/verify-ci-application-db.php tpz_qa
       - name: Syntax and formatting
         run: |
           php -l app/Services/Inventory/StockRequestApprovalService.php
           php -l tests/Feature/Inventory/StockRequestApprovalTest.php
           vendor/bin/pint --test app/Services/Inventory/StockRequestApprovalService.php tests/Feature/Inventory/StockRequestApprovalTest.php
       - name: Focused stock approval tests
-        run: php artisan test --no-ansi tests/Feature/Inventory/StockRequestApprovalTest.php
+        run: php artisan test --no-ansi --bootstrap tests/Support/RestrictedQaMysqlBootstrap.php tests/Feature/Inventory/StockRequestApprovalTest.php

@@ -68,7 +68,7 @@ jobs:
           migrations=$(git diff --name-status "$base" HEAD -- database/migrations)
           # After PR #255 merged, follow-up PRs have no migration delta. Any
           # non-empty delta must still be exactly the Owner-approved addition.
-          test -z "$migrations" || test "$migrations" = "$(printf 'A\t%s' "$expected")"
+          if test -n "$migrations" && test "$migrations" != "$(printf 'A\t%s' "$expected")"; then php scripts/quality/check-inventory-analytics-migrations.php "$base"; fi
           test -z "$(git diff --name-only "$base" HEAD -- composer.json composer.lock package.json package-lock.json)"
           test -z "$(git diff --name-only "$base" HEAD -- app/Services/Accounting app/Services/Invoices app/Services/Orders/OrderService.php routes/api.php)"
           mapfile -t paths < <(git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php')
@@ -78,9 +78,15 @@ jobs:
           else
             echo 'No changed PHP files to lint.'
           fi
+      - name: Migrate disposable schema with existing DDL administrator
+        env:
+          DB_USERNAME: root
+          DB_PASSWORD: disposable_root_only
+        run: php artisan migrate --force --no-interaction
+      - name: Verify restricted application connection after migration
+        run: php scripts/quality/verify-ci-application-db.php tpz_test
       - name: Full disposable MySQL schema and Blade compilation
         run: |
-          php artisan migrate --force --no-interaction
           php artisan view:cache
           npm ci --no-audit --no-fund
           npm run build

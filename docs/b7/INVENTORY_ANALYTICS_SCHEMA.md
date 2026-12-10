@@ -1,6 +1,6 @@
 # Inventory analytics schema specification — Owner review
 
-Status: proposed only, no migration files or scheduled capture implementation. Baseline Staging `0b21182e30c7b45c737d8caf3414afe56afc7f66`. The accompanying Phase 1 read correction is independent of this proposal. Main is excluded.
+Status: B7.7-H2 implementation prepared for Staging review: ten tables in three additive migrations. Remote migration execution and scheduler activation remain unapproved and disabled. Baseline Staging `0b21182e30c7b45c737d8caf3414afe56afc7f66`. The accompanying Phase 1 read correction is independent of this proposal. Main is excluded.
 
 ## Normalization decisions and existing-source reuse
 
@@ -66,9 +66,9 @@ Proposed retention for approval: hourly 90 days, actual daily observations 36 mo
 
 No B9 specification was found in this repository, so this is compatibility by design, not sign-off against an unseen normalization plan. Use an analytics_ namespace, stable source identities, explicit calculation/schema versions and source adapters. Do not normalize or re-key business ledgers in this batch. A future B9 crosswalk must resolve old published identities without rewriting them or changing current grants. Separate dimensions allow replacing source adapters and policy relations through reviewed additive versions. Existing master relationships and services remain authoritative.
 
-Propose three additive migrations **for later approval and implementation**: (1) captures/products/warehouses/watermarks; (2) positions/values/transit/values; (3) accounts/allocations. No existing migration edits, seeds, repairs, scheduler activation or dependency changes. Current PR has **zero migrations**. Future release guards must declare the approved count, retain backup/target/rollback checks and never be disabled. Test MySQL and SQLite FKs/CHECKs, idempotency, partial publication, unknown-versus-zero, historical costs, 82 reserved-unit preservation, scope revocation and query budget on synthetic data before any remote DDL.
+B7.7-H2 implements the three approved additive migrations (remote execution requires separate approval): (1) captures/products/warehouses/watermarks; (2) positions/values/transit/values; (3) accounts/allocations. No existing migration edits, seeds, repairs, scheduler activation or dependency changes. B7.7-H2 has **three analytics-only migrations** and zero dependency changes. Future release guards must declare the approved count, retain backup/target/rollback checks and never be disabled. Test MySQL and SQLite FKs/CHECKs, idempotency, partial publication, unknown-versus-zero, historical costs, 82 reserved-unit preservation, scope revocation and query budget on synthetic data before any remote DDL.
 
-Rollback disables capture/read feature use and reverts application code, retaining populated analytics tables. Down migrations must refuse populated rollback. Do not delete observations or alter operational balances to make rollback pass. Schema and retention are awaiting Owner approval.
+Rollback disables capture/read feature use and reverts application code, retaining populated analytics tables. Down migrations must refuse populated rollback. Do not delete observations or alter operational balances to make rollback pass. Schema implementation was authorized for B7.7-H2; remote execution, capture activation and retention cleanup still require separate Owner approval.
 
 ## ER diagram
 

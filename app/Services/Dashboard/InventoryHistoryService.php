@@ -7,6 +7,7 @@ use App\Models\ProductInventory;
 use App\Models\User;
 use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Inventory\EmployeeOwnedInventoryReadService;
+use App\Services\InventoryAnalytics\InventorySnapshotHistory;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -16,6 +17,25 @@ final class InventoryHistoryService
     public const MAX_ROWS = 10000;
 
     public function forUser(User $user, CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        if (! app(InventoryAuthorization::class)->allows($user, InventoryPermission::View)) {
+            return [];
+        }
+        $observed = app(InventorySnapshotHistory::class)->forUser($user, $start, $end);
+        $ledger = $this->ledgerForUser($user, $start, $end);
+        // Prefer complete reconciled ledger history independently per metric. Observations
+        // fill only absent metrics; never concatenate differently based series.
+        foreach ($observed as $metric => $history) {
+            if (is_array($history) && isset($history['values']) && ! isset($ledger[$metric])) {
+                $ledger[$metric] = $history;
+                unset($ledger['unavailable'][$metric]);
+            }
+        }
+
+        return $ledger;
+    }
+
+    private function ledgerForUser(User $user, CarbonImmutable $start, CarbonImmutable $end): array
     {
         $authorization = app(InventoryAuthorization::class);
         if (! $authorization->allows($user, InventoryPermission::View)) {
@@ -273,7 +293,7 @@ final class InventoryHistoryService
         $tone = $difference === 0.0 ? 'neutral' : ($lowerIsBetter ? ($difference < 0 ? 'good' : 'bad') : 'neutral');
 
         return ['values' => $values, 'value' => $last, 'from' => $start->toIso8601String(), 'to' => $end->toIso8601String(),
-            'label' => 'Period-end balance versus opening balance', 'trend' => ['direction' => $direction, 'tone' => $tone,
+            'basis' => 'verified_ledger', 'summaryLabel' => 'Ledger period-end balance', 'label' => 'Verified ledger period-end balance versus opening balance', 'trend' => ['direction' => $direction, 'tone' => $tone,
                 'label' => (float) $previous === 0.0 ? ((float) $last === 0.0 ? '0%' : 'No comparison') : sprintf('%+.1f%%', $difference / abs((float) $previous) * 100)]];
     }
 }

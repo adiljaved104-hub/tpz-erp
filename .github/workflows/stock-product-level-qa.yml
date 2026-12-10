@@ -67,7 +67,9 @@ jobs:
           # B6: allow only the reviewed additive marketplace invoice migration.
           # B7: exact Owner-approved nullable metadata migration; pin accepted contents.
           # B7.1: exact approved append-only Marketplace Removal quantity-event table.
-          unexpected="$(printf '%s\n' "$migration_delta" | grep -vFx -e "" -e "database/migrations/2026_11_29_120000_create_product_images_table.php" -e "database/migrations/2026_11_29_180000_add_tax_invoice_stamp_settings.php" -e "database/migrations/2026_11_30_180000_add_manual_reservation_order_metadata.php" -e "database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php" -e "database/migrations/2026_12_02_230000_add_operational_display_metadata_to_products.php" -e "database/migrations/2026_12_03_120000_create_marketplace_return_removal_quantity_events_table.php" || true)"
+          # B7.7-H2: freeze the accepted migration tree and allow only the exact complete analytics batch.
+          php scripts/quality/check-inventory-analytics-migrations.php 0c2be6de7f0554437c85690eed1bc7756d119128
+          unexpected="$(printf '%s\n' "$migration_delta" | grep -vFx -e "" -e "database/migrations/2026_11_29_120000_create_product_images_table.php" -e "database/migrations/2026_11_29_180000_add_tax_invoice_stamp_settings.php" -e "database/migrations/2026_11_30_180000_add_manual_reservation_order_metadata.php" -e "database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php" -e "database/migrations/2026_12_02_230000_add_operational_display_metadata_to_products.php" -e "database/migrations/2026_12_03_120000_create_marketplace_return_removal_quantity_events_table.php" -e "database/migrations/2026_12_08_160001_create_inventory_analytics_1.php" -e "database/migrations/2026_12_08_160002_create_inventory_analytics_2.php" -e "database/migrations/2026_12_08_160003_create_inventory_analytics_3.php" || true)"
           test -z "$unexpected"
           if git cat-file -e HEAD:database/migrations/2026_12_02_230000_add_operational_display_metadata_to_products.php 2>/dev/null; then git diff --exit-code a37572dbd84f47147ab12b3354afa3d87dc40558 HEAD -- database/migrations/2026_12_02_230000_add_operational_display_metadata_to_products.php; fi
           if git cat-file -e HEAD:database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php 2>/dev/null; then git diff --exit-code 6dc0cc981c8906ad07658fae454fc40682a1ba5a HEAD -- database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php; fi
@@ -76,9 +78,15 @@ jobs:
             for path in "${paths[@]}"; do php -l "$path"; done
             vendor/bin/pint --test "${paths[@]}"
           fi
+      - name: Migrate disposable schema with existing DDL administrator
+        env:
+          DB_USERNAME: root
+          DB_PASSWORD: isolated_root_only
+        run: php artisan migrate --force --no-interaction
+      - name: Verify restricted application connection after migration
+        run: php scripts/quality/verify-ci-application-db.php tpz_test
       - name: Disposable MySQL schema and Blade
         run: |
-          php artisan migrate --force --no-interaction
           php artisan view:cache
       - name: Workspace, Sales identity, allocation, responsibility and upgrade regressions
         run: |

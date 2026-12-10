@@ -172,6 +172,9 @@ class CreateWebSalesOrder extends CreateRecord
     /** @param array<int, int|string> $itemKeys */
     private function visibleErrorPath(string $key, array $itemKeys): string
     {
+        if (in_array($key, ['reason', 'confirmed'], true)) {
+            return $key === 'reason' ? 'data.qc_override_reason' : 'data.confirm_qc_override';
+        }
         if (preg_match('/^items\.(\d+)\.(product_id|quantity|selling_price|allocation_sources)$/', $key, $matches)) {
             return 'data.items.'.($itemKeys[(int) $matches[1]] ?? $matches[1]).'.'.$matches[2];
         }

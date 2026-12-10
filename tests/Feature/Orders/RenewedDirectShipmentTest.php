@@ -40,6 +40,7 @@ use App\Services\Orders\WebSalesService;
 use App\Services\Qc\QcInspectionService;
 use App\Services\ReferenceSequenceService;
 use App\Services\Responsibilities\ResponsibilityAssignmentService;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -387,6 +388,23 @@ class RenewedDirectShipmentTest extends TestCase
         $this->reject(fn () => $service->createAndDirectShipRenewed($data, $f['actor'], 'Physical dispatch approved', false), ValidationException::class);
         $this->assertSame($before, $this->snapshot($f));
         $this->assertFalse(Order::query()->where('idempotency_key', $data->idempotencyKey)->exists());
+    }
+
+    public function test_creation_form_surfaces_required_waiver_fields_without_creating_order(): void
+    {
+        $f = $this->fixture(override: true);
+        $this->actingAs($f['actor']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $key = (string) Str::uuid();
+        Livewire::test(CreateWebSalesOrder::class)->fillForm([
+            'customer_name' => 'QC creation form customer', 'customer_phone' => '+971500000001',
+            'web_sales_channel' => WebSalesChannel::Website->value, 'delivery_type' => WebSalesDeliveryType::Courier->value,
+            'courier_name' => 'Courier', 'idempotency_key' => $key,
+            'items' => [['product_id' => $f['product']->id, 'source_type' => 'existing_product', 'quantity' => 1, 'selling_price' => '1500.00']],
+        ])->callAction(TestAction::make('saveDirectShipQcOverride')->schemaComponent('form-actions', 'content'))
+            ->assertHasErrors(['data.qc_override_reason', 'data.confirm_qc_override']);
+        $this->assertFalse(Order::query()->where('idempotency_key', $key)->exists());
+        $this->assertSame(5, $f['inventory']->fresh()->available_quantity);
     }
 
     public function test_creation_controls_follow_product_condition_and_override_permission(): void

@@ -3,10 +3,12 @@
 namespace Tests\Feature\Performance;
 
 use App\Enums\EmployeeRole;
+use App\Enums\ProductCondition;
 use App\Filament\Pages\Inventory\StockAdjustments;
 use App\Filament\Pages\InventoryWorkspace;
 use App\Filament\Pages\SalesWorkspace;
 use App\Filament\Resources\Orders\OrderResource;
+use App\Filament\Resources\Orders\Schemas\OrderForm;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use App\Models\Employee;
@@ -63,6 +65,9 @@ class StockAdjustmentReadPerformanceTest extends TestCase
                 $this->assertCount($size, $rows);
                 if ($role === 'employee') {
                     $this->assertSame([], array_values(array_intersect($hiddenIds, $rows->modelKeys())));
+                    foreach ($rows as $row) {
+                        $this->assertArrayNotHasKey('average_cost', $row->getAttributes());
+                    }
                 }
                 $measurements[$role][$size] = [
                     'queries' => count($queries), 'wall_ms' => round($ms, 3),
@@ -107,6 +112,31 @@ class StockAdjustmentReadPerformanceTest extends TestCase
         $this->assertDatabaseCount('inventory_adjustments', 0);
     }
 
+    public function test_employee_without_existing_read_permission_remains_forbidden(): void
+    {
+        $employee = $this->actor(EmployeeRole::Staff);
+        $before = $this->inventoryState();
+        Livewire::actingAs($employee)->test(StockAdjustments::class)->assertForbidden();
+        $this->assertSame($before, $this->inventoryState());
+    }
+
+    public function test_blank_order_condition_checks_do_not_query_or_bypass_renewed_detection(): void
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $this->assertFalse(OrderForm::containsRenewed([]));
+            $this->assertFalse(OrderForm::containsRenewed([['product_id' => null], ['product_id' => '']]));
+            $this->assertCount(0, DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+        }
+        $new = Product::factory()->create(['condition' => ProductCondition::New]);
+        $renewed = Product::factory()->create(['condition' => ProductCondition::Renewed]);
+        $this->assertFalse(OrderForm::containsRenewed([['product_id' => $new->id]]));
+        $this->assertTrue(OrderForm::containsRenewed([['product_id' => $new->id], ['product_id' => $renewed->id]]));
+    }
+
     public function test_seven_initial_documents_and_dashboard_service_preserve_business_state(): void
     {
         [$owner] = $this->fixture();
@@ -133,9 +163,9 @@ class StockAdjustmentReadPerformanceTest extends TestCase
             } finally {
                 DB::disableQueryLog();
             }
-            $measurements[$name] = ['status' => $response->getStatusCode(), 'queries' => count($queries), 'wall_ms' => round($ms, 3), 'sql_ms' => round(array_sum(array_column($queries, 'time')), 3)];
+            $measurements[$name] = ['status' => $response->getStatusCode(), 'queries' => count($queries), 'wall_ms' => round($ms, 3), 'sql_ms' => round(array_sum(array_column($queries, 'time')), 3), 'repeated_queries' => $this->repeatedQueries($queries)];
             $this->writeEvidence('initial_documents', $measurements);
-            $response->assertOk();
+            $this->assertSame(200, $response->getStatusCode(), $name.' initial document');
         }
         DB::flushQueryLog();
         DB::enableQueryLog();
@@ -147,14 +177,15 @@ class StockAdjustmentReadPerformanceTest extends TestCase
         } finally {
             DB::disableQueryLog();
         }
-        $this->writeEvidence('dashboard_service', ['queries' => count($queries), 'wall_ms' => round($ms, 3), 'sql_ms' => round(array_sum(array_column($queries, 'time')), 3)]);
+        $this->writeEvidence('dashboard_service', ['queries' => count($queries), 'wall_ms' => round($ms, 3), 'sql_ms' => round(array_sum(array_column($queries, 'time')), 3), 'repeated_queries' => $this->repeatedQueries($queries)]);
         $this->assertSame($before, $this->inventoryState());
     }
 
     private function fixture(): array
     {
         $owner = $this->actor(EmployeeRole::Owner);
-        $employee = $this->actor(EmployeeRole::Staff);
+        // Manager has existing read permission but remains responsibility-scoped.
+        $employee = $this->actor(EmployeeRole::Manager);
         $colleague = $this->actor(EmployeeRole::Staff);
         $brand = ProductBrand::factory()->create();
         $otherBrand = ProductBrand::factory()->create();
@@ -200,6 +231,14 @@ class StockAdjustmentReadPerformanceTest extends TestCase
         }
 
         return $state;
+    }
+
+    private function repeatedQueries(array $queries): array
+    {
+        // SQL templates only: never collect bindings, record contents or credentials.
+        return collect($queries)->groupBy('query')->filter(fn ($group): bool => $group->count() > 1)
+            ->map(fn ($group, string $sql): array => ['sql' => $sql, 'count' => $group->count(), 'sql_ms' => round($group->sum('time'), 3)])
+            ->sortByDesc('count')->take(8)->values()->all();
     }
 
     private function writeEvidence(string $key, array $data): void

@@ -5,6 +5,7 @@ on:
     paths:
       - 'app/Services/Inventory/**'
       - 'app/Filament/Pages/Inventory/**'
+      - 'app/Filament/Resources/Orders/Schemas/OrderForm.php'
       - 'tests/Feature/Performance/**'
       - 'tests/Support/B94PerformanceBootstrap.php'
       - '.github/workflows/b94a-performance-qa.yml'
@@ -92,6 +93,7 @@ jobs:
           if [ "$DB_CONNECTION" = mysql ]; then test "$DB_USERNAME" = tpz_test; fi
           vendor/bin/phpunit --bootstrap tests/Support/B94PerformanceBootstrap.php --log-junit b94a-performance.xml tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php
           vendor/bin/phpunit --bootstrap tests/Support/B94PerformanceBootstrap.php --log-junit b94a-adjustments.xml tests/Feature/Inventory/InventoryAdjustmentTest.php
+          vendor/bin/phpunit --bootstrap tests/Support/B94PerformanceBootstrap.php --filter 'test_normal_shipping_still_requires_qc|test_filament_confirmation_uses|test_mobile_and_web_reauthorize|test_workspace_popup_requires_reason' --log-junit b94a-qc.xml tests/Feature/Orders/RenewedDirectShipmentTest.php
           php artisan view:cache
           cat .codex/b94a-performance-*.json
       - name: Matched baseline measurement on unchanged application source
@@ -113,6 +115,12 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/.codex/baseline"
           cp .codex/b94a-performance-*.json .codex/baseline-budget.txt "$GITHUB_WORKSPACE/.codex/baseline/"
           cat .codex/b94a-performance-*.json
+      - name: Sanitized synthetic measurement summary
+        if: always()
+        run: |
+          for path in .codex/b94a-performance-*.json .codex/baseline/*.json; do
+            if [ -f "$path" ]; then echo "$path"; cat "$path"; fi
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

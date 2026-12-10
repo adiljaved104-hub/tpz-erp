@@ -267,7 +267,12 @@ class OrderForm
 
     public static function containsRenewed(array $items): bool
     {
-        return Product::query()->whereKey(collect($items)->pluck('product_id')->filter())->get(['condition'])
+        $productIds = collect($items)->pluck('product_id')->filter()->unique();
+        if ($productIds->isEmpty()) {
+            return false;
+        }
+
+        return Product::query()->whereKey($productIds)->get(['condition'])
             ->contains(fn (Product $product): bool => app(RenewedQcRequirement::class)->conditionRequires($product->condition));
     }
 

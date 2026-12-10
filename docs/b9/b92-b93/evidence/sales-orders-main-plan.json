@@ -1,0 +1,68 @@
+{
+  "observed_at": "2026-12-10T16:05:17+00:00",
+  "path": "Sales Orders main resource SELECT; EXPLAIN only, no rows fetched",
+  "fingerprint": "select `id`, `reference`, `source`, `web_sales_channel`, `status`, `warehouse_id`, `marketplace_platform_id`, `external_order_number`, `order_date`, `handled_by_employee_id`, `notes`, `created_by_user_id`, `reserved_by_user_id`, `cancelled_by_user_id`, `reserved_at`, `cancelled_at`, `cancellation_reason`, `created_at`, `updated_at`, `subtotal`, `discount_total`, `vat_total`, `grand_total`, (select count(*) from `customer_returns` where `orders`.`id` = `customer_returns`.`order_id`) as `returns_count`, (select count(*) from `warranty_repairs` where `orders`.`id` = `warranty_repairs`.`order_id`) as `warranty_cases_count`, exists(select * from `customer_returns` where `orders`.`id` = `customer_returns`.`order_id` and exists (select * from `customer_return_refunds` where `customer_returns`.`id` = `customer_return_refunds`.`customer_return_id`)) as `is_refunded`, (select COALESCE(SUM(reimbursed_amount), ?) from `safet_claims` where `safet_claims`.`order_id` = `orders`.`id` and `paid_at` is not null and `reimbursed_amount` is not null and `status` in (?, ?)) as `claim_recovery` from `orders` where `orders`.`web_sales_channel` is null order by `order_date` desc limit ?",
+  "plan": [
+    {
+      "select_type": "PRIMARY",
+      "table": "orders",
+      "type": "ref",
+      "possible_keys": "orders_web_sales_channel_date_status_index",
+      "key": "orders_web_sales_channel_date_status_index",
+      "rows": 71,
+      "filtered": 100,
+      "Extra": "Using where; Backward index scan"
+    },
+    {
+      "select_type": "DEPENDENT SUBQUERY",
+      "table": "safet_claims",
+      "type": "ref",
+      "possible_keys": "safet_claims_order_id_foreign,safet_claims_status_filing_due_at_index",
+      "key": "safet_claims_order_id_foreign",
+      "rows": 1,
+      "filtered": 57.870365142822266,
+      "Extra": "Using where"
+    },
+    {
+      "select_type": "DEPENDENT SUBQUERY",
+      "table": "customer_return_refunds",
+      "type": "index",
+      "possible_keys": "customer_return_refunds_customer_return_id_unique",
+      "key": "customer_return_refunds_customer_return_id_unique",
+      "rows": 1,
+      "filtered": 100,
+      "Extra": "Using index"
+    },
+    {
+      "select_type": "DEPENDENT SUBQUERY",
+      "table": "customer_returns",
+      "type": "eq_ref",
+      "possible_keys": "PRIMARY,customer_returns_order_id_status_index",
+      "key": "PRIMARY",
+      "rows": 1,
+      "filtered": 10,
+      "Extra": "Using where"
+    },
+    {
+      "select_type": "DEPENDENT SUBQUERY",
+      "table": "warranty_repairs",
+      "type": "ref",
+      "possible_keys": "warranty_repairs_order_id_foreign",
+      "key": "warranty_repairs_order_id_foreign",
+      "rows": 1,
+      "filtered": 100,
+      "Extra": "Using index"
+    },
+    {
+      "select_type": "DEPENDENT SUBQUERY",
+      "table": "customer_returns",
+      "type": "ref",
+      "possible_keys": "customer_returns_order_id_status_index",
+      "key": "customer_returns_order_id_status_index",
+      "rows": 1,
+      "filtered": 100,
+      "Extra": "Using index"
+    }
+  ],
+  "verified_staging_sha": "110b8bc18570aa72438c5604631ec7dee6c2e1c9"
+}

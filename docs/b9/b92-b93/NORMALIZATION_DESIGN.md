@@ -68,4 +68,4 @@ Two conditional candidates have typed, independently identified children: storag
 
 ## Delivery status
 
-Design decisions are reviewable; no executable migrations are supplied. Detailed live profiles/plans remain locally saved pending reconnection, and new bounded duplicate/index-usage checks are unfinished. The [performance report](PERFORMANCE_BASELINE.md) distinguishes measured results, source evidence and missing measurements. All unresolved semantics stay explicit rather than being guessed into a constraint.
+Design decisions are reviewable; no executable migrations are supplied. Detailed live profiles/plans and fresh bounded duplicate/identity checks are published. Existing index-usage counters remain unavailable after a single permission-denied read. The [performance report](PERFORMANCE_BASELINE.md) distinguishes measured results, source evidence and missing measurements. All unresolved semantics stay explicit rather than being guessed into a constraint.

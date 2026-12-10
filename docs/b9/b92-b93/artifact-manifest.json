@@ -1,0 +1,106 @@
+{
+  "accepted_foundation": "1b377a59e3757f66ab737b866a18350e1a3c0406",
+  "live_staging_basis": "110b8bc18570aa72438c5604631ec7dee6c2e1c9",
+  "files": [
+    {
+      "path": "cross-module-risk-matrix.csv",
+      "bytes": 3350,
+      "sha256": "a29d13f56aa894b06ced37411ae4e0dc3cd13ba5b3da06a78c6de266f44c93ac"
+    },
+    {
+      "path": "decimal-contract-inventory.csv",
+      "bytes": 37496,
+      "sha256": "9ec6315ce561b2cb3ae55c728af730980aa095b5f6d41c52fcdfaee399b29b17"
+    },
+    {
+      "path": "evidence/integrity-and-index-detail.json",
+      "bytes": 32891,
+      "sha256": "76673fdc184527da7de42cf7c01c342aa71d6a5ff7e61bce48776751f12e914f"
+    },
+    {
+      "path": "evidence/performance-detail.json",
+      "bytes": 52289,
+      "sha256": "4e3cc3038608d861459542d7a146531f32418139cc417052304a6b5928767014"
+    },
+    {
+      "path": "evidence/sales-orders-main-plan.json",
+      "bytes": 3330,
+      "sha256": "8f510eedb313f48f48a1d870d5d882de093a118170adff28e7ad8546082474b3"
+    },
+    {
+      "path": "HISTORY_MONEY_SCOPE_CONTRACTS.md",
+      "bytes": 4306,
+      "sha256": "6b94fc642b259de8d908682490618bf08c4a97be4bfdc1dfa7946c4373912b59"
+    },
+    {
+      "path": "identifier-classification.csv",
+      "bytes": 8859,
+      "sha256": "fec5a47576c12a4b9818bcb624fada648839fcb22cdff3670831f5edf26f6de1"
+    },
+    {
+      "path": "implementation-backlog.csv",
+      "bytes": 4136,
+      "sha256": "1deac5711ab3a002135b63537598a370b15800675bbcc3124de9c615e589ccd2"
+    },
+    {
+      "path": "index-assessment.csv",
+      "bytes": 3975,
+      "sha256": "d1c33c6f30142cc1d489267d82c60a95149dddf58f54cd80f19a701c3342f876"
+    },
+    {
+      "path": "INTEGRITY_AND_INDEX_ASSESSMENT.md",
+      "bytes": 5191,
+      "sha256": "e13e49da551966ad3a3485adc98c407274de6166ebdb83a89c37439b72478498"
+    },
+    {
+      "path": "json-decisions.csv",
+      "bytes": 30923,
+      "sha256": "874c50611bfee1c7e2bd2cd91c53422f76bfc30b4d5b9fb25e43c6970e3ef540"
+    },
+    {
+      "path": "MIGRATION_ROADMAP.md",
+      "bytes": 3005,
+      "sha256": "69d005a17be153feb8556fc4b68481ff51818205630d0c3a0adaf4642c664406"
+    },
+    {
+      "path": "NORMALIZATION_DESIGN.md",
+      "bytes": 9453,
+      "sha256": "c9ce0f5926b26ef21e60d3688c08bdef0adfaba2508edd7a808ecae544a49829"
+    },
+    {
+      "path": "performance-summary.csv",
+      "bytes": 765,
+      "sha256": "d53d5786d78fddf16c340896d9f868c244586a18c59cf1f84c4f3473949a75c5"
+    },
+    {
+      "path": "PERFORMANCE_BASELINE.md",
+      "bytes": 7686,
+      "sha256": "6628695743a3dff8c528f970bad6b4d9ef5850d02857b3d81005afb69632ef1f"
+    },
+    {
+      "path": "proposed-full-schema.mmd",
+      "bytes": 99958,
+      "sha256": "07451ee93b4d60a766c8d4802ea861b4ec4290f29ca89721d9a951853d2f01f2"
+    },
+    {
+      "path": "README.md",
+      "bytes": 4253,
+      "sha256": "d89e16231f5751016dc1bbb76d7d8c7b34f83a6f71638292aea5befe85886d7a"
+    },
+    {
+      "path": "SCHEMA_PROPOSALS.md",
+      "bytes": 7608,
+      "sha256": "df2e741c6f3a5bb1f7aedf1effafc75b0c178e6eaa4f2450a3b31c2620fc211d"
+    },
+    {
+      "path": "table-design-decisions.csv",
+      "bytes": 244091,
+      "sha256": "778e154cdde20aa8d772e218113bcc77baf84f4d7bb160aebe93d3078fc07792"
+    },
+    {
+      "path": "target-design.mmd",
+      "bytes": 1633,
+      "sha256": "1b22e60863fae02a0f09520cd244c08b07a6c145e68afdfade167c79be626be6"
+    }
+  ]
+}

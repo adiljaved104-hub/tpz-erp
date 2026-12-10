@@ -1,0 +1,1029 @@
+{
+  "observed_at": "2026-12-10T14:33:35+00:00",
+  "database": "tpz_erp_staging",
+  "basis": "existing authorized Owner; in-process service/query paths, not HTTP/browser timings; no bindings or records exported",
+  "profiles": {
+    "dashboard_today_service": {
+      "wall_ms": 112.918,
+      "sql_ms": 46.99,
+      "query_count": 56,
+      "rows": null,
+      "error_class": null,
+      "fingerprints": [
+        {
+          "fingerprint": "select * from `attendance_corrections` where `attendance_corrections`.`employee_attendance_id` in (?)",
+          "count": 1,
+          "sql_ms": 6.48,
+          "caller": {
+            "file": "app/Services/Hr/AttendanceQueryService.php",
+            "line": 97
+          }
+        },
+        {
+          "fingerprint": "select exists (select ? from information_schema.tables where table_schema = schema() and table_name = ? and table_type in (?, ?)) as `exists`",
+          "count": 2,
+          "sql_ms": 2.73,
+          "caller": {
+            "file": "app/Services/Inventory/InventoryLocationOverviewService.php",
+            "line": 50
+          }
+        },
+        {
+          "fingerprint": "select `responsibility_assignments`.*, (select (pi.available_quantity - pi.reserved_quantity) from `product_inventories` as `pi` inner join `inventory_responsibility_quantities` as `current_irq` on `current_irq`.`product_inventory_id` = `pi`.`id` where `current_irq`.`assignment_id` = `responsibility_assignments`.`id` limit ?) as `physical_sellable`, (select COALESCE(SUM(irq.assigned_quantity), ?) from `inventory_responsibility_quantities` as `irq` inner join `inventory_responsibility_quantities` as `current_irq` on `current_irq`.`product_inventory_id` = `irq`.`product_inventory_id` inner join `responsibility_assignments` as `active_ra` on `active_ra`.`id` = `irq`.`assignment_id` where `current_irq`.`assignment_id` = `responsibility_assignments`.`id` and `active_ra`.`status` = ?) as `aggregate_assigned` from `responsibility_assignments` where `employee_id` = ? and `status` = ? and `ended_at` is null limit ?",
+          "count": 1,
+          "sql_ms": 1.83,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 558
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `customer_returns` where `order_id` in (select `id` from `orders`) and `status` not in (?, ?)",
+          "count": 1,
+          "sql_ms": 1.53,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 330
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `conversation_messages` inner join (select `conversations`.`id` from `conversations` where ((`type` = ? and exists (select * from `conversation_participants` where `conversations`.`id` = `conversation_participants`.`conversation_id` and `employee_id` = ? and `left_at` is null)) or (`type` = ?) or (`type` = ? and (? = ? or (`context_type` = ? and `context_id` in (select `id` from `orders`)) or (`context_type` = ? and `context_id` in (select `id` from `customer_returns` where `order_id` in (select `id` from `orders`))) or (`context_type` = ? and `context_id` in (select `id` from `tasks`)) or (`context_type` = ? and `context_id` in (select `id` from `safet_claims`)) or (`context_type` = ? and `context_id` in (select `id` from `complaints`)) or (`context_type` = ? and `context_id` in (select `id` from `warranty_repairs`)))) or (`type` = ?))) as `accessible_conversations` on `accessible_conversations`.`id` = `conversation_messages`.`conversation_id` inner join `conversations` on `conversations`.`id` = `conversation_messages`.`conversation_id` left join `conversation_participants` as `chat_reader` on `chat_reader`.`conversation_id` = `conversation_messages`.`conversation_id` and `chat_reader`.`employee_id` = ? where `conversations`.`status` = ? and `conversation_messages`.`sender_employee_id` != ? and conversation_messages.id > COALESCE(chat_reader.last_read_message_id, ?)",
+          "count": 1,
+          "sql_ms": 1.48,
+          "caller": {
+            "file": "app/Services/Chat/ChatQueryService.php",
+            "line": 167
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `hr_notices` where `communication_type` = ? and `status` = ? and `published_at` <= ? and (`expires_at` is null or `expires_at` > ?) and `acknowledgment_required` = ? and exists (select * from `hr_notice_recipients` where `hr_notices`.`id` = `hr_notice_recipients`.`hr_notice_id` and `employee_id` = ?) and not exists (select * from `hr_acknowledgments` where `hr_notices`.`id` = `hr_acknowledgments`.`hr_notice_id` and `employee_id` = ? and `acknowledged_at` is not null)",
+          "count": 2,
+          "sql_ms": 1.37,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 481
+          }
+        },
+        {
+          "fingerprint": "select `id`, `sku`, `name`, `model` from `products` where `products`.`id` in (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "count": 1,
+          "sql_ms": 1.32,
+          "caller": {
+            "file": "app/Services/Inventory/InventoryLocationOverviewService.php",
+            "line": 46
+          }
+        },
+        {
+          "fingerprint": "select `reservation`.`id`, `reservation`.`order_item_id`, `reservation`.`quantity`, `reservation`.`status` from `inventory_reservations` as `reservation` inner join `responsibility_inventory_consumptions` as `consumption` on `consumption`.`inventory_reservation_id` = `reservation`.`id` where `consumption`.`responsibility_assignment_id` = ? and `status` in (?, ?) order by `reservation`.`id` asc",
+          "count": 1,
+          "sql_ms": 1.25,
+          "caller": {
+            "file": "app/Services/Responsibilities/ResponsibilityAllocationService.php",
+            "line": 84
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `orders` where `orders`.`web_sales_channel` is null and date(`order_date`) >= ? and date(`order_date`) <= ?",
+          "count": 1,
+          "sql_ms": 1.22,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 215
+          }
+        },
+        {
+          "fingerprint": "select `name`, `id` from `teams` where `status` = ? order by `name` asc",
+          "count": 1,
+          "sql_ms": 1.14,
+          "caller": {
+            "file": "app/Services/Dashboard/DashboardInventoryIntelligenceService.php",
+            "line": 157
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `purchases` where `status` = ?",
+          "count": 2,
+          "sql_ms": 1.08,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 517
+          }
+        },
+        {
+          "fingerprint": "select `stock_transfer_items`.`product_id`, `stock_transfer_items`.`dispatched_quantity`, `stock_transfer_items`.`received_quantity`, `stock_transfer_items`.`returned_quantity`, `stock_transfer_items`.`lost_quantity`, `stock_transfer_items`.`dispatch_unit_cost` from `stock_transfer_items` inner join `stock_transfers` on `stock_transfers`.`id` = `stock_transfer_items`.`stock_transfer_id` where `stock_transfer_items`.`source_product_inventory_id` in (select `product_inventories`.`id` from `product_inventories`) and `stock_transfers`.`status` = ?",
+          "count": 1,
+          "sql_ms": 1.04,
+          "caller": {
+            "file": "app/Services/Inventory/InventoryLocationOverviewService.php",
+            "line": 57
+          }
+        },
+        {
+          "fingerprint": "select * from `attendance_policies` where ? = ?",
+          "count": 1,
+          "sql_ms": 1.02,
+          "caller": {
+            "file": "app/Services/Hr/AttendanceQueryService.php",
+            "line": 43
+          }
+        },
+        {
+          "fingerprint": "select status, COUNT(*) AS aggregate from `employee_attendances` where `attendance_date` >= ? and `attendance_date` < ? group by `status`",
+          "count": 1,
+          "sql_ms": 0.99,
+          "caller": {
+            "file": "app/Services/Hr/AttendanceQueryService.php",
+            "line": 39
+          }
+        },
+        {
+          "fingerprint": "select `id`, `name`, `code` from `warehouses` where `status` = ? order by `name` asc",
+          "count": 1,
+          "sql_ms": 0.95,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 284
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `tasks` where `status` not in (?, ?) and `status` = ?",
+          "count": 2,
+          "sql_ms": 0.95,
+          "caller": {
+            "file": "app/Services/Tasks/TaskQueryService.php",
+            "line": 173
+          }
+        },
+        {
+          "fingerprint": "select `dashboard_sold_products`.`id` as `product_id`, `dashboard_sold_products`.`sku`, `dashboard_sold_products`.`name`, `dashboard_sold_products`.`brand`, `dashboard_sold_products`.`model`, SUM(dashboard_fulfillment_items.quantity) AS sold_quantity from `order_fulfillment_items` as `dashboard_fulfillment_items` inner join `order_fulfillments` as `dashboard_fulfillments` on `dashboard_fulfillments`.`id` = `dashboard_fulfillment_items`.`order_fulfillment_id` inner join `products` as `dashboard_sold_products` on `dashboard_sold_products`.`id` = `dashboard_fulfillment_items`.`product_id` where `dashboard_fulfillments`.`order_id` in (select `orders`.`id` from `orders` where `orders`.`status` != ?) and `dashboard_fulfillments`.`fulfilled_at` between ? and ? group by `dashboard_sold_products`.`id`, `dashboard_sold_products`.`sku`, `dashboard_sold_products`.`name`, `dashboard_sold_products`.`brand`, `dashboard_sold_products`.`model` order by `sold_quantity` desc limit ?",
+          "count": 1,
+          "sql_ms": 0.93,
+          "caller": {
+            "file": "app/Services/Dashboard/DashboardInventoryIntelligenceService.php",
+            "line": 220
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `employee_warnings` where `employee_id` = ? and `status` = ? and `acknowledgment_required` = ? and not exists (select * from `hr_acknowledgments` where `employee_warnings`.`id` = `hr_acknowledgments`.`employee_warning_id` and `employee_id` = ? and `acknowledged_at` is not null)",
+          "count": 1,
+          "sql_ms": 0.89,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 466
+          }
+        },
+        {
+          "fingerprint": "select * from `attendance_policies` where `status` = ? order by `effective_from` desc limit ?",
+          "count": 1,
+          "sql_ms": 0.83,
+          "caller": {
+            "file": "app/Services/Hr/AttendanceQueryService.php",
+            "line": 44
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `safet_claims` where `status` not in (?, ?, ?)",
+          "count": 1,
+          "sql_ms": 0.72,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 341
+          }
+        },
+        {
+          "fingerprint": "select sum(`inspection`.`quantity`) as `aggregate` from `customer_return_inspections` as `inspection` inner join `marketplace_return_removal_items` as `removal_item` on `removal_item`.`id` = `inspection`.`marketplace_return_removal_item_id` inner join `customer_return_items` as `return_item` on `return_item`.`id` = `removal_item`.`customer_return_item_id` where `return_item`.`order_item_id` in (?) and `inspection`.`result` = ?",
+          "count": 1,
+          "sql_ms": 0.72,
+          "caller": {
+            "file": "app/Services/Responsibilities/ResponsibilityAllocationService.php",
+            "line": 156
+          }
+        },
+        {
+          "fingerprint": "select `id`, `product_id`, `warehouse_id`, `available_quantity`, `reserved_quantity`, `damaged_quantity`, `marketplace_non_sellable_quantity`, `qc_pending_quantity`, `average_cost`, `marketplace_non_sellable_value`, `qc_pending_value` from `product_inventories` order by `product_id` asc, `warehouse_id` asc",
+          "count": 1,
+          "sql_ms": 0.7,
+          "caller": {
+            "file": "app/Services/Inventory/InventoryLocationOverviewService.php",
+            "line": 46
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `leave_requests` where `status` = ? and `employee_id` != ?",
+          "count": 1,
+          "sql_ms": 0.69,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 436
+          }
+        },
+        {
+          "fingerprint": "select `dashboard_products`.`id` as `product_id`, `dashboard_products`.`sku`, `dashboard_products`.`name`, `dashboard_products`.`brand`, `dashboard_products`.`model`, SUM(dashboard_pi.available_quantity - dashboard_pi.reserved_quantity) AS sellable, SUM(dashboard_pi.reserved_quantity) AS reserved from `product_inventories` as `dashboard_pi` inner join `products` as `dashboard_products` on `dashboard_products`.`id` = `dashboard_pi`.`product_id` group by `dashboard_products`.`id`, `dashboard_products`.`sku`, `dashboard_products`.`name`, `dashboard_products`.`brand`, `dashboard_products`.`model`",
+          "count": 1,
+          "sql_ms": 0.69,
+          "caller": {
+            "file": "app/Services/Dashboard/DashboardInventoryIntelligenceService.php",
+            "line": 194
+          }
+        },
+        {
+          "fingerprint": "select `marketplace_return_removal_items`.`product_id`, `marketplace_return_removal_items`.`dispatched_quantity`, `marketplace_return_removal_items`.`received_quantity`, `marketplace_return_removal_items`.`unit_cost` from `marketplace_return_removal_items` inner join `marketplace_return_removals` on `marketplace_return_removals`.`id` = `marketplace_return_removal_items`.`marketplace_return_removal_id` where `marketplace_return_removal_items`.`source_product_inventory_id` in (select `product_inventories`.`id` from `product_inventories`) and `marketplace_return_removal_items`.`dispatched_quantity` > `marketplace_return_removal_items`.`received_quantity`",
+          "count": 1,
+          "sql_ms": 0.66,
+          "caller": {
+            "file": "app/Services/Inventory/InventoryLocationOverviewService.php",
+            "line": 67
+          }
+        },
+        {
+          "fingerprint": "select sum(`grand_total`) as `aggregate` from `orders` where `orders`.`web_sales_channel` is null and date(`order_date`) >= ? and date(`order_date`) <= ?",
+          "count": 1,
+          "sql_ms": 0.65,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 218
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `warranty_repairs` where `status` not in (?, ?) and `source` != ? and `damaged_stock_event_id` is null",
+          "count": 1,
+          "sql_ms": 0.64,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 353
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `tasks` where `status` not in (?, ?) and not exists (select * from `task_completion_submissions` where `tasks`.`id` = `task_completion_submissions`.`task_id` and `status` = ?) and `due_at` is not null and `due_at` < ?",
+          "count": 1,
+          "sql_ms": 0.64,
+          "caller": {
+            "file": "app/Services/Tasks/TaskQueryService.php",
+            "line": 176
+          }
+        },
+        {
+          "fingerprint": "select sum(`inspection`.`quantity`) as `aggregate` from `customer_return_inspections` as `inspection` inner join `customer_return_items` as `return_item` on `return_item`.`id` = `inspection`.`customer_return_item_id` where `return_item`.`order_item_id` in (?) and `inspection`.`result` = ?",
+          "count": 1,
+          "sql_ms": 0.63,
+          "caller": {
+            "file": "app/Services/Responsibilities/ResponsibilityAllocationService.php",
+            "line": 145
+          }
+        },
+        {
+          "fingerprint": "select sum(`early_departure_minutes`) as `aggregate` from `employee_attendances` where `attendance_date` >= ? and `attendance_date` < ?",
+          "count": 1,
+          "sql_ms": 0.62,
+          "caller": {
+            "file": "app/Services/Hr/AttendanceQueryService.php",
+            "line": 47
+          }
+        },
+        {
+          "fingerprint": "select distinct `dashboard_capacity_irq`.`product_inventory_id` from `inventory_responsibility_quantities` as `dashboard_capacity_irq` inner join `responsibility_assignments` as `dashboard_capacity_ra` on `dashboard_capacity_ra`.`id` = `dashboard_capacity_irq`.`assignment_id` where `dashboard_capacity_ra`.`status` = ? and `dashboard_capacity_ra`.`ended_at` is null",
+          "count": 1,
+          "sql_ms": 0.62,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 531
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `hr_notices` where `communication_type` = ? and `status` = ? and `published_at` <= ? and (`expires_at` is null or `expires_at` > ?) and exists (select * from `hr_notice_recipients` where `hr_notices`.`id` = `hr_notice_recipients`.`hr_notice_id` and `employee_id` = ?)",
+          "count": 1,
+          "sql_ms": 0.58,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 494
+          }
+        },
+        {
+          "fingerprint": "select `id`, `name`, `code`, `location_type`, `marketplace_platform_id`, `fulfillment_tag`, `status` from `warehouses` where `warehouses`.`id` in (?, ?)",
+          "count": 1,
+          "sql_ms": 0.57,
+          "caller": {
+            "file": "app/Services/Inventory/InventoryLocationOverviewService.php",
+            "line": 46
+          }
+        },
+        {
+          "fingerprint": "select COUNT(DISTINCT CASE WHEN status = ? THEN employee_id END) AS present_employees, COUNT(DISTINCT CASE WHEN status = ? THEN employee_id END) AS late_employees, COUNT(DISTINCT CASE WHEN status = ? THEN employee_id END) AS absent_employees from `employee_attendances` where `attendance_date` >= ? and `attendance_date` < ? limit ?",
+          "count": 1,
+          "sql_ms": 0.56,
+          "caller": {
+            "file": "app/Services/Hr/AttendanceQueryService.php",
+            "line": 97
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `warranty_repairs` where `status` not in (?, ?) and (`source` = ? or `damaged_stock_event_id` is not null)",
+          "count": 1,
+          "sql_ms": 0.55,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 354
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `notifications` where `notifications`.`notifiable_type` = ? and `notifications`.`notifiable_id` = ? and `notifications`.`notifiable_id` is not null and `read_at` is null",
+          "count": 1,
+          "sql_ms": 0.53,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 458
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `complaints` where `status` not in (?, ?, ?)",
+          "count": 1,
+          "sql_ms": 0.52,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 365
+          }
+        },
+        {
+          "fingerprint": "select `attendance_date`, `attendance_policy_id` from `employee_attendances` where `attendance_date` >= ? and `attendance_date` < ? and `status` = ?",
+          "count": 1,
+          "sql_ms": 0.52,
+          "caller": {
+            "file": "app/Services/Hr/AttendanceQueryService.php",
+            "line": 41
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `tasks` where exists (select * from `task_completion_submissions` where `tasks`.`id` = `task_completion_submissions`.`task_id` and `status` = ?)",
+          "count": 1,
+          "sql_ms": 0.51,
+          "caller": {
+            "file": "app/Services/Tasks/TaskQueryService.php",
+            "line": 175
+          }
+        },
+        {
+          "fingerprint": "select `responsibility_assignments`.* from `responsibility_assignments` inner join `inventory_responsibility_quantities` as `irq` on `irq`.`assignment_id` = `responsibility_assignments`.`id` where `irq`.`product_inventory_id` = ? and `responsibility_assignments`.`status` = ?",
+          "count": 1,
+          "sql_ms": 0.51,
+          "caller": {
+            "file": "app/Services/Responsibilities/ResponsibilityCapacityService.php",
+            "line": 55
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `tasks` where `status` not in (?, ?) and `status` in (?, ?)",
+          "count": 1,
+          "sql_ms": 0.5,
+          "caller": {
+            "file": "app/Services/Tasks/TaskQueryService.php",
+            "line": 172
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `tasks` where `status` not in (?, ?) and `due_at` between ? and ?",
+          "count": 1,
+          "sql_ms": 0.49,
+          "caller": {
+            "file": "app/Services/Tasks/TaskQueryService.php",
+            "line": 177
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `safet_claims` where `status` not in (?, ?, ?) and `status` = ?",
+          "count": 1,
+          "sql_ms": 0.48,
+          "caller": {
+            "file": "app/Services/Dashboard/ErpDashboardService.php",
+            "line": 342
+          }
+        },
+        {
+          "fingerprint": "select `id`, `name` from `marketplace_platforms` where `marketplace_platforms`.`id` in (?)",
+          "count": 1,
+          "sql_ms": 0.44,
+          "caller": {
+            "file": "app/Services/Inventory/InventoryLocationOverviewService.php",
+            "line": 46
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `employee_attendances` where `attendance_date` >= ? and `attendance_date` < ? and `early_departure_minutes` > ?",
+          "count": 1,
+          "sql_ms": 0.44,
+          "caller": {
+            "file": "app/Services/Hr/AttendanceQueryService.php",
+            "line": 46
+          }
+        },
+        {
+          "fingerprint": "select sum(`disposition`.`quantity`) as `aggregate` from `customer_return_marketplace_dispositions` as `disposition` inner join `customer_return_items` as `return_item` on `return_item`.`id` = `disposition`.`customer_return_item_id` where `return_item`.`order_item_id` in (?) and `disposition`.`result` = ?",
+          "count": 1,
+          "sql_ms": 0.44,
+          "caller": {
+            "file": "app/Services/Responsibilities/ResponsibilityAllocationService.php",
+            "line": 150
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `employee_attendances` where `attendance_date` >= ? and `attendance_date` < ? and `first_check_in_at` is not null and `last_check_out_at` is null and `status` not in (?, ?, ?, ?, ?)",
+          "count": 1,
+          "sql_ms": 0.43,
+          "caller": {
+            "file": "app/Services/Hr/AttendanceQueryService.php",
+            "line": 57
+          }
+        },
+        {
+          "fingerprint": "select `name`, `id` from `employees` where `status` = ? and `user_id` is not null order by `name` asc",
+          "count": 1,
+          "sql_ms": 0.43,
+          "caller": {
+            "file": "app/Services/Dashboard/DashboardInventoryIntelligenceService.php",
+            "line": 169
+          }
+        },
+        {
+          "fingerprint": "select `id`, `product_id`, `warehouse_id`, `available_quantity`, `reserved_quantity`, `damaged_quantity` from `product_inventories` where `product_inventories`.`id` = ? limit ?",
+          "count": 1,
+          "sql_ms": 0.4,
+          "caller": {
+            "file": "app/Services/Responsibilities/ResponsibilityCapacityService.php",
+            "line": 49
+          }
+        },
+        {
+          "fingerprint": "select `fulfillment`.`order_item_id`, `fulfillment`.`quantity` from `order_fulfillment_items` as `fulfillment` inner join `responsibility_inventory_consumptions` as `consumption` on `consumption`.`order_fulfillment_item_id` = `fulfillment`.`id` where `consumption`.`responsibility_assignment_id` = ?",
+          "count": 1,
+          "sql_ms": 0.39,
+          "caller": {
+            "file": "app/Services/Responsibilities/ResponsibilityAllocationService.php",
+            "line": 90
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `tasks` where `status` = ?",
+          "count": 1,
+          "sql_ms": 0.37,
+          "caller": {
+            "file": "app/Services/Tasks/TaskQueryService.php",
+            "line": 178
+          }
+        },
+        {
+          "fingerprint": "select * from `inventory_responsibility_quantities` where `inventory_responsibility_quantities`.`assignment_id` in (?)",
+          "count": 1,
+          "sql_ms": 0.32,
+          "caller": {
+            "file": "app/Services/Responsibilities/ResponsibilityCapacityService.php",
+            "line": 55
+          }
+        }
+      ],
+      "one_plain_explain": [
+        {
+          "select_type": "SIMPLE",
+          "table": "orders",
+          "type": "ref",
+          "possible_keys": "orders_web_sales_channel_date_status_index",
+          "key": "orders_web_sales_channel_date_status_index",
+          "key_len": "83",
+          "ref": "const",
+          "rows": 71,
+          "filtered": 100,
+          "Extra": "Using index condition"
+        }
+      ]
+    },
+    "products_10_resource_query": {
+      "wall_ms": 9.562,
+      "sql_ms": 4.08,
+      "query_count": 4,
+      "rows": 10,
+      "error_class": null,
+      "fingerprints": [
+        {
+          "fingerprint": "select `id`, `sku`, `name`, `created_by_user_id`, `brand`, `brand_id`, `category`, `category_id`, `model`, `condition`, `processor`, `ram`, `storage`, `processor_class`, `processor_model`, `processor_generation`, `screen_size`, `graphics`, `color`, `touch_screen`, `is_convertible_360`, `accounting_title_override`, `website_title_override`, `warranty`, `description`, `status`, `created_at`, `updated_at`, `internal_display_title`, `manufacturer_part_number`, `upc`, `selling_price`, `cost_price`, (select `latest_pri`.`inventory_unit_cost` from `purchase_receipt_items` as `latest_pri` inner join `purchase_receipts` as `latest_pr` on `latest_pr`.`id` = `latest_pri`.`purchase_receipt_id` inner join `purchases` as `latest_p` on `latest_p`.`id` = `latest_pr`.`purchase_id` where `latest_pri`.`product_id` = `products`.`id` and (latest_pri.accepted_quantity + latest_pri.damaged_quantity) > ? and `latest_p`.`status` not in (?, ?) order by `latest_pr`.`received_at` desc, `latest_pr`.`id` desc, `latest_pri`.`id` desc limit ?) as `latest_purchase_cost` from `products` where `inventory_item_type` = ? limit ? offset ?",
+          "count": 1,
+          "sql_ms": 1.65,
+          "caller": null
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `products` where `inventory_item_type` = ?",
+          "count": 1,
+          "sql_ms": 0.96,
+          "caller": null
+        },
+        {
+          "fingerprint": "select `id`, `name`, `status` from `product_brands` where `product_brands`.`id` in (?, ?, ?, ?)",
+          "count": 1,
+          "sql_ms": 0.85,
+          "caller": null
+        },
+        {
+          "fingerprint": "select `id`, `name`, `status` from `product_categories` where `product_categories`.`id` in (?)",
+          "count": 1,
+          "sql_ms": 0.62,
+          "caller": null
+        }
+      ],
+      "one_plain_explain": [
+        {
+          "select_type": "PRIMARY",
+          "table": "products",
+          "type": "ref",
+          "possible_keys": "products_inventory_item_type_status_idx",
+          "key": "products_inventory_item_type_status_idx",
+          "key_len": "82",
+          "ref": "const",
+          "rows": 39,
+          "filtered": 100,
+          "Extra": null
+        },
+        {
+          "select_type": "DEPENDENT SUBQUERY",
+          "table": "latest_pri",
+          "type": "ref",
+          "possible_keys": "pri_receipt_purchase_item_uq,purchase_receipt_items_product_id_created_at_index",
+          "key": "purchase_receipt_items_product_id_created_at_index",
+          "key_len": "8",
+          "ref": "tpz_erp_staging.products.id",
+          "rows": 1,
+          "filtered": 100,
+          "Extra": "Using where; Using temporary; Using filesort"
+        },
+        {
+          "select_type": "DEPENDENT SUBQUERY",
+          "table": "latest_pr",
+          "type": "eq_ref",
+          "possible_keys": "PRIMARY,purchase_receipts_purchase_id_received_at_index",
+          "key": "PRIMARY",
+          "key_len": "8",
+          "ref": "tpz_erp_staging.latest_pri.purchase_receipt_id",
+          "rows": 1,
+          "filtered": 100,
+          "Extra": null
+        },
+        {
+          "select_type": "DEPENDENT SUBQUERY",
+          "table": "latest_p",
+          "type": "eq_ref",
+          "possible_keys": "PRIMARY,purchases_status_expected_delivery_date_index",
+          "key": "PRIMARY",
+          "key_len": "8",
+          "ref": "tpz_erp_staging.latest_pr.purchase_id",
+          "rows": 1,
+          "filtered": 100,
+          "Extra": "Using where"
+        }
+      ]
+    },
+    "inventory_10_location_read": {
+      "wall_ms": 5.325,
+      "sql_ms": 2.12,
+      "query_count": 4,
+      "rows": 10,
+      "error_class": null,
+      "fingerprints": [
+        {
+          "fingerprint": "select `id`, `product_id`, `warehouse_id`, `available_quantity`, `reserved_quantity`, `damaged_quantity`, `created_at`, `updated_at`, `average_cost`, (select sum(`inventory_allocation_balances`.`allocated_quantity`) from `inventory_allocation_balances` where `product_inventories`.`id` = `inventory_allocation_balances`.`product_inventory_id`) as `allocated_quantity`, (select sum(`inventory_allocation_balances`.`reserved_quantity`) from `inventory_allocation_balances` where `product_inventories`.`id` = `inventory_allocation_balances`.`product_inventory_id`) as `allocation_reserved_quantity` from `product_inventories` order by `product_inventories`.`id` asc limit ? offset ?",
+          "count": 1,
+          "sql_ms": 0.74,
+          "caller": null
+        },
+        {
+          "fingerprint": "select `id`, `sku`, `name`, `status` from `products` where `products`.`id` in (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "count": 1,
+          "sql_ms": 0.52,
+          "caller": null
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `product_inventories`",
+          "count": 1,
+          "sql_ms": 0.49,
+          "caller": null
+        },
+        {
+          "fingerprint": "select `id`, `name`, `code`, `status` from `warehouses` where `warehouses`.`id` in (?)",
+          "count": 1,
+          "sql_ms": 0.37,
+          "caller": null
+        }
+      ],
+      "one_plain_explain": [
+        {
+          "select_type": "PRIMARY",
+          "table": "product_inventories",
+          "type": "index",
+          "possible_keys": null,
+          "key": "PRIMARY",
+          "key_len": "8",
+          "ref": null,
+          "rows": 10,
+          "filtered": 100,
+          "Extra": null
+        },
+        {
+          "select_type": "DEPENDENT SUBQUERY",
+          "table": "inventory_allocation_balances",
+          "type": "ref",
+          "possible_keys": "iab_inventory_fk",
+          "key": "iab_inventory_fk",
+          "key_len": "8",
+          "ref": "tpz_erp_staging.product_inventories.id",
+          "rows": 1,
+          "filtered": 100,
+          "Extra": null
+        },
+        {
+          "select_type": "DEPENDENT SUBQUERY",
+          "table": "inventory_allocation_balances",
+          "type": "ref",
+          "possible_keys": "iab_inventory_fk",
+          "key": "iab_inventory_fk",
+          "key_len": "8",
+          "ref": "tpz_erp_staging.product_inventories.id",
+          "rows": 1,
+          "filtered": 100,
+          "Extra": null
+        }
+      ]
+    },
+    "sales_orders_10_resource_query": {
+      "wall_ms": 8.429,
+      "sql_ms": 5.11,
+      "query_count": 5,
+      "rows": 10,
+      "error_class": null,
+      "fingerprints": [
+        {
+          "fingerprint": "select `id`, `reference`, `source`, `web_sales_channel`, `status`, `warehouse_id`, `marketplace_platform_id`, `external_order_number`, `order_date`, `handled_by_employee_id`, `notes`, `created_by_user_id`, `reserved_by_user_id`, `cancelled_by_user_id`, `reserved_at`, `cancelled_at`, `cancellation_reason`, `created_at`, `updated_at`, `subtotal`, `discount_total`, `vat_total`, `grand_total`, (select count(*) from `customer_returns` where `orders`.`id` = `customer_returns`.`order_id`) as `returns_count`, (select count(*) from `warranty_repairs` where `orders`.`id` = `warranty_repairs`.`order_id`) as `warranty_cases_count`, exists(select * from `customer_returns` where `orders`.`id` = `customer_returns`.`order_id` and exists (select * from `customer_return_refunds` where `customer_returns`.`id` = `customer_return_refunds`.`customer_return_id`)) as `is_refunded`, (select COALESCE(SUM(reimbursed_amount), ?) from `safet_claims` where `safet_claims`.`order_id` = `orders`.`id` and `paid_at` is not null and `reimbursed_amount` is not null and `status` in (?, ?)) as `claim_recovery` from `orders` where `orders`.`web_sales_channel` is null order by `order_date` desc limit ? offset ?",
+          "count": 1,
+          "sql_ms": 2.59,
+          "caller": null
+        },
+        {
+          "fingerprint": "select `id`, `name`, `code` from `warehouses` where `warehouses`.`id` in (?)",
+          "count": 1,
+          "sql_ms": 0.91,
+          "caller": null
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `orders` where `orders`.`web_sales_channel` is null",
+          "count": 1,
+          "sql_ms": 0.71,
+          "caller": null
+        },
+        {
+          "fingerprint": "select `id`, `name` from `employees` where `employees`.`id` in (?)",
+          "count": 1,
+          "sql_ms": 0.49,
+          "caller": null
+        },
+        {
+          "fingerprint": "select `id`, `name`, `code` from `marketplace_platforms` where `marketplace_platforms`.`id` in (?)",
+          "count": 1,
+          "sql_ms": 0.41,
+          "caller": null
+        }
+      ],
+      "one_plain_explain": [
+        {
+          "select_type": "SIMPLE",
+          "table": "marketplace_platforms",
+          "type": "const",
+          "possible_keys": "PRIMARY",
+          "key": "PRIMARY",
+          "key_len": "8",
+          "ref": "const",
+          "rows": 1,
+          "filtered": 100,
+          "Extra": null
+        }
+      ]
+    },
+    "stock_adjustment_10_rows": {
+      "wall_ms": 35.384,
+      "sql_ms": 23.07,
+      "query_count": 26,
+      "rows": 10,
+      "error_class": null,
+      "fingerprints": [
+        {
+          "fingerprint": "select * from `inventory_allocation_balances` where `inventory_allocation_balances`.`product_inventory_id` in (?)",
+          "count": 10,
+          "sql_ms": 7.4300000000000015,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 309
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `product_inventories` where (`product_inventories`.`id` in (select `product_inventories`.`id` from `product_inventories`) or `product_inventories`.`id` in (select `adjustment_pi`.`id` from `product_inventories` as `adjustment_pi` where exists (select ? from `warehouse_stock_visibility_grants` as `adjustment_grant` inner join `products` as `adjustment_product` on `adjustment_product`.`id` = `adjustment_pi`.`product_id` where `adjustment_grant`.`employee_id` = ? and `adjustment_grant`.`status` = ? and `adjustment_grant`.`ended_at` is null and `adjustment_grant`.`effective_at` <= ? and `adjustment_grant`.`view_stock` = ? and `adjustment_grant`.`adjust_warehouse_stock` = ? and `adjustment_grant`.`warehouse_id` = `adjustment_pi`.`warehouse_id` and `adjustment_grant`.`product_condition` = `adjustment_product`.`condition`)))",
+          "count": 1,
+          "sql_ms": 6.56,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 304
+          }
+        },
+        {
+          "fingerprint": "select `id`, `name`, `status`, `is_system`, `employee_id`, `team_id` from `inventory_allocation_accounts` where `inventory_allocation_accounts`.`id` in (?)",
+          "count": 8,
+          "sql_ms": 5.56,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 309
+          }
+        },
+        {
+          "fingerprint": "select `id`, `name`, `status`, `is_system`, `employee_id`, `team_id` from `inventory_allocation_accounts` where `inventory_allocation_accounts`.`id` in (?, ?, ?)",
+          "count": 1,
+          "sql_ms": 0.82,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 309
+          }
+        },
+        {
+          "fingerprint": "select `id`, `product_id`, `warehouse_id`, `available_quantity`, `reserved_quantity`, `damaged_quantity`, `created_at`, `updated_at`, `average_cost` from `product_inventories` where (`product_inventories`.`id` in (select `product_inventories`.`id` from `product_inventories`) or `product_inventories`.`id` in (select `adjustment_pi`.`id` from `product_inventories` as `adjustment_pi` where exists (select ? from `warehouse_stock_visibility_grants` as `adjustment_grant` inner join `products` as `adjustment_product` on `adjustment_product`.`id` = `adjustment_pi`.`product_id` where `adjustment_grant`.`employee_id` = ? and `adjustment_grant`.`status` = ? and `adjustment_grant`.`ended_at` is null and `adjustment_grant`.`effective_at` <= ? and `adjustment_grant`.`view_stock` = ? and `adjustment_grant`.`adjust_warehouse_stock` = ? and `adjustment_grant`.`warehouse_id` = `adjustment_pi`.`warehouse_id` and `adjustment_grant`.`product_condition` = `adjustment_product`.`condition`))) order by `product_id` asc, `warehouse_id` asc limit ? offset ?",
+          "count": 1,
+          "sql_ms": 0.78,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 304
+          }
+        },
+        {
+          "fingerprint": "select `id`, `sku`, `name`, `status`, `brand`, `brand_id`, `category`, `category_id`, `model`, `condition`, `processor`, `processor_class`, `processor_model`, `processor_generation`, `ram`, `storage`, `screen_size`, `graphics`, `color`, `touch_screen`, `internal_display_title`, `manufacturer_part_number`, `upc` from `products` where `products`.`id` in (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "count": 1,
+          "sql_ms": 0.49,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 304
+          }
+        },
+        {
+          "fingerprint": "select `id`, `name`, `code`, `status` from `warehouses` where `warehouses`.`id` in (?, ?)",
+          "count": 1,
+          "sql_ms": 0.38,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 304
+          }
+        },
+        {
+          "fingerprint": "select `id`, `name`, `status`, `is_system`, `employee_id`, `team_id` from `inventory_allocation_accounts` where `inventory_allocation_accounts`.`id` in (?, ?)",
+          "count": 1,
+          "sql_ms": 0.38,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 309
+          }
+        },
+        {
+          "fingerprint": "select `id`, `name` from `product_brands` where `product_brands`.`id` in (?, ?, ?, ?)",
+          "count": 1,
+          "sql_ms": 0.35,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 304
+          }
+        },
+        {
+          "fingerprint": "select `id`, `name` from `product_categories` where `product_categories`.`id` in (?)",
+          "count": 1,
+          "sql_ms": 0.32,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 304
+          }
+        }
+      ],
+      "one_plain_explain": [
+        {
+          "select_type": "PRIMARY",
+          "table": "product_inventories",
+          "type": "ALL",
+          "possible_keys": null,
+          "key": null,
+          "key_len": null,
+          "ref": null,
+          "rows": 47,
+          "filtered": 100,
+          "Extra": "Using where; Using filesort"
+        },
+        {
+          "select_type": "SUBQUERY",
+          "table": "adjustment_grant",
+          "type": "ref",
+          "possible_keys": "warehouse_stock_visibility_grants_employee_id_status_index,wsvg_wh_cond_status_idx",
+          "key": "warehouse_stock_visibility_grants_employee_id_status_index",
+          "key_len": "74",
+          "ref": "const,const",
+          "rows": 1,
+          "filtered": 100,
+          "Extra": "Using where; Start temporary"
+        },
+        {
+          "select_type": "SUBQUERY",
+          "table": "adjustment_product",
+          "type": "ALL",
+          "possible_keys": "PRIMARY",
+          "key": null,
+          "key_len": null,
+          "ref": null,
+          "rows": 46,
+          "filtered": 10,
+          "Extra": "Using where; Using join buffer (hash join)"
+        },
+        {
+          "select_type": "SUBQUERY",
+          "table": "adjustment_pi",
+          "type": "eq_ref",
+          "possible_keys": "PRIMARY,product_inventories_product_id_warehouse_id_unique,product_inventories_warehouse_id_product_id_index",
+          "key": "product_inventories_product_id_warehouse_id_unique",
+          "key_len": "16",
+          "ref": "tpz_erp_staging.adjustment_product.id,tpz_erp_staging.adjustment_grant.warehouse_id",
+          "rows": 1,
+          "filtered": 100,
+          "Extra": "Using index; End temporary"
+        },
+        {
+          "select_type": "SUBQUERY",
+          "table": "product_inventories",
+          "type": "index",
+          "possible_keys": "PRIMARY",
+          "key": "product_inventories_product_id_warehouse_id_unique",
+          "key_len": "16",
+          "ref": null,
+          "rows": 47,
+          "filtered": 100,
+          "Extra": "Using index"
+        }
+      ]
+    },
+    "stock_adjustment_20_rows": {
+      "wall_ms": 36.502,
+      "sql_ms": 19.99,
+      "query_count": 46,
+      "rows": 20,
+      "error_class": null,
+      "fingerprints": [
+        {
+          "fingerprint": "select * from `inventory_allocation_balances` where `inventory_allocation_balances`.`product_inventory_id` in (?)",
+          "count": 20,
+          "sql_ms": 8.45,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 309
+          }
+        },
+        {
+          "fingerprint": "select `id`, `name`, `status`, `is_system`, `employee_id`, `team_id` from `inventory_allocation_accounts` where `inventory_allocation_accounts`.`id` in (?)",
+          "count": 18,
+          "sql_ms": 6.309999999999999,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 309
+          }
+        },
+        {
+          "fingerprint": "select count(*) as `aggregate` from `product_inventories` where (`product_inventories`.`id` in (select `product_inventories`.`id` from `product_inventories`) or `product_inventories`.`id` in (select `adjustment_pi`.`id` from `product_inventories` as `adjustment_pi` where exists (select ? from `warehouse_stock_visibility_grants` as `adjustment_grant` inner join `products` as `adjustment_product` on `adjustment_product`.`id` = `adjustment_pi`.`product_id` where `adjustment_grant`.`employee_id` = ? and `adjustment_grant`.`status` = ? and `adjustment_grant`.`ended_at` is null and `adjustment_grant`.`effective_at` <= ? and `adjustment_grant`.`view_stock` = ? and `adjustment_grant`.`adjust_warehouse_stock` = ? and `adjustment_grant`.`warehouse_id` = `adjustment_pi`.`warehouse_id` and `adjustment_grant`.`product_condition` = `adjustment_product`.`condition`)))",
+          "count": 1,
+          "sql_ms": 1.14,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 304
+          }
+        },
+        {
+          "fingerprint": "select `id`, `product_id`, `warehouse_id`, `available_quantity`, `reserved_quantity`, `damaged_quantity`, `created_at`, `updated_at`, `average_cost` from `product_inventories` where (`product_inventories`.`id` in (select `product_inventories`.`id` from `product_inventories`) or `product_inventories`.`id` in (select `adjustment_pi`.`id` from `product_inventories` as `adjustment_pi` where exists (select ? from `warehouse_stock_visibility_grants` as `adjustment_grant` inner join `products` as `adjustment_product` on `adjustment_product`.`id` = `adjustment_pi`.`product_id` where `adjustment_grant`.`employee_id` = ? and `adjustment_grant`.`status` = ? and `adjustment_grant`.`ended_at` is null and `adjustment_grant`.`effective_at` <= ? and `adjustment_grant`.`view_stock` = ? and `adjustment_grant`.`adjust_warehouse_stock` = ? and `adjustment_grant`.`warehouse_id` = `adjustment_pi`.`warehouse_id` and `adjustment_grant`.`product_condition` = `adjustment_product`.`condition`))) order by `product_id` asc, `warehouse_id` asc limit ? offset ?",
+          "count": 1,
+          "sql_ms": 1,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 304
+          }
+        },
+        {
+          "fingerprint": "select `id`, `sku`, `name`, `status`, `brand`, `brand_id`, `category`, `category_id`, `model`, `condition`, `processor`, `processor_class`, `processor_model`, `processor_generation`, `ram`, `storage`, `screen_size`, `graphics`, `color`, `touch_screen`, `internal_display_title`, `manufacturer_part_number`, `upc` from `products` where `products`.`id` in (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "count": 1,
+          "sql_ms": 0.78,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 304
+          }
+        },
+        {
+          "fingerprint": "select `id`, `name`, `code`, `status` from `warehouses` where `warehouses`.`id` in (?, ?)",
+          "count": 1,
+          "sql_ms": 0.64,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 304
+          }
+        },
+        {
+          "fingerprint": "select `id`, `name` from `product_categories` where `product_categories`.`id` in (?)",
+          "count": 1,
+          "sql_ms": 0.56,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 304
+          }
+        },
+        {
+          "fingerprint": "select `id`, `name`, `status`, `is_system`, `employee_id`, `team_id` from `inventory_allocation_accounts` where `inventory_allocation_accounts`.`id` in (?, ?, ?)",
+          "count": 1,
+          "sql_ms": 0.42,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 309
+          }
+        },
+        {
+          "fingerprint": "select `id`, `name` from `product_brands` where `product_brands`.`id` in (?, ?, ?, ?)",
+          "count": 1,
+          "sql_ms": 0.36,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 304
+          }
+        },
+        {
+          "fingerprint": "select `id`, `name`, `status`, `is_system`, `employee_id`, `team_id` from `inventory_allocation_accounts` where `inventory_allocation_accounts`.`id` in (?, ?)",
+          "count": 1,
+          "sql_ms": 0.33,
+          "caller": {
+            "file": "app/Filament/Pages/Inventory/StockAdjustmentGridPage.php",
+            "line": 309
+          }
+        }
+      ],
+      "one_plain_explain": [
+        {
+          "select_type": "PRIMARY",
+          "table": "product_inventories",
+          "type": "ALL",
+          "possible_keys": null,
+          "key": null,
+          "key_len": null,
+          "ref": null,
+          "rows": 47,
+          "filtered": 100,
+          "Extra": "Using where; Using filesort"
+        },
+        {
+          "select_type": "SUBQUERY",
+          "table": "adjustment_grant",
+          "type": "ref",
+          "possible_keys": "warehouse_stock_visibility_grants_employee_id_status_index,wsvg_wh_cond_status_idx",
+          "key": "warehouse_stock_visibility_grants_employee_id_status_index",
+          "key_len": "74",
+          "ref": "const,const",
+          "rows": 1,
+          "filtered": 100,
+          "Extra": "Using where; Start temporary"
+        },
+        {
+          "select_type": "SUBQUERY",
+          "table": "adjustment_product",
+          "type": "ALL",
+          "possible_keys": "PRIMARY",
+          "key": null,
+          "key_len": null,
+          "ref": null,
+          "rows": 46,
+          "filtered": 10,
+          "Extra": "Using where; Using join buffer (hash join)"
+        },
+        {
+          "select_type": "SUBQUERY",
+          "table": "adjustment_pi",
+          "type": "eq_ref",
+          "possible_keys": "PRIMARY,product_inventories_product_id_warehouse_id_unique,product_inventories_warehouse_id_product_id_index",
+          "key": "product_inventories_product_id_warehouse_id_unique",
+          "key_len": "16",
+          "ref": "tpz_erp_staging.adjustment_product.id,tpz_erp_staging.adjustment_grant.warehouse_id",
+          "rows": 1,
+          "filtered": 100,
+          "Extra": "Using index; End temporary"
+        },
+        {
+          "select_type": "SUBQUERY",
+          "table": "product_inventories",
+          "type": "index",
+          "possible_keys": "PRIMARY",
+          "key": "product_inventories_product_id_warehouse_id_unique",
+          "key_len": "16",
+          "ref": null,
+          "rows": 47,
+          "filtered": 100,
+          "Extra": "Using index"
+        }
+      ]
+    }
+  },
+  "blocked_write_attempts": 0,
+  "verified_staging_sha": "110b8bc18570aa72438c5604631ec7dee6c2e1c9"
+}

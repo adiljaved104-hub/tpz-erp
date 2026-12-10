@@ -21,7 +21,7 @@ These are **single in-process service/query samples**, not full HTTP/Livewire/br
 | Stock Adjustment `rows()` | 10 | 26 | 23.070 | 35.384 |
 | Stock Adjustment `rows()` | 20 | 46 | 19.990 | 36.502 |
 
-[Machine-readable summary](performance-summary.csv). The exact timestamp, sanitized detailed fingerprints and tabular plain EXPLAIN outputs were saved in the Windows worktree at `.codex/b923-performance.json`. Their upload is pending the disconnected device. No query-plan values are reconstructed or invented here.
+[Machine-readable summary](performance-summary.csv). The exact timestamp, sanitized detailed fingerprints and tabular plain EXPLAIN outputs were saved in the Windows worktree at `.codex/b923-performance.json`. They are now published as [performance-detail.json](evidence/performance-detail.json). No query-plan values are reconstructed or invented here. The main Sales Orders plan is also recorded separately in [sales-orders-main-plan.json](evidence/sales-orders-main-plan.json).
 
 ## Confirmed finding: Stock Adjustment N+1 (B93-01)
 
@@ -71,8 +71,8 @@ Future implementation is a separate approved slice. Use the same code baseline, 
 
 Absolute wall-time budgets should be set only after representative page-level and restricted-actor baselines. Current SQL timings are too small and too few to justify a promised user-visible speedup.
 
-## Outstanding assessment, no extra approval required
+## Completed assessment and remaining limits
 
-Windows disconnected after the profiles. When it reconnects, first verify existing files/branch state; do not rerun completed profiles by default. Upload the saved sanitized fingerprints/plans, then finish the prepared bounded duplicate checks, fresh selected orphan/dimension checks and existing index-usage inspection if readable. Do not retry denied telemetry, enable logging, run EXPLAIN ANALYZE or perform load tests.
+The saved detailed profiles were uploaded without rerunning them. Sixteen new bounded duplicate-key checks and ten selected orphan/dimension/alias checks completed against the exact Staging SHA, with zero sampled violations. Exact metadata for all eight overlap candidates was captured. Existing index-usage access was denied once (MySQL 1142), not retried. See [integrity/index assessment](INTEGRITY_AND_INDEX_ASSESSMENT.md).
 
-Until those steps finish, plans and comprehensive data-integrity results remain **unpublished/unmeasured**, not green. The accepted B9.1 eight bounded checks remain historical evidence only.
+Remaining unmeasured: full HTTP/Livewire lifecycle, Blade and browser rendering, network/TTFB, restricted-actor performance, representative larger-scale workloads, inaccessible index-usage counters, exhaustive data integrity and actual after-change gains. This is a completed scoped backend assessment, not a claim those remaining measurements passed. Any future read-only browser work must honor browser safety checks and must not submit a business record.

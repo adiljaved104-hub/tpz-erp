@@ -1,0 +1,1185 @@
+{
+  "observed_at": "2026-12-10T16:03:08+00:00",
+  "database": "tpz_erp_staging",
+  "source_limit": 2000,
+  "duplicate_checks": {
+    "products": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 2.481,
+      "sampled_rows": 47
+    },
+    "employees": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 0.819,
+      "sampled_rows": 12
+    },
+    "product_brands": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 7.973,
+      "sampled_rows": 7
+    },
+    "product_categories": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 2.962,
+      "sampled_rows": 2
+    },
+    "product_inventories": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 1.569,
+      "sampled_rows": 47
+    },
+    "inventory_allocation_balances": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 1.357,
+      "sampled_rows": 51
+    },
+    "orders": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 2.904,
+      "sampled_rows": 100
+    },
+    "stock_transfers": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 1.478,
+      "sampled_rows": 17
+    },
+    "purchases": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 2.205,
+      "sampled_rows": 21
+    },
+    "purchase_receipts": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 6.619,
+      "sampled_rows": 18
+    },
+    "purchase_receipt_items": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 3.519,
+      "sampled_rows": 54
+    },
+    "inventory_reservations": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 1.354,
+      "sampled_rows": 98
+    },
+    "tax_invoices": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 13.62,
+      "sampled_rows": 29
+    },
+    "accounting_journals": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 9.865,
+      "sampled_rows": 1
+    },
+    "accounting_journal_lines": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 7.022,
+      "sampled_rows": 2
+    },
+    "stock_movements": {
+      "duplicate_groups": 0,
+      "excess_rows": "0",
+      "elapsed_ms": 4.949,
+      "sampled_rows": 335
+    }
+  },
+  "identity_checks": {
+    "physical_product_parent": {
+      "sampled": 47,
+      "orphaned": "0"
+    },
+    "physical_warehouse_parent": {
+      "sampled": 47,
+      "orphaned": "0"
+    },
+    "allocation_inventory_parent": {
+      "sampled": 51,
+      "orphaned": "0"
+    },
+    "allocation_account_parent": {
+      "sampled": 51,
+      "orphaned": "0"
+    },
+    "reservation_inventory_dimensions": {
+      "sampled": 98,
+      "orphaned": "0",
+      "mismatches": "0"
+    },
+    "movement_inventory_dimensions": {
+      "sampled": 335,
+      "orphaned": "0",
+      "mismatches": "0"
+    },
+    "receipt_item_dependency": {
+      "sampled": 54,
+      "orphaned": "0",
+      "mismatches": "0"
+    },
+    "brand_compatibility": {
+      "sampled": 47,
+      "legacy_null_id": "0",
+      "orphaned": "0",
+      "alias_mismatches": "0"
+    },
+    "category_compatibility": {
+      "sampled": 47,
+      "legacy_null_id": "0",
+      "orphaned": "0",
+      "alias_mismatches": "0"
+    },
+    "nullable_session_owner": {
+      "sampled": 3,
+      "orphaned_nonnull": "0"
+    }
+  },
+  "reservation_observation": {
+    "sampled_inventories": 47,
+    "reserved_units": "82"
+  },
+  "active_reservation_observation": {
+    "sampled_reservations": 98,
+    "active_units": "82"
+  },
+  "index_details": [
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_archived_by_user_id_foreign",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "archived_by_user_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_audience_status_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "audience_type",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_audience_status_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "team_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_audience_status_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "status",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_communication_type_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "communication_type",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_created_by_user_id_foreign",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "created_by_user_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_notice_category_id_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "notice_category_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_notice_template_id_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "notice_template_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_published_by_user_id_foreign",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "published_by_user_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_reference_unique",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "reference",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_status_publication_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "status",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_status_publication_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "published_at",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_status_publication_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "expires_at",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_team_id_foreign",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "team_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_type_current_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "communication_type",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_type_current_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "status",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_type_current_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "published_at",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "hr_notices_type_current_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 4,
+      "COLUMN_NAME": "expires_at",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "hr_notices",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "inventory_allocation_transition_lines",
+      "INDEX_NAME": "iatl_account_fk",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "account_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "inventory_allocation_transition_lines",
+      "INDEX_NAME": "iatl_context_account_inventory_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "context_type",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "inventory_allocation_transition_lines",
+      "INDEX_NAME": "iatl_context_account_inventory_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "context_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "inventory_allocation_transition_lines",
+      "INDEX_NAME": "iatl_context_account_inventory_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "account_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "inventory_allocation_transition_lines",
+      "INDEX_NAME": "iatl_context_account_inventory_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 4,
+      "COLUMN_NAME": "source_product_inventory_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "inventory_allocation_transition_lines",
+      "INDEX_NAME": "iatl_context_id_idx",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "context_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "inventory_allocation_transition_lines",
+      "INDEX_NAME": "iatl_context_type_idx",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "context_type",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "inventory_allocation_transition_lines",
+      "INDEX_NAME": "iatl_destination_inventory_fk",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "destination_product_inventory_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "inventory_allocation_transition_lines",
+      "INDEX_NAME": "iatl_order_item_fk",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "order_item_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "inventory_allocation_transition_lines",
+      "INDEX_NAME": "iatl_source_inventory_fk",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "source_product_inventory_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "inventory_allocation_transition_lines",
+      "INDEX_NAME": "iatl_status_idx",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "status",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "inventory_allocation_transition_lines",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "leave_cycle_adjustments",
+      "INDEX_NAME": "leave_cycle_adjust_employee_period_idx",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "employee_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "leave_cycle_adjustments",
+      "INDEX_NAME": "leave_cycle_adjust_employee_period_idx",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "leave_period_start",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "leave_cycle_adjustments",
+      "INDEX_NAME": "leave_cycle_adjust_employee_ref_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "employee_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "leave_cycle_adjustments",
+      "INDEX_NAME": "leave_cycle_adjust_employee_ref_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "leave_period_start",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "leave_cycle_adjustments",
+      "INDEX_NAME": "leave_cycle_adjust_employee_ref_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "supporting_reference",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "leave_cycle_adjustments",
+      "INDEX_NAME": "leave_cycle_adjust_idem_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "idempotency_key",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "leave_cycle_adjustments",
+      "INDEX_NAME": "leave_cycle_adjust_reference_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "reference",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "leave_cycle_adjustments",
+      "INDEX_NAME": "leave_cycle_adjustments_recorded_by_user_id_foreign",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "recorded_by_user_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "leave_cycle_adjustments",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "marketplace_return_removal_items",
+      "INDEX_NAME": "marketplace_removal_source_unique",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "marketplace_return_removal_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "marketplace_return_removal_items",
+      "INDEX_NAME": "marketplace_removal_source_unique",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "product_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "marketplace_return_removal_items",
+      "INDEX_NAME": "marketplace_removal_source_unique",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "source_stock_type",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "marketplace_return_removal_items",
+      "INDEX_NAME": "marketplace_removal_source_unique",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 4,
+      "COLUMN_NAME": "customer_return_item_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "marketplace_return_removal_items",
+      "INDEX_NAME": "marketplace_return_removal_items_posting_key_unique",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "posting_key",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "marketplace_return_removal_items",
+      "INDEX_NAME": "marketplace_return_removal_items_product_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "product_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "marketplace_return_removal_items",
+      "INDEX_NAME": "marketplace_return_removal_items_return_item_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "customer_return_item_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "marketplace_return_removal_items",
+      "INDEX_NAME": "mrr_items_destination_inventory_fk",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "destination_product_inventory_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "marketplace_return_removal_items",
+      "INDEX_NAME": "mrr_items_removal_fk_idx",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "marketplace_return_removal_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "marketplace_return_removal_items",
+      "INDEX_NAME": "mrr_items_source_inventory_fk",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "source_product_inventory_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "marketplace_return_removal_items",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notice_templates",
+      "INDEX_NAME": "notice_templates_category_status_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "notice_category_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notice_templates",
+      "INDEX_NAME": "notice_templates_category_status_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "status",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notice_templates",
+      "INDEX_NAME": "notice_templates_communication_type_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "communication_type",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notice_templates",
+      "INDEX_NAME": "notice_templates_created_by_user_id_foreign",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "created_by_user_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notice_templates",
+      "INDEX_NAME": "notice_templates_type_category_name_unique",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "communication_type",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notice_templates",
+      "INDEX_NAME": "notice_templates_type_category_name_unique",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "notice_category_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notice_templates",
+      "INDEX_NAME": "notice_templates_type_category_name_unique",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "normalized_name",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notice_templates",
+      "INDEX_NAME": "notice_templates_type_category_status_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "communication_type",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notice_templates",
+      "INDEX_NAME": "notice_templates_type_category_status_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "notice_category_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notice_templates",
+      "INDEX_NAME": "notice_templates_type_category_status_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "status",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notice_templates",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notifications",
+      "INDEX_NAME": "notifications_inbox_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "notifiable_type",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notifications",
+      "INDEX_NAME": "notifications_inbox_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "notifiable_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notifications",
+      "INDEX_NAME": "notifications_inbox_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "read_at",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notifications",
+      "INDEX_NAME": "notifications_inbox_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 4,
+      "COLUMN_NAME": "created_at",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notifications",
+      "INDEX_NAME": "notifications_notifiable_type_notifiable_id_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "notifiable_type",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notifications",
+      "INDEX_NAME": "notifications_notifiable_type_notifiable_id_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "notifiable_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notifications",
+      "INDEX_NAME": "notifications_type_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "notifiable_type",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notifications",
+      "INDEX_NAME": "notifications_type_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "notifiable_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notifications",
+      "INDEX_NAME": "notifications_type_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "type",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notifications",
+      "INDEX_NAME": "notifications_type_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 4,
+      "COLUMN_NAME": "created_at",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "notifications",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "order_items",
+      "INDEX_NAME": "order_items_line_key_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "line_key",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "order_items",
+      "INDEX_NAME": "order_items_order_line_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "order_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "order_items",
+      "INDEX_NAME": "order_items_order_line_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "line_number",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "order_items",
+      "INDEX_NAME": "order_items_order_line_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "order_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "order_items",
+      "INDEX_NAME": "order_items_order_line_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "line_number",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "order_items",
+      "INDEX_NAME": "order_items_product_id_order_id_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "product_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "order_items",
+      "INDEX_NAME": "order_items_product_id_order_id_index",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "order_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "order_items",
+      "INDEX_NAME": "order_items_quotation_item_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "quotation_item_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "order_items",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "sales_configurations",
+      "INDEX_NAME": "PRIMARY",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "sales_configurations",
+      "INDEX_NAME": "sales_configurations_created_by_fk",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "created_by_user_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "sales_configurations",
+      "INDEX_NAME": "sales_configurations_product_active_idx",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "product_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "sales_configurations",
+      "INDEX_NAME": "sales_configurations_product_active_idx",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "active",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "sales_configurations",
+      "INDEX_NAME": "sales_configurations_product_version_name_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "product_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "sales_configurations",
+      "INDEX_NAME": "sales_configurations_product_version_name_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "hardware_profile_version",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "sales_configurations",
+      "INDEX_NAME": "sales_configurations_product_version_name_uq",
+      "NON_UNIQUE": 0,
+      "SEQ_IN_INDEX": 3,
+      "COLUMN_NAME": "display_name",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "sales_configurations",
+      "INDEX_NAME": "sales_configurations_profile_version_idx",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "product_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "sales_configurations",
+      "INDEX_NAME": "sales_configurations_profile_version_idx",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 2,
+      "COLUMN_NAME": "hardware_profile_version",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    },
+    {
+      "TABLE_NAME": "sales_configurations",
+      "INDEX_NAME": "sales_configurations_updated_by_fk",
+      "NON_UNIQUE": 1,
+      "SEQ_IN_INDEX": 1,
+      "COLUMN_NAME": "updated_by_user_id",
+      "COLLATION": "A",
+      "SUB_PART": null,
+      "IS_VISIBLE": "YES",
+      "INDEX_TYPE": "BTREE"
+    }
+  ],
+  "existing_index_usage": {
+    "available": false,
+    "error_class": "Illuminate\\Database\\QueryException",
+    "mysql_code": 1142,
+    "action": "not retried; no telemetry enabled"
+  },
+  "analytics_flags": {
+    "read": false,
+    "hourly": false
+  },
+  "verified_staging_sha": "110b8bc18570aa72438c5604631ec7dee6c2e1c9"
+}

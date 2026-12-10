@@ -1,0 +1,38 @@
+erDiagram
+    %% PROPOSALS ONLY. No executable DDL, installed tables or H2 activation implied.
+    sales_configurations ||--o{ sales_configuration_storage_targets : "S01 optional owned targets"
+    sales_configurations {
+        bigint id PK
+        json target_storage_layout "RETAINED original intent"
+        varchar storage_layout_state "PROPOSED nullable"
+        varchar storage_layout_shape "PROPOSED nullable"
+    }
+    sales_configuration_storage_targets {
+        bigint id PK
+        bigint sales_configuration_id FK
+        int ordinal "UQ with configuration"
+        text original_key "preserve associative keys"
+        varchar slot_key
+        decimal capacity_gb "20_8 representability gate"
+        varchar interface "nullable"
+        timestamp projected_at "actual projection time"
+    }
+    customer_return_video_upload_sessions ||--o{ customer_return_upload_chunks : "S02 transient owned chunks"
+    customer_return_video_upload_sessions {
+        char36 id PK
+        json chunks "RETAINED during rollback window"
+    }
+    customer_return_upload_chunks {
+        bigint id PK
+        char36 upload_session_id FK
+        int chunk_index "UQ with session"
+        char32 md5
+        char64 sha256
+        bigint bytes
+        timestamp observed_at "nullable when unrecorded"
+        timestamp projected_at
+    }
+    product_brands ||--o{ products : "canonical current label"
+    product_categories ||--o{ products : "canonical current label"
+    purchase_receipts ||--o{ purchase_receipt_items : "issued facts retained"
+    purchase_items ||--o{ purchase_receipt_items : "controlled partial dependency retained"

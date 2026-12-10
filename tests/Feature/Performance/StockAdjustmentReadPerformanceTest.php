@@ -3,6 +3,7 @@
 namespace Tests\Feature\Performance;
 
 use App\Enums\EmployeeRole;
+use App\Enums\InventoryPermission;
 use App\Enums\ProductCondition;
 use App\Filament\Pages\Inventory\StockAdjustments;
 use App\Filament\Pages\InventoryWorkspace;
@@ -12,6 +13,7 @@ use App\Filament\Resources\Orders\Schemas\OrderForm;
 use App\Filament\Resources\Products\ProductResource;
 use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use App\Models\Employee;
+use App\Models\EmployeePermissionOverride;
 use App\Models\InventoryAllocationBalance;
 use App\Models\InventoryReservation;
 use App\Models\Product;
@@ -136,6 +138,13 @@ class StockAdjustmentReadPerformanceTest extends TestCase
         $page->drafts[$row->id] = ['selected' => true, 'type' => 'saleable_decrease', 'quantity' => 6, 'reason' => 'Synthetic physical count'];
         // Pass a physical model as saveAll does: selected status must refresh own custody.
         $physical = ProductInventory::query()->findOrFail($row->id);
+        $this->assertSame('Permission Denied', $page->rowStatus($physical));
+        EmployeePermissionOverride::query()->create([
+            'employee_id' => $employee->employee->id, 'permission_key' => InventoryPermission::AdjustStock->value,
+            'effect' => 'allow', 'granted_by_user_id' => $owner->id, 'reason' => 'Synthetic combined adjustment permission.',
+        ]);
+        $this->actingAs($employee->fresh()->load('employee'));
+        $page->drafts[$row->id]['allocation_account_id'] = app(InventoryAdjustmentScopeService::class)->ownAccountId($employee);
         $this->assertSame('Reserved Stock Involved', $page->rowStatus($physical));
         $page->drafts[$row->id]['quantity'] = 7;
         $this->assertSame('Insufficient Saleable', $page->rowStatus($physical));

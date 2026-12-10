@@ -75,4 +75,4 @@ jobs:
           vendor/bin/pint --test app/Filament/Auth/Login.php app/Http/Controllers/Auth/EmailOtpAuthenticationController.php tests/Feature/Auth/EnterpriseAuthenticationUiTest.php
           php artisan view:cache --no-ansi
       - name: Isolated auth UI regression smoke tests
-        run: php artisan test --no-ansi tests/Feature/Auth/EnterpriseAuthenticationUiTest.php
+        run: php artisan test --no-ansi --bootstrap tests/Support/RestrictedQaMysqlBootstrap.php tests/Feature/Auth/EnterpriseAuthenticationUiTest.php

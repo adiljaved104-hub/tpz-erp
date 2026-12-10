@@ -75,5 +75,5 @@ jobs:
           php artisan view:cache --no-ansi
       - name: Permission-scoped Stock Request Livewire and approval tests
         run: |
-          php artisan test --no-ansi tests/Feature/Inventory/StockRequestApprovalTest.php
-          php artisan test --no-ansi tests/Feature/Inventory/StockRequestFoundationTest.php
+          php artisan test --no-ansi --bootstrap tests/Support/RestrictedQaMysqlBootstrap.php tests/Feature/Inventory/StockRequestApprovalTest.php
+          php artisan test --no-ansi --bootstrap tests/Support/RestrictedQaMysqlBootstrap.php tests/Feature/Inventory/StockRequestFoundationTest.php

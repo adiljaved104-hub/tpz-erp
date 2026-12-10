@@ -8,7 +8,7 @@ require dirname(__DIR__, 2).'/vendor/autoload.php';
 $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
-$expected = $argv[1] ?? '';
+$expected = $ciExpectedApplicationUser ?? ($argv[1] ?? '');
 $connection = DB::connection();
 if (! in_array($expected, ['tpz_test', 'tpz_qa'], true)
     || ! $app->environment('testing')

@@ -70,4 +70,4 @@ jobs:
           php -l tests/Feature/Inventory/StockRequestApprovalTest.php
           vendor/bin/pint --test app/Services/Inventory/StockRequestApprovalService.php tests/Feature/Inventory/StockRequestApprovalTest.php
       - name: Focused stock approval tests
-        run: php artisan test --no-ansi tests/Feature/Inventory/StockRequestApprovalTest.php
+        run: php artisan test --no-ansi --bootstrap tests/Support/RestrictedQaMysqlBootstrap.php tests/Feature/Inventory/StockRequestApprovalTest.php

@@ -169,3 +169,44 @@ jobs:
           DB_USERNAME: root
           DB_PASSWORD: disposable_root_only
         run: php tests/Support/RehearseCustomerTrnMigration.php
+
+  performance-sqlite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: sqlite
+      DB_DATABASE: .codex/b94a-performance-test.sqlite
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      ERP_BACKUP_SCHEDULE_ENABLED: 'false'
+      HIKVISION_ENABLED: 'false'
+      MARKETPLACE_BROWSER_WORKER_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_sqlite, gd
+          coverage: none
+      - name: Locked dependencies and disposable SQLite schema
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts
+          mkdir -p .codex
+          touch .codex/b94a-performance-test.sqlite
+          echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
+      - name: Migrate disposable SQLite
+        run: php artisan migrate --force --no-interaction
+      - name: Combined query budgets, custody privacy and reserved-stock regressions
+        run: vendor/bin/phpunit --bootstrap tests/Support/B94PerformanceBootstrap.php --log-junit combined-sqlite.xml tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php tests/Feature/Inventory/InventoryAdjustmentTest.php
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: combined-sqlite-performance
+          include-hidden-files: true
+          path: |
+            combined-sqlite.xml
+            .codex/b94a-performance-*.json

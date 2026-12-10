@@ -54,13 +54,14 @@ class InventoryAdjustmentService
         if ($lines === []) {
             throw ValidationException::withMessages(['lines' => 'Add at least one inventory adjustment.']);
         }
+        $lines = array_values($lines);
 
+        $existing = array_map(fn (InventoryAdjustmentData $line) => InventoryAdjustment::query()
+            ->where('idempotency_key', $line->idempotencyKey)->first(), $lines);
         $prepared = [];
         foreach ($lines as $index => $line) {
-            $prepared[] = $this->prepare($line, $actor, $index);
+            $prepared[] = $this->prepare($line, $actor, $index, $existing[$index]);
         }
-        $existing = array_map(fn (array $entry) => InventoryAdjustment::query()
-            ->where('idempotency_key', $entry['data']->idempotencyKey)->first(), $prepared);
         if (count(array_filter($existing)) === count($lines)) {
             foreach ($existing as $index => $adjustment) {
                 $this->assertReplay($adjustment, $prepared[$index]['data'], $actor);
@@ -246,7 +247,7 @@ class InventoryAdjustmentService
     }
 
     /** @return array{data:InventoryAdjustmentData,inventory:ProductInventory,receipt_item:?PurchaseReceiptItem} */
-    private function prepare(InventoryAdjustmentData $data, User $actor, int $index): array
+    private function prepare(InventoryAdjustmentData $data, User $actor, int $index, ?InventoryAdjustment $existing = null): array
     {
         $validator = Validator::make([
             'inventory_id' => $data->inventoryId,
@@ -283,7 +284,10 @@ class InventoryAdjustmentService
             $data = new InventoryAdjustmentData($data->inventoryId, $data->type, $data->quantity, $data->reason,
                 $data->idempotencyKey, $data->receiptItemId, $accountId, $data->isNewPurchase, $data->valuationUnitCost);
         }
-        $this->authorizeAdjustment($actor, $inventory, $data);
+        if ($existing !== null) {
+            $this->assertReplay($existing, $data, $actor);
+        }
+        $this->authorizeAdjustment($actor, $inventory, $data, replay: $existing !== null);
         $receiptItem = $data->receiptItemId === null ? null : PurchaseReceiptItem::query()->with('receipt')->findOrFail($data->receiptItemId);
         if ($receiptItem !== null && ($receiptItem->product_id !== $inventory->product_id || $receiptItem->receipt->warehouse_id !== $inventory->warehouse_id)) {
             throw ValidationException::withMessages(["lines.{$index}.receipt_item_id" => 'The linked GRN item does not match the selected Product and Warehouse.']);
@@ -295,13 +299,18 @@ class InventoryAdjustmentService
         return ['data' => $data, 'inventory' => $inventory, 'receipt_item' => $receiptItem];
     }
 
-    private function authorizeAdjustment(User $actor, ProductInventory $inventory, InventoryAdjustmentData $data): void
+    private function authorizeAdjustment(User $actor, ProductInventory $inventory, InventoryAdjustmentData $data, bool $replay = false): void
     {
         $scope = app(InventoryAdjustmentScopeService::class);
         if ($scope->restricted($actor, $inventory)) {
             $this->authorization->authorize($actor, InventoryPermission::AdjustStock, $inventory);
             if ($data->allocationAccountId === null || $data->allocationAccountId !== $scope->ownAccountId($actor)) {
                 throw new AuthorizationException;
+            }
+            // A verified historical replay returns its existing result. Current
+            // permissions and custody identity still apply; no stock is reposted.
+            if ($replay) {
+                return;
             }
             $balance = InventoryAllocationBalance::query()->where('account_id', $data->allocationAccountId)
                 ->where('product_inventory_id', $inventory->id);

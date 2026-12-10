@@ -55,6 +55,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class InventoryAdjustmentTest extends TestCase
@@ -856,6 +857,59 @@ class InventoryAdjustmentTest extends TestCase
         $this->assertArrayNotHasKey('available_after', $detail['data']['fields']);
         $this->assertSame(-2, $detail['data']['fields']['available_delta']);
         $this->assertSame([$posted->id], app(InventoryAdjustmentScopeService::class)->history($actor)->pluck('id')->all());
+    }
+
+    public static function exhaustedAllocationReplayCases(): array
+    {
+        return ['exhaust implicit' => [0, false], 'exhaust explicit' => [0, true],
+            'reserved implicit' => [1, false], 'reserved explicit' => [1, true]];
+    }
+
+    #[DataProvider('exhaustedAllocationReplayCases')]
+    public function test_restricted_adjustment_replay_checks_identity_without_reposting_exhausted_stock(int $reserved, bool $explicit): void
+    {
+        [$owner] = $this->receivedPurchase();
+        $inventory = ProductInventory::query()->sole();
+        $actor = $this->user(EmployeeRole::Staff);
+        $assignment = ResponsibilityAssignment::factory()->create(['employee_id' => $actor->employee->id]);
+        ResponsibilityAssignmentBrand::query()->create(['assignment_id' => $assignment->id, 'product_brand_id' => $inventory->product->brand_id]);
+        $this->allowInventoryPermission($actor, $owner, InventoryPermission::AdjustStock);
+        $own = app(InventoryAllocationService::class)->employeeAccount($actor->employee->id);
+        $inventory->allocationBalances()->decrement('allocated_quantity', 3);
+        InventoryAllocationBalance::query()->create(['account_id' => $own->id, 'product_inventory_id' => $inventory->id,
+            'allocated_quantity' => 3, 'reserved_quantity' => $reserved]);
+        $inventory->update(['reserved_quantity' => $reserved]);
+        $data = $this->data($inventory, 'saleable_decrease', 3 - $reserved, accountId: $explicit ? $own->id : null);
+        $service = app(InventoryAdjustmentService::class);
+        $posted = $service->post($data, $actor);
+        $state = fn (): array => collect(['product_inventories', 'inventory_allocation_balances',
+            'inventory_allocation_reservation_lines', 'stock_movements', 'inventory_adjustments', 'activity_logs',
+            'reference_sequences', 'notifications'])->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->get()->toJson()])->all();
+        $before = $state();
+        $this->assertSame($posted->id, $service->post($data, $actor)->id);
+        $this->assertSame($posted->id, $service->postBatch([5 => $data], $actor)[0]->id);
+        $this->assertSame($reserved, (int) $own->balances()->where('product_inventory_id', $inventory->id)->value('allocated_quantity'));
+        $this->assertSame($reserved, $inventory->fresh()->reserved_quantity);
+        $this->assertSame($before, $state());
+        foreach (['actor', 'payload'] as $forgery) {
+            $forged = $forgery === 'payload' ? new InventoryAdjustmentData($data->inventoryId, $data->type,
+                $data->quantity + 1, $data->reason, $data->idempotencyKey, allocationAccountId: $own->id) : $data;
+            try {
+                $service->post($forged, $forgery === 'actor' ? $owner : $actor);
+                $this->fail('A forged adjustment replay was accepted.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey('idempotency_key', $exception->errors());
+            }
+        }
+        EmployeePermissionOverride::query()->where('employee_id', $actor->employee->id)
+            ->where('permission_key', InventoryPermission::AdjustStock->value)->update(['effect' => 'deny']);
+        app(EmployeePermissionOverrideResolver::class)->forgetEmployee($actor->employee->id);
+        try {
+            $service->post($data, $actor);
+            $this->fail('A replay bypassed revoked adjustment permission.');
+        } catch (AuthorizationException) {
+            $this->assertSame($before, $state());
+        }
     }
 
     public function test_responsibility_without_own_stock_cannot_reveal_or_adjust_other_holders(): void

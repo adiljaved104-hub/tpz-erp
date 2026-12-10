@@ -847,6 +847,7 @@ class InventoryAdjustmentTest extends TestCase
         $this->assertSame(1, $inventory->fresh()->reserved_quantity);
         $this->assertSame(1, (int) $other->balances()->where('product_inventory_id', $inventory->id)->value('allocated_quantity'));
         $this->assertSame(2, (int) $inventory->allocationBalances()->sum('allocated_quantity'));
+        $this->allowInventoryPermission($actor, $owner, InventoryPermission::View);
         $request = Request::create('/inventory-adjustments/'.$posted->id);
         $request->setUserResolver(fn () => $actor);
         $detail = app(InventoryAdjustmentController::class)->show($request, $posted->id)->getData(true);

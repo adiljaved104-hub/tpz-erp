@@ -396,15 +396,15 @@ class RenewedDirectShipmentTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         $component = Livewire::test(CreateWebSalesOrder::class)
             ->set('data.items', ['line' => ['product_id' => $f['product']->id, 'source_type' => 'existing_product']]);
-        $component->assertActionHidden(['name' => 'saveDirectShipQcOverride', 'context' => ['schemaComponent' => 'content.form-actions']])->assertActionHidden(['name' => 'completeSale', 'context' => ['schemaComponent' => 'content.form-actions']]);
+        $component->assertDontSee('Save as Shipped (QC Override)')->assertDontSee('Complete Sale');
         $this->permission($f, WebSalesPermission::RenewedDirectShip->value);
         Livewire::test(CreateWebSalesOrder::class)
             ->set('data.items', ['line' => ['product_id' => $f['product']->id, 'source_type' => 'existing_product']])
-            ->assertActionVisible(['name' => 'saveDirectShipQcOverride', 'context' => ['schemaComponent' => 'content.form-actions']])->assertSee('QC Override Reason');
+            ->assertSee('Save as Shipped (QC Override)')->assertSee('QC Override Reason');
         $f['product']->update(['condition' => ProductCondition::New]);
         Livewire::test(CreateWebSalesOrder::class)
             ->set('data.items', ['line' => ['product_id' => $f['product']->id, 'source_type' => 'existing_product']])
-            ->assertActionHidden(['name' => 'saveDirectShipQcOverride', 'context' => ['schemaComponent' => 'content.form-actions']])->assertActionVisible(['name' => 'completeSale', 'context' => ['schemaComponent' => 'content.form-actions']]);
+            ->assertDontSee('Save as Shipped (QC Override)')->assertSee('Complete Sale');
     }
 
     private function fixture(bool $override = false, ProductCondition $condition = ProductCondition::Renewed): array

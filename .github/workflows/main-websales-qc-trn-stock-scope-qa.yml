@@ -21,7 +21,7 @@ jobs:
           - batch: web-qc
             database: tpz_renewed_direct_ship_test
             bootstrap: tests/Support/RenewedDirectShipmentMysqlBootstrap.php
-            suites: tests/Feature/Orders/RenewedDirectShipmentTest.php tests/Feature/Orders/WebSalesWorkflowTest.php tests/Feature/Orders/WebSalesWorkflowV2Test.php
+            suites: tests/Feature/Orders/WebSalesWorkflowTest.php tests/Feature/Orders/WebSalesWorkflowV2Test.php tests/Feature/Orders/RenewedDirectShipmentTest.php
           - batch: invoice-trn
             database: tpz_marketplace_invoice_b6_test
             bootstrap: tests/Support/MarketplaceInvoiceB6MysqlBootstrap.php

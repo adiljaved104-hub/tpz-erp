@@ -391,15 +391,15 @@ class RenewedDirectShipmentTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         $component = Livewire::test(CreateWebSalesOrder::class)
             ->set('data.items', ['line' => ['product_id' => $f['product']->id, 'source_type' => 'existing_product']]);
-        $component->assertActionHidden('saveDirectShipQcOverride')->assertActionHidden('completeSale');
+        $component->assertActionHidden(['name' => 'saveDirectShipQcOverride', 'context' => ['schemaComponent' => 'content.form-actions']])->assertActionHidden(['name' => 'completeSale', 'context' => ['schemaComponent' => 'content.form-actions']]);
         $this->permission($f, WebSalesPermission::RenewedDirectShip->value);
         Livewire::test(CreateWebSalesOrder::class)
             ->set('data.items', ['line' => ['product_id' => $f['product']->id, 'source_type' => 'existing_product']])
-            ->assertActionVisible('saveDirectShipQcOverride')->assertSee('QC Override Reason');
+            ->assertActionVisible(['name' => 'saveDirectShipQcOverride', 'context' => ['schemaComponent' => 'content.form-actions']])->assertSee('QC Override Reason');
         $f['product']->update(['condition' => ProductCondition::New]);
         Livewire::test(CreateWebSalesOrder::class)
             ->set('data.items', ['line' => ['product_id' => $f['product']->id, 'source_type' => 'existing_product']])
-            ->assertActionHidden('saveDirectShipQcOverride')->assertActionVisible('completeSale');
+            ->assertActionHidden(['name' => 'saveDirectShipQcOverride', 'context' => ['schemaComponent' => 'content.form-actions']])->assertActionVisible(['name' => 'completeSale', 'context' => ['schemaComponent' => 'content.form-actions']]);
     }
 
     private function fixture(bool $override = false, ProductCondition $condition = ProductCondition::Renewed): array
@@ -475,7 +475,7 @@ class RenewedDirectShipmentTest extends TestCase
     private function user(EmployeeRole $role): User
     {
         $user = User::factory()->create(['email' => Str::uuid().'@techpointzone.com']);
-        Employee::factory()->for($user)->role($role)->create(['email' => $user->email, 'status' => true]);
+        Employee::factory()->for($user)->role($role)->create(['employee_id' => 'RDS-'.Str::random(20), 'email' => $user->email, 'status' => true]);
 
         return $user->refresh();
     }

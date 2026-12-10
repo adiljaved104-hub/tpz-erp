@@ -20,6 +20,7 @@ use App\Exceptions\ImmutableInventoryRecordException;
 use App\Filament\Pages\Inventory\StockAdjustments;
 use App\Filament\Pages\Purchasing\QuickStockPurchase;
 use App\Filament\Resources\PurchaseReceipts\Pages\ViewPurchaseReceipt;
+use App\Http\Controllers\Api\Mobile\V1\InventoryAdjustmentController;
 use App\Models\Employee;
 use App\Models\EmployeePermissionOverride;
 use App\Models\InventoryAdjustment;
@@ -47,6 +48,7 @@ use App\Services\Purchases\PurchaseReceivingService;
 use App\Services\Responsibilities\WarehouseStockVisibilityGrantService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -845,6 +847,13 @@ class InventoryAdjustmentTest extends TestCase
         $this->assertSame(1, $inventory->fresh()->reserved_quantity);
         $this->assertSame(1, (int) $other->balances()->where('product_inventory_id', $inventory->id)->value('allocated_quantity'));
         $this->assertSame(2, (int) $inventory->allocationBalances()->sum('allocated_quantity'));
+        $request = Request::create('/inventory-adjustments/'.$posted->id);
+        $request->setUserResolver(fn () => $actor);
+        $detail = app(InventoryAdjustmentController::class)->show($request, $posted->id)->getData(true);
+        $this->assertArrayNotHasKey('available_before', $detail['fields']);
+        $this->assertArrayNotHasKey('available_after', $detail['fields']);
+        $this->assertSame(-2, $detail['fields']['available_delta']);
+        $this->assertSame([$posted->id], app(InventoryAdjustmentScopeService::class)->history($actor)->pluck('id')->all());
     }
 
     public function test_responsibility_without_own_stock_cannot_reveal_or_adjust_other_holders(): void

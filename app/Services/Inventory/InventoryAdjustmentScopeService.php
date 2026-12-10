@@ -3,6 +3,7 @@
 namespace App\Services\Inventory;
 
 use App\Enums\EmployeeRole;
+use App\Models\InventoryAdjustment;
 use App\Models\InventoryAllocationAccount;
 use App\Models\ProductInventory;
 use App\Models\User;
@@ -13,6 +14,35 @@ use Illuminate\Support\Facades\DB;
 /** Adjustment-specific custody boundary; projections must never be used for stock posting. */
 class InventoryAdjustmentScopeService
 {
+    public function history(User $actor): Builder
+    {
+        $query = InventoryAdjustment::query();
+        if (in_array($actor->employee?->role, [EmployeeRole::Owner, EmployeeRole::Admin], true)) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $visible) use ($actor): void {
+            $visible->whereIn('product_inventory_id', app(InventoryReadService::class)->inventories($actor)->select('product_inventories.id'))
+                ->orWhereIn('product_inventory_id', app(WarehouseStockActionScopeService::class)->adjustmentInventoryIds($actor));
+        })->where(function (Builder $scope) use ($actor): void {
+            $scope->where('allocation_account_id', $this->ownAccountId($actor) ?? 0)
+                ->orWhereHas('inventory', function (Builder $inventory) use ($actor): void {
+                    $inventory->whereIn('product_inventories.id', app(WarehouseStockActionScopeService::class)->adjustmentInventoryIds($actor))
+                        ->whereExists(function ($grant) use ($actor): void {
+                            $grant->selectRaw('1')->from('warehouse_stock_visibility_grants as history_grant')
+                                ->join('products as history_product', 'history_product.id', '=', 'product_inventories.product_id')
+                                ->where('history_grant.employee_id', $actor->employee?->id ?? 0)
+                                ->whereColumn('history_grant.warehouse_id', 'product_inventories.warehouse_id')
+                                ->whereColumn('history_grant.product_condition', 'history_product.condition')
+                                ->where('history_grant.status', 'active')->whereNull('history_grant.ended_at')
+                                ->where('history_grant.effective_at', '<=', now())
+                                ->where('history_grant.view_stock', true)->where('history_grant.view_employee_stock_holders', true)
+                                ->where('history_grant.adjust_warehouse_stock', true);
+                        });
+                });
+        });
+    }
+
     public function restricted(User $actor, ProductInventory $inventory): bool
     {
         if (in_array($actor->employee?->role, [EmployeeRole::Owner, EmployeeRole::Admin], true)) {

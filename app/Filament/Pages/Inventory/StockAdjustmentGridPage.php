@@ -7,7 +7,6 @@ use App\Enums\InventoryPermission;
 use App\Enums\PurchasePermission;
 use App\Filament\Pages\InventoryWorkspace;
 use App\Filament\Pages\Purchasing\QuickStockPurchase;
-use App\Models\InventoryAdjustment;
 use App\Models\ProductInventory;
 use App\Models\PurchaseReceiptItem;
 use App\Models\User;
@@ -509,8 +508,7 @@ abstract class StockAdjustmentGridPage extends Page
         };
         $range = app(UserTimezoneResolver::class)->utcDateRange($validDate($this->historyFrom), $validDate($this->historyTo));
 
-        return InventoryAdjustment::query()->with(['product:id,sku,name', 'warehouse:id,name', 'performedBy:id,name'])
-            ->whereIn('product_inventory_id', $ids)
+        return app(InventoryAdjustmentScopeService::class)->history(auth()->user())->with(['product:id,sku,name', 'warehouse:id,name', 'performedBy:id,name'])
             ->when($range['from'], fn (Builder $query, $from): Builder => $query->where('performed_at', '>=', $from))
             ->when($range['until'], fn (Builder $query, $until): Builder => $query->where('performed_at', '<', $until))
             ->when($this->historyType !== '', fn (Builder $query): Builder => $query->where('type', $this->historyType))
@@ -522,8 +520,7 @@ abstract class StockAdjustmentGridPage extends Page
     /** @return array<string, mixed> */
     public function historyFilterOptions(): array
     {
-        $ids = app(InventoryReadService::class)->adjustmentGridInventories(auth()->user())->select('product_inventories.id');
-        $adjustments = InventoryAdjustment::query()->whereIn('product_inventory_id', $ids);
+        $adjustments = app(InventoryAdjustmentScopeService::class)->history(auth()->user());
 
         return [
             'types' => (clone $adjustments)->whereNotNull('type')->distinct()->orderBy('type')->pluck('type')->all(),

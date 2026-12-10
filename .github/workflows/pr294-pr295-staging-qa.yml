@@ -82,8 +82,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - name: Main baseline, dependencies, additive migration, syntax and Pint
-        if: matrix.baseline != true
+      - name: Exact Staging baseline, dependencies, additive migration, syntax and Pint
         run: |
           base=110b8bc18570aa72438c5604631ec7dee6c2e1c9
           git merge-base --is-ancestor "$base" HEAD
@@ -100,6 +99,9 @@ jobs:
           npm run build
           php artisan view:cache
       - name: Disposable CI schema only
+        env:
+          DB_USERNAME: root
+          DB_PASSWORD: disposable_root_only
         run: php artisan migrate --force --no-interaction
       - name: Relevant Web Sales form, sourcing and invoice lifecycle regressions
         if: matrix.batch == 'web-qc'
@@ -163,5 +165,7 @@ jobs:
           echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
           if [ "$DB_CONNECTION" = sqlite ]; then echo 'DB_DATABASE=:memory:' >> "$GITHUB_ENV"; fi
       - name: Upgrade, old-code compatibility, targeted rollback and reapply
+        env:
+          DB_USERNAME: root
+          DB_PASSWORD: disposable_root_only
         run: php tests/Support/RehearseCustomerTrnMigration.php
-

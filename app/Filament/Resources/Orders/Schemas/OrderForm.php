@@ -243,6 +243,7 @@ class OrderForm
                     ->live()->afterStateUpdated(fn (Get $get, Set $set) => self::clearIneligibleOverride($get, $set)),
                 Hidden::make('invoice_customer_name')->rules(['nullable', 'string', 'max:255']),
                 Hidden::make('invoice_customer_address')->rules(['nullable', 'string', 'max:2000']),
+                Hidden::make('invoice_customer_trn')->rules(['nullable', 'string', 'regex:/^[0-9]{15}$/']),
             ]),
             Section::make('Notes')->schema([
                 Textarea::make('notes')->hiddenLabel()->placeholder('Enter notes (optional)')->maxLength(5000)->rows(2),
@@ -636,6 +637,7 @@ class OrderForm
         $platformId = filled($state) ? (int) $state : null;
         $set('invoice_customer_name', null);
         $set('invoice_customer_address', null);
+        $set('invoice_customer_trn', null);
         $enabled = app(MarketplaceInvoiceMetadata::class)->enabled($platformId);
         foreach (($get('items') ?? []) as $key => $item) {
             $title = $enabled ? app(OrderResponsibilityScopeService::class)->applyProducts(

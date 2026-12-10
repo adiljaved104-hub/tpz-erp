@@ -82,6 +82,17 @@ class WebSalesService
         return $this->shipCore($order, $idempotencyKey, $actor);
     }
 
+    public function createAndDirectShipRenewed(WebSalesOrderData $data, User $actor, string $reason, bool $confirmed): Order
+    {
+        $this->authorization->authorize($actor, WebSalesPermission::Create);
+        $this->authorization->authorize($actor, WebSalesPermission::RenewedDirectShip);
+        if (collect($data->items)->contains(fn ($item): bool => $item->sourceType === 'manual_sourced')) {
+            throw ValidationException::withMessages(['items' => 'Manual sourced lines require verified receipt before fulfilment. Save and confirm the Web Sale first.']);
+        }
+
+        return $this->orders->saveAndDirectShipRenewedWebSale($this->orderData($data, $actor), $actor, $reason, $confirmed);
+    }
+
     public function canDirectShipRenewed(Order $order, User $actor): bool
     {
         return in_array($order->status, [OrderStatus::Reserved, OrderStatus::PendingReview], true)

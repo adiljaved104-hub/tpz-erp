@@ -39,8 +39,10 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehouseStockVisibilityGrant;
+use App\Services\Inventory\InventoryAdjustmentOptionService;
 use App\Services\Inventory\InventoryAdjustmentService;
 use App\Services\Inventory\InventoryAllocationService;
+use App\Services\Inventory\InventoryReadService;
 use App\Services\Purchases\PurchaseReceivingService;
 use App\Services\Responsibilities\WarehouseStockVisibilityGrantService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -631,6 +633,10 @@ class InventoryAdjustmentTest extends TestCase
             'assignment_id' => $assignment->id, 'product_brand_id' => $inventory->product->brand_id,
         ]);
 
+        $inventory->allocationBalances()->decrement('allocated_quantity', 2);
+        $managerAccount = app(InventoryAllocationService::class)->employeeAccount($manager->employee->id);
+        InventoryAllocationBalance::query()->create(['account_id' => $managerAccount->id, 'product_inventory_id' => $inventory->id, 'allocated_quantity' => 2, 'reserved_quantity' => 0]);
+
         $scoped = Livewire::actingAs($manager)->test(StockAdjustments::class);
         $this->assertTrue($scoped->instance()->rows()->getCollection()->contains('id', $inventory->id));
         $this->assertFalse($scoped->instance()->rows()->getCollection()->contains('id', $other->id));
@@ -645,7 +651,7 @@ class InventoryAdjustmentTest extends TestCase
         $all = Livewire::actingAs($admin)->test(StockAdjustments::class);
         $this->assertTrue($all->instance()->rows()->getCollection()->contains('id', $other->id));
         $all->assertSee($other->product->sku)->assertSee('9')->assertSee('2')->assertSee('1');
-        $this->assertContains($owner->employee->name.' (4)', $all->instance()->rows()->getCollection()
+        $this->assertContains($owner->employee->name.' (2)', $all->instance()->rows()->getCollection()
             ->firstWhere('id', $inventory->id)->holder_labels);
     }
 
@@ -796,6 +802,62 @@ class InventoryAdjustmentTest extends TestCase
 
         $this->assertSame(1, $owner->notifications()->where('type', 'inventory_adjustment_batch')->count());
         $this->assertDatabaseCount('inventory_adjustments', 2);
+    }
+
+    public function test_restricted_employee_sees_and_adjusts_only_own_unreserved_stock(): void
+    {
+        [$owner] = $this->receivedPurchase();
+        $inventory = ProductInventory::query()->sole();
+        $actor = $this->user(EmployeeRole::Staff);
+        $assignment = ResponsibilityAssignment::factory()->create(['employee_id' => $actor->employee->id]);
+        ResponsibilityAssignmentBrand::query()->create(['assignment_id' => $assignment->id, 'product_brand_id' => $inventory->product->brand_id]);
+        $this->allowInventoryPermission($actor, $owner, InventoryPermission::AdjustStock);
+        $allocations = app(InventoryAllocationService::class);
+        $own = $allocations->employeeAccount($actor->employee->id);
+        $inventory->allocationBalances()->decrement('allocated_quantity', 3);
+        InventoryAllocationBalance::query()->create(['account_id' => $own->id, 'product_inventory_id' => $inventory->id, 'allocated_quantity' => 3, 'reserved_quantity' => 0]);
+        $other = $allocations->employeeAccount($owner->employee->id);
+        $own->balances()->where('product_inventory_id', $inventory->id)->update(['reserved_quantity' => 1]);
+        $inventory->update(['reserved_quantity' => 1]);
+        $reader = app(InventoryReadService::class);
+        $row = $reader->adjustmentGridInventories($actor)->where('id', $inventory->id)->sole();
+        $this->assertSame(3, (int) $row->available_quantity);
+        $this->assertSame(1, (int) $row->reserved_quantity);
+        $this->assertSame(2, $row->sellableQuantity());
+        $options = app(InventoryAdjustmentOptionService::class)->holderOptions($actor, $inventory, 'saleable_decrease');
+        $this->assertSame([$own->id], array_keys($options));
+        $this->assertArrayNotHasKey($other->id, $options);
+        try {
+            app(InventoryAdjustmentService::class)->post($this->data($inventory, 'saleable_decrease', 1, accountId: $other->id), $actor);
+            $this->fail('Cross-holder adjustment accepted.');
+        } catch (AuthorizationException) {
+            $this->assertDatabaseCount('inventory_adjustments', 0);
+        }
+        try {
+            app(InventoryAdjustmentService::class)->post($this->data($inventory, 'saleable_decrease', 3), $actor);
+            $this->fail('Reserved stock was consumed.');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('inventory_adjustments', 0);
+        }
+        $posted = app(InventoryAdjustmentService::class)->post($this->data($inventory, 'saleable_decrease', 2), $actor);
+        $this->assertSame($own->id, $posted->allocation_account_id);
+        $this->assertSame(2, $inventory->fresh()->available_quantity);
+        $this->assertSame(1, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(1, (int) $other->balances()->where('product_inventory_id', $inventory->id)->value('allocated_quantity'));
+        $this->assertSame(2, (int) $inventory->allocationBalances()->sum('allocated_quantity'));
+    }
+
+    public function test_responsibility_without_own_stock_cannot_reveal_or_adjust_other_holders(): void
+    {
+        [$owner] = $this->receivedPurchase();
+        $inventory = ProductInventory::query()->sole();
+        $actor = $this->user(EmployeeRole::Staff);
+        $assignment = ResponsibilityAssignment::factory()->create(['employee_id' => $actor->employee->id]);
+        ResponsibilityAssignmentBrand::query()->create(['assignment_id' => $assignment->id, 'product_brand_id' => $inventory->product->brand_id]);
+        $this->allowInventoryPermission($actor, $owner, InventoryPermission::AdjustStock);
+        $this->assertFalse(app(InventoryReadService::class)->adjustmentGridInventories($actor)->where('id', $inventory->id)->exists());
+        $this->expectException(AuthorizationException::class);
+        app(InventoryAdjustmentService::class)->post($this->data($inventory, 'saleable_decrease', 1), $actor);
     }
 
     private function data(ProductInventory $inventory, string $type, int $quantity, ?int $receiptItemId = null, ?bool $newPurchase = null, ?int $accountId = null): InventoryAdjustmentData

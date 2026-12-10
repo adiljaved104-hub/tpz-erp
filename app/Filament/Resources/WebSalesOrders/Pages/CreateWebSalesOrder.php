@@ -8,6 +8,9 @@ use App\Enums\OrderPermission;
 use App\Enums\ProductCondition;
 use App\Enums\WebSalesChannel;
 use App\Enums\WebSalesDeliveryType;
+use App\Filament\Pages\Inventory\RenewedQcWorkQueue;
+use App\Filament\Resources\InventoryReservations\InventoryReservationResource;
+use App\Filament\Resources\WebSalesOrders\Schemas\WebSalesOrderForm;
 use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
 use App\Models\User;
 use App\Services\Authorization\OrderAuthorization;
@@ -18,6 +21,7 @@ use Filament\Resources\Pages\CreateRecord;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 
 class CreateWebSalesOrder extends CreateRecord
 {
@@ -27,10 +31,17 @@ class CreateWebSalesOrder extends CreateRecord
 
     public bool $completeDirectly = false;
 
+    #[Locked]
+    public bool $qcOverrideCreation = false;
+
     protected function handleRecordCreation(array $data): Model
     {
         try {
             $dto = self::makeOrderData($data);
+
+            if ($this->qcOverrideCreation) {
+                return app(WebSalesService::class)->createAndDirectShipRenewed($dto, auth()->user(), (string) ($data['qc_override_reason'] ?? ''), (bool) ($data['confirm_qc_override'] ?? false));
+            }
 
             return $this->completeDirectly
                 ? app(WebSalesService::class)->completeSale($dto, auth()->user())
@@ -119,9 +130,20 @@ class CreateWebSalesOrder extends CreateRecord
     {
         return [
             $this->getCreateFormAction(),
+            Action::make('saveDirectShipQcOverride')->label('Save as Shipped (QC Override)')->color('warning')->requiresConfirmation()
+                ->modalDescription('Waive QC assignment and QR scanning and post physical shipment. Stock ownership and QC failure safeguards remain enforced.')
+                ->visible(fn (): bool => WebSalesOrderForm::eligibleQcOverride((array) $this->form->getRawState(), auth()->user()))
+                ->action(function (): void {
+                    $this->qcOverrideCreation = true;
+                    parent::create();
+                }),
             Action::make('completeSale')->label('Complete Sale')->color('success')->requiresConfirmation()
                 ->modalDescription('For Walk-in + Shop Pickup only. This immediately fulfils the sale from Main Warehouse.')
-                ->visible(fn (): bool => $this->canFulfill())->action(fn () => $this->createCompleted()),
+                ->visible(fn (): bool => $this->canFulfill() && ! WebSalesOrderForm::containsRenewed($this->form->getRawState()['items'] ?? []))->action(fn () => $this->createCompleted()),
+            Action::make('stockReservations')->label('Stock Reservations')->url(InventoryReservationResource::getUrl())
+                ->visible(fn (): bool => WebSalesOrderForm::containsRenewed($this->form->getRawState()['items'] ?? []) && InventoryReservationResource::canViewAny()),
+            Action::make('qcDispatch')->label('QC Pending Dispatch')->url(RenewedQcWorkQueue::getUrl())
+                ->visible(fn (): bool => WebSalesOrderForm::containsRenewed($this->form->getRawState()['items'] ?? []) && RenewedQcWorkQueue::canAccess()),
             $this->getCancelFormAction(),
         ];
     }
@@ -129,12 +151,14 @@ class CreateWebSalesOrder extends CreateRecord
     public function create(bool $another = false): void
     {
         $this->completeDirectly = false;
+        $this->qcOverrideCreation = false;
         parent::create($another);
     }
 
     private function createCompleted(): void
     {
         $this->completeDirectly = true;
+        $this->qcOverrideCreation = false;
         parent::create();
     }
 

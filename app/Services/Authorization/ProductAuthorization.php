@@ -10,6 +10,8 @@ use App\Services\Responsibilities\ResponsibilityProductScopeService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class ProductAuthorization
 {
@@ -45,5 +47,27 @@ class ProductAuthorization
         if (! $this->allows($user, $permission, $product)) {
             throw new AuthorizationException;
         }
+    }
+
+    /**
+     * Read-only action presentation for one table render. Writers always use authorize().
+     *
+     * @param Collection<int, Product> $products
+     * @return array<int, array<string, bool>>
+     */
+    public function listingDecisions(User $user, Collection $products): array
+    {
+        $query = DB::table('products')->whereIn('products.id', $products->pluck('id')->all());
+        $this->applyVisibilityScope($query, $user);
+        $visible = $query->pluck('products.id')->flip();
+        $decisions = [];
+        foreach ($products as $product) {
+            foreach (ProductPermission::cases() as $permission) {
+                $decisions[$product->id][$permission->value] = $user->employee?->status === true
+                    && $visible->has($product->id) && $this->resolver->allows($user, $permission, $product);
+            }
+        }
+
+        return $decisions;
     }
 }

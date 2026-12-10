@@ -514,8 +514,12 @@ class ErpDashboardService
     private function addConsolidatedLegacyAttention(Collection $attention, User $user): void
     {
         if ($this->purchases->allows($user, PurchasePermission::View)) {
-            $approved = Purchase::query()->where('status', PurchaseStatus::Approved)->count();
-            $partial = Purchase::query()->where('status', PurchaseStatus::PartiallyReceived)->count();
+            $counts = Purchase::query()->selectRaw(
+                'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS approved, SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS partial',
+                [PurchaseStatus::Approved->value, PurchaseStatus::PartiallyReceived->value],
+            )->first();
+            $approved = (int) ($counts->approved ?? 0);
+            $partial = (int) ($counts->partial ?? 0);
             $this->attentionWhen($attention, $approved, 'Approved purchases awaiting receipt', PurchaseResource::getUrl(), 72);
             $this->attentionWhen($attention, $partial, 'Purchases partially received', PurchaseResource::getUrl(), 73);
         }

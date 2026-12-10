@@ -7,6 +7,7 @@ use App\Enums\ProductPermission;
 use App\Filament\Resources\Products\ProductResource;
 use App\Models\User;
 use App\Services\Authorization\ProductAuthorization;
+use App\Services\Products\ProductListingReadBatch;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
@@ -14,6 +15,25 @@ use Filament\Resources\Pages\ListRecords;
 class ListProducts extends ListRecords
 {
     protected static string $resource = ProductResource::class;
+
+    public function rendering(): void
+    {
+        if (($actor = auth()->user()) instanceof User) {
+            $records = $this->getTableRecords();
+            app(ProductListingReadBatch::class)->begin($actor, $records instanceof \Illuminate\Contracts\Pagination\Paginator
+                ? $records->getCollection() : $records);
+        }
+    }
+
+    public function rendered(): void
+    {
+        app(ProductListingReadBatch::class)->end();
+    }
+
+    public function exception($exception, $stopPropagation): void
+    {
+        app(ProductListingReadBatch::class)->end();
+    }
 
     protected function getHeaderActions(): array
     {

@@ -320,6 +320,7 @@ class AppServiceProvider extends ServiceProvider
             fn ($app): ReportRegistry => new ReportRegistry($app->tagged('reports.providers')),
         );
         $this->app->scoped(ServiceCaseAssigneeService::class);
+        $this->app->scoped(\App\Services\Products\ProductListingReadBatch::class);
         $this->app->scoped(NavigationPreferenceService::class);
         $this->app->singleton(MarketplaceMonitorManager::class, fn ($app): MarketplaceMonitorManager => new MarketplaceMonitorManager([
             $app->make(AmazonUaeMonitorAdapter::class),

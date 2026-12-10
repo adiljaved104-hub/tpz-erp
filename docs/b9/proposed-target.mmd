@@ -1,0 +1,36 @@
+erDiagram
+    %% B9 proposed preservation architecture, not executable DDL.
+    %% Existing operational entities remain unchanged.
+    %% Full physical FK baseline is in the local 248-table metadata diagram.
+    products ||--o{ product_inventories : "physical product"
+    warehouses ||--o{ product_inventories : "physical location"
+    product_inventories ||--o{ stock_movements : "append-only provenance"
+    stock_movements ||--o{ stock_movement_bucket_changes : "recorded bucket changes"
+    inventory_allocation_accounts ||--o{ inventory_allocation_balances : "custody account"
+    product_inventories ||--o{ inventory_allocation_balances : "subset custody, never extra stock"
+    inventory_allocation_accounts ||--o{ inventory_allocation_events : "custody provenance"
+    product_inventories ||--o{ inventory_reservations : "existing reservation rules"
+    orders ||--o{ order_items : "issued item facts"
+    order_items o|--o{ inventory_reservations : "optional order provenance"
+    stock_transfers ||--o{ stock_transfer_items : "dispatch and transit facts"
+    tax_invoices ||--o{ tax_invoice_items : "immutable issued descriptions and totals"
+    accounting_journals ||--o{ accounting_journal_lines : "posting controls remain closed"
+
+    %% H2-only additive overlay: proposed until separately approved Staging release.
+    %% Operational IDs below are logical references, NOT proposed restrictive FKs.
+    inventory_analytics_captures ||--o{ inventory_analytics_products : "captured product dimension"
+    inventory_analytics_captures ||--o{ inventory_analytics_warehouses : "captured warehouse dimension"
+    inventory_analytics_captures ||--o{ inventory_analytics_accounts : "captured account dimension"
+    inventory_analytics_captures ||--o{ inventory_analytics_source_watermarks : "source provenance"
+    inventory_analytics_products ||--o{ inventory_analytics_positions : "same-capture product FK"
+    inventory_analytics_warehouses ||--o{ inventory_analytics_positions : "same-capture warehouse FK"
+    inventory_analytics_positions ||--o| inventory_analytics_position_values : "authorized financial observation"
+    inventory_analytics_captures ||--o{ inventory_analytics_transit_positions : "separate transit"
+    inventory_analytics_transit_positions ||--o| inventory_analytics_transit_values : "recorded transit values"
+    inventory_analytics_positions ||--o{ inventory_analytics_allocations : "custody subset"
+    inventory_analytics_accounts ||--o{ inventory_analytics_allocations : "same-capture account FK"
+    products }o..o{ inventory_analytics_products : "logical temporal identity only"
+    warehouses }o..o{ inventory_analytics_warehouses : "logical temporal identity only"
+
+    %% No generic entity registry, JSON rewrite or master-column deletion proposed.
+    %% Retain historical snapshots and existing precision; no retroactive current costs.

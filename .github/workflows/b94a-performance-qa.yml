@@ -1,0 +1,124 @@
+name: B9.4A Read Performance QA
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - 'app/Services/Inventory/**'
+      - 'app/Filament/Pages/Inventory/**'
+      - 'tests/Feature/Performance/**'
+      - 'tests/Support/B94PerformanceBootstrap.php'
+      - '.github/workflows/b94a-performance-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [mysql, sqlite]
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: tpz_b94a_performance_test
+          MYSQL_USER: tpz_test
+          MYSQL_PASSWORD: disposable_ci_only
+          MYSQL_ROOT_PASSWORD: disposable_root_only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdisposable_root_only"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+    env:
+      APP_ENV: testing
+      APP_KEY: 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+      DB_CONNECTION: ${{ matrix.database }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: tpz_b94a_performance_test
+      DB_USERNAME: tpz_test
+      DB_PASSWORD: disposable_ci_only
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      ERP_BACKUP_SCHEDULE_ENABLED: 'false'
+      HIKVISION_ENABLED: 'false'
+      MARKETPLACE_BROWSER_WORKER_ENABLED: 'false'
+      INVENTORY_ANALYTICS_CAPTURE_ENABLED: 'false'
+      INVENTORY_ANALYTICS_READ_ENABLED: 'false'
+      INVENTORY_ANALYTICS_HOURLY_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, pdo_sqlite, gd
+          coverage: none
+      - name: Locked dependencies and submitted PHP formatting
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts
+          base=110b8bc18570aa72438c5604631ec7dee6c2e1c9
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --check "$base" HEAD
+          test -z "$(git diff --name-only "$base" HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Accounting app/Services/Responsibilities app/Services/Orders app/Services/Invoices app/Services/Inventory/InventoryAdjustmentService.php app/Services/Inventory/InventoryReadService.php resources/views/invoices)"
+          mapfile -t paths < <(git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php')
+          test "${#paths[@]}" -gt 0
+          for path in "${paths[@]}"; do php -l "$path"; done
+          vendor/bin/pint --test "${paths[@]}"
+      - name: Select disposable SQLite database
+        if: matrix.database == 'sqlite'
+        run: |
+          mkdir -p .codex
+          touch .codex/b94a-performance-test.sqlite
+          echo "DB_DATABASE=$GITHUB_WORKSPACE/.codex/b94a-performance-test.sqlite" >> "$GITHUB_ENV"
+      - name: Migrate disposable MySQL with step-local DDL identity
+        if: matrix.database == 'mysql'
+        env:
+          DB_USERNAME: root
+          DB_PASSWORD: disposable_root_only
+        run: php artisan migrate --force --no-interaction
+      - name: Migrate disposable SQLite
+        if: matrix.database == 'sqlite'
+        run: php artisan migrate --force --no-interaction
+      - name: Restricted application identity and focused regressions
+        run: |
+          if [ "$DB_CONNECTION" = mysql ]; then test "$DB_USERNAME" = tpz_test; fi
+          vendor/bin/phpunit --bootstrap tests/Support/B94PerformanceBootstrap.php --log-junit b94a-performance.xml tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php
+          vendor/bin/phpunit --bootstrap tests/Support/B94PerformanceBootstrap.php --log-junit b94a-adjustments.xml tests/Feature/Inventory/InventoryAdjustmentTest.php
+          php artisan view:cache
+          cat .codex/b94a-performance-*.json
+      - name: Matched baseline measurement on unchanged application source
+        run: |
+          git worktree add --detach ../b94a-baseline 110b8bc18570aa72438c5604631ec7dee6c2e1c9
+          cp -a vendor ../b94a-baseline/vendor
+          mkdir -p ../b94a-baseline/tests/Feature/Performance ../b94a-baseline/.codex
+          cp tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php ../b94a-baseline/tests/Feature/Performance/
+          cp tests/Support/B94PerformanceBootstrap.php ../b94a-baseline/tests/Support/
+          cd ../b94a-baseline
+          composer dump-autoload --no-scripts --quiet
+          # Same disposable database; each method rolls back its synthetic fixtures.
+          # A baseline budget failure is expected; require actual recorded evidence.
+          if vendor/bin/phpunit --bootstrap tests/Support/B94PerformanceBootstrap.php --filter test_owner_and_employee_rows_have_bounded_queries_and_preserve_inventory tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php > .codex/baseline-budget.txt 2>&1; then
+            echo "Untouched baseline unexpectedly met the regression budget"; exit 1
+          fi
+          php -r '$p=".codex/b94a-performance-".getenv("DB_CONNECTION").".json"; $j=json_decode(file_get_contents($p),true,512,JSON_THROW_ON_ERROR); foreach([10,20] as $n) { if(($j["row_reads"]["owner"][$n]["queries"]??0)<=10) {exit(1);} }'
+          vendor/bin/phpunit --bootstrap tests/Support/B94PerformanceBootstrap.php --filter test_seven_initial_documents_and_dashboard_service_preserve_business_state tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php
+          mkdir -p "$GITHUB_WORKSPACE/.codex/baseline"
+          cp .codex/b94a-performance-*.json .codex/baseline-budget.txt "$GITHUB_WORKSPACE/.codex/baseline/"
+          cat .codex/b94a-performance-*.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b94a-${{ matrix.database }}-evidence
+          include-hidden-files: true
+          path: |
+            .codex/b94a-performance-*.json
+            .codex/baseline/*
+            b94a-*.xml

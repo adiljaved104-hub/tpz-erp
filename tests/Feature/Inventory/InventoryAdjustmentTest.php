@@ -898,10 +898,12 @@ class InventoryAdjustmentTest extends TestCase
             'reason' => $data->reason, 'idempotency_key' => $data->idempotencyKey,
             'allocation_account_id' => $data->allocationAccountId];
         Livewire::actingAs($actor)->test(StockAdjustments::class)
-            ->set('drafts', [$inventory->id => [...$payload, 'selected' => true]])
-            ->call('saveAll')->assertHasNoErrors();
+            ->set("drafts.{$inventory->id}", [...$payload, 'selected' => true])
+            ->assertSet("drafts.{$inventory->id}.quantity", $data->quantity)
+            ->call('saveAll')->assertHasNoErrors()->assertSet("savedRows.{$inventory->id}", 'Saved');
         Livewire::actingAs($actor)->test(StockAdjustments::class)
-            ->set('drafts', [$inventory->id => [...$payload, 'selected' => true, 'quantity' => $data->quantity + 1]])
+            ->set("drafts.{$inventory->id}", [...$payload, 'selected' => true, 'quantity' => $data->quantity + 1])
+            ->assertSet("drafts.{$inventory->id}.quantity", $data->quantity + 1)
             ->call('saveAll')->assertHasErrors(['idempotency_key']);
         app('auth')->forgetGuards();
         $token = $actor->createToken('Synthetic adjustment retry')->plainTextToken;

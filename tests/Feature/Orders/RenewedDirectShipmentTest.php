@@ -400,8 +400,9 @@ class RenewedDirectShipmentTest extends TestCase
             'customer_name' => 'QC creation form customer', 'customer_phone' => '+971500000001',
             'web_sales_channel' => WebSalesChannel::Website->value, 'delivery_type' => WebSalesDeliveryType::Courier->value,
             'courier_name' => 'Courier', 'idempotency_key' => $key,
-            'items' => [['product_id' => $f['product']->id, 'source_type' => 'existing_product', 'quantity' => 1, 'selling_price' => '1500.00']],
-        ])->callAction(TestAction::make('saveDirectShipQcOverride')->schemaComponent(true, 'content'))
+        ])->set('data.items', ['line' => ['product_id' => $f['product']->id, 'source_type' => 'existing_product', 'quantity' => 1, 'selling_price' => '1500.00']])
+            ->assertSee('Save as Shipped (QC Override)')
+            ->callAction(TestAction::make('saveDirectShipQcOverride')->schemaComponent('form-actions', 'content'))
             ->assertHasErrors(['data.qc_override_reason', 'data.confirm_qc_override']);
         $this->assertFalse(Order::query()->where('idempotency_key', $key)->exists());
         $this->assertSame(5, $f['inventory']->fresh()->available_quantity);

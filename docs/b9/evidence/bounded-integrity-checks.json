@@ -1,0 +1,40 @@
+{
+  "observed_at": "2026-12-10T10:47:50+00:00",
+  "sample_limit_per_check": 2000,
+  "checks": {
+    "physical_product_parent": {
+      "sampled": 47,
+      "orphaned": "0"
+    },
+    "physical_warehouse_parent": {
+      "sampled": 47,
+      "orphaned": "0"
+    },
+    "allocation_inventory_parent": {
+      "sampled": 51,
+      "orphaned": "0"
+    },
+    "allocation_account_parent": {
+      "sampled": 51,
+      "orphaned": "0"
+    },
+    "transfer_item_parent": {
+      "sampled": 17,
+      "orphaned": "0"
+    },
+    "invoice_item_parent": {
+      "sampled": 33,
+      "orphaned": "0"
+    },
+    "reservation_inventory_dimensions": {
+      "sampled": 98,
+      "orphaned": "0",
+      "dimension_mismatches": "0"
+    },
+    "movement_inventory_dimensions": {
+      "sampled": 333,
+      "orphaned": "0",
+      "dimension_mismatches": "0"
+    }
+  }
+}

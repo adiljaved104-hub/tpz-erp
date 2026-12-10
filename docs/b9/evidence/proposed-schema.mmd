@@ -1,0 +1,2170 @@
+erDiagram
+    %% Proposed preservation baseline plus conceptual H2 overlay; no executable DDL.
+    accounting_accounts {
+        bigint_unsigned id PK
+        bigint_unsigned accounting_book_id FK
+        bigint_unsigned parent_id FK
+    }
+    accounting_books {
+        bigint_unsigned id PK
+        bigint_unsigned created_by_user_id FK
+    }
+    accounting_import_batch_items {
+        bigint_unsigned id PK
+        bigint_unsigned batch_id FK
+        bigint_unsigned source_identity_id FK
+    }
+    accounting_import_batches {
+        bigint_unsigned id PK
+        bigint_unsigned created_by_user_id FK
+    }
+    accounting_import_links {
+        bigint_unsigned id PK
+        bigint_unsigned batch_item_id FK
+    }
+    accounting_import_mappings {
+        bigint_unsigned id PK
+        bigint_unsigned batch_id FK
+        bigint_unsigned mapped_by_user_id FK
+    }
+    accounting_import_reconciliations {
+        bigint_unsigned id PK
+        bigint_unsigned batch_id FK
+    }
+    accounting_import_source_identities {
+        bigint_unsigned id PK
+    }
+    accounting_journal_lines {
+        bigint_unsigned id PK
+        bigint_unsigned journal_id FK
+        bigint_unsigned account_id FK
+    }
+    accounting_journals {
+        bigint_unsigned id PK
+        bigint_unsigned accounting_book_id FK
+        bigint_unsigned accounting_period_id FK
+        bigint_unsigned reversal_of_journal_id FK
+        bigint_unsigned posted_by_user_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    accounting_obligations {
+        bigint_unsigned id PK
+        bigint_unsigned created_by_user_id FK
+    }
+    accounting_periods {
+        bigint_unsigned id PK
+        bigint_unsigned accounting_book_id FK
+        bigint_unsigned closed_by_user_id FK
+    }
+    accounting_supplier_adjustment_allocations {
+        bigint_unsigned id PK
+        bigint_unsigned adjustment_id FK
+        bigint_unsigned bill_id FK
+    }
+    accounting_supplier_adjustments {
+        bigint_unsigned id PK
+        bigint_unsigned accounting_book_id FK
+        bigint_unsigned supplier_id FK
+        bigint_unsigned bill_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    accounting_supplier_bill_lines {
+        bigint_unsigned id PK
+        bigint_unsigned bill_id FK
+        bigint_unsigned purchase_item_id FK
+        bigint_unsigned product_id FK
+    }
+    accounting_supplier_bills {
+        bigint_unsigned id PK
+        bigint_unsigned accounting_book_id FK
+        bigint_unsigned supplier_id FK
+        bigint_unsigned purchase_id FK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned approved_by_user_id FK
+    }
+    accounting_supplier_payment_allocations {
+        bigint_unsigned id PK
+        bigint_unsigned payment_id FK
+        bigint_unsigned bill_id FK
+    }
+    accounting_supplier_payments {
+        bigint_unsigned id PK
+        bigint_unsigned accounting_book_id FK
+        bigint_unsigned supplier_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    activity_logs {
+        bigint_unsigned id PK
+        bigint_unsigned actor_user_id FK
+    }
+    ai_assistant_audits {
+        bigint_unsigned id PK
+        bigint_unsigned user_id FK
+        bigint_unsigned conversation_id FK
+    }
+    ai_assistant_conversations {
+        bigint_unsigned id PK
+        bigint_unsigned user_id FK
+    }
+    ai_assistant_messages {
+        bigint_unsigned id PK
+        bigint_unsigned conversation_id FK
+    }
+    ai_assistant_settings {
+        tinyint_unsigned id PK
+    }
+    ai_assistant_usage {
+        bigint_unsigned id PK
+        bigint_unsigned user_id FK
+        bigint_unsigned message_id FK
+    }
+    attendance_corrections {
+        bigint_unsigned id PK
+        bigint_unsigned employee_attendance_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    attendance_evidence_links {
+        bigint_unsigned id PK
+        bigint_unsigned employee_attendance_id FK
+        bigint_unsigned biometric_attendance_event_id FK
+    }
+    attendance_policies {
+        bigint_unsigned id PK
+        bigint_unsigned created_by_user_id FK
+    }
+    authentication_otp_challenges {
+        char_36_ id PK
+        bigint_unsigned user_id FK
+    }
+    backup_settings {
+        tinyint_unsigned id PK
+        bigint_unsigned updated_by_user_id FK
+    }
+    biometric_attendance_events {
+        bigint_unsigned id PK
+    }
+    biometric_attendance_sync_runs {
+        bigint_unsigned id PK
+        bigint_unsigned initiated_by_user_id FK
+    }
+    biometric_employee_identifiers {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned mapped_by_user_id FK
+    }
+    biometric_event_employee_mappings {
+        bigint_unsigned id PK
+        bigint_unsigned biometric_attendance_event_id FK
+        bigint_unsigned employee_id FK
+        bigint_unsigned biometric_employee_identifier_id FK
+        bigint_unsigned mapped_by_user_id FK
+        bigint_unsigned superseded_by_user_id FK
+    }
+    cache {
+        varchar_255_ key PK
+    }
+    cache_locks {
+        varchar_255_ key PK
+    }
+    comp_off_approval_events {
+        bigint_unsigned id PK
+        bigint_unsigned comp_off_sunday_duty_id FK
+        bigint_unsigned comp_off_credit_request_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    comp_off_credit_request_days {
+        bigint_unsigned id PK
+        bigint_unsigned comp_off_credit_request_id FK
+        bigint_unsigned work_schedule_id FK
+    }
+    comp_off_credit_requests {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned submitted_by_user_id FK
+        bigint_unsigned decided_by_user_id FK
+    }
+    comp_off_sunday_duties {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned authorized_by_user_id FK
+        bigint_unsigned decided_by_user_id FK
+        bigint_unsigned employee_attendance_id FK
+    }
+    comp_off_wallet_entries {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned comp_off_sunday_duty_id FK
+        bigint_unsigned comp_off_credit_request_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    company_profiles {
+        tinyint_unsigned id PK
+        bigint_unsigned updated_by_user_id FK
+    }
+    company_work_schedule_versions {
+        bigint_unsigned id PK
+        bigint_unsigned work_schedule_id FK
+        bigint_unsigned approved_by_user_id FK
+    }
+    compensatory_offs {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned granted_by_user_id FK
+        bigint_unsigned approved_by_user_id FK
+    }
+    complaint_status_events {
+        bigint_unsigned id PK
+        bigint_unsigned complaint_id FK
+        bigint_unsigned changed_by_user_id FK
+    }
+    complaints {
+        bigint_unsigned id PK
+        bigint_unsigned marketplace_platform_id FK
+        bigint_unsigned order_id FK
+        bigint_unsigned customer_return_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned warranty_repair_id FK
+        bigint_unsigned safet_claim_id FK
+        bigint_unsigned assigned_to_user_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    component_recovery_value_events {
+        bigint_unsigned id PK
+        bigint_unsigned component_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    components {
+        bigint_unsigned id PK
+        bigint_unsigned product_id FK
+        bigint_unsigned recovery_approved_by_user_id FK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned updated_by_user_id FK
+    }
+    conversation_message_pins {
+        bigint_unsigned id PK
+        bigint_unsigned conversation_id FK
+        bigint_unsigned conversation_message_id FK
+        bigint_unsigned pinned_by_user_id FK
+    }
+    conversation_message_reactions {
+        bigint_unsigned id PK
+        bigint_unsigned conversation_message_id FK
+        bigint_unsigned employee_id FK
+    }
+    conversation_messages {
+        bigint_unsigned id PK
+        bigint_unsigned conversation_id FK
+        bigint_unsigned sender_employee_id FK
+        bigint_unsigned reply_to_message_id FK
+    }
+    conversation_participants {
+        bigint_unsigned id PK
+        bigint_unsigned conversation_id FK
+        bigint_unsigned employee_id FK
+        bigint_unsigned last_read_message_id FK
+    }
+    conversations {
+        bigint_unsigned id PK
+        bigint_unsigned team_id FK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned archived_by_user_id FK
+    }
+    customer_return_evidence {
+        bigint_unsigned id PK
+        bigint_unsigned finding_id FK
+        bigint_unsigned uploaded_by_user_id FK
+    }
+    customer_return_evidence_labels {
+        bigint_unsigned id PK
+        bigint_unsigned customer_return_evidence_id FK
+    }
+    customer_return_exception_cases {
+        bigint_unsigned id PK
+        bigint_unsigned customer_return_item_id FK
+        bigint_unsigned finding_id FK
+        bigint_unsigned evidence_id FK
+        bigint_unsigned inventory_reservation_id FK
+        bigint_unsigned damaged_stock_event_id FK
+        bigint_unsigned assigned_to_user_id FK
+        bigint_unsigned reviewed_by_user_id FK
+    }
+    customer_return_exception_events {
+        bigint_unsigned id PK
+        bigint_unsigned case_id FK
+        bigint_unsigned actor_user_id FK
+        bigint_unsigned finding_id FK
+    }
+    customer_return_findings {
+        bigint_unsigned id PK
+        bigint_unsigned customer_return_item_id FK
+        bigint_unsigned recorded_by_user_id FK
+    }
+    customer_return_inspections {
+        bigint_unsigned id PK
+        bigint_unsigned customer_return_item_id FK
+        bigint_unsigned marketplace_return_removal_item_id FK
+        bigint_unsigned inspected_by_user_id FK
+    }
+    customer_return_items {
+        bigint_unsigned id PK
+        bigint_unsigned customer_return_id FK
+        bigint_unsigned order_item_id FK
+        bigint_unsigned order_fulfillment_item_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned company_receiving_warehouse_id FK
+    }
+    customer_return_marketplace_dispositions {
+        bigint_unsigned id PK
+        bigint_unsigned customer_return_item_id FK
+        bigint_unsigned recorded_by_user_id FK
+    }
+    customer_return_quarantines {
+        bigint_unsigned id PK
+        bigint_unsigned customer_return_item_id FK
+        bigint_unsigned finding_id FK
+        bigint_unsigned custody_warehouse_id FK
+        bigint_unsigned recorded_by_user_id FK
+        bigint_unsigned reviewed_by_user_id FK
+    }
+    customer_return_refunds {
+        bigint_unsigned id PK
+        bigint_unsigned customer_return_id FK
+        bigint_unsigned warranty_repair_id FK
+        bigint_unsigned recorded_by_user_id FK
+    }
+    customer_return_status_events {
+        bigint_unsigned id PK
+        bigint_unsigned customer_return_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    customer_return_video_upload_sessions {
+        char_36_ id PK
+        bigint_unsigned customer_return_id FK
+        bigint_unsigned customer_return_item_id FK
+        bigint_unsigned employee_user_id FK
+        bigint_unsigned evidence_id FK
+    }
+    customer_returns {
+        bigint_unsigned id PK
+        bigint_unsigned order_id FK
+        bigint_unsigned marketplace_platform_id FK
+        bigint_unsigned fulfillment_warehouse_id FK
+        bigint_unsigned receiving_warehouse_id FK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned received_by_user_id FK
+    }
+    damaged_stock_events {
+        bigint_unsigned id PK
+        bigint_unsigned product_inventory_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned warehouse_id FK
+        bigint_unsigned marketplace_platform_id FK
+        bigint_unsigned customer_return_id FK
+        bigint_unsigned customer_return_item_id FK
+        bigint_unsigned customer_return_inspection_id FK
+        bigint_unsigned order_id FK
+        bigint_unsigned reported_by_user_id FK
+    }
+    email_settings {
+        tinyint_unsigned id PK
+        bigint_unsigned updated_by_user_id FK
+    }
+    employee_annual_leave_activations {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned review_id FK
+        bigint_unsigned approved_by_user_id FK
+    }
+    employee_attendances {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned work_schedule_id FK
+        bigint_unsigned attendance_policy_id FK
+    }
+    employee_joining_date_audits {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    employee_loan_repayments {
+        bigint_unsigned id PK
+        bigint_unsigned employee_loan_id FK
+        bigint_unsigned repayment_transaction_id FK
+        bigint_unsigned recorded_by_user_id FK
+    }
+    employee_loans {
+        bigint_unsigned id PK
+        bigint_unsigned loan_transaction_id FK
+        bigint_unsigned employee_id FK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned updated_by_user_id FK
+    }
+    employee_permission_overrides {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned granted_by_user_id FK
+    }
+    employee_warnings {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned warning_category_id FK
+        bigint_unsigned warning_template_id FK
+        bigint_unsigned issued_by_user_id FK
+        bigint_unsigned closed_by_user_id FK
+    }
+    employees {
+        bigint_unsigned id PK
+        bigint_unsigned user_id FK
+        bigint_unsigned team_id FK
+        bigint_unsigned joining_date_verified_by_user_id FK
+    }
+    expenses {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned updated_by_user_id FK
+        bigint_unsigned voided_by_user_id FK
+    }
+    failed_jobs {
+        bigint_unsigned id PK
+    }
+    historical_leave_events {
+        bigint_unsigned id PK
+        bigint_unsigned historical_leave_record_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    historical_leave_import_batches {
+        bigint_unsigned id PK
+        bigint_unsigned uploaded_by_user_id FK
+    }
+    historical_leave_reconciliation_reviews {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned reviewed_by_user_id FK
+    }
+    historical_leave_record_days {
+        bigint_unsigned id PK
+        bigint_unsigned historical_leave_record_id FK
+        bigint_unsigned work_schedule_id FK
+        bigint_unsigned public_holiday_id FK
+        bigint_unsigned compensatory_off_id FK
+    }
+    historical_leave_records {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned leave_type_id FK
+        bigint_unsigned leave_policy_id FK
+        bigint_unsigned import_batch_id FK
+        bigint_unsigned recorded_by_user_id FK
+        bigint_unsigned approved_by_user_id FK
+        bigint_unsigned correction_of_record_id FK
+    }
+    historical_leave_workflow_activations {
+        bigint_unsigned id PK
+        bigint_unsigned approved_by_user_id FK
+    }
+    hr_acknowledgments {
+        bigint_unsigned id PK
+        bigint_unsigned employee_warning_id FK
+        bigint_unsigned hr_notice_id FK
+        bigint_unsigned employee_id FK
+        bigint_unsigned acknowledged_by_user_id FK
+    }
+    hr_notice_recipients {
+        bigint_unsigned id PK
+        bigint_unsigned hr_notice_id FK
+        bigint_unsigned employee_id FK
+    }
+    hr_notices {
+        bigint_unsigned id PK
+        bigint_unsigned notice_category_id FK
+        bigint_unsigned notice_template_id FK
+        bigint_unsigned team_id FK
+        bigint_unsigned published_by_user_id FK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned archived_by_user_id FK
+    }
+    hr_settings {
+        varchar_100_ key PK
+        bigint_unsigned updated_by_user_id FK
+    }
+    inventory_adjustments {
+        bigint_unsigned id PK
+        bigint_unsigned product_inventory_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned warehouse_id FK
+        bigint_unsigned performed_by_user_id FK
+        bigint_unsigned purchase_receipt_id FK
+        bigint_unsigned purchase_receipt_item_id FK
+        bigint_unsigned allocation_account_id FK
+    }
+    inventory_allocation_accounts {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned team_id FK
+    }
+    inventory_allocation_balances {
+        bigint_unsigned id PK
+        bigint_unsigned account_id FK
+        bigint_unsigned product_inventory_id FK
+    }
+    inventory_allocation_events {
+        bigint_unsigned id PK
+        bigint_unsigned product_inventory_id FK
+        bigint_unsigned from_account_id FK
+        bigint_unsigned to_account_id FK
+        bigint_unsigned order_id FK
+        bigint_unsigned purchase_receipt_id FK
+        bigint_unsigned performed_by_user_id FK
+    }
+    inventory_allocation_reservation_lines {
+        bigint_unsigned id PK
+        bigint_unsigned inventory_reservation_id FK
+        bigint_unsigned account_id FK
+    }
+    inventory_allocation_rules {
+        bigint_unsigned id PK
+        bigint_unsigned target_account_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned product_brand_id FK
+        bigint_unsigned product_category_id FK
+        bigint_unsigned warehouse_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    inventory_allocation_settings {
+        bigint_unsigned id PK
+        bigint_unsigned updated_by_user_id FK
+    }
+    inventory_allocation_transition_lines {
+        bigint_unsigned id PK
+        bigint_unsigned account_id FK
+        bigint_unsigned source_product_inventory_id FK
+        bigint_unsigned destination_product_inventory_id FK
+        bigint_unsigned order_item_id FK
+    }
+    inventory_reservations {
+        bigint_unsigned id PK
+        bigint_unsigned order_item_id FK
+        bigint_unsigned order_item_upgrade_selection_id FK
+        bigint_unsigned upgrade_recipe_line_id FK
+        bigint_unsigned product_inventory_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned warehouse_id FK
+        bigint_unsigned reserved_by_user_id FK
+        bigint_unsigned released_by_user_id FK
+        bigint_unsigned fulfilled_by_user_id FK
+        bigint_unsigned marketplace_platform_id FK
+        bigint_unsigned converted_order_id FK
+        bigint_unsigned converted_by_user_id FK
+    }
+    inventory_responsibility_quantities {
+        bigint_unsigned assignment_id PK
+        bigint_unsigned product_inventory_id FK
+    }
+    invoice_settings {
+        tinyint_unsigned id PK
+        bigint_unsigned updated_by_user_id FK
+    }
+    job_batches {
+        varchar_255_ id PK
+    }
+    jobs {
+        bigint_unsigned id PK
+    }
+    leave_cycle_adjustments {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned recorded_by_user_id FK
+    }
+    leave_entitlement_adjustments {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned approved_by_user_id FK
+    }
+    leave_policies {
+        bigint_unsigned id PK
+        bigint_unsigned created_by_user_id FK
+    }
+    leave_policy_events {
+        bigint_unsigned id PK
+        bigint_unsigned leave_policy_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    leave_request_days {
+        bigint_unsigned id PK
+        bigint_unsigned leave_request_id FK
+        bigint_unsigned work_schedule_id FK
+        bigint_unsigned public_holiday_id FK
+        bigint_unsigned compensatory_off_id FK
+    }
+    leave_request_events {
+        bigint_unsigned id PK
+        bigint_unsigned leave_request_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    leave_requests {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned team_id_at_request FK
+        bigint_unsigned leave_type_id FK
+        bigint_unsigned leave_policy_id FK
+        bigint_unsigned decided_by_user_id FK
+        bigint_unsigned recorded_by_user_id FK
+    }
+    leave_types {
+        bigint_unsigned id PK
+        bigint_unsigned created_by_user_id FK
+    }
+    login_email_change_requests {
+        char_36_ id PK
+        bigint_unsigned user_id FK
+        bigint_unsigned initiated_by_user_id FK
+        char_36_ current_otp_challenge_id FK
+        char_36_ new_otp_challenge_id FK
+    }
+    login_email_recovery_requests {
+        char_36_ id PK
+        bigint_unsigned user_id FK
+        bigint_unsigned initiated_by_user_id FK
+        char_36_ owner_2fa_challenge_id FK
+        char_36_ new_otp_challenge_id FK
+    }
+    login_security_settings {
+        tinyint_unsigned id PK
+        bigint_unsigned updated_by_user_id FK
+    }
+    manual_sourcing_shipment_postings {
+        bigint_unsigned id PK
+        bigint_unsigned sourcing_line_id FK
+        bigint_unsigned order_id FK
+        bigint_unsigned order_item_id FK
+        bigint_unsigned purchase_id FK
+        bigint_unsigned purchase_receipt_id FK
+        bigint_unsigned posted_by_user_id FK
+    }
+    marketplace_accounts {
+        bigint_unsigned id PK
+        bigint_unsigned marketplace_platform_id FK
+    }
+    marketplace_connection_capabilities {
+        bigint_unsigned id PK
+        bigint_unsigned marketplace_connection_id FK
+    }
+    marketplace_connections {
+        bigint_unsigned id PK
+        bigint_unsigned marketplace_account_id FK
+    }
+    marketplace_credential_vaults {
+        bigint_unsigned id PK
+    }
+    marketplace_monitor_observations {
+        bigint_unsigned id PK
+        bigint_unsigned listing_id FK
+        bigint_unsigned marketplace_account_id FK
+        bigint_unsigned marketplace_connection_id FK
+    }
+    marketplace_monitoring_settings {
+        tinyint_unsigned id PK
+        bigint_unsigned updated_by_user_id FK
+    }
+    marketplace_operation_incident_recipients {
+        bigint_unsigned id PK
+        bigint_unsigned incident_id FK
+        bigint_unsigned user_id FK
+    }
+    marketplace_operation_incidents {
+        bigint_unsigned id PK
+        bigint_unsigned product_id FK
+        bigint_unsigned listing_id FK
+        bigint_unsigned marketplace_platform_id FK
+        bigint_unsigned marketplace_account_id FK
+        bigint_unsigned responsibility_assignment_id FK
+        bigint_unsigned responsible_employee_id FK
+        bigint_unsigned responsible_team_id FK
+    }
+    marketplace_order_event_items {
+        bigint_unsigned id PK
+        bigint_unsigned marketplace_order_event_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned listing_id FK
+    }
+    marketplace_order_events {
+        bigint_unsigned id PK
+        bigint_unsigned marketplace_account_id FK
+    }
+    marketplace_order_invoices {
+        bigint_unsigned id PK
+        bigint_unsigned order_id FK
+        bigint_unsigned tax_invoice_id FK
+        bigint_unsigned requested_by_user_id FK
+    }
+    marketplace_platforms {
+        bigint_unsigned id PK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned default_return_receiving_warehouse_id FK
+    }
+    marketplace_return_removal_events {
+        bigint_unsigned id PK
+        bigint_unsigned marketplace_return_removal_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    marketplace_return_removal_items {
+        bigint_unsigned id PK
+        bigint_unsigned marketplace_return_removal_id FK
+        bigint_unsigned customer_return_item_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned source_product_inventory_id FK
+        bigint_unsigned destination_product_inventory_id FK
+    }
+    marketplace_return_removal_quantity_events {
+        bigint_unsigned id PK
+        bigint_unsigned marketplace_return_removal_item_id FK
+        bigint_unsigned actor_user_id FK
+        bigint_unsigned stock_movement_id FK
+    }
+    marketplace_return_removals {
+        bigint_unsigned id PK
+        bigint_unsigned marketplace_platform_id FK
+        bigint_unsigned source_warehouse_id FK
+        bigint_unsigned destination_warehouse_id FK
+        bigint_unsigned requested_by_user_id FK
+        bigint_unsigned dispatched_by_user_id FK
+        bigint_unsigned received_by_user_id FK
+    }
+    migrations {
+        int_unsigned id PK
+    }
+    mobile_devices {
+        bigint_unsigned id PK
+        bigint_unsigned user_id FK
+        bigint_unsigned personal_access_token_id FK
+    }
+    notice_categories {
+        bigint_unsigned id PK
+        bigint_unsigned created_by_user_id FK
+    }
+    notice_templates {
+        bigint_unsigned id PK
+        bigint_unsigned notice_category_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    notification_rule_deliveries {
+        bigint_unsigned id PK
+        bigint_unsigned recipient_user_id FK
+    }
+    notification_rules {
+        bigint_unsigned id PK
+        bigint_unsigned updated_by_user_id FK
+    }
+    notifications {
+        char_36_ id PK
+    }
+    office_finance_accounts {
+        bigint_unsigned id PK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned updated_by_user_id FK
+    }
+    office_finance_transactions {
+        bigint_unsigned id PK
+        bigint_unsigned office_finance_account_id FK
+        bigint_unsigned employee_id FK
+        bigint_unsigned voided_by_user_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    opening_stock_entries {
+        bigint_unsigned id PK
+        bigint_unsigned product_id FK
+        bigint_unsigned warehouse_id FK
+        bigint_unsigned posted_by_user_id FK
+    }
+    order_amendment_lines {
+        bigint_unsigned id PK
+        bigint_unsigned order_amendment_id FK
+        bigint_unsigned order_item_id FK
+    }
+    order_amendments {
+        bigint_unsigned id PK
+        bigint_unsigned order_id FK
+        bigint_unsigned amended_by_user_id FK
+    }
+    order_fulfillment_items {
+        bigint_unsigned id PK
+        bigint_unsigned order_fulfillment_id FK
+        bigint_unsigned order_item_id FK
+        bigint_unsigned product_inventory_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned warehouse_id FK
+    }
+    order_fulfillments {
+        bigint_unsigned id PK
+        bigint_unsigned order_id FK
+        bigint_unsigned fulfilled_by_user_id FK
+    }
+    order_item_upgrade_selections {
+        bigint_unsigned id PK
+        bigint_unsigned order_item_id FK
+        bigint_unsigned sales_configuration_id FK
+        bigint_unsigned upgrade_recipe_id FK
+        bigint_unsigned selected_by_user_id FK
+    }
+    order_items {
+        bigint_unsigned id PK
+        bigint_unsigned order_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned quotation_item_id FK
+    }
+    order_line_fulfillment_events {
+        bigint_unsigned id PK
+        bigint_unsigned fulfillment_id FK
+        bigint_unsigned recorded_by_user_id FK
+    }
+    order_line_fulfillments {
+        bigint_unsigned id PK
+        bigint_unsigned order_id FK
+        bigint_unsigned order_item_id FK
+        bigint_unsigned purchase_id FK
+        bigint_unsigned purchase_receipt_id FK
+        bigint_unsigned supplier_id FK
+    }
+    order_settings {
+        bigint_unsigned id PK
+        bigint_unsigned updated_by_user_id FK
+    }
+    order_status_events {
+        bigint_unsigned id PK
+        bigint_unsigned order_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    order_upgrade_execution_lines {
+        bigint_unsigned id PK
+        bigint_unsigned order_upgrade_execution_id FK
+        bigint_unsigned upgrade_recipe_line_id FK
+        bigint_unsigned component_id FK
+        bigint_unsigned product_inventory_id FK
+        bigint_unsigned stock_movement_id FK
+    }
+    order_upgrade_executions {
+        bigint_unsigned id PK
+        bigint_unsigned order_item_upgrade_selection_id FK
+        bigint_unsigned order_fulfillment_item_id FK
+        bigint_unsigned executed_by_user_id FK
+    }
+    orders {
+        bigint_unsigned id PK
+        bigint_unsigned warehouse_id FK
+        bigint_unsigned marketplace_platform_id FK
+        bigint_unsigned handled_by_employee_id FK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned reserved_by_user_id FK
+        bigint_unsigned cancelled_by_user_id FK
+    }
+    password_reset_tokens {
+        varchar_255_ email PK
+    }
+    personal_access_tokens {
+        bigint_unsigned id PK
+    }
+    product_brands {
+        bigint_unsigned id PK
+        bigint_unsigned created_by_user_id FK
+    }
+    product_categories {
+        bigint_unsigned id PK
+        bigint_unsigned created_by_user_id FK
+    }
+    product_hardware_profiles {
+        bigint_unsigned id PK
+        bigint_unsigned product_id FK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned updated_by_user_id FK
+    }
+    product_hardware_slots {
+        bigint_unsigned id PK
+        bigint_unsigned product_hardware_profile_id FK
+        bigint_unsigned base_component_id FK
+    }
+    product_images {
+        bigint_unsigned product_id PK
+    }
+    product_inventories {
+        bigint_unsigned id PK
+        bigint_unsigned product_id FK
+        bigint_unsigned warehouse_id FK
+    }
+    product_marketplace_listings {
+        bigint_unsigned id PK
+        bigint_unsigned product_id FK
+        bigint_unsigned marketplace_platform_id FK
+        bigint_unsigned marketplace_account_id FK
+    }
+    products {
+        bigint_unsigned id PK
+        bigint_unsigned brand_id FK
+        bigint_unsigned category_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    public_holidays {
+        bigint_unsigned id PK
+        bigint_unsigned created_by_user_id FK
+    }
+    purchase_items {
+        bigint_unsigned id PK
+        bigint_unsigned purchase_id FK
+        bigint_unsigned product_id FK
+    }
+    purchase_receipt_allocation_lines {
+        bigint_unsigned id PK
+        bigint_unsigned purchase_receipt_item_id FK
+        bigint_unsigned account_id FK
+    }
+    purchase_receipt_correction_allocation_lines {
+        bigint_unsigned id PK
+        bigint_unsigned purchase_receipt_correction_id FK
+        bigint_unsigned purchase_receipt_allocation_line_id FK
+        bigint_unsigned account_id FK
+    }
+    purchase_receipt_corrections {
+        bigint_unsigned id PK
+        bigint_unsigned purchase_id FK
+        bigint_unsigned purchase_receipt_id FK
+        bigint_unsigned purchase_receipt_item_id FK
+        bigint_unsigned purchase_item_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned warehouse_id FK
+        bigint_unsigned performed_by_user_id FK
+    }
+    purchase_receipt_items {
+        bigint_unsigned id PK
+        bigint_unsigned purchase_receipt_id FK
+        bigint_unsigned purchase_item_id FK
+        bigint_unsigned product_id FK
+    }
+    purchase_receipts {
+        bigint_unsigned id PK
+        bigint_unsigned purchase_id FK
+        bigint_unsigned warehouse_id FK
+        bigint_unsigned received_by_user_id FK
+        bigint_unsigned direct_fulfillment_order_id FK
+    }
+    purchases {
+        bigint_unsigned id PK
+        bigint_unsigned supplier_id FK
+        bigint_unsigned warehouse_id FK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned approved_by_user_id FK
+        bigint_unsigned cancelled_by_user_id FK
+        bigint_unsigned closed_by_user_id FK
+        bigint_unsigned handled_by_employee_id FK
+    }
+    qc_bypass_release_reservation_allocations {
+        bigint_unsigned id PK
+        bigint_unsigned bypass_release_id FK
+        bigint_unsigned inventory_reservation_id FK
+        bigint_unsigned order_item_id FK
+        bigint_unsigned allocation_account_id FK
+        bigint_unsigned reserved_by_user_id FK
+        bigint_unsigned released_by_user_id FK
+        bigint_unsigned fulfilled_by_user_id FK
+    }
+    qc_certificates {
+        bigint_unsigned id PK
+        bigint_unsigned inspection_id FK
+        bigint_unsigned device_id FK
+    }
+    qc_check_results {
+        bigint_unsigned id PK
+        bigint_unsigned inspection_id FK
+    }
+    qc_device_claims {
+        bigint_unsigned id PK
+        bigint_unsigned qc_device_id FK
+        bigint_unsigned active_device_id FK
+        bigint_unsigned qc_order_assignment_id FK
+        bigint_unsigned qc_stock_transfer_assignment_id FK
+        bigint_unsigned claimed_by_user_id FK
+        bigint_unsigned released_by_user_id FK
+    }
+    qc_devices {
+        bigint_unsigned id PK
+        bigint_unsigned product_id FK
+    }
+    qc_evidence {
+        bigint_unsigned id PK
+        bigint_unsigned inspection_id FK
+        bigint_unsigned uploaded_by FK
+    }
+    qc_exception_settings {
+        bigint_unsigned id PK
+        bigint_unsigned updated_by_user_id FK
+    }
+    qc_inspections {
+        bigint_unsigned id PK
+        bigint_unsigned device_id FK
+        bigint_unsigned active_device_id FK
+        bigint_unsigned technician_user_id FK
+        bigint_unsigned warehouse_id FK
+        bigint_unsigned order_id FK
+        bigint_unsigned order_item_id FK
+        bigint_unsigned recorded_stock_intake_id FK
+    }
+    qc_order_assignments {
+        bigint_unsigned id PK
+        bigint_unsigned order_id FK
+        bigint_unsigned order_item_id FK
+        bigint_unsigned qc_device_id FK
+        bigint_unsigned qc_certificate_id FK
+        bigint_unsigned active_device_id FK
+        bigint_unsigned assigned_by_user_id FK
+        bigint_unsigned released_by_user_id FK
+    }
+    qc_recorded_stock_bypass_releases {
+        bigint_unsigned id PK
+        bigint_unsigned recorded_stock_intake_id FK
+        bigint_unsigned product_inventory_id FK
+        bigint_unsigned stock_movement_id FK
+        bigint_unsigned released_by_user_id FK
+    }
+    qc_recorded_stock_intake_adjustments {
+        bigint_unsigned id PK
+        bigint_unsigned recorded_stock_intake_id FK
+        bigint_unsigned performed_by_user_id FK
+        bigint_unsigned stock_movement_id FK
+    }
+    qc_recorded_stock_intake_releases {
+        bigint_unsigned id PK
+        bigint_unsigned recorded_stock_intake_id FK
+        bigint_unsigned qc_device_id FK
+        bigint_unsigned qc_inspection_id FK
+        bigint_unsigned qc_certificate_id FK
+        bigint_unsigned stock_movement_id FK
+        bigint_unsigned released_by_user_id FK
+    }
+    qc_recorded_stock_intakes {
+        bigint_unsigned id PK
+        bigint_unsigned purchase_receipt_item_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned warehouse_id FK
+        bigint_unsigned allocation_account_id FK
+    }
+    qc_stock_transfer_assignments {
+        bigint_unsigned id PK
+        bigint_unsigned stock_transfer_id FK
+        bigint_unsigned stock_transfer_item_id FK
+        bigint_unsigned qc_device_id FK
+        bigint_unsigned qc_certificate_id FK
+        bigint_unsigned active_device_id FK
+        bigint_unsigned assigned_by_user_id FK
+        bigint_unsigned released_by_user_id FK
+    }
+    quotation_email_deliveries {
+        bigint_unsigned id PK
+        bigint_unsigned quotation_id FK
+        bigint_unsigned requested_by_user_id FK
+    }
+    quotation_item_sourcing_instructions {
+        bigint_unsigned id PK
+        bigint_unsigned quotation_item_id FK
+        bigint_unsigned configured_by_user_id FK
+    }
+    quotation_items {
+        bigint_unsigned id PK
+        bigint_unsigned quotation_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned manual_brand_id FK
+        bigint_unsigned manual_category_id FK
+        bigint_unsigned materialized_product_id FK
+        bigint_unsigned materialized_by_user_id FK
+    }
+    quotation_sourcing_postings {
+        bigint_unsigned id PK
+        bigint_unsigned sourcing_instruction_id FK
+        bigint_unsigned quotation_item_id FK
+        bigint_unsigned order_item_id FK
+        bigint_unsigned product_inventory_id FK
+        bigint_unsigned posted_by_user_id FK
+    }
+    quotations {
+        bigint_unsigned id PK
+        bigint_unsigned salesperson_employee_id FK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned order_id FK
+        bigint_unsigned tax_invoice_id FK
+        bigint_unsigned warehouse_id FK
+    }
+    reference_sequences {
+        varchar_255_ key PK
+    }
+    repair_stock_classifications {
+        bigint_unsigned id PK
+        bigint_unsigned warranty_repair_id FK
+        bigint_unsigned source_product_inventory_id FK
+        bigint_unsigned destination_product_inventory_id FK
+        bigint_unsigned destination_product_id FK
+        bigint_unsigned source_movement_id FK
+        bigint_unsigned destination_movement_id FK
+        bigint_unsigned approved_by_user_id FK
+    }
+    responsibility_assignment_brands {
+        bigint_unsigned assignment_id PK
+        bigint_unsigned product_brand_id FK
+    }
+    responsibility_assignment_categories {
+        bigint_unsigned assignment_id PK
+        bigint_unsigned product_category_id FK
+    }
+    responsibility_assignment_conditions {
+        bigint_unsigned assignment_id PK
+    }
+    responsibility_assignment_platforms {
+        bigint_unsigned assignment_id PK
+        bigint_unsigned marketplace_platform_id FK
+    }
+    responsibility_assignment_products {
+        bigint_unsigned assignment_id PK
+        bigint_unsigned product_id FK
+    }
+    responsibility_assignment_warehouses {
+        bigint_unsigned assignment_id PK
+        bigint_unsigned warehouse_id FK
+    }
+    responsibility_assignments {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned team_id_at_assignment FK
+        bigint_unsigned assigned_by_user_id FK
+        bigint_unsigned ended_by_user_id FK
+        bigint_unsigned predecessor_assignment_id FK
+    }
+    responsibility_inventory_consumptions {
+        bigint_unsigned id PK
+        bigint_unsigned responsibility_assignment_id FK
+        bigint_unsigned inventory_reservation_id FK
+        bigint_unsigned order_fulfillment_item_id FK
+    }
+    safet_claim_status_events {
+        bigint_unsigned id PK
+        bigint_unsigned safet_claim_id FK
+        bigint_unsigned changed_by_user_id FK
+    }
+    safet_claims {
+        bigint_unsigned id PK
+        bigint_unsigned marketplace_platform_id FK
+        bigint_unsigned customer_return_id FK
+        bigint_unsigned customer_return_item_id FK
+        bigint_unsigned damaged_stock_event_id FK
+        bigint_unsigned order_id FK
+        bigint_unsigned order_item_id FK
+        bigint_unsigned order_fulfillment_item_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned assigned_to_user_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    sales_configurations {
+        bigint_unsigned id PK
+        bigint_unsigned product_id FK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned updated_by_user_id FK
+    }
+    sessions {
+        varchar_255_ id PK
+    }
+    stock_alert_incident_recipients {
+        bigint_unsigned id PK
+        bigint_unsigned stock_alert_incident_id FK
+        bigint_unsigned user_id FK
+    }
+    stock_alert_incidents {
+        bigint_unsigned id PK
+        bigint_unsigned product_inventory_id FK
+    }
+    stock_movement_bucket_changes {
+        bigint_unsigned id PK
+        bigint_unsigned stock_movement_id FK
+    }
+    stock_movements {
+        bigint_unsigned id PK
+        bigint_unsigned product_inventory_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned warehouse_id FK
+        bigint_unsigned reversal_of_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    stock_request_execution_lines {
+        bigint_unsigned id PK
+        bigint_unsigned stock_request_execution_id FK
+        bigint_unsigned stock_request_item_id FK
+        bigint_unsigned stock_request_source_line_id FK
+        bigint_unsigned product_inventory_id FK
+        bigint_unsigned source_account_id FK
+        bigint_unsigned destination_account_id FK
+        bigint_unsigned inventory_reservation_id FK
+    }
+    stock_request_executions {
+        bigint_unsigned id PK
+        bigint_unsigned stock_request_id FK
+        bigint_unsigned executed_by_user_id FK
+        bigint_unsigned order_id FK
+    }
+    stock_request_items {
+        bigint_unsigned id PK
+        bigint_unsigned stock_request_id FK
+        bigint_unsigned product_inventory_id FK
+    }
+    stock_request_source_approval_events {
+        bigint_unsigned id PK
+        bigint_unsigned stock_request_source_line_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    stock_request_source_lines {
+        bigint_unsigned id PK
+        bigint_unsigned stock_request_id FK
+        bigint_unsigned stock_request_item_id FK
+        bigint_unsigned inventory_allocation_account_id FK
+        bigint_unsigned decided_by_user_id FK
+    }
+    stock_requests {
+        bigint_unsigned id PK
+        bigint_unsigned order_id FK
+        bigint_unsigned requested_by_employee_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    stock_transfer_items {
+        bigint_unsigned id PK
+        bigint_unsigned stock_transfer_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned source_product_inventory_id FK
+        bigint_unsigned destination_product_inventory_id FK
+    }
+    stock_transfer_marketplace_losses {
+        bigint_unsigned id PK
+        bigint_unsigned stock_transfer_id FK
+        bigint_unsigned stock_transfer_item_id FK
+        bigint_unsigned reported_by_user_id FK
+        bigint_unsigned investigating_by_user_id FK
+        bigint_unsigned claim_submitted_by_user_id FK
+        bigint_unsigned resolved_by_user_id FK
+    }
+    stock_transfer_reservations {
+        bigint_unsigned id PK
+        bigint_unsigned stock_transfer_id FK
+        bigint_unsigned stock_transfer_item_id FK
+        bigint_unsigned inventory_reservation_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    stock_transfer_status_events {
+        bigint_unsigned id PK
+        bigint_unsigned stock_transfer_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    stock_transfers {
+        bigint_unsigned id PK
+        bigint_unsigned source_warehouse_id FK
+        bigint_unsigned destination_warehouse_id FK
+        bigint_unsigned handled_by_employee_id FK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned dispatched_by_user_id FK
+        bigint_unsigned received_by_user_id FK
+        bigint_unsigned cancelled_by_user_id FK
+        bigint_unsigned returned_by_user_id FK
+    }
+    suppliers {
+        bigint_unsigned id PK
+    }
+    task_assignment_events {
+        bigint_unsigned id PK
+        bigint_unsigned task_assignment_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    task_assignments {
+        bigint_unsigned id PK
+        bigint_unsigned task_id FK
+        bigint_unsigned employee_id FK
+        bigint_unsigned team_id_at_assignment FK
+        bigint_unsigned assigned_by_user_id FK
+    }
+    task_completion_submission_events {
+        bigint_unsigned id PK
+        bigint_unsigned task_completion_submission_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    task_completion_submissions {
+        bigint_unsigned id PK
+        bigint_unsigned task_id FK
+        bigint_unsigned task_assignment_id FK
+        bigint_unsigned submitted_by_user_id FK
+        bigint_unsigned decided_by_user_id FK
+    }
+    task_events {
+        bigint_unsigned id PK
+        bigint_unsigned task_id FK
+        bigint_unsigned actor_user_id FK
+    }
+    tasks {
+        bigint_unsigned id PK
+        bigint_unsigned assigned_employee_id FK
+        bigint_unsigned assigned_team_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    tax_invoice_adjustment_documents {
+        bigint_unsigned id PK
+        bigint_unsigned proposal_id FK
+        bigint_unsigned original_invoice_id FK
+        bigint_unsigned accounting_book_id FK
+        bigint_unsigned original_accounting_journal_id FK
+        bigint_unsigned adjustment_accounting_journal_id FK
+        bigint_unsigned issued_by_user_id FK
+    }
+    tax_invoice_adjustment_review_decisions {
+        bigint_unsigned id PK
+        bigint_unsigned proposal_id FK
+        bigint_unsigned reviewed_by_user_id FK
+    }
+    tax_invoice_items {
+        bigint_unsigned id PK
+        bigint_unsigned tax_invoice_id FK
+        bigint_unsigned source_order_item_id FK
+    }
+    tax_invoice_payment_events {
+        bigint_unsigned id PK
+        bigint_unsigned tax_invoice_id FK
+        bigint_unsigned changed_by_user_id FK
+    }
+    tax_invoice_price_adjustment_proposals {
+        bigint_unsigned id PK
+        bigint_unsigned tax_invoice_id FK
+        bigint_unsigned requested_by_user_id FK
+    }
+    tax_invoices {
+        bigint_unsigned id PK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned voided_by_user_id FK
+        bigint_unsigned source_order_id FK
+    }
+    teams {
+        bigint_unsigned id PK
+    }
+    upgrade_recipe_lines {
+        bigint_unsigned id PK
+        bigint_unsigned upgrade_recipe_id FK
+        bigint_unsigned install_component_id FK
+        bigint_unsigned recovered_component_id FK
+        bigint_unsigned recovery_approved_by_user_id FK
+    }
+    upgrade_recipes {
+        bigint_unsigned id PK
+        bigint_unsigned sales_configuration_id FK
+        bigint_unsigned created_by_user_id FK
+        bigint_unsigned updated_by_user_id FK
+    }
+    user_dashboard_preferences {
+        bigint_unsigned id PK
+        bigint_unsigned user_id FK
+    }
+    user_ui_preferences {
+        bigint_unsigned id PK
+        bigint_unsigned user_id FK
+    }
+    users {
+        bigint_unsigned id PK
+    }
+    warehouse_stock_visibility_grants {
+        bigint_unsigned id PK
+        bigint_unsigned employee_id FK
+        bigint_unsigned warehouse_id FK
+        bigint_unsigned assigned_by_user_id FK
+        bigint_unsigned ended_by_user_id FK
+    }
+    warehouses {
+        bigint_unsigned id PK
+        bigint_unsigned marketplace_platform_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    warning_categories {
+        bigint_unsigned id PK
+        bigint_unsigned created_by_user_id FK
+    }
+    warning_templates {
+        bigint_unsigned id PK
+        bigint_unsigned warning_category_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    warranty_repair_status_events {
+        bigint_unsigned id PK
+        bigint_unsigned warranty_repair_id FK
+        bigint_unsigned changed_by_user_id FK
+    }
+    warranty_repairs {
+        bigint_unsigned id PK
+        bigint_unsigned marketplace_platform_id FK
+        bigint_unsigned order_id FK
+        bigint_unsigned customer_return_id FK
+        bigint_unsigned damaged_stock_event_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned product_inventory_id FK
+        bigint_unsigned warehouse_id FK
+        bigint_unsigned moved_to_damaged_event_id FK
+        bigint_unsigned moved_to_damaged_movement_id FK
+        bigint_unsigned moved_to_damaged_by_user_id FK
+        bigint_unsigned repair_qc_movement_id FK
+        bigint_unsigned assigned_to_user_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    web_sales_manual_sourcing_lines {
+        bigint_unsigned id PK
+        bigint_unsigned order_id FK
+        bigint_unsigned order_item_id FK
+        bigint_unsigned product_id FK
+        bigint_unsigned supplier_id FK
+        bigint_unsigned purchase_id FK
+        bigint_unsigned purchase_receipt_id FK
+    }
+    web_sales_manual_sourcing_receipt_events {
+        bigint_unsigned id PK
+        bigint_unsigned line_id FK
+        bigint_unsigned purchase_receipt_id FK
+        bigint_unsigned confirmed_by_user_id FK
+    }
+    web_sales_supplier_direct_deliveries {
+        bigint_unsigned id PK
+        bigint_unsigned line_id FK
+        bigint_unsigned confirmed_by_user_id FK
+    }
+    work_schedule_assignments {
+        bigint_unsigned id PK
+        bigint_unsigned work_schedule_id FK
+        bigint_unsigned employee_id FK
+        bigint_unsigned team_id FK
+        bigint_unsigned assigned_by_user_id FK
+    }
+    work_schedule_days {
+        bigint_unsigned id PK
+        bigint_unsigned work_schedule_id FK
+    }
+    work_schedules {
+        bigint_unsigned id PK
+        bigint_unsigned attendance_policy_id FK
+        bigint_unsigned created_by_user_id FK
+    }
+    accounting_books ||--o{ accounting_accounts : "accounting_book_id"
+    accounting_accounts |o--o{ accounting_accounts : "parent_id"
+    users |o--o{ accounting_books : "created_by_user_id"
+    accounting_import_batches ||--o{ accounting_import_batch_items : "batch_id"
+    accounting_import_source_identities ||--o{ accounting_import_batch_items : "source_identity_id"
+    users ||--o{ accounting_import_batches : "created_by_user_id"
+    accounting_import_batch_items ||--o{ accounting_import_links : "batch_item_id"
+    accounting_import_batches ||--o{ accounting_import_mappings : "batch_id"
+    users |o--o{ accounting_import_mappings : "mapped_by_user_id"
+    accounting_import_batches ||--o{ accounting_import_reconciliations : "batch_id"
+    accounting_accounts ||--o{ accounting_journal_lines : "account_id"
+    accounting_journals ||--o{ accounting_journal_lines : "journal_id"
+    accounting_books ||--o{ accounting_journals : "accounting_book_id"
+    accounting_periods ||--o{ accounting_journals : "accounting_period_id"
+    users ||--o{ accounting_journals : "created_by_user_id"
+    users |o--o{ accounting_journals : "posted_by_user_id"
+    accounting_journals |o--o{ accounting_journals : "reversal_of_journal_id"
+    users ||--o{ accounting_obligations : "created_by_user_id"
+    accounting_books ||--o{ accounting_periods : "accounting_book_id"
+    users |o--o{ accounting_periods : "closed_by_user_id"
+    accounting_supplier_adjustments ||--o{ accounting_supplier_adjustment_allocations : "adjustment_id"
+    accounting_supplier_bills ||--o{ accounting_supplier_adjustment_allocations : "bill_id"
+    accounting_books ||--o{ accounting_supplier_adjustments : "accounting_book_id"
+    accounting_supplier_bills |o--o{ accounting_supplier_adjustments : "bill_id"
+    users ||--o{ accounting_supplier_adjustments : "created_by_user_id"
+    suppliers ||--o{ accounting_supplier_adjustments : "supplier_id"
+    accounting_supplier_bills ||--o{ accounting_supplier_bill_lines : "bill_id"
+    products |o--o{ accounting_supplier_bill_lines : "product_id"
+    purchase_items |o--o{ accounting_supplier_bill_lines : "purchase_item_id"
+    accounting_books ||--o{ accounting_supplier_bills : "accounting_book_id"
+    users |o--o{ accounting_supplier_bills : "approved_by_user_id"
+    users ||--o{ accounting_supplier_bills : "created_by_user_id"
+    purchases |o--o{ accounting_supplier_bills : "purchase_id"
+    suppliers ||--o{ accounting_supplier_bills : "supplier_id"
+    accounting_supplier_bills ||--o{ accounting_supplier_payment_allocations : "bill_id"
+    accounting_supplier_payments ||--o{ accounting_supplier_payment_allocations : "payment_id"
+    accounting_books ||--o{ accounting_supplier_payments : "accounting_book_id"
+    users ||--o{ accounting_supplier_payments : "created_by_user_id"
+    suppliers ||--o{ accounting_supplier_payments : "supplier_id"
+    users |o--o{ activity_logs : "actor_user_id"
+    ai_assistant_conversations |o--o{ ai_assistant_audits : "conversation_id"
+    users |o--o{ ai_assistant_audits : "user_id"
+    users ||--o{ ai_assistant_conversations : "user_id"
+    ai_assistant_conversations ||--o{ ai_assistant_messages : "conversation_id"
+    ai_assistant_messages |o--o{ ai_assistant_usage : "message_id"
+    users ||--o{ ai_assistant_usage : "user_id"
+    users ||--o{ attendance_corrections : "actor_user_id"
+    employee_attendances ||--o{ attendance_corrections : "employee_attendance_id"
+    biometric_attendance_events ||--o{ attendance_evidence_links : "biometric_attendance_event_id"
+    employee_attendances ||--o{ attendance_evidence_links : "employee_attendance_id"
+    users |o--o{ attendance_policies : "created_by_user_id"
+    users ||--o{ authentication_otp_challenges : "user_id"
+    users |o--o{ backup_settings : "updated_by_user_id"
+    users |o--o{ biometric_attendance_sync_runs : "initiated_by_user_id"
+    employees ||--o{ biometric_employee_identifiers : "employee_id"
+    users ||--o{ biometric_employee_identifiers : "mapped_by_user_id"
+    employees ||--o{ biometric_event_employee_mappings : "employee_id"
+    users ||--o{ biometric_event_employee_mappings : "mapped_by_user_id"
+    users |o--o{ biometric_event_employee_mappings : "superseded_by_user_id"
+    biometric_attendance_events ||--o{ biometric_event_employee_mappings : "biometric_attendance_event_id"
+    biometric_employee_identifiers |o--o{ biometric_event_employee_mappings : "biometric_employee_identifier_id"
+    comp_off_sunday_duties |o--o{ comp_off_approval_events : "comp_off_sunday_duty_id"
+    comp_off_credit_requests |o--o{ comp_off_approval_events : "comp_off_credit_request_id"
+    users ||--o{ comp_off_approval_events : "actor_user_id"
+    comp_off_credit_requests ||--o{ comp_off_credit_request_days : "comp_off_credit_request_id"
+    work_schedules |o--o{ comp_off_credit_request_days : "work_schedule_id"
+    users |o--o{ comp_off_credit_requests : "decided_by_user_id"
+    employees ||--o{ comp_off_credit_requests : "employee_id"
+    users ||--o{ comp_off_credit_requests : "submitted_by_user_id"
+    users ||--o{ comp_off_sunday_duties : "authorized_by_user_id"
+    users |o--o{ comp_off_sunday_duties : "decided_by_user_id"
+    employee_attendances |o--o{ comp_off_sunday_duties : "employee_attendance_id"
+    employees ||--o{ comp_off_sunday_duties : "employee_id"
+    users ||--o{ comp_off_wallet_entries : "actor_user_id"
+    employees ||--o{ comp_off_wallet_entries : "employee_id"
+    comp_off_sunday_duties |o--o{ comp_off_wallet_entries : "comp_off_sunday_duty_id"
+    comp_off_credit_requests |o--o{ comp_off_wallet_entries : "comp_off_credit_request_id"
+    users |o--o{ company_profiles : "updated_by_user_id"
+    users |o--o{ company_work_schedule_versions : "approved_by_user_id"
+    work_schedules ||--o{ company_work_schedule_versions : "work_schedule_id"
+    users |o--o{ compensatory_offs : "approved_by_user_id"
+    employees ||--o{ compensatory_offs : "employee_id"
+    users ||--o{ compensatory_offs : "granted_by_user_id"
+    users ||--o{ complaint_status_events : "changed_by_user_id"
+    complaints ||--o{ complaint_status_events : "complaint_id"
+    users |o--o{ complaints : "assigned_to_user_id"
+    users ||--o{ complaints : "created_by_user_id"
+    customer_returns |o--o{ complaints : "customer_return_id"
+    marketplace_platforms |o--o{ complaints : "marketplace_platform_id"
+    orders |o--o{ complaints : "order_id"
+    products |o--o{ complaints : "product_id"
+    safet_claims |o--o{ complaints : "safet_claim_id"
+    warranty_repairs |o--o{ complaints : "warranty_repair_id"
+    users ||--o{ component_recovery_value_events : "actor_user_id"
+    components ||--o{ component_recovery_value_events : "component_id"
+    users ||--o{ components : "created_by_user_id"
+    products ||--o{ components : "product_id"
+    users |o--o{ components : "recovery_approved_by_user_id"
+    users ||--o{ components : "updated_by_user_id"
+    conversations ||--o{ conversation_message_pins : "conversation_id"
+    conversation_messages ||--o{ conversation_message_pins : "conversation_message_id"
+    users ||--o{ conversation_message_pins : "pinned_by_user_id"
+    conversation_messages ||--o{ conversation_message_reactions : "conversation_message_id"
+    employees ||--o{ conversation_message_reactions : "employee_id"
+    conversations ||--o{ conversation_messages : "conversation_id"
+    conversation_messages |o--o{ conversation_messages : "reply_to_message_id"
+    employees ||--o{ conversation_messages : "sender_employee_id"
+    conversations ||--o{ conversation_participants : "conversation_id"
+    employees ||--o{ conversation_participants : "employee_id"
+    conversation_messages |o--o{ conversation_participants : "last_read_message_id"
+    users |o--o{ conversations : "archived_by_user_id"
+    users ||--o{ conversations : "created_by_user_id"
+    teams |o--o{ conversations : "team_id"
+    users ||--o{ customer_return_evidence : "uploaded_by_user_id"
+    customer_return_findings ||--o{ customer_return_evidence : "finding_id"
+    customer_return_evidence ||--o{ customer_return_evidence_labels : "customer_return_evidence_id"
+    users |o--o{ customer_return_exception_cases : "assigned_to_user_id"
+    damaged_stock_events |o--o{ customer_return_exception_cases : "damaged_stock_event_id"
+    customer_return_evidence ||--o{ customer_return_exception_cases : "evidence_id"
+    customer_return_findings ||--o{ customer_return_exception_cases : "finding_id"
+    customer_return_items ||--o{ customer_return_exception_cases : "customer_return_item_id"
+    inventory_reservations |o--o{ customer_return_exception_cases : "inventory_reservation_id"
+    users |o--o{ customer_return_exception_cases : "reviewed_by_user_id"
+    users ||--o{ customer_return_exception_events : "actor_user_id"
+    customer_return_exception_cases ||--o{ customer_return_exception_events : "case_id"
+    customer_return_findings |o--o{ customer_return_exception_events : "finding_id"
+    users ||--o{ customer_return_findings : "recorded_by_user_id"
+    customer_return_items ||--o{ customer_return_findings : "customer_return_item_id"
+    customer_return_items |o--o{ customer_return_inspections : "customer_return_item_id"
+    users ||--o{ customer_return_inspections : "inspected_by_user_id"
+    marketplace_return_removal_items |o--o{ customer_return_inspections : "marketplace_return_removal_item_id"
+    customer_returns ||--o{ customer_return_items : "customer_return_id"
+    order_fulfillment_items ||--o{ customer_return_items : "order_fulfillment_item_id"
+    order_items ||--o{ customer_return_items : "order_item_id"
+    products ||--o{ customer_return_items : "product_id"
+    warehouses |o--o{ customer_return_items : "company_receiving_warehouse_id"
+    users ||--o{ customer_return_marketplace_dispositions : "recorded_by_user_id"
+    customer_return_items ||--o{ customer_return_marketplace_dispositions : "customer_return_item_id"
+    customer_return_findings |o--o{ customer_return_quarantines : "finding_id"
+    customer_return_items ||--o{ customer_return_quarantines : "customer_return_item_id"
+    users ||--o{ customer_return_quarantines : "recorded_by_user_id"
+    users |o--o{ customer_return_quarantines : "reviewed_by_user_id"
+    warehouses ||--o{ customer_return_quarantines : "custody_warehouse_id"
+    customer_returns ||--o{ customer_return_refunds : "customer_return_id"
+    users ||--o{ customer_return_refunds : "recorded_by_user_id"
+    warranty_repairs |o--o{ customer_return_refunds : "warranty_repair_id"
+    users ||--o{ customer_return_status_events : "actor_user_id"
+    customer_returns ||--o{ customer_return_status_events : "customer_return_id"
+    customer_return_evidence |o--o{ customer_return_video_upload_sessions : "evidence_id"
+    customer_return_items ||--o{ customer_return_video_upload_sessions : "customer_return_item_id"
+    customer_returns ||--o{ customer_return_video_upload_sessions : "customer_return_id"
+    users ||--o{ customer_return_video_upload_sessions : "employee_user_id"
+    users ||--o{ customer_returns : "created_by_user_id"
+    warehouses ||--o{ customer_returns : "fulfillment_warehouse_id"
+    marketplace_platforms |o--o{ customer_returns : "marketplace_platform_id"
+    orders ||--o{ customer_returns : "order_id"
+    users |o--o{ customer_returns : "received_by_user_id"
+    warehouses |o--o{ customer_returns : "receiving_warehouse_id"
+    customer_returns |o--o{ damaged_stock_events : "customer_return_id"
+    customer_return_inspections |o--o{ damaged_stock_events : "customer_return_inspection_id"
+    customer_return_items |o--o{ damaged_stock_events : "customer_return_item_id"
+    marketplace_platforms |o--o{ damaged_stock_events : "marketplace_platform_id"
+    orders |o--o{ damaged_stock_events : "order_id"
+    products ||--o{ damaged_stock_events : "product_id"
+    product_inventories ||--o{ damaged_stock_events : "product_inventory_id"
+    users ||--o{ damaged_stock_events : "reported_by_user_id"
+    warehouses ||--o{ damaged_stock_events : "warehouse_id"
+    users |o--o{ email_settings : "updated_by_user_id"
+    users ||--o{ employee_annual_leave_activations : "approved_by_user_id"
+    employees ||--o{ employee_annual_leave_activations : "employee_id"
+    historical_leave_reconciliation_reviews ||--o{ employee_annual_leave_activations : "review_id"
+    attendance_policies |o--o{ employee_attendances : "attendance_policy_id"
+    employees ||--o{ employee_attendances : "employee_id"
+    work_schedules |o--o{ employee_attendances : "work_schedule_id"
+    users ||--o{ employee_joining_date_audits : "actor_user_id"
+    employees ||--o{ employee_joining_date_audits : "employee_id"
+    employee_loans ||--o{ employee_loan_repayments : "employee_loan_id"
+    users ||--o{ employee_loan_repayments : "recorded_by_user_id"
+    office_finance_transactions ||--o{ employee_loan_repayments : "repayment_transaction_id"
+    users ||--o{ employee_loans : "created_by_user_id"
+    employees ||--o{ employee_loans : "employee_id"
+    office_finance_transactions ||--o{ employee_loans : "loan_transaction_id"
+    users |o--o{ employee_loans : "updated_by_user_id"
+    employees ||--o{ employee_permission_overrides : "employee_id"
+    users ||--o{ employee_permission_overrides : "granted_by_user_id"
+    users |o--o{ employee_warnings : "closed_by_user_id"
+    employees ||--o{ employee_warnings : "employee_id"
+    users ||--o{ employee_warnings : "issued_by_user_id"
+    warning_categories ||--o{ employee_warnings : "warning_category_id"
+    warning_templates |o--o{ employee_warnings : "warning_template_id"
+    users |o--o{ employees : "joining_date_verified_by_user_id"
+    teams |o--o{ employees : "team_id"
+    users |o--o{ employees : "user_id"
+    users ||--o{ expenses : "created_by_user_id"
+    employees |o--o{ expenses : "employee_id"
+    users |o--o{ expenses : "updated_by_user_id"
+    users |o--o{ expenses : "voided_by_user_id"
+    users ||--o{ historical_leave_events : "actor_user_id"
+    historical_leave_records ||--o{ historical_leave_events : "historical_leave_record_id"
+    users ||--o{ historical_leave_import_batches : "uploaded_by_user_id"
+    users ||--o{ historical_leave_reconciliation_reviews : "reviewed_by_user_id"
+    employees ||--o{ historical_leave_reconciliation_reviews : "employee_id"
+    compensatory_offs |o--o{ historical_leave_record_days : "compensatory_off_id"
+    historical_leave_records ||--o{ historical_leave_record_days : "historical_leave_record_id"
+    public_holidays |o--o{ historical_leave_record_days : "public_holiday_id"
+    work_schedules |o--o{ historical_leave_record_days : "work_schedule_id"
+    historical_leave_records |o--o{ historical_leave_records : "correction_of_record_id"
+    users |o--o{ historical_leave_records : "approved_by_user_id"
+    employees ||--o{ historical_leave_records : "employee_id"
+    historical_leave_import_batches |o--o{ historical_leave_records : "import_batch_id"
+    leave_policies |o--o{ historical_leave_records : "leave_policy_id"
+    leave_types ||--o{ historical_leave_records : "leave_type_id"
+    users ||--o{ historical_leave_records : "recorded_by_user_id"
+    users ||--o{ historical_leave_workflow_activations : "approved_by_user_id"
+    users |o--o{ hr_acknowledgments : "acknowledged_by_user_id"
+    employees ||--o{ hr_acknowledgments : "employee_id"
+    employee_warnings |o--o{ hr_acknowledgments : "employee_warning_id"
+    hr_notices |o--o{ hr_acknowledgments : "hr_notice_id"
+    employees ||--o{ hr_notice_recipients : "employee_id"
+    hr_notices ||--o{ hr_notice_recipients : "hr_notice_id"
+    users |o--o{ hr_notices : "archived_by_user_id"
+    users |o--o{ hr_notices : "created_by_user_id"
+    notice_categories |o--o{ hr_notices : "notice_category_id"
+    notice_templates |o--o{ hr_notices : "notice_template_id"
+    users ||--o{ hr_notices : "published_by_user_id"
+    teams |o--o{ hr_notices : "team_id"
+    users |o--o{ hr_settings : "updated_by_user_id"
+    inventory_allocation_accounts |o--o{ inventory_adjustments : "allocation_account_id"
+    users ||--o{ inventory_adjustments : "performed_by_user_id"
+    products ||--o{ inventory_adjustments : "product_id"
+    product_inventories ||--o{ inventory_adjustments : "product_inventory_id"
+    purchase_receipts |o--o{ inventory_adjustments : "purchase_receipt_id"
+    purchase_receipt_items |o--o{ inventory_adjustments : "purchase_receipt_item_id"
+    warehouses ||--o{ inventory_adjustments : "warehouse_id"
+    employees |o--o{ inventory_allocation_accounts : "employee_id"
+    teams |o--o{ inventory_allocation_accounts : "team_id"
+    inventory_allocation_accounts ||--o{ inventory_allocation_balances : "account_id"
+    product_inventories ||--o{ inventory_allocation_balances : "product_inventory_id"
+    users |o--o{ inventory_allocation_events : "performed_by_user_id"
+    inventory_allocation_accounts |o--o{ inventory_allocation_events : "from_account_id"
+    product_inventories ||--o{ inventory_allocation_events : "product_inventory_id"
+    orders |o--o{ inventory_allocation_events : "order_id"
+    purchase_receipts |o--o{ inventory_allocation_events : "purchase_receipt_id"
+    inventory_allocation_accounts |o--o{ inventory_allocation_events : "to_account_id"
+    inventory_allocation_accounts ||--o{ inventory_allocation_reservation_lines : "account_id"
+    inventory_reservations ||--o{ inventory_allocation_reservation_lines : "inventory_reservation_id"
+    product_brands |o--o{ inventory_allocation_rules : "product_brand_id"
+    product_categories |o--o{ inventory_allocation_rules : "product_category_id"
+    users ||--o{ inventory_allocation_rules : "created_by_user_id"
+    products |o--o{ inventory_allocation_rules : "product_id"
+    inventory_allocation_accounts ||--o{ inventory_allocation_rules : "target_account_id"
+    warehouses |o--o{ inventory_allocation_rules : "warehouse_id"
+    users |o--o{ inventory_allocation_settings : "updated_by_user_id"
+    inventory_allocation_accounts ||--o{ inventory_allocation_transition_lines : "account_id"
+    product_inventories |o--o{ inventory_allocation_transition_lines : "destination_product_inventory_id"
+    order_items |o--o{ inventory_allocation_transition_lines : "order_item_id"
+    product_inventories ||--o{ inventory_allocation_transition_lines : "source_product_inventory_id"
+    users |o--o{ inventory_reservations : "converted_by_user_id"
+    orders |o--o{ inventory_reservations : "converted_order_id"
+    users |o--o{ inventory_reservations : "fulfilled_by_user_id"
+    marketplace_platforms |o--o{ inventory_reservations : "marketplace_platform_id"
+    order_items |o--o{ inventory_reservations : "order_item_id"
+    products ||--o{ inventory_reservations : "product_id"
+    product_inventories ||--o{ inventory_reservations : "product_inventory_id"
+    upgrade_recipe_lines |o--o{ inventory_reservations : "upgrade_recipe_line_id"
+    users |o--o{ inventory_reservations : "released_by_user_id"
+    users ||--o{ inventory_reservations : "reserved_by_user_id"
+    order_item_upgrade_selections |o--o{ inventory_reservations : "order_item_upgrade_selection_id"
+    warehouses ||--o{ inventory_reservations : "warehouse_id"
+    product_inventories ||--o{ inventory_responsibility_quantities : "product_inventory_id"
+    responsibility_assignments ||--o{ inventory_responsibility_quantities : "assignment_id"
+    users |o--o{ invoice_settings : "updated_by_user_id"
+    employees ||--o{ leave_cycle_adjustments : "employee_id"
+    users ||--o{ leave_cycle_adjustments : "recorded_by_user_id"
+    users ||--o{ leave_entitlement_adjustments : "approved_by_user_id"
+    employees ||--o{ leave_entitlement_adjustments : "employee_id"
+    users |o--o{ leave_policies : "created_by_user_id"
+    users |o--o{ leave_policy_events : "actor_user_id"
+    leave_policies ||--o{ leave_policy_events : "leave_policy_id"
+    compensatory_offs |o--o{ leave_request_days : "compensatory_off_id"
+    leave_requests ||--o{ leave_request_days : "leave_request_id"
+    public_holidays |o--o{ leave_request_days : "public_holiday_id"
+    work_schedules |o--o{ leave_request_days : "work_schedule_id"
+    users ||--o{ leave_request_events : "actor_user_id"
+    leave_requests ||--o{ leave_request_events : "leave_request_id"
+    users |o--o{ leave_requests : "decided_by_user_id"
+    employees ||--o{ leave_requests : "employee_id"
+    leave_policies ||--o{ leave_requests : "leave_policy_id"
+    leave_types ||--o{ leave_requests : "leave_type_id"
+    users |o--o{ leave_requests : "recorded_by_user_id"
+    teams |o--o{ leave_requests : "team_id_at_request"
+    users |o--o{ leave_types : "created_by_user_id"
+    authentication_otp_challenges |o--o{ login_email_change_requests : "current_otp_challenge_id"
+    users ||--o{ login_email_change_requests : "initiated_by_user_id"
+    authentication_otp_challenges |o--o{ login_email_change_requests : "new_otp_challenge_id"
+    users ||--o{ login_email_change_requests : "user_id"
+    authentication_otp_challenges |o--o{ login_email_recovery_requests : "new_otp_challenge_id"
+    authentication_otp_challenges |o--o{ login_email_recovery_requests : "owner_2fa_challenge_id"
+    users ||--o{ login_email_recovery_requests : "initiated_by_user_id"
+    users ||--o{ login_email_recovery_requests : "user_id"
+    users |o--o{ login_security_settings : "updated_by_user_id"
+    purchase_receipts ||--o{ manual_sourcing_shipment_postings : "purchase_receipt_id"
+    web_sales_manual_sourcing_lines ||--o{ manual_sourcing_shipment_postings : "sourcing_line_id"
+    orders ||--o{ manual_sourcing_shipment_postings : "order_id"
+    order_items ||--o{ manual_sourcing_shipment_postings : "order_item_id"
+    purchases ||--o{ manual_sourcing_shipment_postings : "purchase_id"
+    users ||--o{ manual_sourcing_shipment_postings : "posted_by_user_id"
+    marketplace_platforms ||--o{ marketplace_accounts : "marketplace_platform_id"
+    marketplace_connections ||--o{ marketplace_connection_capabilities : "marketplace_connection_id"
+    marketplace_accounts ||--o{ marketplace_connections : "marketplace_account_id"
+    marketplace_accounts |o--o{ marketplace_monitor_observations : "marketplace_account_id"
+    marketplace_connections |o--o{ marketplace_monitor_observations : "marketplace_connection_id"
+    product_marketplace_listings ||--o{ marketplace_monitor_observations : "listing_id"
+    users |o--o{ marketplace_monitoring_settings : "updated_by_user_id"
+    marketplace_operation_incidents ||--o{ marketplace_operation_incident_recipients : "incident_id"
+    users ||--o{ marketplace_operation_incident_recipients : "user_id"
+    marketplace_accounts |o--o{ marketplace_operation_incidents : "marketplace_account_id"
+    employees |o--o{ marketplace_operation_incidents : "responsible_employee_id"
+    product_marketplace_listings |o--o{ marketplace_operation_incidents : "listing_id"
+    marketplace_platforms ||--o{ marketplace_operation_incidents : "marketplace_platform_id"
+    products ||--o{ marketplace_operation_incidents : "product_id"
+    responsibility_assignments |o--o{ marketplace_operation_incidents : "responsibility_assignment_id"
+    teams |o--o{ marketplace_operation_incidents : "responsible_team_id"
+    marketplace_order_events ||--o{ marketplace_order_event_items : "marketplace_order_event_id"
+    product_marketplace_listings |o--o{ marketplace_order_event_items : "listing_id"
+    products |o--o{ marketplace_order_event_items : "product_id"
+    marketplace_accounts ||--o{ marketplace_order_events : "marketplace_account_id"
+    orders ||--o{ marketplace_order_invoices : "order_id"
+    users |o--o{ marketplace_order_invoices : "requested_by_user_id"
+    tax_invoices |o--o{ marketplace_order_invoices : "tax_invoice_id"
+    users |o--o{ marketplace_platforms : "created_by_user_id"
+    warehouses |o--o{ marketplace_platforms : "default_return_receiving_warehouse_id"
+    users ||--o{ marketplace_return_removal_events : "actor_user_id"
+    marketplace_return_removals ||--o{ marketplace_return_removal_events : "marketplace_return_removal_id"
+    customer_return_items |o--o{ marketplace_return_removal_items : "customer_return_item_id"
+    products ||--o{ marketplace_return_removal_items : "product_id"
+    product_inventories |o--o{ marketplace_return_removal_items : "destination_product_inventory_id"
+    marketplace_return_removals ||--o{ marketplace_return_removal_items : "marketplace_return_removal_id"
+    product_inventories ||--o{ marketplace_return_removal_items : "source_product_inventory_id"
+    users ||--o{ marketplace_return_removal_quantity_events : "actor_user_id"
+    marketplace_return_removal_items ||--o{ marketplace_return_removal_quantity_events : "marketplace_return_removal_item_id"
+    stock_movements |o--o{ marketplace_return_removal_quantity_events : "stock_movement_id"
+    warehouses ||--o{ marketplace_return_removals : "destination_warehouse_id"
+    users |o--o{ marketplace_return_removals : "dispatched_by_user_id"
+    marketplace_platforms ||--o{ marketplace_return_removals : "marketplace_platform_id"
+    users |o--o{ marketplace_return_removals : "received_by_user_id"
+    users |o--o{ marketplace_return_removals : "requested_by_user_id"
+    warehouses ||--o{ marketplace_return_removals : "source_warehouse_id"
+    personal_access_tokens ||--o{ mobile_devices : "personal_access_token_id"
+    users ||--o{ mobile_devices : "user_id"
+    users |o--o{ notice_categories : "created_by_user_id"
+    users |o--o{ notice_templates : "created_by_user_id"
+    notice_categories ||--o{ notice_templates : "notice_category_id"
+    users ||--o{ notification_rule_deliveries : "recipient_user_id"
+    users |o--o{ notification_rules : "updated_by_user_id"
+    users ||--o{ office_finance_accounts : "created_by_user_id"
+    users |o--o{ office_finance_accounts : "updated_by_user_id"
+    office_finance_accounts ||--o{ office_finance_transactions : "office_finance_account_id"
+    users ||--o{ office_finance_transactions : "created_by_user_id"
+    employees |o--o{ office_finance_transactions : "employee_id"
+    users |o--o{ office_finance_transactions : "voided_by_user_id"
+    users ||--o{ opening_stock_entries : "posted_by_user_id"
+    products ||--o{ opening_stock_entries : "product_id"
+    warehouses ||--o{ opening_stock_entries : "warehouse_id"
+    order_amendments ||--o{ order_amendment_lines : "order_amendment_id"
+    order_items |o--o{ order_amendment_lines : "order_item_id"
+    users ||--o{ order_amendments : "amended_by_user_id"
+    orders ||--o{ order_amendments : "order_id"
+    order_fulfillments ||--o{ order_fulfillment_items : "order_fulfillment_id"
+    order_items ||--o{ order_fulfillment_items : "order_item_id"
+    products ||--o{ order_fulfillment_items : "product_id"
+    product_inventories ||--o{ order_fulfillment_items : "product_inventory_id"
+    warehouses ||--o{ order_fulfillment_items : "warehouse_id"
+    users ||--o{ order_fulfillments : "fulfilled_by_user_id"
+    orders ||--o{ order_fulfillments : "order_id"
+    sales_configurations ||--o{ order_item_upgrade_selections : "sales_configuration_id"
+    order_items ||--o{ order_item_upgrade_selections : "order_item_id"
+    upgrade_recipes ||--o{ order_item_upgrade_selections : "upgrade_recipe_id"
+    users ||--o{ order_item_upgrade_selections : "selected_by_user_id"
+    orders ||--o{ order_items : "order_id"
+    products ||--o{ order_items : "product_id"
+    quotation_items |o--o{ order_items : "quotation_item_id"
+    order_line_fulfillments ||--o{ order_line_fulfillment_events : "fulfillment_id"
+    users ||--o{ order_line_fulfillment_events : "recorded_by_user_id"
+    order_items ||--o{ order_line_fulfillments : "order_item_id"
+    orders ||--o{ order_line_fulfillments : "order_id"
+    purchases |o--o{ order_line_fulfillments : "purchase_id"
+    purchase_receipts |o--o{ order_line_fulfillments : "purchase_receipt_id"
+    suppliers |o--o{ order_line_fulfillments : "supplier_id"
+    users |o--o{ order_settings : "updated_by_user_id"
+    users ||--o{ order_status_events : "actor_user_id"
+    orders ||--o{ order_status_events : "order_id"
+    components |o--o{ order_upgrade_execution_lines : "component_id"
+    order_upgrade_executions ||--o{ order_upgrade_execution_lines : "order_upgrade_execution_id"
+    product_inventories |o--o{ order_upgrade_execution_lines : "product_inventory_id"
+    stock_movements |o--o{ order_upgrade_execution_lines : "stock_movement_id"
+    upgrade_recipe_lines |o--o{ order_upgrade_execution_lines : "upgrade_recipe_line_id"
+    order_fulfillment_items ||--o{ order_upgrade_executions : "order_fulfillment_item_id"
+    order_item_upgrade_selections ||--o{ order_upgrade_executions : "order_item_upgrade_selection_id"
+    users ||--o{ order_upgrade_executions : "executed_by_user_id"
+    users |o--o{ orders : "cancelled_by_user_id"
+    users ||--o{ orders : "created_by_user_id"
+    employees |o--o{ orders : "handled_by_employee_id"
+    marketplace_platforms |o--o{ orders : "marketplace_platform_id"
+    users |o--o{ orders : "reserved_by_user_id"
+    warehouses ||--o{ orders : "warehouse_id"
+    users |o--o{ product_brands : "created_by_user_id"
+    users |o--o{ product_categories : "created_by_user_id"
+    users ||--o{ product_hardware_profiles : "created_by_user_id"
+    products ||--o{ product_hardware_profiles : "product_id"
+    users ||--o{ product_hardware_profiles : "updated_by_user_id"
+    components |o--o{ product_hardware_slots : "base_component_id"
+    product_hardware_profiles ||--o{ product_hardware_slots : "product_hardware_profile_id"
+    products ||--o{ product_images : "product_id"
+    products ||--o{ product_inventories : "product_id"
+    warehouses ||--o{ product_inventories : "warehouse_id"
+    marketplace_accounts |o--o{ product_marketplace_listings : "marketplace_account_id"
+    marketplace_platforms ||--o{ product_marketplace_listings : "marketplace_platform_id"
+    products ||--o{ product_marketplace_listings : "product_id"
+    product_brands |o--o{ products : "brand_id"
+    product_categories |o--o{ products : "category_id"
+    users |o--o{ products : "created_by_user_id"
+    users ||--o{ public_holidays : "created_by_user_id"
+    products ||--o{ purchase_items : "product_id"
+    purchases ||--o{ purchase_items : "purchase_id"
+    inventory_allocation_accounts ||--o{ purchase_receipt_allocation_lines : "account_id"
+    purchase_receipt_items ||--o{ purchase_receipt_allocation_lines : "purchase_receipt_item_id"
+    inventory_allocation_accounts ||--o{ purchase_receipt_correction_allocation_lines : "account_id"
+    purchase_receipt_corrections ||--o{ purchase_receipt_correction_allocation_lines : "purchase_receipt_correction_id"
+    purchase_receipt_allocation_lines ||--o{ purchase_receipt_correction_allocation_lines : "purchase_receipt_allocation_line_id"
+    users ||--o{ purchase_receipt_corrections : "performed_by_user_id"
+    products ||--o{ purchase_receipt_corrections : "product_id"
+    purchases ||--o{ purchase_receipt_corrections : "purchase_id"
+    purchase_items ||--o{ purchase_receipt_corrections : "purchase_item_id"
+    purchase_receipts ||--o{ purchase_receipt_corrections : "purchase_receipt_id"
+    purchase_receipt_items ||--o{ purchase_receipt_corrections : "purchase_receipt_item_id"
+    warehouses ||--o{ purchase_receipt_corrections : "warehouse_id"
+    products ||--o{ purchase_receipt_items : "product_id"
+    purchase_items ||--o{ purchase_receipt_items : "purchase_item_id"
+    purchase_receipts ||--o{ purchase_receipt_items : "purchase_receipt_id"
+    orders |o--o{ purchase_receipts : "direct_fulfillment_order_id"
+    purchases ||--o{ purchase_receipts : "purchase_id"
+    users ||--o{ purchase_receipts : "received_by_user_id"
+    warehouses ||--o{ purchase_receipts : "warehouse_id"
+    users |o--o{ purchases : "approved_by_user_id"
+    users |o--o{ purchases : "cancelled_by_user_id"
+    users |o--o{ purchases : "closed_by_user_id"
+    users ||--o{ purchases : "created_by_user_id"
+    employees |o--o{ purchases : "handled_by_employee_id"
+    suppliers |o--o{ purchases : "supplier_id"
+    warehouses ||--o{ purchases : "warehouse_id"
+    inventory_allocation_accounts ||--o{ qc_bypass_release_reservation_allocations : "allocation_account_id"
+    users |o--o{ qc_bypass_release_reservation_allocations : "fulfilled_by_user_id"
+    order_items ||--o{ qc_bypass_release_reservation_allocations : "order_item_id"
+    qc_recorded_stock_bypass_releases ||--o{ qc_bypass_release_reservation_allocations : "bypass_release_id"
+    users |o--o{ qc_bypass_release_reservation_allocations : "released_by_user_id"
+    inventory_reservations ||--o{ qc_bypass_release_reservation_allocations : "inventory_reservation_id"
+    users ||--o{ qc_bypass_release_reservation_allocations : "reserved_by_user_id"
+    qc_devices ||--o{ qc_certificates : "device_id"
+    qc_inspections ||--o{ qc_certificates : "inspection_id"
+    qc_inspections ||--o{ qc_check_results : "inspection_id"
+    qc_devices |o--o{ qc_device_claims : "active_device_id"
+    users ||--o{ qc_device_claims : "claimed_by_user_id"
+    qc_devices ||--o{ qc_device_claims : "qc_device_id"
+    qc_order_assignments |o--o{ qc_device_claims : "qc_order_assignment_id"
+    users |o--o{ qc_device_claims : "released_by_user_id"
+    qc_stock_transfer_assignments |o--o{ qc_device_claims : "qc_stock_transfer_assignment_id"
+    products ||--o{ qc_devices : "product_id"
+    users ||--o{ qc_evidence : "uploaded_by"
+    qc_inspections ||--o{ qc_evidence : "inspection_id"
+    users |o--o{ qc_exception_settings : "updated_by_user_id"
+    qc_devices |o--o{ qc_inspections : "active_device_id"
+    qc_devices ||--o{ qc_inspections : "device_id"
+    order_items |o--o{ qc_inspections : "order_item_id"
+    orders |o--o{ qc_inspections : "order_id"
+    qc_recorded_stock_intakes |o--o{ qc_inspections : "recorded_stock_intake_id"
+    users ||--o{ qc_inspections : "technician_user_id"
+    warehouses ||--o{ qc_inspections : "warehouse_id"
+    qc_devices |o--o{ qc_order_assignments : "active_device_id"
+    users ||--o{ qc_order_assignments : "assigned_by_user_id"
+    qc_certificates ||--o{ qc_order_assignments : "qc_certificate_id"
+    qc_devices ||--o{ qc_order_assignments : "qc_device_id"
+    order_items ||--o{ qc_order_assignments : "order_item_id"
+    orders ||--o{ qc_order_assignments : "order_id"
+    users |o--o{ qc_order_assignments : "released_by_user_id"
+    qc_recorded_stock_intakes ||--o{ qc_recorded_stock_bypass_releases : "recorded_stock_intake_id"
+    product_inventories ||--o{ qc_recorded_stock_bypass_releases : "product_inventory_id"
+    stock_movements |o--o{ qc_recorded_stock_bypass_releases : "stock_movement_id"
+    users ||--o{ qc_recorded_stock_bypass_releases : "released_by_user_id"
+    users ||--o{ qc_recorded_stock_intake_adjustments : "performed_by_user_id"
+    qc_recorded_stock_intakes ||--o{ qc_recorded_stock_intake_adjustments : "recorded_stock_intake_id"
+    stock_movements ||--o{ qc_recorded_stock_intake_adjustments : "stock_movement_id"
+    users ||--o{ qc_recorded_stock_intake_releases : "released_by_user_id"
+    qc_certificates ||--o{ qc_recorded_stock_intake_releases : "qc_certificate_id"
+    qc_devices ||--o{ qc_recorded_stock_intake_releases : "qc_device_id"
+    qc_inspections ||--o{ qc_recorded_stock_intake_releases : "qc_inspection_id"
+    qc_recorded_stock_intakes ||--o{ qc_recorded_stock_intake_releases : "recorded_stock_intake_id"
+    stock_movements ||--o{ qc_recorded_stock_intake_releases : "stock_movement_id"
+    inventory_allocation_accounts ||--o{ qc_recorded_stock_intakes : "allocation_account_id"
+    products ||--o{ qc_recorded_stock_intakes : "product_id"
+    purchase_receipt_items ||--o{ qc_recorded_stock_intakes : "purchase_receipt_item_id"
+    warehouses ||--o{ qc_recorded_stock_intakes : "warehouse_id"
+    qc_devices |o--o{ qc_stock_transfer_assignments : "active_device_id"
+    users ||--o{ qc_stock_transfer_assignments : "assigned_by_user_id"
+    qc_certificates ||--o{ qc_stock_transfer_assignments : "qc_certificate_id"
+    qc_devices ||--o{ qc_stock_transfer_assignments : "qc_device_id"
+    stock_transfer_items ||--o{ qc_stock_transfer_assignments : "stock_transfer_item_id"
+    users |o--o{ qc_stock_transfer_assignments : "released_by_user_id"
+    stock_transfers ||--o{ qc_stock_transfer_assignments : "stock_transfer_id"
+    quotations ||--o{ quotation_email_deliveries : "quotation_id"
+    users ||--o{ quotation_email_deliveries : "requested_by_user_id"
+    quotation_items ||--o{ quotation_item_sourcing_instructions : "quotation_item_id"
+    users ||--o{ quotation_item_sourcing_instructions : "configured_by_user_id"
+    product_brands |o--o{ quotation_items : "manual_brand_id"
+    product_categories |o--o{ quotation_items : "manual_category_id"
+    users |o--o{ quotation_items : "materialized_by_user_id"
+    products |o--o{ quotation_items : "materialized_product_id"
+    products |o--o{ quotation_items : "product_id"
+    quotations ||--o{ quotation_items : "quotation_id"
+    quotation_item_sourcing_instructions ||--o{ quotation_sourcing_postings : "sourcing_instruction_id"
+    quotation_items ||--o{ quotation_sourcing_postings : "quotation_item_id"
+    order_items ||--o{ quotation_sourcing_postings : "order_item_id"
+    product_inventories ||--o{ quotation_sourcing_postings : "product_inventory_id"
+    users ||--o{ quotation_sourcing_postings : "posted_by_user_id"
+    users ||--o{ quotations : "created_by_user_id"
+    tax_invoices |o--o{ quotations : "tax_invoice_id"
+    orders |o--o{ quotations : "order_id"
+    employees ||--o{ quotations : "salesperson_employee_id"
+    warehouses |o--o{ quotations : "warehouse_id"
+    users ||--o{ repair_stock_classifications : "approved_by_user_id"
+    product_inventories ||--o{ repair_stock_classifications : "destination_product_inventory_id"
+    stock_movements ||--o{ repair_stock_classifications : "destination_movement_id"
+    products ||--o{ repair_stock_classifications : "destination_product_id"
+    warranty_repairs ||--o{ repair_stock_classifications : "warranty_repair_id"
+    product_inventories ||--o{ repair_stock_classifications : "source_product_inventory_id"
+    stock_movements ||--o{ repair_stock_classifications : "source_movement_id"
+    product_brands ||--o{ responsibility_assignment_brands : "product_brand_id"
+    responsibility_assignments ||--o{ responsibility_assignment_brands : "assignment_id"
+    product_categories ||--o{ responsibility_assignment_categories : "product_category_id"
+    responsibility_assignments ||--o{ responsibility_assignment_categories : "assignment_id"
+    responsibility_assignments ||--o{ responsibility_assignment_conditions : "assignment_id"
+    marketplace_platforms ||--o{ responsibility_assignment_platforms : "marketplace_platform_id"
+    responsibility_assignments ||--o{ responsibility_assignment_platforms : "assignment_id"
+    products ||--o{ responsibility_assignment_products : "product_id"
+    responsibility_assignments ||--o{ responsibility_assignment_products : "assignment_id"
+    warehouses ||--o{ responsibility_assignment_warehouses : "warehouse_id"
+    responsibility_assignments ||--o{ responsibility_assignment_warehouses : "assignment_id"
+    users ||--o{ responsibility_assignments : "assigned_by_user_id"
+    employees ||--o{ responsibility_assignments : "employee_id"
+    users |o--o{ responsibility_assignments : "ended_by_user_id"
+    responsibility_assignments |o--o{ responsibility_assignments : "predecessor_assignment_id"
+    teams |o--o{ responsibility_assignments : "team_id_at_assignment"
+    responsibility_assignments ||--o{ responsibility_inventory_consumptions : "responsibility_assignment_id"
+    order_fulfillment_items |o--o{ responsibility_inventory_consumptions : "order_fulfillment_item_id"
+    inventory_reservations |o--o{ responsibility_inventory_consumptions : "inventory_reservation_id"
+    users |o--o{ safet_claim_status_events : "changed_by_user_id"
+    safet_claims ||--o{ safet_claim_status_events : "safet_claim_id"
+    users |o--o{ safet_claims : "assigned_to_user_id"
+    users |o--o{ safet_claims : "created_by_user_id"
+    customer_returns ||--o{ safet_claims : "customer_return_id"
+    customer_return_items ||--o{ safet_claims : "customer_return_item_id"
+    damaged_stock_events ||--o{ safet_claims : "damaged_stock_event_id"
+    marketplace_platforms ||--o{ safet_claims : "marketplace_platform_id"
+    order_fulfillment_items |o--o{ safet_claims : "order_fulfillment_item_id"
+    orders ||--o{ safet_claims : "order_id"
+    order_items |o--o{ safet_claims : "order_item_id"
+    products ||--o{ safet_claims : "product_id"
+    users ||--o{ sales_configurations : "created_by_user_id"
+    products ||--o{ sales_configurations : "product_id"
+    users ||--o{ sales_configurations : "updated_by_user_id"
+    stock_alert_incidents ||--o{ stock_alert_incident_recipients : "stock_alert_incident_id"
+    users ||--o{ stock_alert_incident_recipients : "user_id"
+    product_inventories ||--o{ stock_alert_incidents : "product_inventory_id"
+    stock_movements ||--o{ stock_movement_bucket_changes : "stock_movement_id"
+    users ||--o{ stock_movements : "actor_user_id"
+    products ||--o{ stock_movements : "product_id"
+    product_inventories ||--o{ stock_movements : "product_inventory_id"
+    stock_movements |o--o{ stock_movements : "reversal_of_id"
+    warehouses ||--o{ stock_movements : "warehouse_id"
+    inventory_allocation_accounts |o--o{ stock_request_execution_lines : "destination_account_id"
+    stock_request_executions ||--o{ stock_request_execution_lines : "stock_request_execution_id"
+    product_inventories ||--o{ stock_request_execution_lines : "product_inventory_id"
+    stock_request_items ||--o{ stock_request_execution_lines : "stock_request_item_id"
+    inventory_reservations |o--o{ stock_request_execution_lines : "inventory_reservation_id"
+    stock_request_source_lines ||--o{ stock_request_execution_lines : "stock_request_source_line_id"
+    inventory_allocation_accounts ||--o{ stock_request_execution_lines : "source_account_id"
+    users ||--o{ stock_request_executions : "executed_by_user_id"
+    orders |o--o{ stock_request_executions : "order_id"
+    stock_requests ||--o{ stock_request_executions : "stock_request_id"
+    product_inventories ||--o{ stock_request_items : "product_inventory_id"
+    stock_requests ||--o{ stock_request_items : "stock_request_id"
+    users ||--o{ stock_request_source_approval_events : "actor_user_id"
+    stock_request_source_lines ||--o{ stock_request_source_approval_events : "stock_request_source_line_id"
+    inventory_allocation_accounts ||--o{ stock_request_source_lines : "inventory_allocation_account_id"
+    users |o--o{ stock_request_source_lines : "decided_by_user_id"
+    stock_request_items ||--o{ stock_request_source_lines : "stock_request_item_id"
+    stock_requests ||--o{ stock_request_source_lines : "stock_request_id"
+    users ||--o{ stock_requests : "created_by_user_id"
+    orders |o--o{ stock_requests : "order_id"
+    employees ||--o{ stock_requests : "requested_by_employee_id"
+    product_inventories |o--o{ stock_transfer_items : "destination_product_inventory_id"
+    products ||--o{ stock_transfer_items : "product_id"
+    product_inventories |o--o{ stock_transfer_items : "source_product_inventory_id"
+    stock_transfers ||--o{ stock_transfer_items : "stock_transfer_id"
+    users |o--o{ stock_transfer_marketplace_losses : "claim_submitted_by_user_id"
+    users |o--o{ stock_transfer_marketplace_losses : "investigating_by_user_id"
+    users ||--o{ stock_transfer_marketplace_losses : "reported_by_user_id"
+    users |o--o{ stock_transfer_marketplace_losses : "resolved_by_user_id"
+    stock_transfers ||--o{ stock_transfer_marketplace_losses : "stock_transfer_id"
+    stock_transfer_items ||--o{ stock_transfer_marketplace_losses : "stock_transfer_item_id"
+    users ||--o{ stock_transfer_reservations : "created_by_user_id"
+    inventory_reservations ||--o{ stock_transfer_reservations : "inventory_reservation_id"
+    stock_transfers ||--o{ stock_transfer_reservations : "stock_transfer_id"
+    stock_transfer_items ||--o{ stock_transfer_reservations : "stock_transfer_item_id"
+    users ||--o{ stock_transfer_status_events : "actor_user_id"
+    stock_transfers ||--o{ stock_transfer_status_events : "stock_transfer_id"
+    users |o--o{ stock_transfers : "cancelled_by_user_id"
+    users ||--o{ stock_transfers : "created_by_user_id"
+    warehouses ||--o{ stock_transfers : "destination_warehouse_id"
+    users |o--o{ stock_transfers : "dispatched_by_user_id"
+    employees |o--o{ stock_transfers : "handled_by_employee_id"
+    users |o--o{ stock_transfers : "received_by_user_id"
+    users |o--o{ stock_transfers : "returned_by_user_id"
+    warehouses ||--o{ stock_transfers : "source_warehouse_id"
+    users ||--o{ task_assignment_events : "actor_user_id"
+    task_assignments ||--o{ task_assignment_events : "task_assignment_id"
+    users ||--o{ task_assignments : "assigned_by_user_id"
+    employees ||--o{ task_assignments : "employee_id"
+    tasks ||--o{ task_assignments : "task_id"
+    teams |o--o{ task_assignments : "team_id_at_assignment"
+    task_completion_submissions ||--o{ task_completion_submission_events : "task_completion_submission_id"
+    users ||--o{ task_completion_submission_events : "actor_user_id"
+    users |o--o{ task_completion_submissions : "decided_by_user_id"
+    users ||--o{ task_completion_submissions : "submitted_by_user_id"
+    task_assignments |o--o{ task_completion_submissions : "task_assignment_id"
+    tasks ||--o{ task_completion_submissions : "task_id"
+    users ||--o{ task_events : "actor_user_id"
+    tasks ||--o{ task_events : "task_id"
+    employees |o--o{ tasks : "assigned_employee_id"
+    teams |o--o{ tasks : "assigned_team_id"
+    users ||--o{ tasks : "created_by_user_id"
+    accounting_journals ||--o{ tax_invoice_adjustment_documents : "adjustment_accounting_journal_id"
+    accounting_books ||--o{ tax_invoice_adjustment_documents : "accounting_book_id"
+    tax_invoices ||--o{ tax_invoice_adjustment_documents : "original_invoice_id"
+    users ||--o{ tax_invoice_adjustment_documents : "issued_by_user_id"
+    accounting_journals ||--o{ tax_invoice_adjustment_documents : "original_accounting_journal_id"
+    tax_invoice_price_adjustment_proposals ||--o{ tax_invoice_adjustment_documents : "proposal_id"
+    users ||--o{ tax_invoice_adjustment_review_decisions : "reviewed_by_user_id"
+    tax_invoice_price_adjustment_proposals ||--o{ tax_invoice_adjustment_review_decisions : "proposal_id"
+    order_items |o--o{ tax_invoice_items : "source_order_item_id"
+    tax_invoices ||--o{ tax_invoice_items : "tax_invoice_id"
+    users ||--o{ tax_invoice_payment_events : "changed_by_user_id"
+    tax_invoices ||--o{ tax_invoice_payment_events : "tax_invoice_id"
+    tax_invoices ||--o{ tax_invoice_price_adjustment_proposals : "tax_invoice_id"
+    users ||--o{ tax_invoice_price_adjustment_proposals : "requested_by_user_id"
+    users ||--o{ tax_invoices : "created_by_user_id"
+    orders |o--o{ tax_invoices : "source_order_id"
+    users |o--o{ tax_invoices : "voided_by_user_id"
+    components |o--o{ upgrade_recipe_lines : "install_component_id"
+    upgrade_recipes ||--o{ upgrade_recipe_lines : "upgrade_recipe_id"
+    components |o--o{ upgrade_recipe_lines : "recovered_component_id"
+    users |o--o{ upgrade_recipe_lines : "recovery_approved_by_user_id"
+    sales_configurations ||--o{ upgrade_recipes : "sales_configuration_id"
+    users ||--o{ upgrade_recipes : "created_by_user_id"
+    users ||--o{ upgrade_recipes : "updated_by_user_id"
+    users ||--o{ user_dashboard_preferences : "user_id"
+    users ||--o{ user_ui_preferences : "user_id"
+    users ||--o{ warehouse_stock_visibility_grants : "assigned_by_user_id"
+    employees ||--o{ warehouse_stock_visibility_grants : "employee_id"
+    users |o--o{ warehouse_stock_visibility_grants : "ended_by_user_id"
+    warehouses ||--o{ warehouse_stock_visibility_grants : "warehouse_id"
+    users |o--o{ warehouses : "created_by_user_id"
+    marketplace_platforms |o--o{ warehouses : "marketplace_platform_id"
+    users |o--o{ warning_categories : "created_by_user_id"
+    users |o--o{ warning_templates : "created_by_user_id"
+    warning_categories ||--o{ warning_templates : "warning_category_id"
+    users ||--o{ warranty_repair_status_events : "changed_by_user_id"
+    warranty_repairs ||--o{ warranty_repair_status_events : "warranty_repair_id"
+    users |o--o{ warranty_repairs : "assigned_to_user_id"
+    users ||--o{ warranty_repairs : "created_by_user_id"
+    customer_returns |o--o{ warranty_repairs : "customer_return_id"
+    damaged_stock_events |o--o{ warranty_repairs : "damaged_stock_event_id"
+    marketplace_platforms |o--o{ warranty_repairs : "marketplace_platform_id"
+    users |o--o{ warranty_repairs : "moved_to_damaged_by_user_id"
+    damaged_stock_events |o--o{ warranty_repairs : "moved_to_damaged_event_id"
+    stock_movements |o--o{ warranty_repairs : "moved_to_damaged_movement_id"
+    orders |o--o{ warranty_repairs : "order_id"
+    products ||--o{ warranty_repairs : "product_id"
+    product_inventories |o--o{ warranty_repairs : "product_inventory_id"
+    stock_movements |o--o{ warranty_repairs : "repair_qc_movement_id"
+    warehouses ||--o{ warranty_repairs : "warehouse_id"
+    orders ||--o{ web_sales_manual_sourcing_lines : "order_id"
+    order_items ||--o{ web_sales_manual_sourcing_lines : "order_item_id"
+    products ||--o{ web_sales_manual_sourcing_lines : "product_id"
+    purchases |o--o{ web_sales_manual_sourcing_lines : "purchase_id"
+    purchase_receipts |o--o{ web_sales_manual_sourcing_lines : "purchase_receipt_id"
+    suppliers |o--o{ web_sales_manual_sourcing_lines : "supplier_id"
+    users ||--o{ web_sales_manual_sourcing_receipt_events : "confirmed_by_user_id"
+    web_sales_manual_sourcing_lines ||--o{ web_sales_manual_sourcing_receipt_events : "line_id"
+    purchase_receipts ||--o{ web_sales_manual_sourcing_receipt_events : "purchase_receipt_id"
+    web_sales_manual_sourcing_lines ||--o{ web_sales_supplier_direct_deliveries : "line_id"
+    users ||--o{ web_sales_supplier_direct_deliveries : "confirmed_by_user_id"
+    users ||--o{ work_schedule_assignments : "assigned_by_user_id"
+    employees |o--o{ work_schedule_assignments : "employee_id"
+    teams |o--o{ work_schedule_assignments : "team_id"
+    work_schedules ||--o{ work_schedule_assignments : "work_schedule_id"
+    work_schedules ||--o{ work_schedule_days : "work_schedule_id"
+    attendance_policies |o--o{ work_schedules : "attendance_policy_id"
+    users |o--o{ work_schedules : "created_by_user_id"
+    %% H2 internal composite constraints remain authoritative in its reviewed schema specification.
+    inventory_analytics_captures ||--o{ inventory_analytics_products : "captured product dimension"
+    inventory_analytics_captures ||--o{ inventory_analytics_warehouses : "captured warehouse dimension"
+    inventory_analytics_captures ||--o{ inventory_analytics_accounts : "captured account dimension"
+    inventory_analytics_captures ||--o{ inventory_analytics_source_watermarks : "source provenance"
+    inventory_analytics_products ||--o{ inventory_analytics_positions : "same-capture product FK"
+    inventory_analytics_warehouses ||--o{ inventory_analytics_positions : "same-capture warehouse FK"
+    inventory_analytics_positions ||--o| inventory_analytics_position_values : "authorized financial observation"
+    inventory_analytics_captures ||--o{ inventory_analytics_transit_positions : "separate transit"
+    inventory_analytics_transit_positions ||--o| inventory_analytics_transit_values : "recorded transit values"
+    inventory_analytics_positions ||--o{ inventory_analytics_allocations : "custody subset"
+    inventory_analytics_accounts ||--o{ inventory_analytics_allocations : "same-capture account FK"
+    products }o..o{ inventory_analytics_products : "logical temporal identity only"
+    warehouses }o..o{ inventory_analytics_warehouses : "logical temporal identity only"

@@ -1,0 +1,76 @@
+{
+  "source_staging_sha": "0c2be6de7f0554437c85690eed1bc7756d119128",
+  "observed_at": "2026-12-10T10:45:29+00:00",
+  "files": [
+    {
+      "file": "bounded-integrity-checks.json",
+      "bytes": 852,
+      "sha256": "14d05c131c36df307bfd7a79109d8e3d02fa9a4632828debf1137d460354f03b"
+    },
+    {
+      "file": "columns.csv",
+      "bytes": 185973,
+      "sha256": "264891cc8295f80f41c4509b9002f7d8c0c7534c86743f5092771cc3a0cfd730"
+    },
+    {
+      "file": "coverage.json",
+      "bytes": 466,
+      "sha256": "c13e98d497f7e918deb3e35e55acc95f39649bb75fe93f035cfc12db87dca91e"
+    },
+    {
+      "file": "current-schema.mmd",
+      "bytes": 98853,
+      "sha256": "283db6f45432392cdb1fc33d5c462a0810fffbc5113cbf836cd7650c0284541c"
+    },
+    {
+      "file": "foreign-key-rules.csv",
+      "bytes": 66328,
+      "sha256": "c69eb4e64b1781f21b9620bccb1561aebc00c3d1aec75b0e354f6b034fcbd31b"
+    },
+    {
+      "file": "foreign-keys-and-keys.csv",
+      "bytes": 112508,
+      "sha256": "4c1e40049a6391d60a8b084a3ca4c17a69249134e3df676fec46259df4b709cd"
+    },
+    {
+      "file": "indexes.csv",
+      "bytes": 105379,
+      "sha256": "4dda1508cf30dde00f0e142c4ac443063b0917d7167e69aacf2ca4c679cacac1"
+    },
+    {
+      "file": "json-classification.csv",
+      "bytes": 17035,
+      "sha256": "c6d791ff08c19ddf7d29146a44cffe225decaab1a4f44f20721a5a2e291f795b"
+    },
+    {
+      "file": "model-relationships.csv",
+      "bytes": 124659,
+      "sha256": "0ebe00abbf74b15918dfa83ce402fd8208c308f00c6dd1072ddbd89ac1088682"
+    },
+    {
+      "file": "models.csv",
+      "bytes": 20184,
+      "sha256": "efa413eedd16eb18a992e61efd7f4e712773f382003234369f198dbcc0dc5260"
+    },
+    {
+      "file": "module-dependencies.mmd",
+      "bytes": 2229,
+      "sha256": "84e25344d558e4c80e22d577b9f018704144c77df4d5165f1c49bdd24ab46fef"
+    },
+    {
+      "file": "proposed-schema.mmd",
+      "bytes": 100263,
+      "sha256": "ca8d69724558ea766ce40d275dee6b3347e9c6ee70de32dff8c82808a09e30ec"
+    },
+    {
+      "file": "table-normalization-matrix.csv",
+      "bytes": 175020,
+      "sha256": "d794d65821878f308d4c65d98610ac552ff440e4237e84cde8ee902a8021451c"
+    },
+    {
+      "file": "unconstrained-identifiers.csv",
+      "bytes": 6410,
+      "sha256": "113beda324e390accd3102636800ceee26d32ea16aa482bfc21a3679ae658ac0"
+    }
+  ]
+}

@@ -1,0 +1,831 @@
+model,table,method,kind,target,arguments,source,line
+AccountingAccount,accounting_accounts,book,belongsTo,AccountingBook,"AccountingBook::class, 'accounting_book_id'",app/Models/AccountingAccount.php,19
+AccountingAccount,accounting_accounts,parent,belongsTo,self,"self::class, 'parent_id'",app/Models/AccountingAccount.php,24
+AccountingAccount,accounting_accounts,children,hasMany,self,"self::class, 'parent_id'",app/Models/AccountingAccount.php,29
+AccountingAccount,accounting_accounts,journalLines,hasMany,AccountingJournalLine,"AccountingJournalLine::class, 'account_id'",app/Models/AccountingAccount.php,34
+AccountingBook,accounting_books,accounts,hasMany,AccountingAccount,AccountingAccount::class,app/Models/AccountingBook.php,20
+AccountingBook,accounting_books,periods,hasMany,AccountingPeriod,AccountingPeriod::class,app/Models/AccountingBook.php,25
+AccountingBook,accounting_books,journals,hasMany,AccountingJournal,AccountingJournal::class,app/Models/AccountingBook.php,30
+AccountingImportBatch,accounting_import_batches,creator,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/AccountingImportBatch.php,27
+AccountingImportBatch,accounting_import_batches,items,hasMany,AccountingImportBatchItem,"AccountingImportBatchItem::class, 'batch_id'",app/Models/AccountingImportBatch.php,32
+AccountingImportBatch,accounting_import_batches,mappings,hasMany,AccountingImportMapping,"AccountingImportMapping::class, 'batch_id'",app/Models/AccountingImportBatch.php,37
+AccountingImportBatch,accounting_import_batches,reconciliations,hasMany,AccountingImportReconciliation,"AccountingImportReconciliation::class, 'batch_id'",app/Models/AccountingImportBatch.php,42
+AccountingImportBatchItem,accounting_import_batch_items,batch,belongsTo,AccountingImportBatch,"AccountingImportBatch::class, 'batch_id'",app/Models/AccountingImportBatchItem.php,24
+AccountingImportBatchItem,accounting_import_batch_items,sourceIdentity,belongsTo,AccountingImportSourceIdentity,"AccountingImportSourceIdentity::class, 'source_identity_id'",app/Models/AccountingImportBatchItem.php,29
+AccountingImportBatchItem,accounting_import_batch_items,links,hasMany,AccountingImportLink,"AccountingImportLink::class, 'batch_item_id'",app/Models/AccountingImportBatchItem.php,34
+AccountingImportLink,accounting_import_links,batchItem,belongsTo,AccountingImportBatchItem,"AccountingImportBatchItem::class, 'batch_item_id'",app/Models/AccountingImportLink.php,20
+AccountingImportMapping,accounting_import_mappings,batch,belongsTo,AccountingImportBatch,"AccountingImportBatch::class, 'batch_id'",app/Models/AccountingImportMapping.php,17
+AccountingImportMapping,accounting_import_mappings,mapper,belongsTo,User,"User::class, 'mapped_by_user_id'",app/Models/AccountingImportMapping.php,22
+AccountingImportReconciliation,accounting_import_reconciliations,batch,belongsTo,AccountingImportBatch,"AccountingImportBatch::class, 'batch_id'",app/Models/AccountingImportReconciliation.php,26
+AccountingImportSourceIdentity,accounting_import_source_identities,batchItems,hasMany,AccountingImportBatchItem,"AccountingImportBatchItem::class, 'source_identity_id'",app/Models/AccountingImportSourceIdentity.php,12
+AccountingJournal,accounting_journals,book,belongsTo,AccountingBook,"AccountingBook::class, 'accounting_book_id'",app/Models/AccountingJournal.php,35
+AccountingJournal,accounting_journals,period,belongsTo,AccountingPeriod,"AccountingPeriod::class, 'accounting_period_id'",app/Models/AccountingJournal.php,40
+AccountingJournal,accounting_journals,lines,hasMany,AccountingJournalLine,"AccountingJournalLine::class, 'journal_id'",app/Models/AccountingJournal.php,45
+AccountingJournal,accounting_journals,reversalOf,belongsTo,self,"self::class, 'reversal_of_journal_id'",app/Models/AccountingJournal.php,50
+AccountingJournal,accounting_journals,reversal,hasOne,self,"self::class, 'reversal_of_journal_id'",app/Models/AccountingJournal.php,55
+AccountingJournal,accounting_journals,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/AccountingJournal.php,60
+AccountingJournalLine,accounting_journal_lines,journal,belongsTo,AccountingJournal,"AccountingJournal::class, 'journal_id'",app/Models/AccountingJournalLine.php,33
+AccountingJournalLine,accounting_journal_lines,account,belongsTo,AccountingAccount,"AccountingAccount::class, 'account_id'",app/Models/AccountingJournalLine.php,38
+AccountingObligation,accounting_obligations,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/AccountingObligation.php,17
+AccountingPeriod,accounting_periods,book,belongsTo,AccountingBook,"AccountingBook::class, 'accounting_book_id'",app/Models/AccountingPeriod.php,19
+AccountingPeriod,accounting_periods,journals,hasMany,AccountingJournal,"AccountingJournal::class, 'accounting_period_id'",app/Models/AccountingPeriod.php,24
+AccountingSupplierAdjustment,accounting_supplier_adjustments,book,belongsTo,AccountingBook,"AccountingBook::class, 'accounting_book_id'",app/Models/AccountingSupplierAdjustment.php,24
+AccountingSupplierAdjustment,accounting_supplier_adjustments,supplier,belongsTo,Supplier,Supplier::class,app/Models/AccountingSupplierAdjustment.php,29
+AccountingSupplierAdjustment,accounting_supplier_adjustments,bill,belongsTo,AccountingSupplierBill,"AccountingSupplierBill::class, 'bill_id'",app/Models/AccountingSupplierAdjustment.php,34
+AccountingSupplierAdjustment,accounting_supplier_adjustments,allocations,hasMany,AccountingSupplierAdjustmentAllocation,"AccountingSupplierAdjustmentAllocation::class, 'adjustment_id'",app/Models/AccountingSupplierAdjustment.php,39
+AccountingSupplierAdjustment,accounting_supplier_adjustments,creator,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/AccountingSupplierAdjustment.php,44
+AccountingSupplierAdjustmentAllocation,accounting_supplier_adjustment_allocations,adjustment,belongsTo,AccountingSupplierAdjustment,"AccountingSupplierAdjustment::class, 'adjustment_id'",app/Models/AccountingSupplierAdjustmentAllocation.php,17
+AccountingSupplierAdjustmentAllocation,accounting_supplier_adjustment_allocations,bill,belongsTo,AccountingSupplierBill,"AccountingSupplierBill::class, 'bill_id'",app/Models/AccountingSupplierAdjustmentAllocation.php,22
+AccountingSupplierBill,accounting_supplier_bills,book,belongsTo,AccountingBook,"AccountingBook::class, 'accounting_book_id'",app/Models/AccountingSupplierBill.php,28
+AccountingSupplierBill,accounting_supplier_bills,supplier,belongsTo,Supplier,Supplier::class,app/Models/AccountingSupplierBill.php,33
+AccountingSupplierBill,accounting_supplier_bills,purchase,belongsTo,Purchase,Purchase::class,app/Models/AccountingSupplierBill.php,38
+AccountingSupplierBill,accounting_supplier_bills,creator,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/AccountingSupplierBill.php,43
+AccountingSupplierBill,accounting_supplier_bills,lines,hasMany,AccountingSupplierBillLine,"AccountingSupplierBillLine::class, 'bill_id'",app/Models/AccountingSupplierBill.php,48
+AccountingSupplierBill,accounting_supplier_bills,allocations,hasMany,AccountingSupplierPaymentAllocation,"AccountingSupplierPaymentAllocation::class, 'bill_id'",app/Models/AccountingSupplierBill.php,53
+AccountingSupplierBill,accounting_supplier_bills,creditAllocations,hasMany,AccountingSupplierAdjustmentAllocation,"AccountingSupplierAdjustmentAllocation::class, 'bill_id'",app/Models/AccountingSupplierBill.php,58
+AccountingSupplierBillLine,accounting_supplier_bill_lines,bill,belongsTo,AccountingSupplierBill,"AccountingSupplierBill::class, 'bill_id'",app/Models/AccountingSupplierBillLine.php,24
+AccountingSupplierBillLine,accounting_supplier_bill_lines,product,belongsTo,Product,Product::class,app/Models/AccountingSupplierBillLine.php,29
+AccountingSupplierBillLine,accounting_supplier_bill_lines,purchaseItem,belongsTo,PurchaseItem,PurchaseItem::class,app/Models/AccountingSupplierBillLine.php,34
+AccountingSupplierPayment,accounting_supplier_payments,book,belongsTo,AccountingBook,"AccountingBook::class, 'accounting_book_id'",app/Models/AccountingSupplierPayment.php,21
+AccountingSupplierPayment,accounting_supplier_payments,supplier,belongsTo,Supplier,Supplier::class,app/Models/AccountingSupplierPayment.php,26
+AccountingSupplierPayment,accounting_supplier_payments,creator,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/AccountingSupplierPayment.php,31
+AccountingSupplierPayment,accounting_supplier_payments,allocations,hasMany,AccountingSupplierPaymentAllocation,"AccountingSupplierPaymentAllocation::class, 'payment_id'",app/Models/AccountingSupplierPayment.php,36
+AccountingSupplierPaymentAllocation,accounting_supplier_payment_allocations,payment,belongsTo,AccountingSupplierPayment,"AccountingSupplierPayment::class, 'payment_id'",app/Models/AccountingSupplierPaymentAllocation.php,17
+AccountingSupplierPaymentAllocation,accounting_supplier_payment_allocations,bill,belongsTo,AccountingSupplierBill,"AccountingSupplierBill::class, 'bill_id'",app/Models/AccountingSupplierPaymentAllocation.php,22
+ActivityLog,activity_logs,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/ActivityLog.php,34
+ActivityLog,activity_logs,subject,morphTo,polymorphic/runtime,,app/Models/ActivityLog.php,39
+AiAssistantConversation,ai_assistant_conversations,user,belongsTo,User,User::class,app/Models/AiAssistantConversation.php,18
+AiAssistantConversation,ai_assistant_conversations,messages,hasMany,AiAssistantMessage,"AiAssistantMessage::class, 'conversation_id'",app/Models/AiAssistantConversation.php,23
+AiAssistantMessage,ai_assistant_messages,conversation,belongsTo,AiAssistantConversation,"AiAssistantConversation::class, 'conversation_id'",app/Models/AiAssistantMessage.php,12
+AiAssistantUsage,ai_assistant_usage,user,belongsTo,User,User::class,app/Models/AiAssistantUsage.php,14
+AttendanceCorrection,attendance_corrections,attendance,belongsTo,EmployeeAttendance,"EmployeeAttendance::class, 'employee_attendance_id'",app/Models/AttendanceCorrection.php,26
+AttendanceCorrection,attendance_corrections,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/AttendanceCorrection.php,31
+AuthenticationOtpChallenge,authentication_otp_challenges,user,belongsTo,User,User::class,app/Models/AuthenticationOtpChallenge.php,28
+BackupSetting,backup_settings,updatedBy,belongsTo,User,"User::class, 'updated_by_user_id'",app/Models/BackupSetting.php,34
+BiometricAttendanceEvent,biometric_attendance_events,employeeMappings,hasMany,BiometricEventEmployeeMapping,BiometricEventEmployeeMapping::class,app/Models/BiometricAttendanceEvent.php,26
+BiometricAttendanceSyncRun,biometric_attendance_sync_runs,initiatedBy,belongsTo,User,"User::class, 'initiated_by_user_id'",app/Models/BiometricAttendanceSyncRun.php,22
+BiometricEmployeeIdentifier,biometric_employee_identifiers,employee,belongsTo,Employee,Employee::class,app/Models/BiometricEmployeeIdentifier.php,17
+BiometricEventEmployeeMapping,biometric_event_employee_mappings,event,belongsTo,BiometricAttendanceEvent,"BiometricAttendanceEvent::class, 'biometric_attendance_event_id'",app/Models/BiometricEventEmployeeMapping.php,19
+BiometricEventEmployeeMapping,biometric_event_employee_mappings,employee,belongsTo,Employee,Employee::class,app/Models/BiometricEventEmployeeMapping.php,24
+CompensatoryOff,compensatory_offs,employee,belongsTo,Employee,Employee::class,app/Models/CompensatoryOff.php,20
+Complaint,complaints,platform,belongsTo,MarketplacePlatform,"MarketplacePlatform::class, 'marketplace_platform_id'",app/Models/Complaint.php,21
+Complaint,complaints,order,belongsTo,Order,Order::class,app/Models/Complaint.php,26
+Complaint,complaints,customerReturn,belongsTo,CustomerReturn,CustomerReturn::class,app/Models/Complaint.php,31
+Complaint,complaints,product,belongsTo,Product,Product::class,app/Models/Complaint.php,36
+Complaint,complaints,warrantyRepair,belongsTo,WarrantyRepair,WarrantyRepair::class,app/Models/Complaint.php,41
+Complaint,complaints,assignedTo,belongsTo,User,"User::class, 'assigned_to_user_id'",app/Models/Complaint.php,46
+Complaint,complaints,statusEvents,hasMany,ComplaintStatusEvent,ComplaintStatusEvent::class,app/Models/Complaint.php,51
+ComplaintStatusEvent,complaint_status_events,complaint,belongsTo,Complaint,Complaint::class,app/Models/ComplaintStatusEvent.php,18
+ComplaintStatusEvent,complaint_status_events,changedBy,belongsTo,User,"User::class, 'changed_by_user_id'",app/Models/ComplaintStatusEvent.php,23
+CompOffApprovalEvent,comp_off_approval_events,duty,belongsTo,CompOffSundayDuty,"CompOffSundayDuty::class, 'comp_off_sunday_duty_id'",app/Models/CompOffApprovalEvent.php,26
+CompOffApprovalEvent,comp_off_approval_events,request,belongsTo,CompOffCreditRequest,"CompOffCreditRequest::class, 'comp_off_credit_request_id'",app/Models/CompOffApprovalEvent.php,31
+CompOffApprovalEvent,comp_off_approval_events,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/CompOffApprovalEvent.php,36
+CompOffCreditRequest,comp_off_credit_requests,employee,belongsTo,Employee,Employee::class,app/Models/CompOffCreditRequest.php,20
+CompOffCreditRequest,comp_off_credit_requests,days,hasMany,CompOffCreditRequestDay,CompOffCreditRequestDay::class,app/Models/CompOffCreditRequest.php,25
+CompOffCreditRequestDay,comp_off_credit_request_days,request,belongsTo,CompOffCreditRequest,"CompOffCreditRequest::class, 'comp_off_credit_request_id'",app/Models/CompOffCreditRequestDay.php,17
+CompOffSundayDuty,comp_off_sunday_duties,employee,belongsTo,Employee,Employee::class,app/Models/CompOffSundayDuty.php,18
+CompOffSundayDuty,comp_off_sunday_duties,attendance,belongsTo,EmployeeAttendance,"EmployeeAttendance::class, 'employee_attendance_id'",app/Models/CompOffSundayDuty.php,23
+CompOffWalletEntry,comp_off_wallet_entries,employee,belongsTo,Employee,Employee::class,app/Models/CompOffWalletEntry.php,27
+CompOffWalletEntry,comp_off_wallet_entries,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/CompOffWalletEntry.php,32
+CompOffWalletEntry,comp_off_wallet_entries,request,belongsTo,CompOffCreditRequest,"CompOffCreditRequest::class, 'comp_off_credit_request_id'",app/Models/CompOffWalletEntry.php,37
+CompOffWalletEntry,comp_off_wallet_entries,duty,belongsTo,CompOffSundayDuty,"CompOffSundayDuty::class, 'comp_off_sunday_duty_id'",app/Models/CompOffWalletEntry.php,42
+Component,components,product,belongsTo,Product,Product::class,app/Models/Component.php,35
+Component,components,inventories,hasMany,ProductInventory,"ProductInventory::class, 'product_id', 'product_id'",app/Models/Component.php,40
+Component,components,stockMovements,hasMany,StockMovement,"StockMovement::class, 'product_id', 'product_id'",app/Models/Component.php,45
+Component,components,recoveryApprovedBy,belongsTo,User,"User::class, 'recovery_approved_by_user_id'",app/Models/Component.php,50
+Component,components,recoveryValueEvents,hasMany,ComponentRecoveryValueEvent,ComponentRecoveryValueEvent::class,app/Models/Component.php,55
+Component,components,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/Component.php,60
+Component,components,updatedBy,belongsTo,User,"User::class, 'updated_by_user_id'",app/Models/Component.php,65
+ComponentRecoveryValueEvent,component_recovery_value_events,component,belongsTo,Component,Component::class,app/Models/ComponentRecoveryValueEvent.php,24
+ComponentRecoveryValueEvent,component_recovery_value_events,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/ComponentRecoveryValueEvent.php,29
+Conversation,conversations,team,belongsTo,Team,Team::class,app/Models/Conversation.php,34
+Conversation,conversations,context,morphTo,polymorphic/runtime,,app/Models/Conversation.php,39
+Conversation,conversations,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/Conversation.php,44
+Conversation,conversations,archivedBy,belongsTo,User,"User::class, 'archived_by_user_id'",app/Models/Conversation.php,49
+Conversation,conversations,participants,hasMany,ConversationParticipant,ConversationParticipant::class,app/Models/Conversation.php,54
+Conversation,conversations,messages,hasMany,ConversationMessage,ConversationMessage::class,app/Models/Conversation.php,59
+Conversation,conversations,latestMessage,hasOne,ConversationMessage,ConversationMessage::class,app/Models/Conversation.php,64
+Conversation,conversations,pins,hasMany,ConversationMessagePin,ConversationMessagePin::class,app/Models/Conversation.php,69
+ConversationMessage,conversation_messages,conversation,belongsTo,Conversation,Conversation::class,app/Models/ConversationMessage.php,14
+ConversationMessage,conversation_messages,sender,belongsTo,Employee,"Employee::class, 'sender_employee_id'",app/Models/ConversationMessage.php,19
+ConversationMessage,conversation_messages,replyTo,belongsTo,self,"self::class, 'reply_to_message_id'",app/Models/ConversationMessage.php,24
+ConversationMessage,conversation_messages,replies,hasMany,self,"self::class, 'reply_to_message_id'",app/Models/ConversationMessage.php,29
+ConversationMessage,conversation_messages,reactions,hasMany,ConversationMessageReaction,ConversationMessageReaction::class,app/Models/ConversationMessage.php,34
+ConversationMessage,conversation_messages,pin,hasOne,ConversationMessagePin,ConversationMessagePin::class,app/Models/ConversationMessage.php,39
+ConversationMessagePin,conversation_message_pins,conversation,belongsTo,Conversation,Conversation::class,app/Models/ConversationMessagePin.php,17
+ConversationMessagePin,conversation_message_pins,message,belongsTo,ConversationMessage,"ConversationMessage::class, 'conversation_message_id'",app/Models/ConversationMessagePin.php,22
+ConversationMessagePin,conversation_message_pins,pinnedBy,belongsTo,User,"User::class, 'pinned_by_user_id'",app/Models/ConversationMessagePin.php,27
+ConversationMessageReaction,conversation_message_reactions,message,belongsTo,ConversationMessage,"ConversationMessage::class, 'conversation_message_id'",app/Models/ConversationMessageReaction.php,12
+ConversationMessageReaction,conversation_message_reactions,employee,belongsTo,Employee,Employee::class,app/Models/ConversationMessageReaction.php,17
+ConversationParticipant,conversation_participants,conversation,belongsTo,Conversation,Conversation::class,app/Models/ConversationParticipant.php,20
+ConversationParticipant,conversation_participants,employee,belongsTo,Employee,Employee::class,app/Models/ConversationParticipant.php,25
+ConversationParticipant,conversation_participants,lastReadMessage,belongsTo,ConversationMessage,"ConversationMessage::class, 'last_read_message_id'",app/Models/ConversationParticipant.php,30
+CustomerReturn,customer_returns,order,belongsTo,Order,Order::class,app/Models/CustomerReturn.php,30
+CustomerReturn,customer_returns,platform,belongsTo,MarketplacePlatform,"MarketplacePlatform::class, 'marketplace_platform_id'",app/Models/CustomerReturn.php,35
+CustomerReturn,customer_returns,fulfillmentWarehouse,belongsTo,Warehouse,"Warehouse::class, 'fulfillment_warehouse_id'",app/Models/CustomerReturn.php,40
+CustomerReturn,customer_returns,receivingWarehouse,belongsTo,Warehouse,"Warehouse::class, 'receiving_warehouse_id'",app/Models/CustomerReturn.php,45
+CustomerReturn,customer_returns,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/CustomerReturn.php,50
+CustomerReturn,customer_returns,receivedBy,belongsTo,User,"User::class, 'received_by_user_id'",app/Models/CustomerReturn.php,55
+CustomerReturn,customer_returns,items,hasMany,CustomerReturnItem,CustomerReturnItem::class,app/Models/CustomerReturn.php,60
+CustomerReturn,customer_returns,displayItems,hasMany,CustomerReturnItem,CustomerReturnItem::class,app/Models/CustomerReturn.php,65
+CustomerReturn,customer_returns,quarantines,hasManyThrough,CustomerReturnQuarantine,"CustomerReturnQuarantine::class, CustomerReturnItem::class",app/Models/CustomerReturn.php,70
+CustomerReturn,customer_returns,statusEvents,hasMany,CustomerReturnStatusEvent,CustomerReturnStatusEvent::class,app/Models/CustomerReturn.php,75
+CustomerReturn,customer_returns,refund,hasOne,CustomerReturnRefund,CustomerReturnRefund::class,app/Models/CustomerReturn.php,80
+CustomerReturn,customer_returns,claims,hasMany,SafetClaim,SafetClaim::class,app/Models/CustomerReturn.php,85
+CustomerReturn,customer_returns,warrantyRepairs,hasMany,WarrantyRepair,WarrantyRepair::class,app/Models/CustomerReturn.php,90
+CustomerReturnEvidence,customer_return_evidence,finding,belongsTo,CustomerReturnFinding,"CustomerReturnFinding::class, 'finding_id'",app/Models/CustomerReturnEvidence.php,32
+CustomerReturnEvidence,customer_return_evidence,uploadedBy,belongsTo,User,"User::class, 'uploaded_by_user_id'",app/Models/CustomerReturnEvidence.php,37
+CustomerReturnEvidence,customer_return_evidence,label,hasOne,CustomerReturnEvidenceLabel,"CustomerReturnEvidenceLabel::class, 'customer_return_evidence_id'",app/Models/CustomerReturnEvidence.php,42
+CustomerReturnEvidenceLabel,customer_return_evidence_labels,evidence,belongsTo,CustomerReturnEvidence,"CustomerReturnEvidence::class, 'customer_return_evidence_id'",app/Models/CustomerReturnEvidenceLabel.php,28
+CustomerReturnExceptionCase,customer_return_exception_cases,item,belongsTo,CustomerReturnItem,"CustomerReturnItem::class, 'customer_return_item_id'",app/Models/CustomerReturnExceptionCase.php,25
+CustomerReturnExceptionCase,customer_return_exception_cases,finding,belongsTo,CustomerReturnFinding,CustomerReturnFinding::class,app/Models/CustomerReturnExceptionCase.php,30
+CustomerReturnExceptionCase,customer_return_exception_cases,evidence,belongsTo,CustomerReturnEvidence,CustomerReturnEvidence::class,app/Models/CustomerReturnExceptionCase.php,35
+CustomerReturnExceptionCase,customer_return_exception_cases,reservation,belongsTo,InventoryReservation,"InventoryReservation::class, 'inventory_reservation_id'",app/Models/CustomerReturnExceptionCase.php,40
+CustomerReturnExceptionCase,customer_return_exception_cases,damagedStockEvent,belongsTo,DamagedStockEvent,DamagedStockEvent::class,app/Models/CustomerReturnExceptionCase.php,45
+CustomerReturnExceptionCase,customer_return_exception_cases,events,hasMany,CustomerReturnExceptionEvent,"CustomerReturnExceptionEvent::class, 'case_id'",app/Models/CustomerReturnExceptionCase.php,50
+CustomerReturnExceptionEvent,customer_return_exception_events,exceptionCase,belongsTo,CustomerReturnExceptionCase,"CustomerReturnExceptionCase::class, 'case_id'",app/Models/CustomerReturnExceptionEvent.php,26
+CustomerReturnExceptionEvent,customer_return_exception_events,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/CustomerReturnExceptionEvent.php,31
+CustomerReturnFinding,customer_return_findings,item,belongsTo,CustomerReturnItem,"CustomerReturnItem::class, 'customer_return_item_id'",app/Models/CustomerReturnFinding.php,25
+CustomerReturnFinding,customer_return_findings,evidence,hasMany,CustomerReturnEvidence,"CustomerReturnEvidence::class, 'finding_id'",app/Models/CustomerReturnFinding.php,30
+CustomerReturnFinding,customer_return_findings,recordedBy,belongsTo,User,"User::class, 'recorded_by_user_id'",app/Models/CustomerReturnFinding.php,35
+CustomerReturnInspection,customer_return_inspections,item,belongsTo,CustomerReturnItem,"CustomerReturnItem::class, 'customer_return_item_id'",app/Models/CustomerReturnInspection.php,26
+CustomerReturnInspection,customer_return_inspections,inspectedBy,belongsTo,User,"User::class, 'inspected_by_user_id'",app/Models/CustomerReturnInspection.php,31
+CustomerReturnInspection,customer_return_inspections,removalItem,belongsTo,MarketplaceReturnRemovalItem,"MarketplaceReturnRemovalItem::class, 'marketplace_return_removal_item_id'",app/Models/CustomerReturnInspection.php,36
+CustomerReturnInspection,customer_return_inspections,damagedStockEvent,hasOne,DamagedStockEvent,DamagedStockEvent::class,app/Models/CustomerReturnInspection.php,41
+CustomerReturnItem,customer_return_items,customerReturn,belongsTo,CustomerReturn,CustomerReturn::class,app/Models/CustomerReturnItem.php,32
+CustomerReturnItem,customer_return_items,orderItem,belongsTo,OrderItem,OrderItem::class,app/Models/CustomerReturnItem.php,37
+CustomerReturnItem,customer_return_items,fulfillmentItem,belongsTo,OrderFulfillmentItem,"OrderFulfillmentItem::class, 'order_fulfillment_item_id'",app/Models/CustomerReturnItem.php,42
+CustomerReturnItem,customer_return_items,product,belongsTo,Product,Product::class,app/Models/CustomerReturnItem.php,47
+CustomerReturnItem,customer_return_items,inspections,hasMany,CustomerReturnInspection,CustomerReturnInspection::class,app/Models/CustomerReturnItem.php,52
+CustomerReturnItem,customer_return_items,findings,hasMany,CustomerReturnFinding,CustomerReturnFinding::class,app/Models/CustomerReturnItem.php,57
+CustomerReturnItem,customer_return_items,quarantine,hasOne,CustomerReturnQuarantine,CustomerReturnQuarantine::class,app/Models/CustomerReturnItem.php,62
+CustomerReturnItem,customer_return_items,exceptionCases,hasMany,CustomerReturnExceptionCase,CustomerReturnExceptionCase::class,app/Models/CustomerReturnItem.php,67
+CustomerReturnItem,customer_return_items,marketplaceDispositions,hasMany,CustomerReturnMarketplaceDisposition,CustomerReturnMarketplaceDisposition::class,app/Models/CustomerReturnItem.php,72
+CustomerReturnItem,customer_return_items,removalItems,hasMany,MarketplaceReturnRemovalItem,MarketplaceReturnRemovalItem::class,app/Models/CustomerReturnItem.php,77
+CustomerReturnItem,customer_return_items,claim,hasOne,SafetClaim,SafetClaim::class,app/Models/CustomerReturnItem.php,82
+CustomerReturnItem,customer_return_items,companyReceivingWarehouse,belongsTo,Warehouse,"Warehouse::class, 'company_receiving_warehouse_id'",app/Models/CustomerReturnItem.php,87
+CustomerReturnMarketplaceDisposition,customer_return_marketplace_dispositions,item,belongsTo,CustomerReturnItem,"CustomerReturnItem::class, 'customer_return_item_id'",app/Models/CustomerReturnMarketplaceDisposition.php,25
+CustomerReturnQuarantine,customer_return_quarantines,item,belongsTo,CustomerReturnItem,"CustomerReturnItem::class, 'customer_return_item_id'",app/Models/CustomerReturnQuarantine.php,27
+CustomerReturnQuarantine,customer_return_quarantines,finding,belongsTo,CustomerReturnFinding,CustomerReturnFinding::class,app/Models/CustomerReturnQuarantine.php,32
+CustomerReturnQuarantine,customer_return_quarantines,warehouse,belongsTo,Warehouse,"Warehouse::class, 'custody_warehouse_id'",app/Models/CustomerReturnQuarantine.php,37
+CustomerReturnQuarantine,customer_return_quarantines,recordedBy,belongsTo,User,"User::class, 'recorded_by_user_id'",app/Models/CustomerReturnQuarantine.php,42
+CustomerReturnRefund,customer_return_refunds,customerReturn,belongsTo,CustomerReturn,CustomerReturn::class,app/Models/CustomerReturnRefund.php,30
+CustomerReturnRefund,customer_return_refunds,warrantyRepair,belongsTo,WarrantyRepair,WarrantyRepair::class,app/Models/CustomerReturnRefund.php,35
+CustomerReturnRefund,customer_return_refunds,recordedBy,belongsTo,User,"User::class, 'recorded_by_user_id'",app/Models/CustomerReturnRefund.php,40
+CustomerReturnStatusEvent,customer_return_status_events,customerReturn,belongsTo,CustomerReturn,CustomerReturn::class,app/Models/CustomerReturnStatusEvent.php,27
+CustomerReturnStatusEvent,customer_return_status_events,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/CustomerReturnStatusEvent.php,32
+DamagedStockEvent,damaged_stock_events,inventory,belongsTo,ProductInventory,"ProductInventory::class, 'product_inventory_id'",app/Models/DamagedStockEvent.php,32
+DamagedStockEvent,damaged_stock_events,product,belongsTo,Product,Product::class,app/Models/DamagedStockEvent.php,37
+DamagedStockEvent,damaged_stock_events,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/DamagedStockEvent.php,42
+DamagedStockEvent,damaged_stock_events,platform,belongsTo,MarketplacePlatform,"MarketplacePlatform::class, 'marketplace_platform_id'",app/Models/DamagedStockEvent.php,47
+DamagedStockEvent,damaged_stock_events,customerReturn,belongsTo,CustomerReturn,CustomerReturn::class,app/Models/DamagedStockEvent.php,52
+DamagedStockEvent,damaged_stock_events,order,belongsTo,Order,Order::class,app/Models/DamagedStockEvent.php,57
+DamagedStockEvent,damaged_stock_events,reportedBy,belongsTo,User,"User::class, 'reported_by_user_id'",app/Models/DamagedStockEvent.php,62
+DamagedStockEvent,damaged_stock_events,claim,hasOne,SafetClaim,SafetClaim::class,app/Models/DamagedStockEvent.php,67
+EmailSetting,email_settings,updatedBy,belongsTo,User,"User::class, 'updated_by_user_id'",app/Models/EmailSetting.php,33
+Employee,employees,user,belongsTo,User,User::class,app/Models/Employee.php,42
+Employee,employees,team,belongsTo,Team,Team::class,app/Models/Employee.php,47
+Employee,employees,handledPurchases,hasMany,Purchase,"Purchase::class, 'handled_by_employee_id'",app/Models/Employee.php,52
+Employee,employees,handledOrders,hasMany,Order,"Order::class, 'handled_by_employee_id'",app/Models/Employee.php,57
+Employee,employees,responsibilityAssignments,hasMany,ResponsibilityAssignment,ResponsibilityAssignment::class,app/Models/Employee.php,62
+Employee,employees,permissionOverrides,hasMany,EmployeePermissionOverride,EmployeePermissionOverride::class,app/Models/Employee.php,67
+Employee,employees,tasks,hasMany,Task,"Task::class, 'assigned_employee_id'",app/Models/Employee.php,72
+Employee,employees,attendanceRecords,hasMany,EmployeeAttendance,EmployeeAttendance::class,app/Models/Employee.php,77
+Employee,employees,leaveRequests,hasMany,LeaveRequest,LeaveRequest::class,app/Models/Employee.php,82
+Employee,employees,joiningDateAudits,hasMany,EmployeeJoiningDateAudit,EmployeeJoiningDateAudit::class,app/Models/Employee.php,87
+Employee,employees,compensatoryOffs,hasMany,CompensatoryOff,CompensatoryOff::class,app/Models/Employee.php,92
+Employee,employees,workScheduleAssignments,hasMany,WorkScheduleAssignment,WorkScheduleAssignment::class,app/Models/Employee.php,97
+Employee,employees,biometricIdentifiers,hasMany,BiometricEmployeeIdentifier,BiometricEmployeeIdentifier::class,app/Models/Employee.php,102
+Employee,employees,conversationParticipations,hasMany,ConversationParticipant,ConversationParticipant::class,app/Models/Employee.php,107
+Employee,employees,sentConversationMessages,hasMany,ConversationMessage,"ConversationMessage::class, 'sender_employee_id'",app/Models/Employee.php,112
+EmployeeAttendance,employee_attendances,employee,belongsTo,Employee,Employee::class,app/Models/EmployeeAttendance.php,24
+EmployeeAttendance,employee_attendances,schedule,belongsTo,WorkSchedule,"WorkSchedule::class, 'work_schedule_id'",app/Models/EmployeeAttendance.php,29
+EmployeeAttendance,employee_attendances,corrections,hasMany,AttendanceCorrection,AttendanceCorrection::class,app/Models/EmployeeAttendance.php,52
+EmployeeAttendance,employee_attendances,policy,belongsTo,AttendancePolicy,"AttendancePolicy::class, 'attendance_policy_id'",app/Models/EmployeeAttendance.php,57
+EmployeeJoiningDateAudit,employee_joining_date_audits,employee,belongsTo,Employee,Employee::class,app/Models/EmployeeJoiningDateAudit.php,19
+EmployeeJoiningDateAudit,employee_joining_date_audits,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/EmployeeJoiningDateAudit.php,24
+EmployeeLoan,employee_loans,transaction,belongsTo,OfficeFinanceTransaction,"OfficeFinanceTransaction::class, 'loan_transaction_id'",app/Models/EmployeeLoan.php,19
+EmployeeLoan,employee_loans,employee,belongsTo,Employee,Employee::class,app/Models/EmployeeLoan.php,24
+EmployeeLoan,employee_loans,repayments,hasMany,EmployeeLoanRepayment,EmployeeLoanRepayment::class,app/Models/EmployeeLoan.php,29
+EmployeeLoanRepayment,employee_loan_repayments,loan,belongsTo,EmployeeLoan,"EmployeeLoan::class, 'employee_loan_id'",app/Models/EmployeeLoanRepayment.php,14
+EmployeeLoanRepayment,employee_loan_repayments,transaction,belongsTo,OfficeFinanceTransaction,"OfficeFinanceTransaction::class, 'repayment_transaction_id'",app/Models/EmployeeLoanRepayment.php,19
+EmployeePermissionOverride,employee_permission_overrides,employee,belongsTo,Employee,Employee::class,app/Models/EmployeePermissionOverride.php,24
+EmployeePermissionOverride,employee_permission_overrides,grantedBy,belongsTo,User,"User::class, 'granted_by_user_id'",app/Models/EmployeePermissionOverride.php,29
+EmployeeWarning,employee_warnings,employee,belongsTo,Employee,Employee::class,app/Models/EmployeeWarning.php,36
+EmployeeWarning,employee_warnings,category,belongsTo,WarningCategory,"WarningCategory::class, 'warning_category_id'",app/Models/EmployeeWarning.php,41
+EmployeeWarning,employee_warnings,template,belongsTo,WarningTemplate,"WarningTemplate::class, 'warning_template_id'",app/Models/EmployeeWarning.php,46
+EmployeeWarning,employee_warnings,issuedBy,belongsTo,User,"User::class, 'issued_by_user_id'",app/Models/EmployeeWarning.php,51
+EmployeeWarning,employee_warnings,closedBy,belongsTo,User,"User::class, 'closed_by_user_id'",app/Models/EmployeeWarning.php,56
+EmployeeWarning,employee_warnings,acknowledgments,hasMany,HrAcknowledgment,HrAcknowledgment::class,app/Models/EmployeeWarning.php,61
+Expense,expenses,employee,belongsTo,Employee,Employee::class,app/Models/Expense.php,25
+Expense,expenses,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/Expense.php,30
+Expense,expenses,updatedBy,belongsTo,User,"User::class, 'updated_by_user_id'",app/Models/Expense.php,35
+Expense,expenses,voidedBy,belongsTo,User,"User::class, 'voided_by_user_id'",app/Models/Expense.php,40
+HistoricalLeaveEvent,historical_leave_events,record,belongsTo,HistoricalLeaveRecord,"HistoricalLeaveRecord::class, 'historical_leave_record_id'",app/Models/HistoricalLeaveEvent.php,19
+HistoricalLeaveEvent,historical_leave_events,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/HistoricalLeaveEvent.php,24
+HistoricalLeaveImportBatch,historical_leave_import_batches,uploader,belongsTo,User,"User::class, 'uploaded_by_user_id'",app/Models/HistoricalLeaveImportBatch.php,18
+HistoricalLeaveImportBatch,historical_leave_import_batches,records,hasMany,HistoricalLeaveRecord,"HistoricalLeaveRecord::class, 'import_batch_id'",app/Models/HistoricalLeaveImportBatch.php,23
+HistoricalLeaveRecord,historical_leave_records,employee,belongsTo,Employee,Employee::class,app/Models/HistoricalLeaveRecord.php,18
+HistoricalLeaveRecord,historical_leave_records,type,belongsTo,LeaveType,"LeaveType::class, 'leave_type_id'",app/Models/HistoricalLeaveRecord.php,23
+HistoricalLeaveRecord,historical_leave_records,policy,belongsTo,LeavePolicy,"LeavePolicy::class, 'leave_policy_id'",app/Models/HistoricalLeaveRecord.php,28
+HistoricalLeaveRecord,historical_leave_records,batch,belongsTo,HistoricalLeaveImportBatch,"HistoricalLeaveImportBatch::class, 'import_batch_id'",app/Models/HistoricalLeaveRecord.php,33
+HistoricalLeaveRecord,historical_leave_records,recorder,belongsTo,User,"User::class, 'recorded_by_user_id'",app/Models/HistoricalLeaveRecord.php,38
+HistoricalLeaveRecord,historical_leave_records,approver,belongsTo,User,"User::class, 'approved_by_user_id'",app/Models/HistoricalLeaveRecord.php,43
+HistoricalLeaveRecord,historical_leave_records,days,hasMany,HistoricalLeaveRecordDay,HistoricalLeaveRecordDay::class,app/Models/HistoricalLeaveRecord.php,48
+HistoricalLeaveRecord,historical_leave_records,events,hasMany,HistoricalLeaveEvent,HistoricalLeaveEvent::class,app/Models/HistoricalLeaveRecord.php,53
+HistoricalLeaveRecordDay,historical_leave_record_days,record,belongsTo,HistoricalLeaveRecord,"HistoricalLeaveRecord::class, 'historical_leave_record_id'",app/Models/HistoricalLeaveRecordDay.php,17
+HrAcknowledgment,hr_acknowledgments,warning,belongsTo,EmployeeWarning,"EmployeeWarning::class, 'employee_warning_id'",app/Models/HrAcknowledgment.php,28
+HrAcknowledgment,hr_acknowledgments,notice,belongsTo,HrNotice,"HrNotice::class, 'hr_notice_id'",app/Models/HrAcknowledgment.php,33
+HrAcknowledgment,hr_acknowledgments,employee,belongsTo,Employee,Employee::class,app/Models/HrAcknowledgment.php,38
+HrNotice,hr_notices,team,belongsTo,Team,Team::class,app/Models/HrNotice.php,39
+HrNotice,hr_notices,category,belongsTo,NoticeCategory,"NoticeCategory::class, 'notice_category_id'",app/Models/HrNotice.php,44
+HrNotice,hr_notices,template,belongsTo,NoticeTemplate,"NoticeTemplate::class, 'notice_template_id'",app/Models/HrNotice.php,49
+HrNotice,hr_notices,publishedBy,belongsTo,User,"User::class, 'published_by_user_id'",app/Models/HrNotice.php,54
+HrNotice,hr_notices,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/HrNotice.php,59
+HrNotice,hr_notices,recipients,hasMany,HrNoticeRecipient,HrNoticeRecipient::class,app/Models/HrNotice.php,64
+HrNotice,hr_notices,acknowledgments,hasMany,HrAcknowledgment,HrAcknowledgment::class,app/Models/HrNotice.php,69
+HrNoticeRecipient,hr_notice_recipients,notice,belongsTo,HrNotice,"HrNotice::class, 'hr_notice_id'",app/Models/HrNoticeRecipient.php,21
+HrNoticeRecipient,hr_notice_recipients,employee,belongsTo,Employee,Employee::class,app/Models/HrNoticeRecipient.php,26
+InventoryAdjustment,inventory_adjustments,inventory,belongsTo,ProductInventory,"ProductInventory::class, 'product_inventory_id'",app/Models/InventoryAdjustment.php,31
+InventoryAdjustment,inventory_adjustments,product,belongsTo,Product,Product::class,app/Models/InventoryAdjustment.php,36
+InventoryAdjustment,inventory_adjustments,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/InventoryAdjustment.php,41
+InventoryAdjustment,inventory_adjustments,performedBy,belongsTo,User,"User::class, 'performed_by_user_id'",app/Models/InventoryAdjustment.php,46
+InventoryAdjustment,inventory_adjustments,receipt,belongsTo,PurchaseReceipt,"PurchaseReceipt::class, 'purchase_receipt_id'",app/Models/InventoryAdjustment.php,51
+InventoryAdjustment,inventory_adjustments,receiptItem,belongsTo,PurchaseReceiptItem,"PurchaseReceiptItem::class, 'purchase_receipt_item_id'",app/Models/InventoryAdjustment.php,56
+InventoryAdjustment,inventory_adjustments,movements,morphMany,StockMovement,"StockMovement::class, 'source'",app/Models/InventoryAdjustment.php,61
+InventoryAllocationAccount,inventory_allocation_accounts,employee,belongsTo,Employee,Employee::class,app/Models/InventoryAllocationAccount.php,18
+InventoryAllocationAccount,inventory_allocation_accounts,team,belongsTo,Team,Team::class,app/Models/InventoryAllocationAccount.php,23
+InventoryAllocationAccount,inventory_allocation_accounts,balances,hasMany,InventoryAllocationBalance,"InventoryAllocationBalance::class, 'account_id'",app/Models/InventoryAllocationAccount.php,28
+InventoryAllocationBalance,inventory_allocation_balances,account,belongsTo,InventoryAllocationAccount,"InventoryAllocationAccount::class, 'account_id'",app/Models/InventoryAllocationBalance.php,17
+InventoryAllocationBalance,inventory_allocation_balances,inventory,belongsTo,ProductInventory,"ProductInventory::class, 'product_inventory_id'",app/Models/InventoryAllocationBalance.php,22
+InventoryAllocationEvent,inventory_allocation_events,inventory,belongsTo,ProductInventory,"ProductInventory::class, 'product_inventory_id'",app/Models/InventoryAllocationEvent.php,26
+InventoryAllocationEvent,inventory_allocation_events,fromAccount,belongsTo,InventoryAllocationAccount,"InventoryAllocationAccount::class, 'from_account_id'",app/Models/InventoryAllocationEvent.php,31
+InventoryAllocationEvent,inventory_allocation_events,toAccount,belongsTo,InventoryAllocationAccount,"InventoryAllocationAccount::class, 'to_account_id'",app/Models/InventoryAllocationEvent.php,36
+InventoryAllocationEvent,inventory_allocation_events,actor,belongsTo,User,"User::class, 'performed_by_user_id'",app/Models/InventoryAllocationEvent.php,41
+InventoryAllocationReservationLine,inventory_allocation_reservation_lines,reservation,belongsTo,InventoryReservation,"InventoryReservation::class, 'inventory_reservation_id'",app/Models/InventoryAllocationReservationLine.php,17
+InventoryAllocationReservationLine,inventory_allocation_reservation_lines,account,belongsTo,InventoryAllocationAccount,"InventoryAllocationAccount::class, 'account_id'",app/Models/InventoryAllocationReservationLine.php,22
+InventoryAllocationRule,inventory_allocation_rules,targetAccount,belongsTo,InventoryAllocationAccount,"InventoryAllocationAccount::class, 'target_account_id'",app/Models/InventoryAllocationRule.php,17
+InventoryAllocationTransitionLine,inventory_allocation_transition_lines,account,belongsTo,InventoryAllocationAccount,InventoryAllocationAccount::class,app/Models/InventoryAllocationTransitionLine.php,17
+InventoryAllocationTransitionLine,inventory_allocation_transition_lines,destinationInventory,belongsTo,ProductInventory,"ProductInventory::class, 'destination_product_inventory_id'",app/Models/InventoryAllocationTransitionLine.php,22
+InventoryReservation,inventory_reservations,inventory,belongsTo,ProductInventory,"ProductInventory::class, 'product_inventory_id'",app/Models/InventoryReservation.php,49
+InventoryReservation,inventory_reservations,platform,belongsTo,MarketplacePlatform,"MarketplacePlatform::class, 'marketplace_platform_id'",app/Models/InventoryReservation.php,54
+InventoryReservation,inventory_reservations,convertedOrder,belongsTo,Order,"Order::class, 'converted_order_id'",app/Models/InventoryReservation.php,59
+InventoryReservation,inventory_reservations,orderItem,belongsTo,OrderItem,OrderItem::class,app/Models/InventoryReservation.php,64
+InventoryReservation,inventory_reservations,upgradeSelection,belongsTo,OrderItemUpgradeSelection,"OrderItemUpgradeSelection::class, 'order_item_upgrade_selection_id'",app/Models/InventoryReservation.php,69
+InventoryReservation,inventory_reservations,upgradeRecipeLine,belongsTo,UpgradeRecipeLine,UpgradeRecipeLine::class,app/Models/InventoryReservation.php,74
+InventoryReservation,inventory_reservations,product,belongsTo,Product,Product::class,app/Models/InventoryReservation.php,79
+InventoryReservation,inventory_reservations,fulfilledBy,belongsTo,User,"User::class, 'fulfilled_by_user_id'",app/Models/InventoryReservation.php,84
+InventoryReservation,inventory_reservations,reservedBy,belongsTo,User,"User::class, 'reserved_by_user_id'",app/Models/InventoryReservation.php,89
+InventoryReservation,inventory_reservations,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/InventoryReservation.php,94
+InventoryReservation,inventory_reservations,movements,morphMany,StockMovement,"StockMovement::class, 'source'",app/Models/InventoryReservation.php,99
+InventoryReservation,inventory_reservations,allocationLines,hasMany,InventoryAllocationReservationLine,InventoryAllocationReservationLine::class,app/Models/InventoryReservation.php,104
+InventoryReservation,inventory_reservations,qcBypassReservationAllocations,hasMany,QcRecordedStockBypassReservationAllocation,QcRecordedStockBypassReservationAllocation::class,app/Models/InventoryReservation.php,109
+InventoryResponsibilityQuantity,inventory_responsibility_quantities,assignment,belongsTo,ResponsibilityAssignment,ResponsibilityAssignment::class,app/Models/InventoryResponsibilityQuantity.php,28
+InventoryResponsibilityQuantity,inventory_responsibility_quantities,inventory,belongsTo,ProductInventory,"ProductInventory::class, 'product_inventory_id'",app/Models/InventoryResponsibilityQuantity.php,33
+LeaveCycleAdjustment,leave_cycle_adjustments,employee,belongsTo,Employee,Employee::class,app/Models/LeaveCycleAdjustment.php,17
+LeaveCycleAdjustment,leave_cycle_adjustments,recorder,belongsTo,User,"User::class, 'recorded_by_user_id'",app/Models/LeaveCycleAdjustment.php,22
+LeavePolicy,leave_policies,events,hasMany,LeavePolicyEvent,"LeavePolicyEvent::class, 'leave_policy_id'",app/Models/LeavePolicy.php,31
+LeavePolicyEvent,leave_policy_events,policy,belongsTo,LeavePolicy,"LeavePolicy::class, 'leave_policy_id'",app/Models/LeavePolicyEvent.php,19
+LeavePolicyEvent,leave_policy_events,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/LeavePolicyEvent.php,24
+LeaveRequest,leave_requests,employee,belongsTo,Employee,Employee::class,app/Models/LeaveRequest.php,23
+LeaveRequest,leave_requests,days,hasMany,LeaveRequestDay,LeaveRequestDay::class,app/Models/LeaveRequest.php,28
+LeaveRequest,leave_requests,type,belongsTo,LeaveType,"LeaveType::class, 'leave_type_id'",app/Models/LeaveRequest.php,33
+LeaveRequest,leave_requests,policy,belongsTo,LeavePolicy,"LeavePolicy::class, 'leave_policy_id'",app/Models/LeaveRequest.php,38
+LeaveRequest,leave_requests,recordedBy,belongsTo,User,"User::class, 'recorded_by_user_id'",app/Models/LeaveRequest.php,43
+LeaveRequest,leave_requests,decidedBy,belongsTo,User,"User::class, 'decided_by_user_id'",app/Models/LeaveRequest.php,48
+LeaveRequest,leave_requests,events,hasMany,LeaveRequestEvent,LeaveRequestEvent::class,app/Models/LeaveRequest.php,53
+LeaveRequestDay,leave_request_days,request,belongsTo,LeaveRequest,"LeaveRequest::class, 'leave_request_id'",app/Models/LeaveRequestDay.php,17
+LeaveRequestEvent,leave_request_events,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/LeaveRequestEvent.php,15
+LoginEmailChangeRequest,login_email_change_requests,user,belongsTo,User,User::class,app/Models/LoginEmailChangeRequest.php,26
+LoginEmailChangeRequest,login_email_change_requests,initiatedBy,belongsTo,User,"User::class, 'initiated_by_user_id'",app/Models/LoginEmailChangeRequest.php,31
+LoginEmailRecoveryRequest,login_email_recovery_requests,user,belongsTo,User,User::class,app/Models/LoginEmailRecoveryRequest.php,27
+LoginEmailRecoveryRequest,login_email_recovery_requests,initiatedBy,belongsTo,User,"User::class, 'initiated_by_user_id'",app/Models/LoginEmailRecoveryRequest.php,32
+LoginSecuritySetting,login_security_settings,updatedBy,belongsTo,User,"User::class, 'updated_by_user_id'",app/Models/LoginSecuritySetting.php,16
+ManualSourcingShipmentPosting,manual_sourcing_shipment_postings,sourcingLine,belongsTo,WebSalesManualSourcingLine,"WebSalesManualSourcingLine::class, 'sourcing_line_id'",app/Models/ManualSourcingShipmentPosting.php,26
+ManualSourcingShipmentPosting,manual_sourcing_shipment_postings,order,belongsTo,Order,Order::class,app/Models/ManualSourcingShipmentPosting.php,31
+ManualSourcingShipmentPosting,manual_sourcing_shipment_postings,orderItem,belongsTo,OrderItem,OrderItem::class,app/Models/ManualSourcingShipmentPosting.php,36
+ManualSourcingShipmentPosting,manual_sourcing_shipment_postings,purchase,belongsTo,Purchase,Purchase::class,app/Models/ManualSourcingShipmentPosting.php,41
+ManualSourcingShipmentPosting,manual_sourcing_shipment_postings,purchaseReceipt,belongsTo,PurchaseReceipt,PurchaseReceipt::class,app/Models/ManualSourcingShipmentPosting.php,46
+ManualSourcingShipmentPosting,manual_sourcing_shipment_postings,postedBy,belongsTo,User,"User::class, 'posted_by_user_id'",app/Models/ManualSourcingShipmentPosting.php,51
+MarketplaceAccount,marketplace_accounts,platform,belongsTo,MarketplacePlatform,"MarketplacePlatform::class, 'marketplace_platform_id'",app/Models/MarketplaceAccount.php,18
+MarketplaceAccount,marketplace_accounts,connections,hasMany,MarketplaceConnection,MarketplaceConnection::class,app/Models/MarketplaceAccount.php,23
+MarketplaceAccount,marketplace_accounts,listings,hasMany,ProductMarketplaceListing,ProductMarketplaceListing::class,app/Models/MarketplaceAccount.php,28
+MarketplaceAccount,marketplace_accounts,orderEvents,hasMany,MarketplaceOrderEvent,MarketplaceOrderEvent::class,app/Models/MarketplaceAccount.php,33
+MarketplaceConnection,marketplace_connections,account,belongsTo,MarketplaceAccount,"MarketplaceAccount::class, 'marketplace_account_id'",app/Models/MarketplaceConnection.php,21
+MarketplaceConnection,marketplace_connections,capabilities,hasMany,MarketplaceConnectionCapabilityRecord,MarketplaceConnectionCapabilityRecord::class,app/Models/MarketplaceConnection.php,26
+MarketplaceConnectionCapabilityRecord,marketplace_connection_capabilities,connection,belongsTo,MarketplaceConnection,"MarketplaceConnection::class, 'marketplace_connection_id'",app/Models/MarketplaceConnectionCapabilityRecord.php,22
+MarketplaceMonitorObservation,marketplace_monitor_observations,listing,belongsTo,ProductMarketplaceListing,"ProductMarketplaceListing::class, 'listing_id'",app/Models/MarketplaceMonitorObservation.php,25
+MarketplaceOperationIncident,marketplace_operation_incidents,product,belongsTo,Product,Product::class,app/Models/MarketplaceOperationIncident.php,26
+MarketplaceOperationIncident,marketplace_operation_incidents,listing,belongsTo,ProductMarketplaceListing,"ProductMarketplaceListing::class, 'listing_id'",app/Models/MarketplaceOperationIncident.php,31
+MarketplaceOperationIncident,marketplace_operation_incidents,platform,belongsTo,MarketplacePlatform,"MarketplacePlatform::class, 'marketplace_platform_id'",app/Models/MarketplaceOperationIncident.php,36
+MarketplaceOperationIncident,marketplace_operation_incidents,account,belongsTo,MarketplaceAccount,"MarketplaceAccount::class, 'marketplace_account_id'",app/Models/MarketplaceOperationIncident.php,41
+MarketplaceOperationIncident,marketplace_operation_incidents,responsibility,belongsTo,ResponsibilityAssignment,"ResponsibilityAssignment::class, 'responsibility_assignment_id'",app/Models/MarketplaceOperationIncident.php,46
+MarketplaceOperationIncident,marketplace_operation_incidents,responsibleEmployee,belongsTo,Employee,"Employee::class, 'responsible_employee_id'",app/Models/MarketplaceOperationIncident.php,51
+MarketplaceOperationIncident,marketplace_operation_incidents,responsibleTeam,belongsTo,Team,"Team::class, 'responsible_team_id'",app/Models/MarketplaceOperationIncident.php,56
+MarketplaceOperationIncident,marketplace_operation_incidents,recipients,hasMany,MarketplaceOperationIncidentRecipient,"MarketplaceOperationIncidentRecipient::class, 'incident_id'",app/Models/MarketplaceOperationIncident.php,61
+MarketplaceOperationIncidentRecipient,marketplace_operation_incident_recipients,incident,belongsTo,MarketplaceOperationIncident,"MarketplaceOperationIncident::class, 'incident_id'",app/Models/MarketplaceOperationIncidentRecipient.php,21
+MarketplaceOperationIncidentRecipient,marketplace_operation_incident_recipients,user,belongsTo,User,User::class,app/Models/MarketplaceOperationIncidentRecipient.php,26
+MarketplaceOrderEvent,marketplace_order_events,account,belongsTo,MarketplaceAccount,"MarketplaceAccount::class, 'marketplace_account_id'",app/Models/MarketplaceOrderEvent.php,18
+MarketplaceOrderEvent,marketplace_order_events,items,hasMany,MarketplaceOrderEventItem,MarketplaceOrderEventItem::class,app/Models/MarketplaceOrderEvent.php,23
+MarketplaceOrderEventItem,marketplace_order_event_items,event,belongsTo,MarketplaceOrderEvent,"MarketplaceOrderEvent::class, 'marketplace_order_event_id'",app/Models/MarketplaceOrderEventItem.php,12
+MarketplaceOrderEventItem,marketplace_order_event_items,product,belongsTo,Product,Product::class,app/Models/MarketplaceOrderEventItem.php,17
+MarketplaceOrderEventItem,marketplace_order_event_items,listing,belongsTo,ProductMarketplaceListing,"ProductMarketplaceListing::class, 'listing_id'",app/Models/MarketplaceOrderEventItem.php,22
+MarketplaceOrderInvoice,marketplace_order_invoices,order,belongsTo,Order,Order::class,app/Models/MarketplaceOrderInvoice.php,23
+MarketplaceOrderInvoice,marketplace_order_invoices,invoice,belongsTo,TaxInvoice,"TaxInvoice::class, 'tax_invoice_id'",app/Models/MarketplaceOrderInvoice.php,28
+MarketplacePlatform,marketplace_platforms,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/MarketplacePlatform.php,35
+MarketplacePlatform,marketplace_platforms,assignmentScopes,hasMany,ResponsibilityAssignmentPlatform,ResponsibilityAssignmentPlatform::class,app/Models/MarketplacePlatform.php,40
+MarketplacePlatform,marketplace_platforms,orders,hasMany,Order,Order::class,app/Models/MarketplacePlatform.php,45
+MarketplacePlatform,marketplace_platforms,marketplaceAccounts,hasMany,MarketplaceAccount,MarketplaceAccount::class,app/Models/MarketplacePlatform.php,50
+MarketplacePlatform,marketplace_platforms,defaultReturnReceivingWarehouse,belongsTo,Warehouse,"Warehouse::class, 'default_return_receiving_warehouse_id'",app/Models/MarketplacePlatform.php,55
+MarketplacePlatform,marketplace_platforms,inventoryLocations,hasMany,Warehouse,Warehouse::class,app/Models/MarketplacePlatform.php,60
+MarketplaceReturnRemoval,marketplace_return_removals,items,hasMany,MarketplaceReturnRemovalItem,MarketplaceReturnRemovalItem::class,app/Models/MarketplaceReturnRemoval.php,26
+MarketplaceReturnRemoval,marketplace_return_removals,displayItems,hasMany,MarketplaceReturnRemovalItem,MarketplaceReturnRemovalItem::class,app/Models/MarketplaceReturnRemoval.php,31
+MarketplaceReturnRemoval,marketplace_return_removals,platform,belongsTo,MarketplacePlatform,"MarketplacePlatform::class, 'marketplace_platform_id'",app/Models/MarketplaceReturnRemoval.php,45
+MarketplaceReturnRemoval,marketplace_return_removals,sourceWarehouse,belongsTo,Warehouse,"Warehouse::class, 'source_warehouse_id'",app/Models/MarketplaceReturnRemoval.php,50
+MarketplaceReturnRemoval,marketplace_return_removals,destinationWarehouse,belongsTo,Warehouse,"Warehouse::class, 'destination_warehouse_id'",app/Models/MarketplaceReturnRemoval.php,55
+MarketplaceReturnRemoval,marketplace_return_removals,events,hasMany,MarketplaceReturnRemovalEvent,MarketplaceReturnRemovalEvent::class,app/Models/MarketplaceReturnRemoval.php,60
+MarketplaceReturnRemovalItem,marketplace_return_removal_items,removal,belongsTo,MarketplaceReturnRemoval,"MarketplaceReturnRemoval::class, 'marketplace_return_removal_id'",app/Models/MarketplaceReturnRemovalItem.php,32
+MarketplaceReturnRemovalItem,marketplace_return_removal_items,returnItem,belongsTo,CustomerReturnItem,"CustomerReturnItem::class, 'customer_return_item_id'",app/Models/MarketplaceReturnRemovalItem.php,37
+MarketplaceReturnRemovalItem,marketplace_return_removal_items,product,belongsTo,Product,Product::class,app/Models/MarketplaceReturnRemovalItem.php,42
+MarketplaceReturnRemovalItem,marketplace_return_removal_items,sourceInventory,belongsTo,ProductInventory,"ProductInventory::class, 'source_product_inventory_id'",app/Models/MarketplaceReturnRemovalItem.php,47
+MarketplaceReturnRemovalItem,marketplace_return_removal_items,inspections,hasMany,CustomerReturnInspection,CustomerReturnInspection::class,app/Models/MarketplaceReturnRemovalItem.php,52
+MarketplaceReturnRemovalItem,marketplace_return_removal_items,quantityEvents,hasMany,MarketplaceReturnRemovalQuantityEvent,"MarketplaceReturnRemovalQuantityEvent::class, 'marketplace_return_removal_item_id'",app/Models/MarketplaceReturnRemovalItem.php,57
+MarketplaceReturnRemovalQuantityEvent,marketplace_return_removal_quantity_events,item,belongsTo,MarketplaceReturnRemovalItem,"MarketplaceReturnRemovalItem::class, 'marketplace_return_removal_item_id'",app/Models/MarketplaceReturnRemovalQuantityEvent.php,26
+MarketplaceReturnRemovalQuantityEvent,marketplace_return_removal_quantity_events,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/MarketplaceReturnRemovalQuantityEvent.php,31
+MarketplaceReturnRemovalQuantityEvent,marketplace_return_removal_quantity_events,stockMovement,belongsTo,StockMovement,StockMovement::class,app/Models/MarketplaceReturnRemovalQuantityEvent.php,36
+MobileDevice,mobile_devices,user,belongsTo,User,User::class,app/Models/MobileDevice.php,20
+MobileDevice,mobile_devices,accessToken,belongsTo,PersonalAccessToken,"PersonalAccessToken::class, 'personal_access_token_id'",app/Models/MobileDevice.php,25
+NoticeCategory,notice_categories,creator,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/NoticeCategory.php,35
+NoticeCategory,notice_categories,notices,hasMany,HrNotice,HrNotice::class,app/Models/NoticeCategory.php,40
+NoticeCategory,notice_categories,templates,hasMany,NoticeTemplate,NoticeTemplate::class,app/Models/NoticeCategory.php,45
+NoticeTemplate,notice_templates,category,belongsTo,NoticeCategory,"NoticeCategory::class, 'notice_category_id'",app/Models/NoticeTemplate.php,52
+NoticeTemplate,notice_templates,creator,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/NoticeTemplate.php,57
+NoticeTemplate,notice_templates,notices,hasMany,HrNotice,HrNotice::class,app/Models/NoticeTemplate.php,62
+NotificationRule,notification_rules,updatedBy,belongsTo,User,"User::class, 'updated_by_user_id'",app/Models/NotificationRule.php,26
+OfficeFinanceAccount,office_finance_accounts,transactions,hasMany,OfficeFinanceTransaction,OfficeFinanceTransaction::class,app/Models/OfficeFinanceAccount.php,19
+OfficeFinanceAccount,office_finance_accounts,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/OfficeFinanceAccount.php,24
+OfficeFinanceTransaction,office_finance_transactions,account,belongsTo,OfficeFinanceAccount,"OfficeFinanceAccount::class, 'office_finance_account_id'",app/Models/OfficeFinanceTransaction.php,30
+OfficeFinanceTransaction,office_finance_transactions,employee,belongsTo,Employee,Employee::class,app/Models/OfficeFinanceTransaction.php,35
+OfficeFinanceTransaction,office_finance_transactions,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/OfficeFinanceTransaction.php,40
+OfficeFinanceTransaction,office_finance_transactions,loan,hasOne,EmployeeLoan,"EmployeeLoan::class, 'loan_transaction_id'",app/Models/OfficeFinanceTransaction.php,45
+OpeningStockEntry,opening_stock_entries,product,belongsTo,Product,Product::class,app/Models/OpeningStockEntry.php,37
+OpeningStockEntry,opening_stock_entries,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/OpeningStockEntry.php,42
+OpeningStockEntry,opening_stock_entries,postedBy,belongsTo,User,"User::class, 'posted_by_user_id'",app/Models/OpeningStockEntry.php,47
+OpeningStockEntry,opening_stock_entries,movements,morphMany,StockMovement,"StockMovement::class, 'source'",app/Models/OpeningStockEntry.php,52
+Order,orders,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/Order.php,105
+Order,orders,platform,belongsTo,MarketplacePlatform,"MarketplacePlatform::class, 'marketplace_platform_id'",app/Models/Order.php,110
+Order,orders,handledBy,belongsTo,Employee,"Employee::class, 'handled_by_employee_id'",app/Models/Order.php,115
+Order,orders,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/Order.php,120
+Order,orders,reservedBy,belongsTo,User,"User::class, 'reserved_by_user_id'",app/Models/Order.php,125
+Order,orders,cancelledBy,belongsTo,User,"User::class, 'cancelled_by_user_id'",app/Models/Order.php,130
+Order,orders,items,hasMany,OrderItem,OrderItem::class,app/Models/Order.php,135
+Order,orders,amendments,hasMany,OrderAmendment,OrderAmendment::class,app/Models/Order.php,140
+Order,orders,statusEvents,hasMany,OrderStatusEvent,OrderStatusEvent::class,app/Models/Order.php,145
+Order,orders,fulfillment,hasOne,OrderFulfillment,OrderFulfillment::class,app/Models/Order.php,150
+Order,orders,customerReturns,hasMany,CustomerReturn,CustomerReturn::class,app/Models/Order.php,155
+Order,orders,warrantyRepairs,hasMany,WarrantyRepair,WarrantyRepair::class,app/Models/Order.php,160
+Order,orders,taxInvoices,hasMany,TaxInvoice,"TaxInvoice::class, 'source_order_id'",app/Models/Order.php,165
+Order,orders,marketplaceInvoice,hasOne,MarketplaceOrderInvoice,MarketplaceOrderInvoice::class,app/Models/Order.php,170
+Order,orders,manualSourcingLines,hasMany,WebSalesManualSourcingLine,WebSalesManualSourcingLine::class,app/Models/Order.php,175
+OrderAmendment,order_amendments,order,belongsTo,Order,Order::class,app/Models/OrderAmendment.php,29
+OrderAmendment,order_amendments,amendedBy,belongsTo,User,"User::class, 'amended_by_user_id'",app/Models/OrderAmendment.php,34
+OrderAmendment,order_amendments,lines,hasMany,OrderAmendmentLine,OrderAmendmentLine::class,app/Models/OrderAmendment.php,39
+OrderAmendmentLine,order_amendment_lines,amendment,belongsTo,OrderAmendment,"OrderAmendment::class, 'order_amendment_id'",app/Models/OrderAmendmentLine.php,19
+OrderAmendmentLine,order_amendment_lines,orderItem,belongsTo,OrderItem,OrderItem::class,app/Models/OrderAmendmentLine.php,24
+OrderFulfillment,order_fulfillments,order,belongsTo,Order,Order::class,app/Models/OrderFulfillment.php,25
+OrderFulfillment,order_fulfillments,fulfilledBy,belongsTo,User,"User::class, 'fulfilled_by_user_id'",app/Models/OrderFulfillment.php,30
+OrderFulfillment,order_fulfillments,items,hasMany,OrderFulfillmentItem,OrderFulfillmentItem::class,app/Models/OrderFulfillment.php,35
+OrderFulfillmentItem,order_fulfillment_items,fulfillment,belongsTo,OrderFulfillment,"OrderFulfillment::class, 'order_fulfillment_id'",app/Models/OrderFulfillmentItem.php,33
+OrderFulfillmentItem,order_fulfillment_items,orderItem,belongsTo,OrderItem,OrderItem::class,app/Models/OrderFulfillmentItem.php,38
+OrderFulfillmentItem,order_fulfillment_items,inventory,belongsTo,ProductInventory,"ProductInventory::class, 'product_inventory_id'",app/Models/OrderFulfillmentItem.php,43
+OrderFulfillmentItem,order_fulfillment_items,movement,morphOne,StockMovement,"StockMovement::class, 'source'",app/Models/OrderFulfillmentItem.php,48
+OrderFulfillmentItem,order_fulfillment_items,customerReturnItems,hasMany,CustomerReturnItem,CustomerReturnItem::class,app/Models/OrderFulfillmentItem.php,53
+OrderFulfillmentItem,order_fulfillment_items,upgradeExecution,hasOne,OrderUpgradeExecution,OrderUpgradeExecution::class,app/Models/OrderFulfillmentItem.php,58
+OrderItem,order_items,order,belongsTo,Order,Order::class,app/Models/OrderItem.php,53
+OrderItem,order_items,product,belongsTo,Product,Product::class,app/Models/OrderItem.php,58
+OrderItem,order_items,quotationItem,belongsTo,QuotationItem,QuotationItem::class,app/Models/OrderItem.php,63
+OrderItem,order_items,reservation,hasOne,InventoryReservation,InventoryReservation::class,app/Models/OrderItem.php,68
+OrderItem,order_items,reservations,hasMany,InventoryReservation,InventoryReservation::class,app/Models/OrderItem.php,73
+OrderItem,order_items,componentReservations,hasMany,InventoryReservation,InventoryReservation::class,app/Models/OrderItem.php,78
+OrderItem,order_items,upgradeSelection,hasOne,OrderItemUpgradeSelection,OrderItemUpgradeSelection::class,app/Models/OrderItem.php,83
+OrderItem,order_items,fulfillmentItem,hasOne,OrderFulfillmentItem,OrderFulfillmentItem::class,app/Models/OrderItem.php,88
+OrderItem,order_items,manualSourcingLine,hasOne,WebSalesManualSourcingLine,WebSalesManualSourcingLine::class,app/Models/OrderItem.php,93
+OrderItem,order_items,qcAssignments,hasMany,QcOrderAssignment,QcOrderAssignment::class,app/Models/OrderItem.php,98
+OrderItem,order_items,qcBypassReservationAllocations,hasMany,QcRecordedStockBypassReservationAllocation,QcRecordedStockBypassReservationAllocation::class,app/Models/OrderItem.php,103
+OrderItemUpgradeSelection,order_item_upgrade_selections,orderItem,belongsTo,OrderItem,OrderItem::class,app/Models/OrderItemUpgradeSelection.php,33
+OrderItemUpgradeSelection,order_item_upgrade_selections,salesConfiguration,belongsTo,SalesConfiguration,SalesConfiguration::class,app/Models/OrderItemUpgradeSelection.php,38
+OrderItemUpgradeSelection,order_item_upgrade_selections,upgradeRecipe,belongsTo,UpgradeRecipe,UpgradeRecipe::class,app/Models/OrderItemUpgradeSelection.php,43
+OrderItemUpgradeSelection,order_item_upgrade_selections,selectedBy,belongsTo,User,"User::class, 'selected_by_user_id'",app/Models/OrderItemUpgradeSelection.php,48
+OrderItemUpgradeSelection,order_item_upgrade_selections,componentReservations,hasMany,InventoryReservation,InventoryReservation::class,app/Models/OrderItemUpgradeSelection.php,53
+OrderItemUpgradeSelection,order_item_upgrade_selections,execution,hasOne,OrderUpgradeExecution,OrderUpgradeExecution::class,app/Models/OrderItemUpgradeSelection.php,58
+OrderLineFulfillment,order_line_fulfillments,order,belongsTo,Order,Order::class,app/Models/OrderLineFulfillment.php,18
+OrderLineFulfillment,order_line_fulfillments,orderItem,belongsTo,OrderItem,OrderItem::class,app/Models/OrderLineFulfillment.php,23
+OrderLineFulfillment,order_line_fulfillments,events,hasMany,OrderLineFulfillmentEvent,"OrderLineFulfillmentEvent::class, 'fulfillment_id'",app/Models/OrderLineFulfillment.php,28
+OrderLineFulfillmentEvent,order_line_fulfillment_events,fulfillment,belongsTo,OrderLineFulfillment,"OrderLineFulfillment::class, 'fulfillment_id'",app/Models/OrderLineFulfillmentEvent.php,17
+OrderLineFulfillmentEvent,order_line_fulfillment_events,recordedBy,belongsTo,User,"User::class, 'recorded_by_user_id'",app/Models/OrderLineFulfillmentEvent.php,22
+OrderStatusEvent,order_status_events,order,belongsTo,Order,Order::class,app/Models/OrderStatusEvent.php,31
+OrderStatusEvent,order_status_events,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/OrderStatusEvent.php,36
+OrderUpgradeExecution,order_upgrade_executions,selection,belongsTo,OrderItemUpgradeSelection,"OrderItemUpgradeSelection::class, 'order_item_upgrade_selection_id'",app/Models/OrderUpgradeExecution.php,32
+OrderUpgradeExecution,order_upgrade_executions,fulfillmentItem,belongsTo,OrderFulfillmentItem,"OrderFulfillmentItem::class, 'order_fulfillment_item_id'",app/Models/OrderUpgradeExecution.php,37
+OrderUpgradeExecution,order_upgrade_executions,executedBy,belongsTo,User,"User::class, 'executed_by_user_id'",app/Models/OrderUpgradeExecution.php,42
+OrderUpgradeExecution,order_upgrade_executions,lines,hasMany,OrderUpgradeExecutionLine,OrderUpgradeExecutionLine::class,app/Models/OrderUpgradeExecution.php,47
+OrderUpgradeExecutionLine,order_upgrade_execution_lines,execution,belongsTo,OrderUpgradeExecution,"OrderUpgradeExecution::class, 'order_upgrade_execution_id'",app/Models/OrderUpgradeExecutionLine.php,36
+OrderUpgradeExecutionLine,order_upgrade_execution_lines,recipeLine,belongsTo,UpgradeRecipeLine,"UpgradeRecipeLine::class, 'upgrade_recipe_line_id'",app/Models/OrderUpgradeExecutionLine.php,41
+OrderUpgradeExecutionLine,order_upgrade_execution_lines,component,belongsTo,Component,Component::class,app/Models/OrderUpgradeExecutionLine.php,46
+OrderUpgradeExecutionLine,order_upgrade_execution_lines,inventory,belongsTo,ProductInventory,"ProductInventory::class, 'product_inventory_id'",app/Models/OrderUpgradeExecutionLine.php,51
+OrderUpgradeExecutionLine,order_upgrade_execution_lines,movement,belongsTo,StockMovement,"StockMovement::class, 'stock_movement_id'",app/Models/OrderUpgradeExecutionLine.php,56
+Product,products,component,hasOne,Component,Component::class,app/Models/Product.php,81
+Product,products,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/Product.php,86
+Product,products,hardwareProfile,hasOne,ProductHardwareProfile,ProductHardwareProfile::class,app/Models/Product.php,91
+Product,products,salesConfigurations,hasMany,SalesConfiguration,SalesConfiguration::class,app/Models/Product.php,96
+Product,products,marketplaceListings,hasMany,ProductMarketplaceListing,ProductMarketplaceListing::class,app/Models/Product.php,101
+Product,products,inventories,hasMany,ProductInventory,ProductInventory::class,app/Models/Product.php,106
+Product,products,brandRelation,belongsTo,ProductBrand,"ProductBrand::class, 'brand_id'",app/Models/Product.php,111
+Product,products,categoryRelation,belongsTo,ProductCategory,"ProductCategory::class, 'category_id'",app/Models/Product.php,116
+Product,products,stockMovements,hasMany,StockMovement,StockMovement::class,app/Models/Product.php,131
+Product,products,openingStockEntries,hasMany,OpeningStockEntry,OpeningStockEntry::class,app/Models/Product.php,136
+Product,products,purchaseItems,hasMany,PurchaseItem,PurchaseItem::class,app/Models/Product.php,141
+Product,products,orderItems,hasMany,OrderItem,OrderItem::class,app/Models/Product.php,146
+Product,products,purchaseReceiptItems,hasMany,PurchaseReceiptItem,PurchaseReceiptItem::class,app/Models/Product.php,151
+Product,products,responsibilityScopes,hasMany,ResponsibilityAssignmentProduct,ResponsibilityAssignmentProduct::class,app/Models/Product.php,156
+ProductBrand,product_brands,products,hasMany,Product,"Product::class, 'brand_id'",app/Models/ProductBrand.php,29
+ProductBrand,product_brands,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/ProductBrand.php,34
+ProductBrand,product_brands,responsibilityScopes,hasMany,ResponsibilityAssignmentBrand,ResponsibilityAssignmentBrand::class,app/Models/ProductBrand.php,39
+ProductCategory,product_categories,products,hasMany,Product,"Product::class, 'category_id'",app/Models/ProductCategory.php,29
+ProductCategory,product_categories,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/ProductCategory.php,34
+ProductHardwareProfile,product_hardware_profiles,product,belongsTo,Product,Product::class,app/Models/ProductHardwareProfile.php,19
+ProductHardwareProfile,product_hardware_profiles,slots,hasMany,ProductHardwareSlot,ProductHardwareSlot::class,app/Models/ProductHardwareProfile.php,24
+ProductHardwareProfile,product_hardware_profiles,ramSlots,hasMany,ProductHardwareSlot,ProductHardwareSlot::class,app/Models/ProductHardwareProfile.php,29
+ProductHardwareProfile,product_hardware_profiles,storageSlots,hasMany,ProductHardwareSlot,ProductHardwareSlot::class,app/Models/ProductHardwareProfile.php,34
+ProductHardwareProfile,product_hardware_profiles,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/ProductHardwareProfile.php,52
+ProductHardwareProfile,product_hardware_profiles,updatedBy,belongsTo,User,"User::class, 'updated_by_user_id'",app/Models/ProductHardwareProfile.php,57
+ProductHardwareSlot,product_hardware_slots,profile,belongsTo,ProductHardwareProfile,"ProductHardwareProfile::class, 'product_hardware_profile_id'",app/Models/ProductHardwareSlot.php,18
+ProductHardwareSlot,product_hardware_slots,baseComponent,belongsTo,Component,"Component::class, 'base_component_id'",app/Models/ProductHardwareSlot.php,23
+ProductInventory,product_inventories,product,belongsTo,Product,Product::class,app/Models/ProductInventory.php,45
+ProductInventory,product_inventories,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/ProductInventory.php,50
+ProductInventory,product_inventories,movements,hasMany,StockMovement,StockMovement::class,app/Models/ProductInventory.php,55
+ProductInventory,product_inventories,reservations,hasMany,InventoryReservation,InventoryReservation::class,app/Models/ProductInventory.php,60
+ProductInventory,product_inventories,allocationBalances,hasMany,InventoryAllocationBalance,InventoryAllocationBalance::class,app/Models/ProductInventory.php,65
+ProductInventory,product_inventories,responsibilityQuantities,hasMany,InventoryResponsibilityQuantity,InventoryResponsibilityQuantity::class,app/Models/ProductInventory.php,70
+ProductInventory,product_inventories,damagedStockEvents,hasMany,DamagedStockEvent,DamagedStockEvent::class,app/Models/ProductInventory.php,75
+ProductMarketplaceListing,product_marketplace_listings,product,belongsTo,Product,Product::class,app/Models/ProductMarketplaceListing.php,36
+ProductMarketplaceListing,product_marketplace_listings,platform,belongsTo,MarketplacePlatform,"MarketplacePlatform::class, 'marketplace_platform_id'",app/Models/ProductMarketplaceListing.php,41
+ProductMarketplaceListing,product_marketplace_listings,account,belongsTo,MarketplaceAccount,"MarketplaceAccount::class, 'marketplace_account_id'",app/Models/ProductMarketplaceListing.php,46
+ProductMarketplaceListing,product_marketplace_listings,observations,hasMany,MarketplaceMonitorObservation,"MarketplaceMonitorObservation::class, 'listing_id'",app/Models/ProductMarketplaceListing.php,51
+ProductMarketplaceListing,product_marketplace_listings,incidents,hasMany,MarketplaceOperationIncident,"MarketplaceOperationIncident::class, 'listing_id'",app/Models/ProductMarketplaceListing.php,56
+Purchase,purchases,supplier,belongsTo,Supplier,Supplier::class,app/Models/Purchase.php,52
+Purchase,purchases,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/Purchase.php,57
+Purchase,purchases,creator,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/Purchase.php,62
+Purchase,purchases,approver,belongsTo,User,"User::class, 'approved_by_user_id'",app/Models/Purchase.php,67
+Purchase,purchases,handledBy,belongsTo,Employee,"Employee::class, 'handled_by_employee_id'",app/Models/Purchase.php,72
+Purchase,purchases,canceller,belongsTo,User,"User::class, 'cancelled_by_user_id'",app/Models/Purchase.php,77
+Purchase,purchases,closer,belongsTo,User,"User::class, 'closed_by_user_id'",app/Models/Purchase.php,82
+Purchase,purchases,items,hasMany,PurchaseItem,PurchaseItem::class,app/Models/Purchase.php,87
+Purchase,purchases,receipts,hasMany,PurchaseReceipt,PurchaseReceipt::class,app/Models/Purchase.php,92
+PurchaseItem,purchase_items,purchase,belongsTo,Purchase,Purchase::class,app/Models/PurchaseItem.php,35
+PurchaseItem,purchase_items,product,belongsTo,Product,Product::class,app/Models/PurchaseItem.php,40
+PurchaseItem,purchase_items,receiptItems,hasMany,PurchaseReceiptItem,PurchaseReceiptItem::class,app/Models/PurchaseItem.php,45
+PurchaseReceipt,purchase_receipts,purchase,belongsTo,Purchase,Purchase::class,app/Models/PurchaseReceipt.php,32
+PurchaseReceipt,purchase_receipts,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/PurchaseReceipt.php,37
+PurchaseReceipt,purchase_receipts,receivedBy,belongsTo,User,"User::class, 'received_by_user_id'",app/Models/PurchaseReceipt.php,42
+PurchaseReceipt,purchase_receipts,items,hasMany,PurchaseReceiptItem,PurchaseReceiptItem::class,app/Models/PurchaseReceipt.php,47
+PurchaseReceipt,purchase_receipts,corrections,hasMany,PurchaseReceiptCorrection,PurchaseReceiptCorrection::class,app/Models/PurchaseReceipt.php,52
+PurchaseReceiptAllocationLine,purchase_receipt_allocation_lines,account,belongsTo,InventoryAllocationAccount,InventoryAllocationAccount::class,app/Models/PurchaseReceiptAllocationLine.php,17
+PurchaseReceiptCorrection,purchase_receipt_corrections,purchase,belongsTo,Purchase,Purchase::class,app/Models/PurchaseReceiptCorrection.php,52
+PurchaseReceiptCorrection,purchase_receipt_corrections,receipt,belongsTo,PurchaseReceipt,"PurchaseReceipt::class, 'purchase_receipt_id'",app/Models/PurchaseReceiptCorrection.php,57
+PurchaseReceiptCorrection,purchase_receipt_corrections,receiptItem,belongsTo,PurchaseReceiptItem,"PurchaseReceiptItem::class, 'purchase_receipt_item_id'",app/Models/PurchaseReceiptCorrection.php,62
+PurchaseReceiptCorrection,purchase_receipt_corrections,purchaseItem,belongsTo,PurchaseItem,PurchaseItem::class,app/Models/PurchaseReceiptCorrection.php,67
+PurchaseReceiptCorrection,purchase_receipt_corrections,product,belongsTo,Product,Product::class,app/Models/PurchaseReceiptCorrection.php,72
+PurchaseReceiptCorrection,purchase_receipt_corrections,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/PurchaseReceiptCorrection.php,77
+PurchaseReceiptCorrection,purchase_receipt_corrections,performedBy,belongsTo,User,"User::class, 'performed_by_user_id'",app/Models/PurchaseReceiptCorrection.php,82
+PurchaseReceiptCorrection,purchase_receipt_corrections,allocationLines,hasMany,PurchaseReceiptCorrectionAllocationLine,PurchaseReceiptCorrectionAllocationLine::class,app/Models/PurchaseReceiptCorrection.php,87
+PurchaseReceiptCorrection,purchase_receipt_corrections,movements,morphMany,StockMovement,"StockMovement::class, 'source'",app/Models/PurchaseReceiptCorrection.php,92
+PurchaseReceiptCorrectionAllocationLine,purchase_receipt_correction_allocation_lines,correction,belongsTo,PurchaseReceiptCorrection,"PurchaseReceiptCorrection::class, 'purchase_receipt_correction_id'",app/Models/PurchaseReceiptCorrectionAllocationLine.php,26
+PurchaseReceiptCorrectionAllocationLine,purchase_receipt_correction_allocation_lines,originalLine,belongsTo,PurchaseReceiptAllocationLine,"PurchaseReceiptAllocationLine::class, 'purchase_receipt_allocation_line_id'",app/Models/PurchaseReceiptCorrectionAllocationLine.php,31
+PurchaseReceiptCorrectionAllocationLine,purchase_receipt_correction_allocation_lines,account,belongsTo,InventoryAllocationAccount,InventoryAllocationAccount::class,app/Models/PurchaseReceiptCorrectionAllocationLine.php,36
+PurchaseReceiptItem,purchase_receipt_items,receipt,belongsTo,PurchaseReceipt,"PurchaseReceipt::class, 'purchase_receipt_id'",app/Models/PurchaseReceiptItem.php,39
+PurchaseReceiptItem,purchase_receipt_items,purchaseItem,belongsTo,PurchaseItem,PurchaseItem::class,app/Models/PurchaseReceiptItem.php,44
+PurchaseReceiptItem,purchase_receipt_items,product,belongsTo,Product,Product::class,app/Models/PurchaseReceiptItem.php,49
+PurchaseReceiptItem,purchase_receipt_items,movements,morphMany,StockMovement,"StockMovement::class, 'source'",app/Models/PurchaseReceiptItem.php,54
+PurchaseReceiptItem,purchase_receipt_items,allocationLines,hasMany,PurchaseReceiptAllocationLine,PurchaseReceiptAllocationLine::class,app/Models/PurchaseReceiptItem.php,59
+PurchaseReceiptItem,purchase_receipt_items,corrections,hasMany,PurchaseReceiptCorrection,PurchaseReceiptCorrection::class,app/Models/PurchaseReceiptItem.php,64
+QcCertificate,qc_certificates,inspection,belongsTo,QcInspection,"QcInspection::class, 'inspection_id'",app/Models/QcCertificate.php,28
+QcCertificate,qc_certificates,device,belongsTo,QcDevice,QcDevice::class,app/Models/QcCertificate.php,33
+QcCheckResult,qc_check_results,inspection,belongsTo,QcInspection,"QcInspection::class, 'inspection_id'",app/Models/QcCheckResult.php,20
+QcDevice,qc_devices,product,belongsTo,Product,Product::class,app/Models/QcDevice.php,19
+QcDevice,qc_devices,inspections,hasMany,QcInspection,"QcInspection::class, 'device_id'",app/Models/QcDevice.php,24
+QcDevice,qc_devices,certificates,hasMany,QcCertificate,"QcCertificate::class, 'device_id'",app/Models/QcDevice.php,29
+QcDevice,qc_devices,orderAssignments,hasMany,QcOrderAssignment,"QcOrderAssignment::class, 'qc_device_id'",app/Models/QcDevice.php,34
+QcDevice,qc_devices,stockTransferAssignments,hasMany,QcStockTransferAssignment,"QcStockTransferAssignment::class, 'qc_device_id'",app/Models/QcDevice.php,39
+QcDevice,qc_devices,claims,hasMany,QcDeviceClaim,"QcDeviceClaim::class, 'qc_device_id'",app/Models/QcDevice.php,44
+QcDeviceClaim,qc_device_claims,device,belongsTo,QcDevice,"QcDevice::class, 'qc_device_id'",app/Models/QcDeviceClaim.php,39
+QcDeviceClaim,qc_device_claims,orderAssignment,belongsTo,QcOrderAssignment,"QcOrderAssignment::class, 'qc_order_assignment_id'",app/Models/QcDeviceClaim.php,44
+QcDeviceClaim,qc_device_claims,stockTransferAssignment,belongsTo,QcStockTransferAssignment,"QcStockTransferAssignment::class, 'qc_stock_transfer_assignment_id'",app/Models/QcDeviceClaim.php,49
+QcEvidence,qc_evidence,inspection,belongsTo,QcInspection,"QcInspection::class, 'inspection_id'",app/Models/QcEvidence.php,24
+QcEvidence,qc_evidence,uploader,belongsTo,User,"User::class, 'uploaded_by'",app/Models/QcEvidence.php,29
+QcExceptionSetting,qc_exception_settings,updatedBy,belongsTo,User,"User::class, 'updated_by_user_id'",app/Models/QcExceptionSetting.php,17
+QcInspection,qc_inspections,device,belongsTo,QcDevice,QcDevice::class,app/Models/QcInspection.php,32
+QcInspection,qc_inspections,technician,belongsTo,User,"User::class, 'technician_user_id'",app/Models/QcInspection.php,37
+QcInspection,qc_inspections,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/QcInspection.php,42
+QcInspection,qc_inspections,order,belongsTo,Order,Order::class,app/Models/QcInspection.php,47
+QcInspection,qc_inspections,orderItem,belongsTo,OrderItem,OrderItem::class,app/Models/QcInspection.php,52
+QcInspection,qc_inspections,recordedStockIntake,belongsTo,QcRecordedStockIntake,"QcRecordedStockIntake::class, 'recorded_stock_intake_id'",app/Models/QcInspection.php,57
+QcInspection,qc_inspections,checks,hasMany,QcCheckResult,"QcCheckResult::class, 'inspection_id'",app/Models/QcInspection.php,62
+QcInspection,qc_inspections,evidence,hasMany,QcEvidence,"QcEvidence::class, 'inspection_id'",app/Models/QcInspection.php,67
+QcInspection,qc_inspections,certificate,hasOne,QcCertificate,"QcCertificate::class, 'inspection_id'",app/Models/QcInspection.php,72
+QcOrderAssignment,qc_order_assignments,order,belongsTo,Order,Order::class,app/Models/QcOrderAssignment.php,39
+QcOrderAssignment,qc_order_assignments,orderItem,belongsTo,OrderItem,OrderItem::class,app/Models/QcOrderAssignment.php,44
+QcOrderAssignment,qc_order_assignments,device,belongsTo,QcDevice,"QcDevice::class, 'qc_device_id'",app/Models/QcOrderAssignment.php,49
+QcOrderAssignment,qc_order_assignments,certificate,belongsTo,QcCertificate,"QcCertificate::class, 'qc_certificate_id'",app/Models/QcOrderAssignment.php,54
+QcOrderAssignment,qc_order_assignments,assignedBy,belongsTo,User,"User::class, 'assigned_by_user_id'",app/Models/QcOrderAssignment.php,59
+QcOrderAssignment,qc_order_assignments,releasedBy,belongsTo,User,"User::class, 'released_by_user_id'",app/Models/QcOrderAssignment.php,64
+QcRecordedStockBypassRelease,qc_recorded_stock_bypass_releases,intake,belongsTo,QcRecordedStockIntake,"QcRecordedStockIntake::class, 'recorded_stock_intake_id'",app/Models/QcRecordedStockBypassRelease.php,36
+QcRecordedStockBypassRelease,qc_recorded_stock_bypass_releases,movement,belongsTo,StockMovement,"StockMovement::class, 'stock_movement_id'",app/Models/QcRecordedStockBypassRelease.php,41
+QcRecordedStockBypassRelease,qc_recorded_stock_bypass_releases,reservationAllocations,hasMany,QcRecordedStockBypassReservationAllocation,"QcRecordedStockBypassReservationAllocation::class, 'bypass_release_id'",app/Models/QcRecordedStockBypassRelease.php,46
+QcRecordedStockBypassReservationAllocation,qc_bypass_release_reservation_allocations,release,belongsTo,QcRecordedStockBypassRelease,"QcRecordedStockBypassRelease::class, 'bypass_release_id'",app/Models/QcRecordedStockBypassReservationAllocation.php,42
+QcRecordedStockBypassReservationAllocation,qc_bypass_release_reservation_allocations,reservation,belongsTo,InventoryReservation,"InventoryReservation::class, 'inventory_reservation_id'",app/Models/QcRecordedStockBypassReservationAllocation.php,47
+QcRecordedStockBypassReservationAllocation,qc_bypass_release_reservation_allocations,orderItem,belongsTo,OrderItem,OrderItem::class,app/Models/QcRecordedStockBypassReservationAllocation.php,52
+QcRecordedStockBypassReservationAllocation,qc_bypass_release_reservation_allocations,allocationAccount,belongsTo,InventoryAllocationAccount,InventoryAllocationAccount::class,app/Models/QcRecordedStockBypassReservationAllocation.php,57
+QcRecordedStockIntake,qc_recorded_stock_intakes,receiptItem,belongsTo,PurchaseReceiptItem,"PurchaseReceiptItem::class, 'purchase_receipt_item_id'",app/Models/QcRecordedStockIntake.php,32
+QcRecordedStockIntake,qc_recorded_stock_intakes,product,belongsTo,Product,Product::class,app/Models/QcRecordedStockIntake.php,37
+QcRecordedStockIntake,qc_recorded_stock_intakes,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/QcRecordedStockIntake.php,42
+QcRecordedStockIntake,qc_recorded_stock_intakes,allocationAccount,belongsTo,InventoryAllocationAccount,"InventoryAllocationAccount::class, 'allocation_account_id'",app/Models/QcRecordedStockIntake.php,47
+QcRecordedStockIntake,qc_recorded_stock_intakes,inspections,hasMany,QcInspection,"QcInspection::class, 'recorded_stock_intake_id'",app/Models/QcRecordedStockIntake.php,52
+QcRecordedStockIntake,qc_recorded_stock_intakes,releases,hasMany,QcRecordedStockIntakeRelease,"QcRecordedStockIntakeRelease::class, 'recorded_stock_intake_id'",app/Models/QcRecordedStockIntake.php,57
+QcRecordedStockIntake,qc_recorded_stock_intakes,adjustments,hasMany,QcRecordedStockIntakeAdjustment,"QcRecordedStockIntakeAdjustment::class, 'recorded_stock_intake_id'",app/Models/QcRecordedStockIntake.php,62
+QcRecordedStockIntakeAdjustment,qc_recorded_stock_intake_adjustments,intake,belongsTo,QcRecordedStockIntake,"QcRecordedStockIntake::class, 'recorded_stock_intake_id'",app/Models/QcRecordedStockIntakeAdjustment.php,36
+QcRecordedStockIntakeAdjustment,qc_recorded_stock_intake_adjustments,performedBy,belongsTo,User,"User::class, 'performed_by_user_id'",app/Models/QcRecordedStockIntakeAdjustment.php,41
+QcRecordedStockIntakeAdjustment,qc_recorded_stock_intake_adjustments,movement,belongsTo,StockMovement,"StockMovement::class, 'stock_movement_id'",app/Models/QcRecordedStockIntakeAdjustment.php,46
+QcRecordedStockIntakeRelease,qc_recorded_stock_intake_releases,intake,belongsTo,QcRecordedStockIntake,"QcRecordedStockIntake::class, 'recorded_stock_intake_id'",app/Models/QcRecordedStockIntakeRelease.php,24
+QcRecordedStockIntakeRelease,qc_recorded_stock_intake_releases,device,belongsTo,QcDevice,"QcDevice::class, 'qc_device_id'",app/Models/QcRecordedStockIntakeRelease.php,29
+QcRecordedStockIntakeRelease,qc_recorded_stock_intake_releases,inspection,belongsTo,QcInspection,"QcInspection::class, 'qc_inspection_id'",app/Models/QcRecordedStockIntakeRelease.php,34
+QcRecordedStockIntakeRelease,qc_recorded_stock_intake_releases,certificate,belongsTo,QcCertificate,"QcCertificate::class, 'qc_certificate_id'",app/Models/QcRecordedStockIntakeRelease.php,39
+QcRecordedStockIntakeRelease,qc_recorded_stock_intake_releases,movement,belongsTo,StockMovement,"StockMovement::class, 'stock_movement_id'",app/Models/QcRecordedStockIntakeRelease.php,44
+QcRecordedStockIntakeRelease,qc_recorded_stock_intake_releases,releasedBy,belongsTo,User,"User::class, 'released_by_user_id'",app/Models/QcRecordedStockIntakeRelease.php,49
+QcStockTransferAssignment,qc_stock_transfer_assignments,transfer,belongsTo,StockTransfer,"StockTransfer::class, 'stock_transfer_id'",app/Models/QcStockTransferAssignment.php,39
+QcStockTransferAssignment,qc_stock_transfer_assignments,transferItem,belongsTo,StockTransferItem,"StockTransferItem::class, 'stock_transfer_item_id'",app/Models/QcStockTransferAssignment.php,44
+QcStockTransferAssignment,qc_stock_transfer_assignments,device,belongsTo,QcDevice,"QcDevice::class, 'qc_device_id'",app/Models/QcStockTransferAssignment.php,49
+QcStockTransferAssignment,qc_stock_transfer_assignments,certificate,belongsTo,QcCertificate,"QcCertificate::class, 'qc_certificate_id'",app/Models/QcStockTransferAssignment.php,54
+QcStockTransferAssignment,qc_stock_transfer_assignments,assignedBy,belongsTo,User,"User::class, 'assigned_by_user_id'",app/Models/QcStockTransferAssignment.php,59
+QcStockTransferAssignment,qc_stock_transfer_assignments,releasedBy,belongsTo,User,"User::class, 'released_by_user_id'",app/Models/QcStockTransferAssignment.php,64
+Quotation,quotations,items,hasMany,QuotationItem,QuotationItem::class,app/Models/Quotation.php,71
+Quotation,quotations,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/Quotation.php,76
+Quotation,quotations,salesperson,belongsTo,Employee,"Employee::class, 'salesperson_employee_id'",app/Models/Quotation.php,81
+Quotation,quotations,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/Quotation.php,86
+Quotation,quotations,order,belongsTo,Order,Order::class,app/Models/Quotation.php,91
+Quotation,quotations,taxInvoice,belongsTo,TaxInvoice,TaxInvoice::class,app/Models/Quotation.php,96
+Quotation,quotations,emailDeliveries,hasMany,QuotationEmailDelivery,QuotationEmailDelivery::class,app/Models/Quotation.php,101
+QuotationEmailDelivery,quotation_email_deliveries,quotation,belongsTo,Quotation,Quotation::class,app/Models/QuotationEmailDelivery.php,23
+QuotationEmailDelivery,quotation_email_deliveries,requestedBy,belongsTo,User,"User::class, 'requested_by_user_id'",app/Models/QuotationEmailDelivery.php,28
+QuotationItem,quotation_items,quotation,belongsTo,Quotation,Quotation::class,app/Models/QuotationItem.php,47
+QuotationItem,quotation_items,product,belongsTo,Product,Product::class,app/Models/QuotationItem.php,52
+QuotationItem,quotation_items,manualBrand,belongsTo,ProductBrand,"ProductBrand::class, 'manual_brand_id'",app/Models/QuotationItem.php,57
+QuotationItem,quotation_items,manualCategory,belongsTo,ProductCategory,"ProductCategory::class, 'manual_category_id'",app/Models/QuotationItem.php,62
+QuotationItem,quotation_items,materializedProduct,belongsTo,Product,"Product::class, 'materialized_product_id'",app/Models/QuotationItem.php,67
+QuotationItem,quotation_items,sourcingInstruction,hasOne,QuotationItemSourcingInstruction,QuotationItemSourcingInstruction::class,app/Models/QuotationItem.php,77
+QuotationItem,quotation_items,orderItem,hasOne,OrderItem,OrderItem::class,app/Models/QuotationItem.php,82
+QuotationItemSourcingInstruction,quotation_item_sourcing_instructions,quotationItem,belongsTo,QuotationItem,QuotationItem::class,app/Models/QuotationItemSourcingInstruction.php,34
+QuotationSourcingPosting,quotation_sourcing_postings,quotationItem,belongsTo,QuotationItem,QuotationItem::class,app/Models/QuotationSourcingPosting.php,29
+QuotationSourcingPosting,quotation_sourcing_postings,orderItem,belongsTo,OrderItem,OrderItem::class,app/Models/QuotationSourcingPosting.php,34
+QuotationSourcingPosting,quotation_sourcing_postings,inventory,belongsTo,ProductInventory,"ProductInventory::class, 'product_inventory_id'",app/Models/QuotationSourcingPosting.php,39
+QuotationSourcingPosting,quotation_sourcing_postings,movement,morphOne,StockMovement,"StockMovement::class, 'source'",app/Models/QuotationSourcingPosting.php,44
+RepairStockClassification,repair_stock_classifications,repair,belongsTo,WarrantyRepair,"WarrantyRepair::class, 'warranty_repair_id'",app/Models/RepairStockClassification.php,30
+RepairStockClassification,repair_stock_classifications,destinationProduct,belongsTo,Product,"Product::class, 'destination_product_id'",app/Models/RepairStockClassification.php,35
+RepairStockClassification,repair_stock_classifications,sourceMovement,belongsTo,StockMovement,"StockMovement::class, 'source_movement_id'",app/Models/RepairStockClassification.php,40
+RepairStockClassification,repair_stock_classifications,destinationMovement,belongsTo,StockMovement,"StockMovement::class, 'destination_movement_id'",app/Models/RepairStockClassification.php,45
+RepairStockClassification,repair_stock_classifications,approvedBy,belongsTo,User,"User::class, 'approved_by_user_id'",app/Models/RepairStockClassification.php,50
+ResponsibilityAssignment,responsibility_assignments,employee,belongsTo,Employee,Employee::class,app/Models/ResponsibilityAssignment.php,44
+ResponsibilityAssignment,responsibility_assignments,teamAtAssignment,belongsTo,Team,"Team::class, 'team_id_at_assignment'",app/Models/ResponsibilityAssignment.php,49
+ResponsibilityAssignment,responsibility_assignments,assignedBy,belongsTo,User,"User::class, 'assigned_by_user_id'",app/Models/ResponsibilityAssignment.php,54
+ResponsibilityAssignment,responsibility_assignments,endedBy,belongsTo,User,"User::class, 'ended_by_user_id'",app/Models/ResponsibilityAssignment.php,59
+ResponsibilityAssignment,responsibility_assignments,predecessor,belongsTo,self,"self::class, 'predecessor_assignment_id'",app/Models/ResponsibilityAssignment.php,64
+ResponsibilityAssignment,responsibility_assignments,successors,hasMany,self,"self::class, 'predecessor_assignment_id'",app/Models/ResponsibilityAssignment.php,69
+ResponsibilityAssignment,responsibility_assignments,brandScope,hasOne,ResponsibilityAssignmentBrand,"ResponsibilityAssignmentBrand::class, 'assignment_id'",app/Models/ResponsibilityAssignment.php,74
+ResponsibilityAssignment,responsibility_assignments,platformScope,hasOne,ResponsibilityAssignmentPlatform,"ResponsibilityAssignmentPlatform::class, 'assignment_id'",app/Models/ResponsibilityAssignment.php,79
+ResponsibilityAssignment,responsibility_assignments,productScope,hasOne,ResponsibilityAssignmentProduct,"ResponsibilityAssignmentProduct::class, 'assignment_id'",app/Models/ResponsibilityAssignment.php,84
+ResponsibilityAssignment,responsibility_assignments,categoryScope,hasOne,ResponsibilityAssignmentCategory,"ResponsibilityAssignmentCategory::class, 'assignment_id'",app/Models/ResponsibilityAssignment.php,89
+ResponsibilityAssignment,responsibility_assignments,warehouseScope,hasOne,ResponsibilityAssignmentWarehouse,"ResponsibilityAssignmentWarehouse::class, 'assignment_id'",app/Models/ResponsibilityAssignment.php,94
+ResponsibilityAssignment,responsibility_assignments,conditionScope,hasOne,ResponsibilityAssignmentCondition,"ResponsibilityAssignmentCondition::class, 'assignment_id'",app/Models/ResponsibilityAssignment.php,99
+ResponsibilityAssignment,responsibility_assignments,quantityScope,hasOne,InventoryResponsibilityQuantity,"InventoryResponsibilityQuantity::class, 'assignment_id'",app/Models/ResponsibilityAssignment.php,104
+ResponsibilityAssignmentBrand,responsibility_assignment_brands,assignment,belongsTo,ResponsibilityAssignment,ResponsibilityAssignment::class,app/Models/ResponsibilityAssignmentBrand.php,23
+ResponsibilityAssignmentBrand,responsibility_assignment_brands,brand,belongsTo,ProductBrand,"ProductBrand::class, 'product_brand_id'",app/Models/ResponsibilityAssignmentBrand.php,28
+ResponsibilityAssignmentCategory,responsibility_assignment_categories,assignment,belongsTo,ResponsibilityAssignment,"ResponsibilityAssignment::class, 'assignment_id'",app/Models/ResponsibilityAssignmentCategory.php,23
+ResponsibilityAssignmentCategory,responsibility_assignment_categories,category,belongsTo,ProductCategory,"ProductCategory::class, 'product_category_id'",app/Models/ResponsibilityAssignmentCategory.php,28
+ResponsibilityAssignmentCondition,responsibility_assignment_conditions,assignment,belongsTo,ResponsibilityAssignment,"ResponsibilityAssignment::class, 'assignment_id'",app/Models/ResponsibilityAssignmentCondition.php,22
+ResponsibilityAssignmentPlatform,responsibility_assignment_platforms,assignment,belongsTo,ResponsibilityAssignment,ResponsibilityAssignment::class,app/Models/ResponsibilityAssignmentPlatform.php,23
+ResponsibilityAssignmentPlatform,responsibility_assignment_platforms,platform,belongsTo,MarketplacePlatform,"MarketplacePlatform::class, 'marketplace_platform_id'",app/Models/ResponsibilityAssignmentPlatform.php,28
+ResponsibilityAssignmentProduct,responsibility_assignment_products,assignment,belongsTo,ResponsibilityAssignment,ResponsibilityAssignment::class,app/Models/ResponsibilityAssignmentProduct.php,23
+ResponsibilityAssignmentProduct,responsibility_assignment_products,product,belongsTo,Product,Product::class,app/Models/ResponsibilityAssignmentProduct.php,28
+ResponsibilityAssignmentWarehouse,responsibility_assignment_warehouses,assignment,belongsTo,ResponsibilityAssignment,"ResponsibilityAssignment::class, 'assignment_id'",app/Models/ResponsibilityAssignmentWarehouse.php,16
+ResponsibilityAssignmentWarehouse,responsibility_assignment_warehouses,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/ResponsibilityAssignmentWarehouse.php,21
+SafetClaim,safet_claims,platform,belongsTo,MarketplacePlatform,"MarketplacePlatform::class, 'marketplace_platform_id'",app/Models/SafetClaim.php,35
+SafetClaim,safet_claims,customerReturn,belongsTo,CustomerReturn,CustomerReturn::class,app/Models/SafetClaim.php,40
+SafetClaim,safet_claims,returnItem,belongsTo,CustomerReturnItem,"CustomerReturnItem::class, 'customer_return_item_id'",app/Models/SafetClaim.php,45
+SafetClaim,safet_claims,damagedStockEvent,belongsTo,DamagedStockEvent,DamagedStockEvent::class,app/Models/SafetClaim.php,50
+SafetClaim,safet_claims,order,belongsTo,Order,Order::class,app/Models/SafetClaim.php,55
+SafetClaim,safet_claims,orderItem,belongsTo,OrderItem,OrderItem::class,app/Models/SafetClaim.php,60
+SafetClaim,safet_claims,fulfillmentItem,belongsTo,OrderFulfillmentItem,"OrderFulfillmentItem::class, 'order_fulfillment_item_id'",app/Models/SafetClaim.php,65
+SafetClaim,safet_claims,product,belongsTo,Product,Product::class,app/Models/SafetClaim.php,70
+SafetClaim,safet_claims,assignedTo,belongsTo,User,"User::class, 'assigned_to_user_id'",app/Models/SafetClaim.php,75
+SafetClaim,safet_claims,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/SafetClaim.php,80
+SafetClaim,safet_claims,statusEvents,hasMany,SafetClaimStatusEvent,SafetClaimStatusEvent::class,app/Models/SafetClaim.php,85
+SafetClaimStatusEvent,safet_claim_status_events,claim,belongsTo,SafetClaim,"SafetClaim::class, 'safet_claim_id'",app/Models/SafetClaimStatusEvent.php,25
+SafetClaimStatusEvent,safet_claim_status_events,changedBy,belongsTo,User,"User::class, 'changed_by_user_id'",app/Models/SafetClaimStatusEvent.php,30
+SalesConfiguration,sales_configurations,product,belongsTo,Product,Product::class,app/Models/SalesConfiguration.php,19
+SalesConfiguration,sales_configurations,recipes,hasMany,UpgradeRecipe,UpgradeRecipe::class,app/Models/SalesConfiguration.php,24
+StockAlertIncident,stock_alert_incidents,inventory,belongsTo,ProductInventory,"ProductInventory::class, 'product_inventory_id'",app/Models/StockAlertIncident.php,29
+StockAlertIncident,stock_alert_incidents,recipients,hasMany,StockAlertIncidentRecipient,StockAlertIncidentRecipient::class,app/Models/StockAlertIncident.php,34
+StockAlertIncidentRecipient,stock_alert_incident_recipients,incident,belongsTo,StockAlertIncident,"StockAlertIncident::class, 'stock_alert_incident_id'",app/Models/StockAlertIncidentRecipient.php,26
+StockAlertIncidentRecipient,stock_alert_incident_recipients,user,belongsTo,User,User::class,app/Models/StockAlertIncidentRecipient.php,31
+StockMovement,stock_movements,inventory,belongsTo,ProductInventory,"ProductInventory::class, 'product_inventory_id'",app/Models/StockMovement.php,50
+StockMovement,stock_movements,product,belongsTo,Product,Product::class,app/Models/StockMovement.php,55
+StockMovement,stock_movements,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/StockMovement.php,60
+StockMovement,stock_movements,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/StockMovement.php,65
+StockMovement,stock_movements,source,morphTo,polymorphic/runtime,,app/Models/StockMovement.php,70
+StockMovement,stock_movements,bucketChanges,hasMany,StockMovementBucketChange,StockMovementBucketChange::class,app/Models/StockMovement.php,75
+StockMovementBucketChange,stock_movement_bucket_changes,movement,belongsTo,StockMovement,"StockMovement::class, 'stock_movement_id'",app/Models/StockMovementBucketChange.php,35
+StockRequest,stock_requests,items,hasMany,StockRequestItem,StockRequestItem::class,app/Models/StockRequest.php,35
+StockRequest,stock_requests,sourceLines,hasMany,StockRequestSourceLine,StockRequestSourceLine::class,app/Models/StockRequest.php,40
+StockRequest,stock_requests,order,belongsTo,Order,Order::class,app/Models/StockRequest.php,45
+StockRequest,stock_requests,requester,belongsTo,Employee,"Employee::class, 'requested_by_employee_id'",app/Models/StockRequest.php,50
+StockRequest,stock_requests,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/StockRequest.php,55
+StockRequest,stock_requests,execution,hasOne,StockRequestExecution,StockRequestExecution::class,app/Models/StockRequest.php,60
+StockRequestExecution,stock_request_executions,request,belongsTo,StockRequest,"StockRequest::class, 'stock_request_id'",app/Models/StockRequestExecution.php,25
+StockRequestExecution,stock_request_executions,executedBy,belongsTo,User,"User::class, 'executed_by_user_id'",app/Models/StockRequestExecution.php,30
+StockRequestExecution,stock_request_executions,order,belongsTo,Order,Order::class,app/Models/StockRequestExecution.php,35
+StockRequestExecution,stock_request_executions,lines,hasMany,StockRequestExecutionLine,StockRequestExecutionLine::class,app/Models/StockRequestExecution.php,40
+StockRequestExecutionLine,stock_request_execution_lines,item,belongsTo,StockRequestItem,"StockRequestItem::class, 'stock_request_item_id'",app/Models/StockRequestExecutionLine.php,19
+StockRequestExecutionLine,stock_request_execution_lines,source,belongsTo,StockRequestSourceLine,"StockRequestSourceLine::class, 'stock_request_source_line_id'",app/Models/StockRequestExecutionLine.php,24
+StockRequestExecutionLine,stock_request_execution_lines,sourceAccount,belongsTo,InventoryAllocationAccount,"InventoryAllocationAccount::class, 'source_account_id'",app/Models/StockRequestExecutionLine.php,29
+StockRequestExecutionLine,stock_request_execution_lines,destinationAccount,belongsTo,InventoryAllocationAccount,"InventoryAllocationAccount::class, 'destination_account_id'",app/Models/StockRequestExecutionLine.php,34
+StockRequestItem,stock_request_items,request,belongsTo,StockRequest,"StockRequest::class, 'stock_request_id'",app/Models/StockRequestItem.php,22
+StockRequestItem,stock_request_items,inventory,belongsTo,ProductInventory,"ProductInventory::class, 'product_inventory_id'",app/Models/StockRequestItem.php,27
+StockRequestItem,stock_request_items,sourceLines,hasMany,StockRequestSourceLine,"StockRequestSourceLine::class, 'stock_request_item_id'",app/Models/StockRequestItem.php,32
+StockRequestSourceApprovalEvent,stock_request_source_approval_events,line,belongsTo,StockRequestSourceLine,"StockRequestSourceLine::class, 'stock_request_source_line_id'",app/Models/StockRequestSourceApprovalEvent.php,19
+StockRequestSourceApprovalEvent,stock_request_source_approval_events,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/StockRequestSourceApprovalEvent.php,24
+StockRequestSourceLine,stock_request_source_lines,request,belongsTo,StockRequest,"StockRequest::class, 'stock_request_id'",app/Models/StockRequestSourceLine.php,47
+StockRequestSourceLine,stock_request_source_lines,item,belongsTo,StockRequestItem,"StockRequestItem::class, 'stock_request_item_id'",app/Models/StockRequestSourceLine.php,52
+StockRequestSourceLine,stock_request_source_lines,account,belongsTo,InventoryAllocationAccount,"InventoryAllocationAccount::class, 'inventory_allocation_account_id'",app/Models/StockRequestSourceLine.php,57
+StockRequestSourceLine,stock_request_source_lines,decidedBy,belongsTo,User,"User::class, 'decided_by_user_id'",app/Models/StockRequestSourceLine.php,62
+StockRequestSourceLine,stock_request_source_lines,approvalEvents,hasMany,StockRequestSourceApprovalEvent,"StockRequestSourceApprovalEvent::class, 'stock_request_source_line_id'",app/Models/StockRequestSourceLine.php,67
+StockTransfer,stock_transfers,sourceWarehouse,belongsTo,Warehouse,"Warehouse::class, 'source_warehouse_id'",app/Models/StockTransfer.php,25
+StockTransfer,stock_transfers,destinationWarehouse,belongsTo,Warehouse,"Warehouse::class, 'destination_warehouse_id'",app/Models/StockTransfer.php,30
+StockTransfer,stock_transfers,handledBy,belongsTo,Employee,"Employee::class, 'handled_by_employee_id'",app/Models/StockTransfer.php,35
+StockTransfer,stock_transfers,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/StockTransfer.php,40
+StockTransfer,stock_transfers,dispatchedBy,belongsTo,User,"User::class, 'dispatched_by_user_id'",app/Models/StockTransfer.php,45
+StockTransfer,stock_transfers,receivedBy,belongsTo,User,"User::class, 'received_by_user_id'",app/Models/StockTransfer.php,50
+StockTransfer,stock_transfers,items,hasMany,StockTransferItem,StockTransferItem::class,app/Models/StockTransfer.php,55
+StockTransfer,stock_transfers,qcAssignments,hasMany,QcStockTransferAssignment,"QcStockTransferAssignment::class, 'stock_transfer_id'",app/Models/StockTransfer.php,60
+StockTransfer,stock_transfers,displayItems,hasMany,StockTransferItem,StockTransferItem::class,app/Models/StockTransfer.php,65
+StockTransfer,stock_transfers,costedDisplayItems,hasMany,StockTransferItem,StockTransferItem::class,app/Models/StockTransfer.php,70
+StockTransfer,stock_transfers,statusEvents,hasMany,StockTransferStatusEvent,StockTransferStatusEvent::class,app/Models/StockTransfer.php,75
+StockTransfer,stock_transfers,reservations,hasMany,StockTransferReservation,StockTransferReservation::class,app/Models/StockTransfer.php,80
+StockTransfer,stock_transfers,marketplaceLosses,hasMany,StockTransferMarketplaceLoss,StockTransferMarketplaceLoss::class,app/Models/StockTransfer.php,85
+StockTransferItem,stock_transfer_items,transfer,belongsTo,StockTransfer,"StockTransfer::class, 'stock_transfer_id'",app/Models/StockTransferItem.php,24
+StockTransferItem,stock_transfer_items,product,belongsTo,Product,Product::class,app/Models/StockTransferItem.php,29
+StockTransferItem,stock_transfer_items,sourceInventory,belongsTo,ProductInventory,"ProductInventory::class, 'source_product_inventory_id'",app/Models/StockTransferItem.php,34
+StockTransferItem,stock_transfer_items,destinationInventory,belongsTo,ProductInventory,"ProductInventory::class, 'destination_product_inventory_id'",app/Models/StockTransferItem.php,39
+StockTransferItem,stock_transfer_items,qcAssignments,hasMany,QcStockTransferAssignment,"QcStockTransferAssignment::class, 'stock_transfer_item_id'",app/Models/StockTransferItem.php,44
+StockTransferItem,stock_transfer_items,reservations,hasMany,StockTransferReservation,"StockTransferReservation::class, 'stock_transfer_item_id'",app/Models/StockTransferItem.php,49
+StockTransferItem,stock_transfer_items,marketplaceLosses,hasMany,StockTransferMarketplaceLoss,"StockTransferMarketplaceLoss::class, 'stock_transfer_item_id'",app/Models/StockTransferItem.php,54
+StockTransferMarketplaceLoss,stock_transfer_marketplace_losses,transfer,belongsTo,StockTransfer,"StockTransfer::class, 'stock_transfer_id'",app/Models/StockTransferMarketplaceLoss.php,17
+StockTransferMarketplaceLoss,stock_transfer_marketplace_losses,item,belongsTo,StockTransferItem,"StockTransferItem::class, 'stock_transfer_item_id'",app/Models/StockTransferMarketplaceLoss.php,22
+StockTransferReservation,stock_transfer_reservations,transfer,belongsTo,StockTransfer,"StockTransfer::class, 'stock_transfer_id'",app/Models/StockTransferReservation.php,17
+StockTransferReservation,stock_transfer_reservations,item,belongsTo,StockTransferItem,"StockTransferItem::class, 'stock_transfer_item_id'",app/Models/StockTransferReservation.php,22
+StockTransferReservation,stock_transfer_reservations,reservation,belongsTo,InventoryReservation,"InventoryReservation::class, 'inventory_reservation_id'",app/Models/StockTransferReservation.php,27
+StockTransferStatusEvent,stock_transfer_status_events,transfer,belongsTo,StockTransfer,StockTransfer::class,app/Models/StockTransferStatusEvent.php,27
+StockTransferStatusEvent,stock_transfer_status_events,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/StockTransferStatusEvent.php,32
+Supplier,suppliers,purchases,hasMany,Purchase,Purchase::class,app/Models/Supplier.php,37
+Task,tasks,assignedEmployee,belongsTo,Employee,"Employee::class, 'assigned_employee_id'",app/Models/Task.php,33
+Task,tasks,assignedTeam,belongsTo,Team,"Team::class, 'assigned_team_id'",app/Models/Task.php,38
+Task,tasks,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/Task.php,43
+Task,tasks,events,hasMany,TaskEvent,TaskEvent::class,app/Models/Task.php,48
+Task,tasks,assignments,hasMany,TaskAssignment,TaskAssignment::class,app/Models/Task.php,53
+Task,tasks,completionSubmissions,hasMany,TaskCompletionSubmission,TaskCompletionSubmission::class,app/Models/Task.php,58
+Task,tasks,latestUpdate,hasOne,TaskEvent,TaskEvent::class,app/Models/Task.php,63
+TaskAssignment,task_assignments,task,belongsTo,Task,Task::class,app/Models/TaskAssignment.php,27
+TaskAssignment,task_assignments,employee,belongsTo,Employee,Employee::class,app/Models/TaskAssignment.php,32
+TaskAssignment,task_assignments,teamAtAssignment,belongsTo,Team,"Team::class, 'team_id_at_assignment'",app/Models/TaskAssignment.php,37
+TaskAssignment,task_assignments,assignedBy,belongsTo,User,"User::class, 'assigned_by_user_id'",app/Models/TaskAssignment.php,42
+TaskAssignment,task_assignments,events,hasMany,TaskAssignmentEvent,TaskAssignmentEvent::class,app/Models/TaskAssignment.php,47
+TaskAssignment,task_assignments,completionSubmissions,hasMany,TaskCompletionSubmission,TaskCompletionSubmission::class,app/Models/TaskAssignment.php,52
+TaskAssignmentEvent,task_assignment_events,assignment,belongsTo,TaskAssignment,"TaskAssignment::class, 'task_assignment_id'",app/Models/TaskAssignmentEvent.php,26
+TaskAssignmentEvent,task_assignment_events,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/TaskAssignmentEvent.php,31
+TaskCompletionSubmission,task_completion_submissions,task,belongsTo,Task,Task::class,app/Models/TaskCompletionSubmission.php,19
+TaskCompletionSubmission,task_completion_submissions,assignment,belongsTo,TaskAssignment,"TaskAssignment::class, 'task_assignment_id'",app/Models/TaskCompletionSubmission.php,24
+TaskCompletionSubmission,task_completion_submissions,submittedBy,belongsTo,User,"User::class, 'submitted_by_user_id'",app/Models/TaskCompletionSubmission.php,29
+TaskCompletionSubmission,task_completion_submissions,decidedBy,belongsTo,User,"User::class, 'decided_by_user_id'",app/Models/TaskCompletionSubmission.php,34
+TaskCompletionSubmission,task_completion_submissions,events,hasMany,TaskCompletionSubmissionEvent,TaskCompletionSubmissionEvent::class,app/Models/TaskCompletionSubmission.php,39
+TaskCompletionSubmissionEvent,task_completion_submission_events,submission,belongsTo,TaskCompletionSubmission,"TaskCompletionSubmission::class, 'task_completion_submission_id'",app/Models/TaskCompletionSubmissionEvent.php,26
+TaskCompletionSubmissionEvent,task_completion_submission_events,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/TaskCompletionSubmissionEvent.php,31
+TaskEvent,task_events,task,belongsTo,Task,Task::class,app/Models/TaskEvent.php,28
+TaskEvent,task_events,actor,belongsTo,User,"User::class, 'actor_user_id'",app/Models/TaskEvent.php,33
+TaxInvoice,tax_invoices,items,hasMany,TaxInvoiceItem,TaxInvoiceItem::class,app/Models/TaxInvoice.php,40
+TaxInvoice,tax_invoices,paymentEvents,hasMany,TaxInvoicePaymentEvent,"TaxInvoicePaymentEvent::class, 'tax_invoice_id'",app/Models/TaxInvoice.php,45
+TaxInvoice,tax_invoices,latestPaymentEvent,hasOne,TaxInvoicePaymentEvent,"TaxInvoicePaymentEvent::class, 'tax_invoice_id'",app/Models/TaxInvoice.php,50
+TaxInvoice,tax_invoices,sourceOrder,belongsTo,Order,"Order::class, 'source_order_id'",app/Models/TaxInvoice.php,60
+TaxInvoice,tax_invoices,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/TaxInvoice.php,65
+TaxInvoice,tax_invoices,voidedBy,belongsTo,User,"User::class, 'voided_by_user_id'",app/Models/TaxInvoice.php,70
+TaxInvoice,tax_invoices,customerDetailAmendments,morphMany,ActivityLog,"ActivityLog::class, 'subject'",app/Models/TaxInvoice.php,75
+TaxInvoiceAdjustmentDocument,tax_invoice_adjustment_documents,proposal,belongsTo,TaxInvoicePriceAdjustmentProposal,"TaxInvoicePriceAdjustmentProposal::class, 'proposal_id'",app/Models/TaxInvoiceAdjustmentDocument.php,35
+TaxInvoiceAdjustmentDocument,tax_invoice_adjustment_documents,originalInvoice,belongsTo,TaxInvoice,"TaxInvoice::class, 'original_invoice_id'",app/Models/TaxInvoiceAdjustmentDocument.php,40
+TaxInvoiceAdjustmentDocument,tax_invoice_adjustment_documents,accountingJournal,belongsTo,AccountingJournal,"AccountingJournal::class, 'adjustment_accounting_journal_id'",app/Models/TaxInvoiceAdjustmentDocument.php,45
+TaxInvoiceAdjustmentDocument,tax_invoice_adjustment_documents,originalAccountingJournal,belongsTo,AccountingJournal,"AccountingJournal::class, 'original_accounting_journal_id'",app/Models/TaxInvoiceAdjustmentDocument.php,50
+TaxInvoiceAdjustmentDocument,tax_invoice_adjustment_documents,issuedBy,belongsTo,User,"User::class, 'issued_by_user_id'",app/Models/TaxInvoiceAdjustmentDocument.php,55
+TaxInvoiceAdjustmentReviewDecision,tax_invoice_adjustment_review_decisions,proposal,belongsTo,TaxInvoicePriceAdjustmentProposal,"TaxInvoicePriceAdjustmentProposal::class, 'proposal_id'",app/Models/TaxInvoiceAdjustmentReviewDecision.php,24
+TaxInvoiceAdjustmentReviewDecision,tax_invoice_adjustment_review_decisions,reviewedBy,belongsTo,User,"User::class, 'reviewed_by_user_id'",app/Models/TaxInvoiceAdjustmentReviewDecision.php,29
+TaxInvoiceItem,tax_invoice_items,invoice,belongsTo,TaxInvoice,"TaxInvoice::class, 'tax_invoice_id'",app/Models/TaxInvoiceItem.php,24
+TaxInvoiceItem,tax_invoice_items,sourceOrderItem,belongsTo,OrderItem,"OrderItem::class, 'source_order_item_id'",app/Models/TaxInvoiceItem.php,29
+TaxInvoicePaymentEvent,tax_invoice_payment_events,invoice,belongsTo,TaxInvoice,"TaxInvoice::class, 'tax_invoice_id'",app/Models/TaxInvoicePaymentEvent.php,27
+TaxInvoicePaymentEvent,tax_invoice_payment_events,changedBy,belongsTo,User,"User::class, 'changed_by_user_id'",app/Models/TaxInvoicePaymentEvent.php,32
+TaxInvoicePriceAdjustmentProposal,tax_invoice_price_adjustment_proposals,invoice,belongsTo,TaxInvoice,"TaxInvoice::class, 'tax_invoice_id'",app/Models/TaxInvoicePriceAdjustmentProposal.php,33
+TaxInvoicePriceAdjustmentProposal,tax_invoice_price_adjustment_proposals,documents,hasMany,TaxInvoiceAdjustmentDocument,"TaxInvoiceAdjustmentDocument::class, 'proposal_id'",app/Models/TaxInvoicePriceAdjustmentProposal.php,38
+TaxInvoicePriceAdjustmentProposal,tax_invoice_price_adjustment_proposals,decision,hasOne,TaxInvoiceAdjustmentReviewDecision,"TaxInvoiceAdjustmentReviewDecision::class, 'proposal_id'",app/Models/TaxInvoicePriceAdjustmentProposal.php,43
+TaxInvoicePriceAdjustmentProposal,tax_invoice_price_adjustment_proposals,requestedBy,belongsTo,User,"User::class, 'requested_by_user_id'",app/Models/TaxInvoicePriceAdjustmentProposal.php,48
+Team,teams,responsibilityAssignments,hasMany,ResponsibilityAssignment,"ResponsibilityAssignment::class, 'team_id_at_assignment'",app/Models/Team.php,16
+Team,teams,tasks,hasMany,Task,"Task::class, 'assigned_team_id'",app/Models/Team.php,21
+Team,teams,conversations,hasMany,Conversation,Conversation::class,app/Models/Team.php,26
+UpgradeRecipe,upgrade_recipes,salesConfiguration,belongsTo,SalesConfiguration,SalesConfiguration::class,app/Models/UpgradeRecipe.php,18
+UpgradeRecipe,upgrade_recipes,lines,hasMany,UpgradeRecipeLine,UpgradeRecipeLine::class,app/Models/UpgradeRecipe.php,23
+UpgradeRecipeLine,upgrade_recipe_lines,recipe,belongsTo,UpgradeRecipe,"UpgradeRecipe::class, 'upgrade_recipe_id'",app/Models/UpgradeRecipeLine.php,19
+UpgradeRecipeLine,upgrade_recipe_lines,installComponent,belongsTo,Component,"Component::class, 'install_component_id'",app/Models/UpgradeRecipeLine.php,24
+UpgradeRecipeLine,upgrade_recipe_lines,recoveredComponent,belongsTo,Component,"Component::class, 'recovered_component_id'",app/Models/UpgradeRecipeLine.php,29
+UpgradeRecipeLine,upgrade_recipe_lines,recoveryApprovedBy,belongsTo,User,"User::class, 'recovery_approved_by_user_id'",app/Models/UpgradeRecipeLine.php,34
+User,users,employee,hasOne,Employee,Employee::class,app/Models/User.php,50
+User,users,mobileDevices,hasMany,MobileDevice,MobileDevice::class,app/Models/User.php,55
+User,users,stockMovements,hasMany,StockMovement,"StockMovement::class, 'actor_user_id'",app/Models/User.php,60
+User,users,postedOpeningStockEntries,hasMany,OpeningStockEntry,"OpeningStockEntry::class, 'posted_by_user_id'",app/Models/User.php,65
+User,users,createdPurchases,hasMany,Purchase,"Purchase::class, 'created_by_user_id'",app/Models/User.php,70
+User,users,createdOrders,hasMany,Order,"Order::class, 'created_by_user_id'",app/Models/User.php,75
+User,users,createdTasks,hasMany,Task,"Task::class, 'created_by_user_id'",app/Models/User.php,80
+User,users,taskEvents,hasMany,TaskEvent,"TaskEvent::class, 'actor_user_id'",app/Models/User.php,85
+User,users,dashboardPreferences,hasMany,UserDashboardPreference,UserDashboardPreference::class,app/Models/User.php,90
+User,users,uiPreferences,hasMany,UserUiPreference,UserUiPreference::class,app/Models/User.php,95
+User,users,createdConversations,hasMany,Conversation,"Conversation::class, 'created_by_user_id'",app/Models/User.php,100
+User,users,reservedOrders,hasMany,Order,"Order::class, 'reserved_by_user_id'",app/Models/User.php,105
+User,users,orderFulfillments,hasMany,OrderFulfillment,"OrderFulfillment::class, 'fulfilled_by_user_id'",app/Models/User.php,110
+User,users,approvedPurchases,hasMany,Purchase,"Purchase::class, 'approved_by_user_id'",app/Models/User.php,115
+User,users,receivedPurchaseReceipts,hasMany,PurchaseReceipt,"PurchaseReceipt::class, 'received_by_user_id'",app/Models/User.php,120
+User,users,assignedResponsibilities,hasMany,ResponsibilityAssignment,"ResponsibilityAssignment::class, 'assigned_by_user_id'",app/Models/User.php,125
+User,users,endedResponsibilities,hasMany,ResponsibilityAssignment,"ResponsibilityAssignment::class, 'ended_by_user_id'",app/Models/User.php,130
+User,users,createdMarketplacePlatforms,hasMany,MarketplacePlatform,"MarketplacePlatform::class, 'created_by_user_id'",app/Models/User.php,135
+UserDashboardPreference,user_dashboard_preferences,user,belongsTo,User,User::class,app/Models/UserDashboardPreference.php,20
+UserUiPreference,user_ui_preferences,user,belongsTo,User,User::class,app/Models/UserUiPreference.php,17
+Warehouse,warehouses,marketplacePlatform,belongsTo,MarketplacePlatform,MarketplacePlatform::class,app/Models/Warehouse.php,30
+Warehouse,warehouses,createdBy,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/Warehouse.php,35
+Warehouse,warehouses,inventories,hasMany,ProductInventory,ProductInventory::class,app/Models/Warehouse.php,45
+Warehouse,warehouses,stockMovements,hasMany,StockMovement,StockMovement::class,app/Models/Warehouse.php,50
+Warehouse,warehouses,openingStockEntries,hasMany,OpeningStockEntry,OpeningStockEntry::class,app/Models/Warehouse.php,55
+Warehouse,warehouses,inventoryReservations,hasMany,InventoryReservation,InventoryReservation::class,app/Models/Warehouse.php,60
+Warehouse,warehouses,purchases,hasMany,Purchase,Purchase::class,app/Models/Warehouse.php,65
+Warehouse,warehouses,orders,hasMany,Order,Order::class,app/Models/Warehouse.php,70
+Warehouse,warehouses,outgoingStockTransfers,hasMany,StockTransfer,"StockTransfer::class, 'source_warehouse_id'",app/Models/Warehouse.php,75
+Warehouse,warehouses,incomingStockTransfers,hasMany,StockTransfer,"StockTransfer::class, 'destination_warehouse_id'",app/Models/Warehouse.php,80
+Warehouse,warehouses,purchaseReceipts,hasMany,PurchaseReceipt,PurchaseReceipt::class,app/Models/Warehouse.php,85
+Warehouse,warehouses,responsibilityQuantities,hasManyThrough,InventoryResponsibilityQuantity,"InventoryResponsibilityQuantity::class, ProductInventory::class, 'warehouse_id', 'product_inventory_id',",app/Models/Warehouse.php,90
+WarehouseStockVisibilityGrant,warehouse_stock_visibility_grants,employee,belongsTo,Employee,Employee::class,app/Models/WarehouseStockVisibilityGrant.php,36
+WarehouseStockVisibilityGrant,warehouse_stock_visibility_grants,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/WarehouseStockVisibilityGrant.php,41
+WarehouseStockVisibilityGrant,warehouse_stock_visibility_grants,assignedBy,belongsTo,User,"User::class, 'assigned_by_user_id'",app/Models/WarehouseStockVisibilityGrant.php,46
+WarehouseStockVisibilityGrant,warehouse_stock_visibility_grants,endedBy,belongsTo,User,"User::class, 'ended_by_user_id'",app/Models/WarehouseStockVisibilityGrant.php,51
+WarningCategory,warning_categories,creator,belongsTo,User,"User::class, 'created_by_user_id'",app/Models/WarningCategory.php,28
+WarningCategory,warning_categories,warnings,hasMany,EmployeeWarning,EmployeeWarning::class,app/Models/WarningCategory.php,33
+WarningCategory,warning_categories,templates,hasMany,WarningTemplate,WarningTemplate::class,app/Models/WarningCategory.php,38
+WarningTemplate,warning_templates,category,belongsTo,WarningCategory,"WarningCategory::class, 'warning_category_id'",app/Models/WarningTemplate.php,41
+WarningTemplate,warning_templates,warnings,hasMany,EmployeeWarning,"EmployeeWarning::class, 'warning_template_id'",app/Models/WarningTemplate.php,46
+WarrantyRepair,warranty_repairs,platform,belongsTo,MarketplacePlatform,"MarketplacePlatform::class, 'marketplace_platform_id'",app/Models/WarrantyRepair.php,49
+WarrantyRepair,warranty_repairs,order,belongsTo,Order,Order::class,app/Models/WarrantyRepair.php,54
+WarrantyRepair,warranty_repairs,customerReturn,belongsTo,CustomerReturn,CustomerReturn::class,app/Models/WarrantyRepair.php,59
+WarrantyRepair,warranty_repairs,damagedStockEvent,belongsTo,DamagedStockEvent,DamagedStockEvent::class,app/Models/WarrantyRepair.php,64
+WarrantyRepair,warranty_repairs,movedToDamagedEvent,belongsTo,DamagedStockEvent,"DamagedStockEvent::class, 'moved_to_damaged_event_id'",app/Models/WarrantyRepair.php,69
+WarrantyRepair,warranty_repairs,movedToDamagedBy,belongsTo,User,"User::class, 'moved_to_damaged_by_user_id'",app/Models/WarrantyRepair.php,74
+WarrantyRepair,warranty_repairs,complaint,hasOne,Complaint,Complaint::class,app/Models/WarrantyRepair.php,79
+WarrantyRepair,warranty_repairs,refund,hasOne,CustomerReturnRefund,CustomerReturnRefund::class,app/Models/WarrantyRepair.php,84
+WarrantyRepair,warranty_repairs,product,belongsTo,Product,Product::class,app/Models/WarrantyRepair.php,89
+WarrantyRepair,warranty_repairs,inventory,belongsTo,ProductInventory,"ProductInventory::class, 'product_inventory_id'",app/Models/WarrantyRepair.php,94
+WarrantyRepair,warranty_repairs,warehouse,belongsTo,Warehouse,Warehouse::class,app/Models/WarrantyRepair.php,99
+WarrantyRepair,warranty_repairs,assignedTo,belongsTo,User,"User::class, 'assigned_to_user_id'",app/Models/WarrantyRepair.php,104
+WarrantyRepair,warranty_repairs,statusEvents,hasMany,WarrantyRepairStatusEvent,WarrantyRepairStatusEvent::class,app/Models/WarrantyRepair.php,109
+WarrantyRepair,warranty_repairs,stockClassification,hasOne,RepairStockClassification,RepairStockClassification::class,app/Models/WarrantyRepair.php,114
+WarrantyRepair,warranty_repairs,lastStatusEvent,hasOne,WarrantyRepairStatusEvent,WarrantyRepairStatusEvent::class,app/Models/WarrantyRepair.php,119
+WarrantyRepair,warranty_repairs,sentToTechnicianEvent,hasOne,WarrantyRepairStatusEvent,WarrantyRepairStatusEvent::class,app/Models/WarrantyRepair.php,124
+WarrantyRepairStatusEvent,warranty_repair_status_events,warrantyRepair,belongsTo,WarrantyRepair,WarrantyRepair::class,app/Models/WarrantyRepairStatusEvent.php,18
+WarrantyRepairStatusEvent,warranty_repair_status_events,changedBy,belongsTo,User,"User::class, 'changed_by_user_id'",app/Models/WarrantyRepairStatusEvent.php,23
+WebSalesManualSourcingLine,web_sales_manual_sourcing_lines,order,belongsTo,Order,Order::class,app/Models/WebSalesManualSourcingLine.php,28
+WebSalesManualSourcingLine,web_sales_manual_sourcing_lines,orderItem,belongsTo,OrderItem,OrderItem::class,app/Models/WebSalesManualSourcingLine.php,33
+WebSalesManualSourcingLine,web_sales_manual_sourcing_lines,product,belongsTo,Product,Product::class,app/Models/WebSalesManualSourcingLine.php,38
+WebSalesManualSourcingLine,web_sales_manual_sourcing_lines,supplier,belongsTo,Supplier,Supplier::class,app/Models/WebSalesManualSourcingLine.php,43
+WebSalesManualSourcingLine,web_sales_manual_sourcing_lines,purchase,belongsTo,Purchase,Purchase::class,app/Models/WebSalesManualSourcingLine.php,48
+WebSalesManualSourcingLine,web_sales_manual_sourcing_lines,purchaseReceipt,belongsTo,PurchaseReceipt,PurchaseReceipt::class,app/Models/WebSalesManualSourcingLine.php,53
+WebSalesManualSourcingLine,web_sales_manual_sourcing_lines,receiptEvents,hasMany,WebSalesManualSourcingReceiptEvent,"WebSalesManualSourcingReceiptEvent::class, 'line_id'",app/Models/WebSalesManualSourcingLine.php,58
+WebSalesManualSourcingLine,web_sales_manual_sourcing_lines,supplierDirectDeliveries,hasMany,WebSalesSupplierDirectDelivery,"WebSalesSupplierDirectDelivery::class, 'line_id'",app/Models/WebSalesManualSourcingLine.php,63
+WebSalesManualSourcingReceiptEvent,web_sales_manual_sourcing_receipt_events,line,belongsTo,WebSalesManualSourcingLine,"WebSalesManualSourcingLine::class, 'line_id'",app/Models/WebSalesManualSourcingReceiptEvent.php,17
+WebSalesManualSourcingReceiptEvent,web_sales_manual_sourcing_receipt_events,receipt,belongsTo,PurchaseReceipt,"PurchaseReceipt::class, 'purchase_receipt_id'",app/Models/WebSalesManualSourcingReceiptEvent.php,22
+WebSalesSupplierDirectDelivery,web_sales_supplier_direct_deliveries,line,belongsTo,WebSalesManualSourcingLine,"WebSalesManualSourcingLine::class, 'line_id'",app/Models/WebSalesSupplierDirectDelivery.php,17
+WebSalesSupplierDirectDelivery,web_sales_supplier_direct_deliveries,confirmedBy,belongsTo,User,"User::class, 'confirmed_by_user_id'",app/Models/WebSalesSupplierDirectDelivery.php,22
+WorkSchedule,work_schedules,attendancePolicy,belongsTo,AttendancePolicy,AttendancePolicy::class,app/Models/WorkSchedule.php,18
+WorkSchedule,work_schedules,days,hasMany,WorkScheduleDay,WorkScheduleDay::class,app/Models/WorkSchedule.php,23
+WorkSchedule,work_schedules,assignments,hasMany,WorkScheduleAssignment,WorkScheduleAssignment::class,app/Models/WorkSchedule.php,28
+WorkScheduleAssignment,work_schedule_assignments,employee,belongsTo,Employee,Employee::class,app/Models/WorkScheduleAssignment.php,21
+WorkScheduleAssignment,work_schedule_assignments,team,belongsTo,Team,Team::class,app/Models/WorkScheduleAssignment.php,26
+WorkScheduleAssignment,work_schedule_assignments,schedule,belongsTo,WorkSchedule,"WorkSchedule::class, 'work_schedule_id'",app/Models/WorkScheduleAssignment.php,31
+WorkScheduleDay,work_schedule_days,schedule,belongsTo,WorkSchedule,"WorkSchedule::class, 'work_schedule_id'",app/Models/WorkScheduleDay.php,17

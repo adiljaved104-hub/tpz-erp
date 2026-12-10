@@ -1,6 +1,6 @@
 # B9.1 — ERP database architecture and normalization assessment
 
-Status: **read-only structural assessment and proposed roadmap; no schema implementation approved**. Prepared 10 December 2026 (Asia/Karachi). Separate branch: `audit/b91-database-architecture-20261210`. This branch contains no H2 implementation or H3 UI changes.
+Status: **read-only structural assessment and proposed roadmap; no schema implementation approved**. Prepared 10 December 2026 (Asia/Karachi). Separate branch: `audit/b91-database-architecture-20261210`. This audit's diff contains no H2 implementation or H3 UI changes.
 
 ## Evidence boundary and baselines
 
@@ -42,7 +42,7 @@ There is no evidence that “too many large tables” is a cause of slowness in 
 
 **3NF:** Intentional duplicate historical attributes and current projections must be distinguished from transitive live-master dependencies. `products.brand/category` text alongside `brand_id/category_id` is a confirmed compatibility representation: `Product::displayBrandName()` and `displayCategoryName()` prefer current relations and fall back to text. Review a future canonical-ID cutover for current catalog readers; do not rewrite issued documents or remove fallback columns now. No full-ERP rewrite or “normalize everything” migration is recommended.
 
-The table-by-table matrix generated locally contains one row per table: domain, PK, unique keys, FK column count, typed columns, estimated sizes, 1NF/2NF/3NF qualification, JSON/temporal/index/reference review notes, priority, operational impact, migration risk, models and migration source references. **Its publication is pending the disconnected Windows device**; see the artifact manifest below. The matrix explicitly marks unproved dependencies rather than inventing pass/fail judgments.
+The table-by-table matrix generated locally contains one row per table: domain, PK, unique keys, FK column count, typed columns, estimated sizes, 1NF/2NF/3NF qualification, JSON/temporal/index/reference review notes, priority, operational impact, migration risk, models and migration source references. **The complete matrix is now published**; see the artifact manifest below. The matrix explicitly marks unproved dependencies rather than inventing pass/fail judgments.
 
 ## Findings and recommendations
 
@@ -130,7 +130,7 @@ Smallest next performance input: existing sanitized query-count/timing evidence 
 
 ## Module dependencies and proposed target architecture
 
-Existing relational boundaries include catalog, sales, purchasing, physical inventory, allocation/reservations, returns/QC/repairs, marketplace integration, accounting/payables/imports, Pakistan office finance, employee/identity/responsibility, collaboration and infrastructure. The full 709-edge metadata ER is generated locally; domain edges are also generated for readability.
+Existing relational boundaries include catalog, sales, purchasing, physical inventory, allocation/reservations, returns/QC/repairs, marketplace integration, accounting/payables/imports, Pakistan office finance, employee/identity/responsibility, collaboration and infrastructure. The full 709-edge metadata ER and domain dependency view are published in the evidence directory.
 
 - Catalog/warehouse/responsibility are shared inputs, not shared permission grants.
 - Purchases and receiving establish stock/cost provenance.
@@ -163,24 +163,22 @@ Completed: positive Staging identity, metadata collection in read-only transacti
 
 Not completed: exhaustive row-level orphan/duplicate certification, proof of every business functional dependency, per-caller dynamic relationship tracing, historical restoration/replay, slow-query measurements, index workload validation, full cascade/deletion policy certification, and live verification after the new H3 GitHub tip. These are explicit gates, not evidence of an error.
 
-### Artifact publication checkpoint
+### Published audit bundle
 
-Windows disconnected after files were safely generated under:
+The Windows worktree was reconnected and fast-forwarded normally to the published report; the saved metadata artifacts were preserved. No database access or new measurements were needed to publish this bundle. Source observation remains 10 December 2026, 15:45 PKT, Staging `0c2be6de7f0554437c85690eed1bc7756d119128`.
 
-`C:/Users/HP/tpz-b91-audit-20261210/docs/b9/`
+- [Table-by-table normalization matrix](evidence/table-normalization-matrix.csv): 248 distinct tables, with priority, impact, risk and source references.
+- [Current full ER source](evidence/current-schema.mmd): 248 tables, 709 FK definitions.
+- [Proposed full ER source](evidence/proposed-schema.mmd): preserves the existing schema and adds the conceptual ten-table H2 overlay. No executable DDL is proposed by B9.1.
+- [Proposed target overview](proposed-target.mmd) and [module dependencies](evidence/module-dependencies.mmd).
+- [Column inventory](evidence/columns.csv): 3,154 columns; no defaults or business data.
+- [Keys](evidence/foreign-keys-and-keys.csv), [referential rules](evidence/foreign-key-rules.csv), and [indexes](evidence/indexes.csv).
+- [Model mapping](evidence/models.csv) and [relationship methods](evidence/model-relationships.csv).
+- [Unconstrained identifiers](evidence/unconstrained-identifiers.csv), [JSON classification](evidence/json-classification.csv), and [coverage](evidence/coverage.json).
+- [Bounded integrity evidence](evidence/bounded-integrity-checks.json): sanitized counts only.
+- [Artifact checksums](evidence/artifact-manifest.json).
+- [Local inventory generator](tools/build_inventory.py): reads saved metadata and repository source; never connects to a database.
 
-The uncommitted local worktree remains based at the original observed SHA. The separately published remote branch adds this report from the newer, schema-unchanged H3 tip. Do **not** reset or overwrite local work. On reconnection, inspect status, preserve generated files and fast-forward the local audit branch normally only if safe.
+Publication validation: CSV shape/count checks, full matrix table-set reconciliation, ER node/FK count checks, ten-table overlay check, model mapping/relationship counts, bounded integrity result verification, credential-pattern screening and Git whitespace checks. No PHP/application/migration/dependency files changed, so full ERP suites were not repeated. Mermaid source has not been browser-rendered; the full diagrams may require a renderer with a sufficient graph/text limit.
 
-Local generated artifacts awaiting publication:
-
-- `evidence/table-normalization-matrix.csv` — all 248 tables.
-- `evidence/columns.csv` — all 3,154 columns; excludes defaults and business data.
-- `evidence/foreign-keys-and-keys.csv`, `foreign-key-rules.csv`, `indexes.csv`.
-- `evidence/models.csv`, `model-relationships.csv`.
-- `evidence/unconstrained-identifiers.csv`, `json-classification.csv`, `coverage.json`.
-- `evidence/current-schema.mmd` — all 248 nodes / 709 FK definitions.
-- `evidence/proposed-schema.mmd` — preserved full schema baseline, awaiting the reviewed target overlay.
-- `evidence/module-dependencies.mmd` — generated domain dependency view; refine office-finance/responsibility/HR categorization before publication.
-- `tools/build_inventory.py` — local-only generator: reads saved metadata and source, never connects to a database.
-
-No artifact containing business rows or credentials is intended for publication. This report is reviewable now; the full CSV/ER bundle is **not yet published** because the device is offline. No claim of complete delivered artifacts is made.
+The remaining semantic and workload limitations listed above still apply. Publishing the bundle does not certify every functional dependency or every live record, authorize a schema change, or remove H2's separate release gates.

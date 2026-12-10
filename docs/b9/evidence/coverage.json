@@ -1,0 +1,17 @@
+{
+  "observed_at": "2026-12-10T10:45:29+00:00",
+  "tables": 248,
+  "columns": 3154,
+  "primary_key_tables": 248,
+  "foreign_key_definitions": 709,
+  "indexes": 1330,
+  "unconstrained_identifier_columns": 29,
+  "json_columns": 70,
+  "prefix_overlap_candidates": 8,
+  "models": 229,
+  "mapped_models": 229,
+  "model_relationship_methods_extracted": 830,
+  "migrations_applied": 191,
+  "total_allocated_data_bytes": 6438912,
+  "total_allocated_index_bytes": 17547264
+}

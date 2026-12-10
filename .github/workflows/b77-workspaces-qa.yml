@@ -80,7 +80,7 @@ jobs:
           php artisan view:cache
           npm run build
       - name: B7.7 entry points, dates, confirmation, invoices and scopes (MySQL)
-        run: vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b77-workspaces-mysql.xml tests/Feature/Dashboard/DashboardB77Test.php tests/Feature/Dashboard/KpiSparklinePresentationTest.php tests/Feature/Dashboard/InventoryHistoryTest.php tests/Feature/Dashboard/InventoryHistoryReadTest.php tests/Feature/Dashboard/DashboardB74Test.php tests/Feature/Navigation/WorkspaceRecordDialogRuntimeTest.php tests/Feature/Navigation/NativeWorkspacesTest.php tests/Feature/Navigation/WorkspaceB7AdaptersTest.php tests/Feature/Accounting/AccountingFoundationTest.php
+        run: vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b77-workspaces-mysql.xml tests/Feature/Dashboard/DashboardB77Test.php tests/Feature/Dashboard/KpiSparklinePresentationTest.php tests/Feature/Dashboard/InventoryHistoryTest.php tests/Feature/Dashboard/InventoryHistoryReadTest.php tests/Feature/Dashboard/DashboardB74Test.php tests/Feature/Navigation/WorkspaceRecordDialogRuntimeTest.php tests/Feature/Navigation/SalesOverviewReferenceTest.php tests/Feature/Navigation/NativeWorkspacesTest.php tests/Feature/Navigation/WorkspaceB7AdaptersTest.php tests/Feature/Accounting/AccountingFoundationTest.php
       - name: B7.7 SQLite compatibility
         env:
           DB_CONNECTION: sqlite

@@ -56,6 +56,7 @@ use App\Services\Orders\WebSalesReadService;
 use App\Services\Orders\WebSalesService;
 use App\Services\Qc\RenewedQcDispatchService;
 use App\Services\Quotations\QuotationService;
+use App\Support\SalesOverviewCharts;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -680,7 +681,8 @@ class SalesWorkspace extends Page
                         'reference' => $order->reference,
                         'external_order_id' => $order->external_order_number ?: '—',
                         'date' => $order->order_date?->format('d M Y') ?? '—',
-                        'timestamp' => $order->updated_at?->timestamp ?? 0,
+                        'timestamp' => $order->created_at?->timestamp ?? 0,
+                        'activity_timestamp' => $order->updated_at?->timestamp ?? 0,
                         'source' => 'Sales Order',
                         'type' => 'orders',
                         'platform' => $order->platform?->name ?? 'Manual',
@@ -702,7 +704,8 @@ class SalesWorkspace extends Page
                         'reference' => $order->reference,
                         'external_order_id' => $order->external_order_number ?: '—',
                         'date' => $order->order_date?->format('d M Y') ?? '—',
-                        'timestamp' => $order->updated_at?->timestamp ?? 0,
+                        'timestamp' => $order->created_at?->timestamp ?? 0,
+                        'activity_timestamp' => $order->updated_at?->timestamp ?? 0,
                         'source' => $order->web_sales_channel?->getLabel() ?? 'Web Sales',
                         'type' => 'webSales',
                         'platform' => $order->platform?->name ?? $order->web_sales_channel?->getLabel() ?? 'Web Sales',
@@ -718,10 +721,10 @@ class SalesWorkspace extends Page
                 );
             }
             $salesRecentUpdates = $salesRecentUpdates
-                ->sortBy([['timestamp', 'desc'], ['id', 'desc']])->take(8)->values();
+                ->sortBy([['timestamp', 'desc'], ['id', 'desc']])->take(5)->values();
             $salesActivity = $salesRecentUpdates->map(fn (array $row): array => [
                 'reference' => $row['reference'], 'status' => $row['status'], 'source' => $row['source'],
-                'date' => $row['date'], 'timestamp' => $row['timestamp'], 'url' => $row['url'],
+                'date' => $row['date'], 'timestamp' => $row['activity_timestamp'], 'url' => $row['url'],
                 'id' => $row['id'], 'type' => $row['type'],
                 'product' => $row['product'], 'handler' => $row['handler'], 'platform' => $row['platform'],
                 'detail' => number_format($row['units']).' unit(s)', 'icon' => 'heroicon-o-shopping-bag',
@@ -761,6 +764,9 @@ class SalesWorkspace extends Page
             : null;
 
         $quickViewOrder = $this->loadQuickViewOrder($user);
+        $overviewCharts = $this->activeTab === 'overview' && $this->validOverviewDates()
+            ? app(SalesOverviewCharts::class)->build([$ordersQuery, $webSalesQuery], $this->from, $this->to, $overviewSalesValue !== null)
+            : null;
 
         return [
             'quickViewOrder' => $quickViewOrder,
@@ -776,6 +782,7 @@ class SalesWorkspace extends Page
             'salesModuleMetrics' => $salesModuleMetrics,
             'overviewDatesValid' => $this->validOverviewDates(),
             'overviewSalesValue' => $overviewSalesValue,
+            'overviewCharts' => $overviewCharts,
             'canSeeOverviewAmounts' => $user->employee?->role === EmployeeRole::Owner && ($canOrders && app(OrderAuthorization::class)->allows($user, OrderPermission::ViewSellingPrice) || $canWebSales && app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::ViewRevenue)),
             'salesAttention' => $salesAttention,
             'salesRecentUpdates' => $salesRecentUpdates,

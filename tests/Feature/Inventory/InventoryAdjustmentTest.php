@@ -851,9 +851,9 @@ class InventoryAdjustmentTest extends TestCase
         $request = Request::create('/inventory-adjustments/'.$posted->id);
         $request->setUserResolver(fn () => $actor);
         $detail = app(InventoryAdjustmentController::class)->show($request, $posted->id)->getData(true);
-        $this->assertArrayNotHasKey('available_before', $detail['fields']);
-        $this->assertArrayNotHasKey('available_after', $detail['fields']);
-        $this->assertSame(-2, $detail['fields']['available_delta']);
+        $this->assertArrayNotHasKey('available_before', $detail['data']['fields']);
+        $this->assertArrayNotHasKey('available_after', $detail['data']['fields']);
+        $this->assertSame(-2, $detail['data']['fields']['available_delta']);
         $this->assertSame([$posted->id], app(InventoryAdjustmentScopeService::class)->history($actor)->pluck('id')->all());
     }
 

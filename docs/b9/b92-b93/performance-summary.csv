@@ -1,0 +1,7 @@
+entry_path,page_size,query_count,sql_ms,wall_ms,scope,basis,after_change
+Dashboard Today service,,56,46.990,112.918,existing Owner,Staging 110b8bc1 in-process single sample,not implemented
+Products resource query,10,4,4.080,9.562,existing Owner,Staging 110b8bc1 in-process single sample,not implemented
+Inventory location read,10,4,2.120,5.325,existing Owner,Staging 110b8bc1 in-process single sample,not implemented
+Sales Orders resource query,10,5,5.110,8.429,existing Owner,Staging 110b8bc1 in-process single sample,not implemented
+Stock Adjustment rows,10,26,23.070,35.384,existing Owner,Staging 110b8bc1 in-process single sample,not implemented
+Stock Adjustment rows,20,46,19.990,36.502,existing Owner,Staging 110b8bc1 in-process single sample,not implemented

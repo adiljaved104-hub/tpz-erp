@@ -1,0 +1,115 @@
+name: Main Web Sales QC, TRN and adjustment scope QA (non-deploying)
+
+on:
+  push:
+    branches: [codex/main-websales-qc-trn-stock-scope]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: ${{ matrix.baseline == true }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - batch: web-qc
+            database: tpz_renewed_direct_ship_test
+            bootstrap: tests/Support/RenewedDirectShipmentMysqlBootstrap.php
+            suites: tests/Feature/Orders/WebSalesWorkflowTest.php tests/Feature/Orders/RenewedDirectShipmentTest.php
+          - batch: invoice-trn
+            database: tpz_marketplace_invoice_b6_test
+            bootstrap: tests/Support/MarketplaceInvoiceB6MysqlBootstrap.php
+            suites: tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php tests/Feature/Authorization/PermissionCatalogCompletenessTest.php
+          - batch: adjustment-scope
+            database: tpz_invoice_design_ci_test
+            bootstrap: tests/Support/TaxInvoiceDesignMysqlBootstrap.php
+            suites: tests/Feature/Inventory/InventoryAdjustmentTest.php tests/Feature/Inventory/EmployeeOwnedInventoryTest.php
+          - batch: baseline-web-v2-diagnostic
+            baseline: true
+            database: tpz_invoice_design_ci_test
+            bootstrap: tests/Support/TaxInvoiceDesignMysqlBootstrap.php
+            suites: tests/Feature/Orders/WebSalesWorkflowV2Test.php
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: ${{ matrix.database }}
+          MYSQL_USER: tpz_test
+          MYSQL_PASSWORD: disposable_ci_only
+          MYSQL_ROOT_PASSWORD: disposable_root_only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdisposable_root_only"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: ${{ matrix.database }}
+      DB_USERNAME: tpz_test
+      DB_PASSWORD: disposable_ci_only
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      ERP_BACKUP_SCHEDULE_ENABLED: 'false'
+      HIKVISION_ENABLED: 'false'
+      MARKETPLACE_BROWSER_WORKER_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ matrix.baseline && '98eede6d7acb102504eae920ef3b11fb74d362c5' || github.sha }}
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, pdo_sqlite, gd
+          coverage: none
+      - name: Locked Composer and temporary test key
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts
+          test -s vendor/autoload.php
+          test -s vendor/filament/filament/resources/css/theme.css
+          echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Main baseline, dependencies, additive migration, syntax and Pint
+        if: matrix.baseline != true
+        run: |
+          base=98eede6d7acb102504eae920ef3b11fb74d362c5
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --check "$base" HEAD
+          test -z "$(git diff --name-only "$base" HEAD -- composer.json composer.lock package.json package-lock.json app/Services/Accounting app/Services/Responsibilities app/Services/Invoices/TaxInvoiceDocumentService.php resources/views/invoices)"
+          expected=database/migrations/2026_12_10_120000_add_invoice_customer_trn_to_orders.php
+          test "$(git diff --name-status "$base" HEAD -- database/migrations)" = "$(printf 'A\t%s' "$expected")"
+          mapfile -t paths < <(git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php')
+          for path in "${paths[@]}"; do php -l "$path"; done
+          vendor/bin/pint --test "${paths[@]}"
+      - name: Locked assets and Blade
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          php artisan view:cache
+      - name: Disposable CI schema only
+        run: php artisan migrate --force --no-interaction
+      - name: Relevant Web Sales form, sourcing and invoice lifecycle regressions
+        if: matrix.batch == 'web-qc'
+        run: vendor/bin/phpunit --bootstrap tests/Support/RenewedDirectShipmentMysqlBootstrap.php --filter 'test_selected_web_sales_product|test_manual_sourcing|test_manual_supplier|test_missing_explicit_source|test_web_sale_can_be_created|test_web_sale_service|test_web_sale_details|test_web_sale_edit|test_generate_invoice_action|test_generate_invoice_service|test_tax_invoice_generation_is_idempotent|test_web_sale_invoice_reserves_reference' --log-junit focused-web-v2.xml tests/Feature/Orders/WebSalesWorkflowV2Test.php
+      - name: Focused regression suites
+        run: vendor/bin/phpunit --bootstrap ${{ matrix.bootstrap }} --log-junit focused-${{ matrix.batch }}.xml ${{ matrix.suites }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: main-focused-${{ matrix.batch }}
+          path: focused-*.xml

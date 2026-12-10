@@ -82,6 +82,7 @@ class TaxInvoiceService
         unset($item);
         $data = array_merge($data, [
             'customer_name' => $order->invoice_customer_name, 'customer_address' => $order->invoice_customer_address,
+            'customer_trn' => $order->invoice_customer_trn,
             'invoice_date' => now()->toDateString(), 'supply_date' => $order->fulfillment->fulfilled_at->toDateString(),
             'include_stamp' => true, 'payment_status' => 'paid', 'idempotency_key' => $key,
         ]);

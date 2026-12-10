@@ -123,7 +123,7 @@ class OrderService
             $order->order_date = $validated['order_date'];
             $order->handled_by_employee_id = $validated['handled_by_employee_id'];
             $order->notes = $validated['notes'];
-            foreach (['web_sales_channel', 'customer_name', 'customer_phone', 'customer_address', 'delivery_type', 'courier_name', 'tracking_number', 'invoice_customer_name', 'invoice_customer_address'] as $field) {
+            foreach (['web_sales_channel', 'customer_name', 'customer_phone', 'customer_address', 'delivery_type', 'courier_name', 'tracking_number', 'invoice_customer_name', 'invoice_customer_address', 'invoice_customer_trn'] as $field) {
                 $order->{$field} = $validated[$field];
             }
             foreach (['subtotal', 'discount_total', 'vat_total', 'grand_total'] as $field) {
@@ -370,6 +370,7 @@ class OrderService
             'customer_address' => $validated['customer_address'],
             'invoice_customer_name' => $validated['invoice_customer_name'],
             'invoice_customer_address' => $validated['invoice_customer_address'],
+            'invoice_customer_trn' => $validated['invoice_customer_trn'],
             'delivery_type' => $validated['delivery_type'],
             'courier_name' => $validated['courier_name'],
             'tracking_number' => $validated['tracking_number'],
@@ -462,17 +463,35 @@ class OrderService
     /** Explicit creation-time exception, never an implicit change to saveAsShipped(). */
     public function saveAndDirectShipRenewed(SaveAndReserveOrderData $data, User $actor, string $reason, bool $confirmed, string $source = 'web'): Order
     {
-        $this->authorization->authorize($actor, OrderPermission::Create);
-        $this->authorization->authorize($actor, OrderPermission::RenewedDirectShip);
-        Validator::make(['reason' => trim($reason), 'confirmed' => $confirmed, 'source' => $source], [
-            'reason' => ['required', 'string', 'min:5', 'max:2000'], 'confirmed' => ['accepted'], 'source' => ['in:web,mobile'],
-        ])->validate();
         if ($data->webSalesChannel !== null || $data->platformId === null) {
             throw ValidationException::withMessages(['marketplace_platform_id' => 'Select a Platform for this explicit Renewed Platform shipment.']);
         }
+
+        return $this->createRenewedOverrideShipment($data, $actor, $reason, $confirmed, $source);
+    }
+
+    public function saveAndDirectShipRenewedWebSale(SaveAndReserveOrderData $data, User $actor, string $reason, bool $confirmed): Order
+    {
+        abort_if($data->webSalesChannel === null || $data->platformId !== null, 403);
+
+        return $this->createRenewedOverrideShipment($data, $actor, $reason, $confirmed, 'web');
+    }
+
+    private function createRenewedOverrideShipment(SaveAndReserveOrderData $data, User $actor, string $reason, bool $confirmed, string $source): Order
+    {
+        $this->authorization->authorize($actor, OrderPermission::Create);
+        if ($data->webSalesChannel !== null) {
+            app(WebSalesAuthorization::class)->authorize($actor, WebSalesPermission::Create);
+            app(WebSalesAuthorization::class)->authorize($actor, WebSalesPermission::RenewedDirectShip);
+        } else {
+            $this->authorization->authorize($actor, OrderPermission::RenewedDirectShip);
+        }
+        Validator::make(['reason' => trim($reason), 'confirmed' => $confirmed, 'source' => $source], [
+            'reason' => ['required', 'string', 'min:5', 'max:2000'], 'confirmed' => ['accepted'], 'source' => ['in:web,mobile'],
+        ])->validate();
         if ($retry = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
             $this->authorization->authorizeRenewedDirectShip($actor, $retry);
-            abort_unless($retry->created_by_user_id === $actor->id, 403);
+            abort_unless($retry->created_by_user_id === $actor->id && $retry->web_sales_channel?->value === $data->webSalesChannel, 403);
             if ($retry->status !== OrderStatus::Fulfilled || ! $retry->fulfillment) {
                 throw ValidationException::withMessages(['idempotency_key' => 'This submission already belongs to another Order workflow.']);
             }
@@ -495,7 +514,7 @@ class OrderService
                 User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
                 if ($retry = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
                     $this->authorization->authorizeRenewedDirectShip($actor, $retry);
-                    abort_unless($retry->created_by_user_id === $actor->id, 403);
+                    abort_unless($retry->created_by_user_id === $actor->id && $retry->web_sales_channel?->value === $data->webSalesChannel, 403);
                     if ($retry->status !== OrderStatus::Fulfilled || ! $retry->fulfillment) {
                         throw ValidationException::withMessages(['idempotency_key' => 'This submission already belongs to another Order workflow.']);
                     }
@@ -635,6 +654,7 @@ class OrderService
                     'customer_address' => $validated['customer_address'],
                     'invoice_customer_name' => $validated['invoice_customer_name'],
                     'invoice_customer_address' => $validated['invoice_customer_address'],
+                    'invoice_customer_trn' => $validated['invoice_customer_trn'],
                     'delivery_type' => $validated['delivery_type'],
                     'courier_name' => $validated['courier_name'],
                     'tracking_number' => $validated['tracking_number'],
@@ -1395,6 +1415,7 @@ class OrderService
             'customer_address' => ['nullable', 'string', 'max:2000'],
             'invoice_customer_name' => ['nullable', 'string', 'max:255'],
             'invoice_customer_address' => ['nullable', 'string', 'max:2000'],
+            'invoice_customer_trn' => ['nullable', 'string', 'regex:/^[0-9]{15}$/'],
             'invoice_descriptions' => ['array'],
             'invoice_descriptions.*' => ['nullable', 'string', 'max:2000'],
             'delivery_type' => ['nullable', 'required_with:web_sales_channel', 'in:courier,shop_pickup'],

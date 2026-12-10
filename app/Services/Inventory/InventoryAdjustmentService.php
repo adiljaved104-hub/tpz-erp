@@ -10,6 +10,7 @@ use App\Enums\PurchasePermission;
 use App\Exceptions\InventoryInvariantException;
 use App\Models\InventoryAdjustment;
 use App\Models\InventoryAllocationAccount;
+use App\Models\InventoryAllocationBalance;
 use App\Models\InventoryAllocationEvent;
 use App\Models\InventoryAllocationReservationLine;
 use App\Models\ProductInventory;
@@ -274,6 +275,14 @@ class InventoryAdjustmentService
             throw ValidationException::withMessages(["lines.{$index}.is_new_purchase" => 'Choose No for a stock discrepancy. New purchases must use Quick Stock Purchase.']);
         }
         $inventory = ProductInventory::query()->findOrFail($data->inventoryId);
+        if (app(InventoryAdjustmentScopeService::class)->restricted($actor, $inventory) && $data->allocationAccountId === null) {
+            $accountId = app(InventoryAdjustmentScopeService::class)->ownAccountId($actor);
+            if ($accountId === null) {
+                throw new AuthorizationException;
+            }
+            $data = new InventoryAdjustmentData($data->inventoryId, $data->type, $data->quantity, $data->reason,
+                $data->idempotencyKey, $data->receiptItemId, $accountId, $data->isNewPurchase, $data->valuationUnitCost);
+        }
         $this->authorizeAdjustment($actor, $inventory, $data);
         $receiptItem = $data->receiptItemId === null ? null : PurchaseReceiptItem::query()->with('receipt')->findOrFail($data->receiptItemId);
         if ($receiptItem !== null && ($receiptItem->product_id !== $inventory->product_id || $receiptItem->receipt->warehouse_id !== $inventory->warehouse_id)) {
@@ -288,6 +297,29 @@ class InventoryAdjustmentService
 
     private function authorizeAdjustment(User $actor, ProductInventory $inventory, InventoryAdjustmentData $data): void
     {
+        $scope = app(InventoryAdjustmentScopeService::class);
+        if ($scope->restricted($actor, $inventory)) {
+            $this->authorization->authorize($actor, InventoryPermission::AdjustStock, $inventory);
+            if ($data->allocationAccountId === null || $data->allocationAccountId !== $scope->ownAccountId($actor)) {
+                throw new AuthorizationException;
+            }
+            $balance = InventoryAllocationBalance::query()->where('account_id', $data->allocationAccountId)
+                ->where('product_inventory_id', $inventory->id);
+            if (DB::transactionLevel() > 0) {
+                $balance->lockForUpdate();
+            }
+            $owned = $balance->first();
+            $damage = DB::table('inventory_allocation_transition_lines')->where('account_id', $data->allocationAccountId)
+                ->where('source_product_inventory_id', $inventory->id)->where('context_type', 'damaged')->sum('remaining_quantity');
+            if ((int) ($owned?->allocated_quantity ?? 0) < 1 && (int) $damage < 1) {
+                throw new AuthorizationException;
+            }
+            if (in_array($data->type, ['saleable_decrease', 'mark_damaged'], true) && (int) ($owned?->availableQuantity() ?? 0) < $data->quantity) {
+                throw ValidationException::withMessages(['quantity' => 'The adjustment exceeds your unreserved allocated stock.']);
+            }
+
+            return;
+        }
         $employee = $actor->employee;
         $isBroad = in_array($employee?->role, [EmployeeRole::Owner, EmployeeRole::Admin], true);
         $grantActionEnabled = $this->warehouseActions->allows(

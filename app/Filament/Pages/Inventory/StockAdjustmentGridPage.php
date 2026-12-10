@@ -7,7 +7,6 @@ use App\Enums\InventoryPermission;
 use App\Enums\PurchasePermission;
 use App\Filament\Pages\InventoryWorkspace;
 use App\Filament\Pages\Purchasing\QuickStockPurchase;
-use App\Models\InventoryAdjustment;
 use App\Models\ProductInventory;
 use App\Models\PurchaseReceiptItem;
 use App\Models\User;
@@ -15,6 +14,7 @@ use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Authorization\PurchaseAuthorization;
 use App\Services\Inventory\EmployeeOwnedInventoryReadService;
 use App\Services\Inventory\InventoryAdjustmentOptionService;
+use App\Services\Inventory\InventoryAdjustmentScopeService;
 use App\Services\Inventory\InventoryAdjustmentService;
 use App\Services\Inventory\InventoryReadService;
 use App\Services\Inventory\StockAdjustmentColumnRegistry;
@@ -302,17 +302,21 @@ abstract class StockAdjustmentGridPage extends Page
                 $query->orderBy('product_id');
         }
         $rows = $query->orderBy('warehouse_id')->paginate(min(50, max(10, $this->perPage)));
-        $rows->getCollection()->each(function (ProductInventory $row): void {
-            $maySeeHolders = app(EmployeeOwnedInventoryReadService::class)
-                ->canViewWarehouseStockHolders(auth()->user(), $row->id);
-            if ($maySeeHolders) {
-                $row->loadMissing('allocationBalances.account:id,name,status,is_system,employee_id,team_id');
-            }
-            $row->holder_labels = $maySeeHolders
+        $records = $rows->getCollection();
+        // The canonical projection decides custody before any holder prefetch.
+        $unrestrictedIds = $records->reject(fn (ProductInventory $row): bool => (bool) $row->adjustment_scope_restricted)->pluck('id');
+        $holderIds = app(EmployeeOwnedInventoryReadService::class)
+            ->visibleWarehouseStockHolderIds(auth()->user(), $unrestrictedIds)->flip();
+        // Scope before eager loading: never fetch holder details for hidden rows.
+        $records->filter(fn (ProductInventory $row): bool => $holderIds->has($row->id))
+            ->loadMissing('allocationBalances.account:id,name,status,is_system,employee_id,team_id');
+        $records->each(function (ProductInventory $row) use ($holderIds): void {
+            $restricted = (bool) $row->adjustment_scope_restricted;
+            $row->holder_labels = $holderIds->has($row->id)
                 ? $row->allocationBalances
                     ->filter(fn ($balance): bool => $balance->allocated_quantity > 0 && $balance->account?->status)
                     ->map(fn ($balance): string => $balance->account->name.' ('.$balance->allocated_quantity.')')->values()->all()
-                : [];
+                : ($restricted ? [auth()->user()->employee->name.' ('.$row->available_quantity.')'] : []);
         });
 
         return $rows;
@@ -323,9 +327,7 @@ abstract class StockAdjustmentGridPage extends Page
     {
         $reader = app(EmployeeOwnedInventoryReadService::class);
         $ids = app(InventoryReadService::class)->adjustmentGridInventories(auth()->user())->select('product_inventories.id');
-        $holderIds = $reader->isEmployeeView(auth()->user())
-            ? $reader->warehouseHolderVisibleInventoryIds(auth()->user())
-            : $ids;
+        $holderIds = $ids;
 
         return [
             'brands' => DB::table('product_brands as b')->join('products as p', 'p.brand_id', '=', 'b.id')
@@ -333,6 +335,7 @@ abstract class StockAdjustmentGridPage extends Page
             'warehouses' => DB::table('warehouses as w')->join('product_inventories as pi', 'pi.warehouse_id', '=', 'w.id')
                 ->whereIn('pi.id', $ids)->distinct()->orderBy('w.name')->pluck('w.name', 'w.id')->all(),
             'holders' => DB::table('inventory_allocation_accounts as account')->join('inventory_allocation_balances as balance', 'balance.account_id', '=', 'account.id')
+                ->when($reader->isEmployeeView(auth()->user()), fn ($query) => $query->where('account.employee_id', auth()->user()->employee->id))
                 ->whereIn('balance.product_inventory_id', $holderIds)->where('account.status', true)->where('balance.allocated_quantity', '>', 0)
                 ->distinct()->orderBy('account.name')->limit(100)->pluck('account.name', 'account.id')->all(),
         ];
@@ -380,6 +383,14 @@ abstract class StockAdjustmentGridPage extends Page
         $draft = $this->drafts[$inventory->id] ?? [];
         if (! ($draft['selected'] ?? false) || blank($draft['type'] ?? null) || (int) ($draft['quantity'] ?? 0) < 1) {
             return 'No Change';
+        }
+        // Blank row status needs no quantity read. Selected rows always refresh
+        // the actor's canonical projection; saveAll and the writer reauthorize.
+        if (app(InventoryAdjustmentScopeService::class)->restricted(auth()->user(), $inventory)) {
+            $inventory = app(InventoryReadService::class)->adjustmentGridInventories(auth()->user())->where('id', $inventory->id)->first();
+            if ($inventory === null) {
+                return 'Permission Denied';
+            }
         }
         if (! $this->canAdjustInventory($inventory)) {
             return 'Permission Denied';
@@ -502,8 +513,7 @@ abstract class StockAdjustmentGridPage extends Page
         };
         $range = app(UserTimezoneResolver::class)->utcDateRange($validDate($this->historyFrom), $validDate($this->historyTo));
 
-        return InventoryAdjustment::query()->with(['product:id,sku,name', 'warehouse:id,name', 'performedBy:id,name'])
-            ->whereIn('product_inventory_id', $ids)
+        return app(InventoryAdjustmentScopeService::class)->history(auth()->user())->with(['product:id,sku,name', 'warehouse:id,name', 'performedBy:id,name'])
             ->when($range['from'], fn (Builder $query, $from): Builder => $query->where('performed_at', '>=', $from))
             ->when($range['until'], fn (Builder $query, $until): Builder => $query->where('performed_at', '<', $until))
             ->when($this->historyType !== '', fn (Builder $query): Builder => $query->where('type', $this->historyType))
@@ -515,8 +525,7 @@ abstract class StockAdjustmentGridPage extends Page
     /** @return array<string, mixed> */
     public function historyFilterOptions(): array
     {
-        $ids = app(InventoryReadService::class)->adjustmentGridInventories(auth()->user())->select('product_inventories.id');
-        $adjustments = InventoryAdjustment::query()->whereIn('product_inventory_id', $ids);
+        $adjustments = app(InventoryAdjustmentScopeService::class)->history(auth()->user());
 
         return [
             'types' => (clone $adjustments)->whereNotNull('type')->distinct()->orderBy('type')->pluck('type')->all(),

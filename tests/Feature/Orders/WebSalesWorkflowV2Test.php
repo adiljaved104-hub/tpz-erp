@@ -750,6 +750,22 @@ class WebSalesWorkflowV2Test extends TestCase
         $this->assertSame($next, app(ReferenceSequenceService::class)->currentTaxInvoiceNextNumber());
     }
 
+    public function test_generate_invoice_service_copies_optional_web_sales_trn_and_preserves_issued_snapshot(): void
+    {
+        [$owner, $order] = $this->invoicePaymentFixture();
+        $this->actingAs($owner);
+        Livewire::test(CreateWebSalesOrder::class)->assertSee('Customer TRN Number (optional)');
+        $service = app(WebSalesService::class);
+        $details = ['customer_name' => $order->customer_name, 'customer_phone' => $order->customer_phone,
+            'customer_address' => $order->customer_address, 'invoice_customer_trn' => '100123456789012'];
+        $order = $service->updateDetails($order, $details, $owner);
+        $invoice = app(WebSalesTaxInvoiceService::class)->generateOrFind($order, $owner);
+        $this->assertSame('100123456789012', $invoice->customer_trn);
+        $this->assertSame($order->id, $invoice->source_order_id);
+        $this->expectException(ValidationException::class);
+        $service->updateDetails($order, [...$details, 'invoice_customer_trn' => '100987654321098'], $owner);
+    }
+
     /** @return array{User, Order} */
     private function invoicePaymentFixture(): array
     {

@@ -20,6 +20,7 @@ class MarketplaceInvoiceMetadata
         return [
             'invoice_customer_name' => $enabled ? $this->text($data->invoiceCustomerName) : null,
             'invoice_customer_address' => $enabled ? $this->text($data->invoiceCustomerAddress) : null,
+            'invoice_customer_trn' => ($enabled || $data->webSalesChannel !== null) ? $this->text($data->invoiceCustomerTrn) : null,
             'invoice_descriptions' => array_map(fn ($item) => $enabled ? $this->text($item->invoiceDescription) : null, array_values($data->items)),
         ];
     }

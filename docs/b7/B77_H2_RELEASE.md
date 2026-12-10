@@ -67,4 +67,19 @@ Remote MySQL principal capabilities, remote migration rehearsal/backup/disk chec
 
 At head `2fca471bad9d3fb6855ab119ef8588b71f16676b`, the dedicated H2 MySQL and SQLite jobs passed. Seven other Staging jobs failed during trigger DDL with MySQL error 1419 (schema-limited migration user with binary logging enabled); three older migration allowlists rejected the new names before DDL. The allowlists are corrected with the same exact-three boundary, without altering protected paths or skipping regressions.
 
-A proposed broad change to existing CI migration principals was rejected by automatic approval review as an unapproved security-sensitive scope expansion. It was not executed, and no CI migration-principal/server-setting change is included. Separate explicit approval is needed for a reviewed migration-only DDL-principal change in the affected disposable CI jobs; application-test principals must remain unchanged. No remote migration or capture approval is implied.
+At `bca97333dd872b9af5e288b454245961822a78e8`, six checks passed, ten failed with error 1419, and one conditional check skipped. The Owner subsequently approved a narrow CI-only correction for exactly these ten workflows:
+
+- `enterprise-auth-staging-qa.yml`
+- `responsibility-b1-223-qa.yml`
+- `b77-workspaces-qa.yml`
+- `multisource-stock-request-rejection-qa.yml`
+- `dashboard-b74-qa.yml`
+- `b71-marketplace-removal-lifecycle-qa.yml`
+- `stock-request-cards-staging-qa.yml`
+- `stock-location-live-filter-qa.yml`
+- `product-picture-qa.yml`
+- `stock-product-level-qa.yml`
+
+Each migration command retains its original flags and runs in its own step using that workflow service's existing disposable DDL administrator. Original job-level application credentials, service settings, guards, tests and non-migration commands remain unchanged. No grants, persistent credentials, MySQL settings or branch protections change. Administrator credentials are step-local, never written to the environment file, GitHub environment file or configuration cache.
+
+Immediately after migration, a read-only assertion runs under the original restricted job environment. It verifies environment/configuration username, actual MySQL `CURRENT_USER()`, exact disposable database allowlist, and disabled analytics read/hourly flags. The following build and application regression steps continue with the original restricted account. Static before/after comparison verifies all ten service/job environments, original non-migration commands, migration flags and existing environment writes are unchanged. The final hosted results are recorded in PR #292 after execution; no remote migration, capture, scheduler activation, merge or deployment is authorized.

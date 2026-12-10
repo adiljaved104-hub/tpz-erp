@@ -84,9 +84,15 @@ jobs:
           mapfile -t paths < <(git diff --name-only "$base"..HEAD -- '*.php')
           for path in "${paths[@]}"; do php -l "$path"; done
           vendor/bin/pint --test "${paths[@]}"
+      - name: Migrate disposable schema with existing DDL administrator
+        env:
+          DB_USERNAME: root
+          DB_PASSWORD: disposable_root_only
+        run: php artisan migrate --force --no-interaction
+      - name: Verify restricted application connection after migration
+        run: php scripts/quality/verify-ci-application-db.php tpz_test
       - name: Disposable schema and Blade compilation
         run: |
-          php artisan migrate --force --no-interaction
           php artisan view:cache
       - name: Focused MySQL B1 authorization and workflow regressions
         run: |

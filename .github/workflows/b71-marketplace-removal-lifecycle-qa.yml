@@ -78,9 +78,15 @@ jobs:
           else
             echo 'No changed PHP files to lint.'
           fi
+      - name: Migrate disposable schema with existing DDL administrator
+        env:
+          DB_USERNAME: root
+          DB_PASSWORD: disposable_root_only
+        run: php artisan migrate --force --no-interaction
+      - name: Verify restricted application connection after migration
+        run: php scripts/quality/verify-ci-application-db.php tpz_test
       - name: Full disposable MySQL schema and Blade compilation
         run: |
-          php artisan migrate --force --no-interaction
           php artisan view:cache
           npm ci --no-audit --no-fund
           npm run build

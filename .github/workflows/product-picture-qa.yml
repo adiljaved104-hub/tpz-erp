@@ -79,9 +79,15 @@ jobs:
             for path in "${paths[@]}"; do php -l "$path"; done
             vendor/bin/pint --test "${paths[@]}"
           fi
+      - name: Migrate disposable schema with existing DDL administrator
+        env:
+          DB_USERNAME: root
+          DB_PASSWORD: isolated_root_only
+        run: php artisan migrate --force --no-interaction
+      - name: Verify restricted application connection after migration
+        run: php scripts/quality/verify-ci-application-db.php tpz_test
       - name: Disposable MySQL schema and Blade
         run: |
-          php artisan migrate --force --no-interaction
           php artisan view:cache
       - name: Workspace, Sales identity, allocation, responsibility and upgrade regressions
         run: |

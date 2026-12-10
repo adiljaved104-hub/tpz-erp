@@ -4,8 +4,13 @@
 
 - Staging/deployed baseline: `110b8bc18570aa72438c5604631ec7dee6c2e1c9`.
 - PR #294 accepted implementation: `a9497244051adfc99739b1fecf93d96eb0631daf`, Main base `98eede6d7acb102504eae920ef3b11fb74d362c5`.
+- Final-review invoice customer snapshot correction is backported to PR #294 at `afec32cb46b1a92dd9c8276822fbfb5608cc24d3`; the same two-file correction is integration commit `7845abb11ff9ed31f0e5c422719cea3c0fbd7e77`.
 - PR #295 performance candidate: `299b2ff73f0c68f6a6b73fa9b17058a9f933a5e5`, based on the same Staging baseline.
-- Integration branch: `codex/pr294-staging-integration`. Only feature commits are applied to Staging; Main history is not merged. Main source PRs remain unchanged. Existing H2/H3 files and history remain the baseline except #294's single TRN argument in `SalesWorkspace`.
+- Integration branch: `codex/pr294-staging-integration`. Only feature commits are applied to Staging; Main history is not merged. Source PRs remain isolated; #294 receives only the reviewed invoice correction above. Existing H2/H3 files and history remain the baseline except #294's single TRN argument in `SalesWorkspace`.
+
+## Final review correction
+
+Code review found a customer snapshot race in Web Sales invoice generation: the TRN was reread after preflight while name/address came from preflight. The corrected service snapshots TRN under the same initial order lock as the other customer fields. A regression invokes the real authorized `updateDetails()` between preflight and issuance through reference allocation, verifies that the complete original customer's snapshot is issued while the order has the updated customer, and verifies immutable retry and unchanged stock. Existing reference-allocation transaction boundaries are preserved. [Review discussion](https://github.com/adiljaved104-hub/tpz-erp/pull/296#discussion_r4876309381).
 
 ## Stock Adjustment coordination
 

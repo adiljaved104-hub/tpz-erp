@@ -302,13 +302,14 @@ abstract class StockAdjustmentGridPage extends Page
                 $query->orderBy('product_id');
         }
         $rows = $query->orderBy('warehouse_id')->paginate(min(50, max(10, $this->perPage)));
-        $rows->getCollection()->each(function (ProductInventory $row): void {
-            $maySeeHolders = app(EmployeeOwnedInventoryReadService::class)
-                ->canViewWarehouseStockHolders(auth()->user(), $row->id);
-            if ($maySeeHolders) {
-                $row->loadMissing('allocationBalances.account:id,name,status,is_system,employee_id,team_id');
-            }
-            $row->holder_labels = $maySeeHolders
+        $records = $rows->getCollection();
+        $holderIds = app(EmployeeOwnedInventoryReadService::class)
+            ->visibleWarehouseStockHolderIds(auth()->user(), $records->pluck('id'))->flip();
+        // Scope before eager loading: never fetch holder details for hidden rows.
+        $records->filter(fn (ProductInventory $row): bool => $holderIds->has($row->id))
+            ->loadMissing('allocationBalances.account:id,name,status,is_system,employee_id,team_id');
+        $records->each(function (ProductInventory $row) use ($holderIds): void {
+            $row->holder_labels = $holderIds->has($row->id)
                 ? $row->allocationBalances
                     ->filter(fn ($balance): bool => $balance->allocated_quantity > 0 && $balance->account?->status)
                     ->map(fn ($balance): string => $balance->account->name.' ('.$balance->allocated_quantity.')')->values()->all()

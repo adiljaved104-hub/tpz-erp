@@ -491,7 +491,7 @@ class OrderService
         ])->validate();
         if ($retry = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
             $this->authorization->authorizeRenewedDirectShip($actor, $retry);
-            abort_unless($retry->created_by_user_id === $actor->id, 403);
+            abort_unless($retry->created_by_user_id === $actor->id && $retry->web_sales_channel?->value === $data->webSalesChannel, 403);
             if ($retry->status !== OrderStatus::Fulfilled || ! $retry->fulfillment) {
                 throw ValidationException::withMessages(['idempotency_key' => 'This submission already belongs to another Order workflow.']);
             }
@@ -514,7 +514,7 @@ class OrderService
                 User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
                 if ($retry = Order::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
                     $this->authorization->authorizeRenewedDirectShip($actor, $retry);
-                    abort_unless($retry->created_by_user_id === $actor->id, 403);
+                    abort_unless($retry->created_by_user_id === $actor->id && $retry->web_sales_channel?->value === $data->webSalesChannel, 403);
                     if ($retry->status !== OrderStatus::Fulfilled || ! $retry->fulfillment) {
                         throw ValidationException::withMessages(['idempotency_key' => 'This submission already belongs to another Order workflow.']);
                     }

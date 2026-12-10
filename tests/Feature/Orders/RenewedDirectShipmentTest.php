@@ -48,6 +48,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 use Throwable;
@@ -365,6 +366,10 @@ class RenewedDirectShipmentTest extends TestCase
         $this->assertSame($before, $this->snapshot($f));
         $this->assertSame(1, $order->fulfillment()->count());
         $this->assertSame(1, $this->audits($order)->count());
+        $differentChannel = new WebSalesOrderData($data->customerName, $data->customerPhone, WebSalesChannel::WalkIn,
+            WebSalesDeliveryType::ShopPickup, null, null, $data->items, $data->idempotencyKey);
+        $this->reject(fn () => $service->createAndDirectShipRenewed($differentChannel, $f['actor'], 'Physical dispatch approved', true), HttpException::class);
+        $this->assertSame($before, $this->snapshot($f));
         $this->assertNotNull($service->deliver($order, $f['actor'])->delivered_at);
     }
 

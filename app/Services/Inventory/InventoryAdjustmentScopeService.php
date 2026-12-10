@@ -3,10 +3,12 @@
 namespace App\Services\Inventory;
 
 use App\Enums\EmployeeRole;
+use App\Enums\InventoryPermission;
 use App\Models\InventoryAdjustment;
 use App\Models\InventoryAllocationAccount;
 use App\Models\ProductInventory;
 use App\Models\User;
+use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Responsibilities\WarehouseStockActionScopeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +29,11 @@ class InventoryAdjustmentScopeService
         })->where(function (Builder $scope) use ($actor): void {
             $scope->where('allocation_account_id', $this->ownAccountId($actor) ?? 0)
                 ->orWhereHas('inventory', function (Builder $inventory) use ($actor): void {
+                    if (! app(InventoryAuthorization::class)->allows($actor, InventoryPermission::AdjustStock)) {
+                        $inventory->whereRaw('1 = 0');
+
+                        return;
+                    }
                     $inventory->whereIn('product_inventories.id', app(WarehouseStockActionScopeService::class)->adjustmentInventoryIds($actor))
                         ->whereExists(function ($grant) use ($actor): void {
                             $grant->selectRaw('1')->from('warehouse_stock_visibility_grants as history_grant')
@@ -50,7 +57,8 @@ class InventoryAdjustmentScopeService
         }
         $scope = app(WarehouseStockActionScopeService::class);
 
-        return ! ($scope->allows($actor, $inventory, WarehouseStockActionScopeService::ADJUST_STOCK)
+        return ! (app(InventoryAuthorization::class)->allows($actor, InventoryPermission::AdjustStock)
+            && $scope->allows($actor, $inventory, WarehouseStockActionScopeService::ADJUST_STOCK)
             && $scope->allowsHolderSelection($actor, $inventory));
     }
 
@@ -67,6 +75,9 @@ class InventoryAdjustmentScopeService
         }
         $employeeId = (int) ($actor->employee?->id ?? 0);
         $broad = "EXISTS (SELECT 1 FROM warehouse_stock_visibility_grants ag JOIN products ap ON ap.id = product_inventories.product_id WHERE ag.employee_id = {$employeeId} AND ag.warehouse_id = product_inventories.warehouse_id AND ag.product_condition = ap.condition AND ag.status = 'active' AND ag.ended_at IS NULL AND ag.effective_at <= CURRENT_TIMESTAMP AND ag.view_stock = 1 AND ag.view_employee_stock_holders = 1 AND ag.adjust_warehouse_stock = 1)";
+        if (! app(InventoryAuthorization::class)->allows($actor, InventoryPermission::AdjustStock)) {
+            $broad = '1 = 0';
+        }
         $balances = DB::table('inventory_allocation_balances as ab')->join('inventory_allocation_accounts as aa', 'aa.id', '=', 'ab.account_id')
             ->where('aa.employee_id', $employeeId)->where('aa.type', 'employee')->where('aa.status', true)->where('aa.is_system', false)
             ->select('ab.product_inventory_id')->selectRaw('SUM(ab.allocated_quantity) allocated, SUM(ab.reserved_quantity) reserved')->groupBy('ab.product_inventory_id');

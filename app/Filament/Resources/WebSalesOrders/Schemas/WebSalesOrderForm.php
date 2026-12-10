@@ -54,6 +54,8 @@ class WebSalesOrderForm
                     ->helperText('Selecting a result copies its latest saved details into this sale. The customer master is not changed.')
                     ->columnSpanFull(),
                 TextInput::make('customer_name')->label('Customer Name')->required()->maxLength(255),
+                TextInput::make('invoice_customer_trn')->label('Customer TRN Number (optional)')->maxLength(15)
+                    ->rules(['nullable', 'string', 'regex:/^[0-9]{15}$/'])->extraInputAttributes(['inputmode' => 'numeric']),
                 TextInput::make('customer_phone')->label('WhatsApp / Phone')->required()->maxLength(40)
                     ->placeholder('+971 50 123 4567')->live(onBlur: true)
                     ->afterStateUpdated(fn ($state, Get $get, Set $set) => self::suggestCustomer($state, $get, $set)),

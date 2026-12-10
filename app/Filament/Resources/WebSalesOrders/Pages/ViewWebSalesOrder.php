@@ -66,9 +66,11 @@ class ViewWebSalesOrder extends ViewRecord
                 ->color('primary')
                 ->modalHeading('Edit Web Sale')
                 ->modalDescription('Update customer information before shipment. Existing product, stock allocation, purchase and invoice records are preserved.')
-                ->fillForm(fn (): array => $this->record->only(['customer_name', 'customer_phone', 'customer_address', 'notes']))
+                ->fillForm(fn (): array => $this->record->only(['customer_name', 'customer_phone', 'customer_address', 'invoice_customer_trn', 'notes']))
                 ->schema([
                     TextInput::make('customer_name')->label('Customer Name')->required()->maxLength(255),
+                    TextInput::make('invoice_customer_trn')->label('Customer TRN Number (optional)')->maxLength(15)
+                        ->rules(['nullable', 'string', 'regex:/^[0-9]{15}$/']),
                     TextInput::make('customer_phone')->label('WhatsApp / Phone')->tel()->required()->maxLength(50),
                     Textarea::make('customer_address')->label('Customer Address')->maxLength(2000),
                     Textarea::make('notes')->label('Internal Notes')->maxLength(2000),

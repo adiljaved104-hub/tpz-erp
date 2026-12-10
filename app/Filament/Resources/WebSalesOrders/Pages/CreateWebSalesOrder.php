@@ -71,6 +71,7 @@ class CreateWebSalesOrder extends CreateRecord
             customerName: (string) $data['customer_name'],
             customerPhone: (string) $data['customer_phone'],
             customerAddress: $data['customer_address'] ?? null,
+            customerTrn: $data['invoice_customer_trn'] ?? null,
             channel: $data['web_sales_channel'] instanceof WebSalesChannel
                 ? $data['web_sales_channel']
                 : WebSalesChannel::from($data['web_sales_channel']),

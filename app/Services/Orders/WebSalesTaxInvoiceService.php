@@ -95,7 +95,7 @@ class WebSalesTaxInvoiceService
                 return $this->invoices->create([
                     ...$preflight,
                     'customer_address' => $preflight['customer_address'],
-                    'customer_trn' => null,
+                    'customer_trn' => $locked->invoice_customer_trn,
                     'payment_status' => $paymentStatus,
                     'invoice_date' => now(config('app.timezone'))->toDateString(),
                     'title_mode' => $mode->value,

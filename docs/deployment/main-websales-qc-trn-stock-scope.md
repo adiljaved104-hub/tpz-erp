@@ -6,7 +6,7 @@ Branch: `codex/main-websales-qc-trn-stock-scope`.
 ## Changes for review
 
 - Web Sales creation offers the existing explicit renewed QC override, requiring the Web Sales override permission, a reason and accepted waiver. Normal Save & Confirm still reserves stock for QC dispatch. New products retain their existing completion workflow. Creation and replay use the existing transactional reservation and fulfillment implementation, with Web Sales delivery metadata retained.
-- Marketplace order invoice metadata stores one optional Customer TRN per order. Nonempty input must be 15 ASCII numeric digits. Issuance copies it to the existing invoice customer TRN snapshot and PDF field. Empty TRN does not affect automatic invoice eligibility; customer name, address and every invoice product description remain necessary. Product catalogue titles and historical invoice snapshots are not rewritten.
+- Marketplace and Web Sales order invoice metadata stores one optional Customer TRN per order. Nonempty input must be 15 ASCII numeric digits. Issuance copies it to the existing invoice customer TRN snapshot and PDF field. Empty TRN does not affect automatic invoice eligibility; customer name, address and every invoice product description remain necessary. Product catalogue titles and historical invoice snapshots are not rewritten.
 - Restricted adjustment users see their own custody and can adjust only their existing employee allocation, with reserved quantities protected. Owner/Admin and explicit shared warehouse holder adjustment capabilities retain their existing authority. Linked GRN references cannot credit or debit another holder through a restricted request.
 
 ## Migration proposal — operational execution requires Owner approval

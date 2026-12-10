@@ -45,6 +45,13 @@ class InventoryAdjustmentService
         return $this->postBatch([$data], $actor)[0];
     }
 
+    /** Entry-point hint only; postBatch must verify payload and current authorization. */
+    public function hasPostedSubmission(User $actor, int $inventoryId, string $key): bool
+    {
+        return InventoryAdjustment::query()->where('performed_by_user_id', $actor->id)
+            ->where('product_inventory_id', $inventoryId)->where('idempotency_key', $key)->exists();
+    }
+
     /**
      * @param  array<int, InventoryAdjustmentData>  $lines
      * @return array<int, InventoryAdjustment>

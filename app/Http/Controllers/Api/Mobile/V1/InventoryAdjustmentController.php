@@ -130,12 +130,16 @@ class InventoryAdjustmentController extends MobileController
             'valuation_unit_cost' => ['nullable', 'regex:/^\d{1,11}(?:\.\d{1,4})?$/'],
             'idempotency_key' => ['required', 'uuid'],
         ]);
-        $inventory = $this->inventoryQuery($request->user())->findOrFail($data['inventory_id']);
+        $service = app(InventoryAdjustmentService::class);
+        // A completed own submission can outlive current positive custody. The
+        // service still verifies the full payload and current authorization.
+        $retry = $service->hasPostedSubmission($request->user(), (int) $data['inventory_id'], $data['idempotency_key']);
+        $inventory = ($retry ? ProductInventory::query() : $this->inventoryQuery($request->user()))->findOrFail($data['inventory_id']);
         abort_unless(app(InventoryAdjustmentOptionService::class)->canAdjust($request->user(), $inventory), 403);
         if (array_key_exists('valuation_unit_cost', $data) && $data['valuation_unit_cost'] !== null) {
             app(InventoryAuthorization::class)->authorize($request->user(), InventoryPermission::ViewFinancials, $inventory);
         }
-        $adjustment = app(InventoryAdjustmentService::class)->post(new InventoryAdjustmentData(
+        $adjustment = $service->post(new InventoryAdjustmentData(
             inventoryId: $inventory->id,
             type: $data['type'],
             quantity: $data['quantity'],

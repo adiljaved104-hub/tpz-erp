@@ -442,9 +442,14 @@ abstract class StockAdjustmentGridPage extends Page
 
                 continue;
             }
-            $status = $this->rowStatus($inventory);
-            if (! in_array($status, ['Ready', 'Reserved Stock Involved'], true)) {
-                throw ValidationException::withMessages(["drafts.{$inventoryId}" => "This row is {$status}. Complete or correct it before saving."]);
+            $retry = app(InventoryAdjustmentService::class)->hasPostedSubmission(
+                auth()->user(), $inventory->id, (string) ($draft['idempotency_key'] ?? ''),
+            );
+            if (! $retry) {
+                $status = $this->rowStatus($inventory);
+                if (! in_array($status, ['Ready', 'Reserved Stock Involved'], true)) {
+                    throw ValidationException::withMessages(["drafts.{$inventoryId}" => "This row is {$status}. Complete or correct it before saving."]);
+                }
             }
             if (($draft['type'] ?? null) === 'saleable_increase' && ! isset($draft['is_new_purchase'])) {
                 throw ValidationException::withMessages(["drafts.{$inventoryId}.is_new_purchase" => 'Choose whether this is a new purchase.']);

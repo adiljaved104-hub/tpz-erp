@@ -20,6 +20,7 @@ trait OpensWorkspaceRecordDialog
     #[Locked]
     public ?int $recordDialogId = null;
 
+    #[On('workspace-record-page-open')]
     public function openWorkspaceRecordDialog(string $module, string $operation, ?int $recordId = null): void
     {
         abort_unless(static::canAccess(), 403);
@@ -27,6 +28,11 @@ trait OpensWorkspaceRecordDialog
         $this->recordDialogOperation = $operation;
         $this->recordDialogId = $recordId;
         $this->authorizedWorkspaceDialog();
+        // Replace a native View/Edit panel rather than stacking another copy.
+        // Validate the destination before dismissing the current record.
+        if (! empty($this->mountedActions)) {
+            $this->unmountAction(true);
+        }
         $this->mountAction('workspaceRecordDialog');
     }
 
@@ -72,7 +78,9 @@ trait OpensWorkspaceRecordDialog
                 'stock-requests' => 'Create Stock Request', 'stock-transfers' => 'Create Stock Transfer',
                 'customer-returns' => 'Record Customer Return', default => 'Record Details',
             } : 'Record Details')
-            ->modalSubmitAction(false)->modalCancelAction(fn (): bool => $this->recordDialogOperation === 'process')
+            ->modalSubmitAction(false)
+            ->modalCancelAction(fn (Action $action): Action|bool => $this->recordDialogOperation === 'process'
+                ? $action->label('Back to Workspace') : false)
             ->modalContent(fn () => view('filament.pages.partials.workspace-record-page', $this->authorizedWorkspaceDialog()));
     }
 

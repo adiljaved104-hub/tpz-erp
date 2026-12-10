@@ -1,7 +1,18 @@
 <x-filament-panels::page>
-    <div x-data="{ section: 'overview' }" class="space-y-4">
+    @once
+        <style>
+            .tpz-marketplace-kpi.fi-section { background: linear-gradient(120deg,#f8fbff,#e6f2ff); border-color: #c8def7; }
+            .tpz-marketplace-kpi[data-tone="success"].fi-section { background: linear-gradient(120deg,#fbfffc,#e4f9ed); border-color: #c9ecd7; }
+            .tpz-marketplace-kpi[data-tone="danger"].fi-section { background: linear-gradient(120deg,#fffafb,#ffe9ee); border-color: #f6d1db; }
+            .tpz-marketplace-kpi[data-tone="warning"].fi-section { background: linear-gradient(120deg,#fffdfa,#fff1dc); border-color: #f5dfbc; }
+            .tpz-marketplace-kpi[data-tone="gray"].fi-section { background: linear-gradient(120deg,#fcfaff,#f0eaff); border-color: #e0d5f6; }
+            .dark .tpz-marketplace-kpi.fi-section { background: #172d43; border-color: #35516b; }
+            .tpz-marketplace-kpi .fi-section-content { padding: .85rem; }
+        </style>
+    @endonce
+    <div x-data="{ section: 'overview', connectionId: null }" class="space-y-4">
         <nav aria-label="Marketplace workspace" class="flex flex-wrap gap-2 rounded-xl border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-900">
-            @foreach(['overview' => 'Overview', 'listings' => 'Monitored Listings', 'incidents' => 'Active Incidents', 'accounts' => 'Accounts & Connections'] + ($canManage ? ['settings' => 'Monitoring & Notifications'] : []) as $key => $label)
+            @foreach(['overview' => 'Overview', 'buy-box' => 'Buy Box Performance', 'listings' => 'Monitored Listings', 'incidents' => 'Active Incidents', 'accounts' => 'Accounts & Connections', 'history' => 'Activity History'] + ($canManage ? ['settings' => 'Monitoring & Notifications'] : []) as $key => $label)
                 <button type="button" x-on:click="section = '{{ $key }}'" x-bind:aria-pressed="section === '{{ $key }}'" x-bind:class="section === '{{ $key }}' ? 'bg-primary-600 text-white' : 'text-gray-600 dark:text-gray-300'" class="rounded-lg px-4 py-2 text-sm font-semibold">{{ $label }}</button>
             @endforeach
         </nav>
@@ -11,16 +22,15 @@
             ['Listings monitored', $listings_monitored, 'primary'],
             ['Featured Offer held', $featured_offer_held, 'success'],
             ['Featured Offer lost', $featured_offer_lost, 'danger'],
-            ['Featured Offer unknown', $featured_offer_unknown, 'gray'],
             ['Active stock exposure', $active_stock_exposure, 'warning'],
             ['Regained (24h)', $featured_offer_regained, 'success'],
             ['Unacknowledged', $unacknowledged, 'warning'],
             ['Escalated', $escalated, 'danger'],
             ['Source failures', $source_failures, 'gray'],
         ] as [$label, $value, $color])
-            <x-filament::section compact>
-                <p class="text-sm text-gray-500 dark:text-gray-400">{{ $label }}</p>
-                <p class="mt-1 text-2xl font-semibold">{{ number_format($value) }}</p>
+            <x-filament::section compact class="tpz-marketplace-kpi" data-tone="{{ $color }}">
+                <div class="flex items-center gap-3"><x-filament::icon :icon="match($label) {'Listings monitored' => 'heroicon-o-list-bullet', 'Featured Offer held' => 'heroicon-o-trophy', 'Featured Offer lost' => 'heroicon-o-x-circle', 'Active stock exposure' => 'heroicon-o-cube', 'Regained (24h)' => 'heroicon-o-arrow-path', 'Unacknowledged' => 'heroicon-o-exclamation-circle', 'Escalated' => 'heroicon-o-exclamation-triangle', default => 'heroicon-o-circle-stack'}" class="size-8 shrink-0 text-primary-600 dark:text-primary-400" /><div><p class="text-sm text-gray-600 dark:text-gray-300">{{ $label }}</p>
+                <p class="mt-1 text-2xl font-semibold">{{ number_format($value) }}</p></div></div>
                 <x-filament::badge :color="$color" class="mt-2 w-fit">{{ match ($label) { 'Listings monitored' => 'Coverage', 'Featured Offer held' => 'Observed held', 'Regained (24h)' => 'Recovered', 'Featured Offer unknown' => 'Unconfirmed', default => $value > 0 ? 'Requires review' : 'None recorded' } }}</x-filament::badge>
             </x-filament::section>
         @endforeach
@@ -28,11 +38,12 @@
 
     <x-filament::section heading="Operational status" description="Unknown source state is never treated as Featured Offer lost.">
         <p class="text-sm">Latest successful check: {{ $latest_successful_check ? \Illuminate\Support\Carbon::parse($latest_successful_check)->format('d M Y, h:i A') : 'No successful observations yet' }}</p>
+        <x-filament::badge color="gray" class="mt-2 w-fit">Unknown / unconfirmed: {{ number_format($featured_offer_unknown) }}</x-filament::badge>
     </x-filament::section>
 
         </div>
-        <div x-show="section === 'listings'" x-cloak class="space-y-4">
-            <x-filament::section heading="Monitored Listings" description="Last recorded offer state and source health. A failed check does not establish a lost offer.">
+        <div x-show="['overview', 'buy-box', 'listings'].includes(section)" class="space-y-4">
+            <x-filament::section heading="Buy Box Performance / Monitored Listings" description="Last recorded offer state and source health. A failed check does not establish a lost offer.">
                 <div class="mb-4 flex flex-wrap items-end gap-3">
                     <label class="min-w-48 flex-1 text-sm">Product or SKU
                         <input type="search" wire:model.live.debounce.400ms="listingSearch" maxlength="200" class="fi-input mt-1 w-full rounded-lg border-gray-300" placeholder="Search monitored listings">
@@ -42,14 +53,20 @@
                             <option value="">All states</option><option value="yes">Held</option><option value="no">Lost</option><option value="unknown">Unknown</option>
                         </select>
                     </label>
+                    <label class="text-sm">Platform
+                        <select wire:model.live="listingPlatform" class="fi-input mt-1 block rounded-lg border-gray-300">
+                            <option value="">All platforms</option>@foreach($platforms as $platform)<option value="{{ $platform->id }}">{{ $platform->name }}</option>@endforeach
+                        </select>
+                    </label>
                 </div>
+                <x-workspace-table-controls name="marketplace-monitored-listings" />
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
+                    <table class="tpz-workspace-table w-full text-left text-sm">
                         <thead><tr class="border-b dark:border-gray-700"><th class="p-3">Product / SKU</th><th class="p-3">Platform / Account</th><th class="p-3">Last Offer State</th><th class="p-3">Source</th><th class="p-3">Last Successful Check</th></tr></thead>
                         <tbody>
                         @forelse($monitoredListings as $listing)
                             <tr wire:key="monitored-listing-{{ $listing->id }}" class="border-b dark:border-gray-700">
-                                <td class="p-3"><div class="font-semibold">{{ $listing->product?->name ?? 'Unavailable product' }}</div><small>{{ $listing->listing_sku ?: ($listing->product?->sku ?? '—') }}</small></td>
+                                <td class="p-3"><div class="flex items-start gap-2">@if($listing->product)<span class="tpz-b74-image-fallback tpz-b74-image-fallback--option shrink-0" aria-hidden="true"><x-filament::icon icon="heroicon-o-photo" class="size-5" /><img src="{{ route('product-images.show', $listing->product_id) }}" alt="" loading="lazy" width="52" height="40" onerror="this.style.display='none'" /></span><span><x-products.operational-display :product="$listing->product" /><small>{{ $listing->listing_sku ?: $listing->product->sku }}</small></span>@else<span>Unavailable product</span>@endif</div></td>
                                 <td class="p-3">{{ $listing->platform?->name ?? '—' }} · {{ $listing->account?->name ?? 'Legacy/default' }}</td>
                                 <td class="p-3"><x-filament::badge :color="match($listing->featured_offer_state) { 'yes' => 'success', 'no' => 'danger', default => 'gray' }">{{ match($listing->featured_offer_state) { 'yes' => 'Held', 'no' => 'Lost', default => 'Unknown' } }}</x-filament::badge></td>
                                 <td class="p-3"><x-filament::badge :color="$listing->last_check_error ? 'warning' : 'gray'">{{ $listing->last_check_error ? 'Check failed' : ($listing->last_successful_observation_at ? 'Observed' : 'Not verified') }}</x-filament::badge></td>
@@ -62,25 +79,37 @@
                     </table>
                 </div>
                 <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-500">
-                    <span>Showing {{ $monitoredListings->count() }} of {{ $listingCount }} listings</span>
-                    @if($listingCount > $listingLimitEffective && $listingLimitEffective < 200)
-                        <x-filament::button size="sm" color="gray" wire:click="loadMoreListings">Load more</x-filament::button>
-                    @elseif($listingCount > $listingLimitEffective)
-                        <span>Refine search to see other listings.</span>
-                    @endif
+                    <span>Showing {{ $monitoredListings->firstItem() ?? 0 }}–{{ $monitoredListings->lastItem() ?? 0 }} of {{ $listingCount }} listings</span>
+                    {{ $monitoredListings->links() }}
                 </div>
             </x-filament::section>
         </div>
-        <div x-show="section === 'accounts'" x-cloak class="space-y-4">
+        <div x-show="section === 'history'" x-cloak>
+            <x-filament::section heading="Activity History" description="Immutable monitoring observations. Current product, offer-state and platform filters apply; credentials and raw source responses are not exposed.">
+                <x-workspace-table-controls name="marketplace-monitoring-history" />
+                <div class="overflow-x-auto"><table class="tpz-workspace-table w-full">
+                    <thead><tr><th>Product / SKU</th><th>Platform</th><th>Source</th><th>Listing</th><th>Buy Box</th><th>Observed at</th></tr></thead>
+                    <tbody>@forelse($monitoringHistory as $observation)<tr wire:key="monitor-history-{{ $observation->id }}">
+                        <td>{{ $observation->listing?->product?->name ?? 'Unavailable product' }}<small class="block">{{ $observation->listing?->product?->sku }}</small></td>
+                        <td>{{ $observation->listing?->platform?->name ?? '—' }}</td><td>{{ $observation->source }}</td>
+                        <td>{{ match($observation->listing_active_state) {'yes' => 'Active', 'no' => 'Inactive', default => 'Unknown'} }}</td>
+                        <td><x-filament::badge :color="match($observation->featured_offer_state) {'yes' => 'success', 'no' => 'danger', default => 'gray'}">{{ match($observation->featured_offer_state) {'yes' => 'Held', 'no' => 'Lost', default => 'Unknown'} }}</x-filament::badge></td>
+                        <td>{{ $observation->observed_at?->format('d M Y, h:i A') ?? '—' }}</td>
+                    </tr>@empty<tr><td colspan="6" class="text-center text-gray-500">No monitoring observations match the selected listings.</td></tr>@endforelse</tbody>
+                </table></div>
+                {{ $monitoringHistory->links() }}
+            </x-filament::section>
+        </div>
+        <div x-show="['overview', 'accounts'].includes(section)" class="space-y-4">
     <x-filament::section heading="Marketplace accounts & connections" description="Each platform can have New, Renewed, or other accounts with ordered API, Browser, Email, or Feed connections.">
-        <div class="space-y-4">
+        <div class="grid gap-4 xl:grid-cols-3">
             @forelse ($accounts as $account)
                 <div class="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div><strong>{{ $account->platform->name }} · {{ $account->name }}</strong><div class="text-xs text-gray-500">Condition: {{ $account->product_condition ?: 'General fallback' }}</div></div>
                         <div class="flex items-center gap-2"><x-filament::badge :color="$account->enabled ? 'success' : 'gray'">{{ $account->enabled ? 'Enabled' : 'Disabled' }}</x-filament::badge>@if($canManage)<x-filament::button size="xs" color="gray" wire:click="toggleAccount({{ $account->id }})">{{ $account->enabled ? 'Disable' : 'Enable' }}</x-filament::button>@endif</div>
                     </div>
-                    <div class="mt-3 grid gap-2 md:grid-cols-2">
+                    <div class="mt-3 grid gap-2">
                         @forelse ($account->connections as $connection)
                             <div class="rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-800">
                                 @php
@@ -112,6 +141,13 @@
                                     <div class="sm:col-span-2"><dt class="font-medium">Capabilities</dt><dd>{{ $connection->capabilities->pluck('capability.value')->map(fn ($capability) => str($capability)->replace('_', ' ')->title())->join(', ') ?: 'No capabilities configured' }}</dd></div>
                                 </dl>
                                 @if($canManage)
+                                    <x-filament::button type="button" color="gray" size="xs" class="mt-2" x-on:click="connectionId = {{ $connection->id }}">Manage Connection</x-filament::button>
+                                    <div x-show="connectionId === {{ $connection->id }}" x-cloak class="fixed inset-0 z-[100] flex justify-end" x-on:keydown.escape.window="if (connectionId === {{ $connection->id }}) connectionId = null">
+                                        <button type="button" class="absolute inset-0 bg-gray-950/50" x-on:click="connectionId = null" aria-label="Close connection configuration"></button>
+                                        <section role="dialog" aria-modal="true" aria-label="Manage {{ $connection->name }}" x-trap.noscroll="connectionId === {{ $connection->id }}" class="relative flex h-full w-full max-w-lg flex-col bg-white text-gray-950 shadow-xl dark:bg-gray-900 dark:text-white">
+                                            <header class="flex shrink-0 items-center justify-between border-b border-gray-200 p-4 dark:border-gray-700"><h2 class="font-bold">Manage Connection · {{ $connection->name }}</h2><x-filament::button type="button" size="xs" color="gray" x-on:click="connectionId = null">Close</x-filament::button></header>
+                                            <div class="min-h-0 flex-1 overflow-y-auto p-4">
+                                                <p class="mb-3 text-xs text-gray-500">Credentials remain protected. Existing values are never displayed. Only supported connection tests are available.</p>
                                     <form wire:submit="saveConnectionConfiguration({{ $connection->id }})" class="mt-2 space-y-2 border-t border-gray-200 pt-2 dark:border-gray-700">
                                         <label class="text-xs">Fallback position<select wire:model.live="connectionSettings.{{ $connection->id }}.priority_position" class="fi-input ml-1 rounded-lg border-gray-300"><option value="primary">Primary</option><option value="fallback_1">Fallback 1</option><option value="fallback_2">Fallback 2</option><option value="custom">Advanced / custom priority</option></select></label>
                                         @if(($connectionSettings[$connection->id]['priority_position'] ?? null) === 'custom')<label class="text-xs">Custom priority <input type="number" min="1" max="65535" wire:model="connectionSettings.{{ $connection->id }}.priority" class="fi-input ml-1 w-24 rounded-lg border-gray-300"></label>@endif
@@ -136,7 +172,12 @@
                                         </form>
                                     </details>
                                 @endif
-                                @if($canManage)<x-filament::button size="xs" color="gray" class="mt-2" wire:click="toggleConnection({{ $connection->id }})">{{ $connection->enabled ? 'Disable' : 'Enable' }}</x-filament::button>@endif
+                                @if($canManage)<x-filament::button size="xs" color="gray" class="mt-2" wire:click="toggleConnection({{ $connection->id }})">{{ $connection->enabled ? 'Disable' : 'Enable' }}</x-filament::button>
+                                            </div>
+                                            <footer class="shrink-0 border-t border-gray-200 p-4 dark:border-gray-700"><x-filament::button type="button" color="gray" x-on:click="connectionId = null">Back to Marketplace</x-filament::button></footer>
+                                        </section>
+                                    </div>
+                                @endif
                             </div>
                         @empty
                             <p class="text-sm text-gray-500">No connection configured.</p>
@@ -150,7 +191,7 @@
     </x-filament::section>
 
     @if ($canManage)
-        <div class="grid gap-4 xl:grid-cols-2">
+        <div x-show="section === 'accounts'" class="grid gap-4 xl:grid-cols-2">
             <x-filament::section heading="Add marketplace account">
                 <form wire:submit="createAccount" class="grid gap-3 sm:grid-cols-2">
                     <label class="text-sm">Platform<select wire:model="accountForm.marketplace_platform_id" required class="fi-input mt-1 w-full rounded-lg border-gray-300"><option value="">Select</option>@foreach($platforms as $platform)<option value="{{ $platform->id }}">{{ $platform->name }}</option>@endforeach</select></label>

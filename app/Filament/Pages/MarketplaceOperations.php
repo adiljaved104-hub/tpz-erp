@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Enums\MarketplaceOperationsPermission;
 use App\Models\MarketplaceAccount;
 use App\Models\MarketplaceConnection;
+use App\Models\MarketplaceMonitorObservation;
 use App\Models\MarketplacePlatform;
 use App\Models\ProductMarketplaceListing;
 use App\Models\User;
@@ -15,13 +16,17 @@ use App\Services\Marketplace\MarketplaceMonitoringSettingsService;
 use App\Services\Marketplace\MarketplaceOperationsSummaryService;
 use App\Services\Marketplace\NoonConnectionTester;
 use App\Services\Marketplace\NoonCredentialManagementService;
+use App\Services\Products\OperationalProductDisplay;
 use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Livewire\WithPagination;
 use UnitEnum;
 
 class MarketplaceOperations extends Page
 {
+    use WithPagination;
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-signal';
 
     protected static string|UnitEnum|null $navigationGroup = 'Marketplace';
@@ -39,6 +44,16 @@ class MarketplaceOperations extends Page
     public string $listingSearch = '';
 
     public string $listingOffer = '';
+
+    public string $listingPlatform = '';
+
+    public function updated(string $property): void
+    {
+        if (in_array($property, ['listingSearch', 'listingOffer', 'listingPlatform'], true)) {
+            $this->resetPage('listings-page');
+            $this->resetPage('monitor-history-page');
+        }
+    }
 
     public int $listingLimit = 25;
 
@@ -164,17 +179,25 @@ class MarketplaceOperations extends Page
         abort_unless(static::canAccess(), 403);
         $search = mb_substr(trim($this->listingSearch), 0, 200);
         $listings = ProductMarketplaceListing::query()->where('monitor_enabled', true)
-            ->with(['product:id,sku,name', 'platform:id,name', 'account:id,name'])
+            ->with([...OperationalProductDisplay::eagerLoads(), 'platform:id,name', 'account:id,name'])
             ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->where('listing_sku', 'like', '%'.addcslashes($search, '%_').'%')
                 ->orWhereHas('product', fn ($product) => $product->where('sku', 'like', '%'.addcslashes($search, '%_').'%')->orWhere('name', 'like', '%'.addcslashes($search, '%_').'%'))))
+            ->when(ctype_digit($this->listingPlatform), fn ($query) => $query->where('marketplace_platform_id', (int) $this->listingPlatform))
             ->when(in_array($this->listingOffer, ['yes', 'no'], true), fn ($query) => $query->where('featured_offer_state', $this->listingOffer))
             ->when($this->listingOffer === 'unknown', fn ($query) => $query->where(fn ($query) => $query->whereNull('featured_offer_state')->orWhereNotIn('featured_offer_state', ['yes', 'no'])));
         $limit = min(200, max(25, $this->listingLimit));
 
         return app(MarketplaceOperationsSummaryService::class)->summary() + [
             'listingCount' => (clone $listings)->count(),
-            'monitoredListings' => $listings->orderByDesc('last_checked_at')->orderByDesc('id')->limit($limit)->get(),
+            'monitoredListings' => (clone $listings)->orderByDesc('last_checked_at')->orderByDesc('id')->paginate($limit, ['*'], 'listings-page'),
+            // Match the same View permission and current listing filters. Do not
+            // expose credentials, response payloads, or historical raw errors.
+            'monitoringHistory' => MarketplaceMonitorObservation::query()
+                ->whereIn('listing_id', (clone $listings)->reorder()->select('id'))
+                ->with(['listing.product:id,name,sku', 'listing.platform:id,name'])
+                ->orderByDesc('observed_at')->orderByDesc('id')
+                ->paginate(25, ['id', 'listing_id', 'source', 'listing_active_state', 'featured_offer_state', 'source_status', 'observed_at'], 'monitor-history-page'),
             'listingLimitEffective' => $limit,
             'canManage' => app(MarketplaceOperationsAuthorization::class)->allows($this->actor(), MarketplaceOperationsPermission::Manage),
             'platforms' => MarketplacePlatform::query()->active()->orderBy('name')->get(),

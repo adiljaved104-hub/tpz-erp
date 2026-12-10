@@ -41,6 +41,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehouseStockVisibilityGrant;
 use App\Services\Inventory\InventoryAdjustmentOptionService;
+use App\Services\Inventory\InventoryAdjustmentScopeService;
 use App\Services\Inventory\InventoryAdjustmentService;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\InventoryReadService;

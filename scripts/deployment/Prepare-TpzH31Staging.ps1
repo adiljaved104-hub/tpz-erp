@@ -1,4 +1,4 @@
-# STAGING ONLY. H3.1 consolidated UI/runtime correction, PR #291.
+# STAGING ONLY. H3.1 Sales Overview reference correction, after merged PR #291.
 # Owner runs -Deploy manually only after candidate review, visual acceptance and CI.
 # Default invocation verifies the existing Staging baseline read-only.
 [CmdletBinding()]
@@ -12,7 +12,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$baseline = '79a391ff8a84e26212272c0091d8682114b2477d'
+$baseline = '0c2be6de7f0554437c85690eed1bc7756d119128'
 $ssh = Join-Path $env:WINDIR 'System32\OpenSSH\ssh.exe'
 $key = Join-Path $env:USERPROFILE '.ssh\tpz_erp_vps_2026'
 $stage = 'read-only-preflight'

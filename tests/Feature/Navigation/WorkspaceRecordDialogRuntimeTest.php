@@ -78,8 +78,14 @@ class WorkspaceRecordDialogRuntimeTest extends TestCase
             $cancel = $workspace->instance()->getAction('workspaceRecordDialog')->getModalCancelAction();
             $this->assertInstanceOf(Action::class, $cancel);
             $this->assertSame('Back to Workspace', $cancel->getLabel());
-            Livewire::test($component, ['record' => $record->id])->assertOk()->assertSee($record->reference)
+            $rendered = Livewire::test($component, ['record' => $record->id])->assertOk()->assertSee($record->reference)
                 ->assertDontSee('CHANGED CATALOG MUST NOT REPLACE ORDER SNAPSHOT')->assertNoRedirect();
+            if ($module !== 'sales-reservations') {
+                $rendered->assertSeeInOrder(['Order Items', 'Order Information']);
+            }
+            if ($module === 'orders') {
+                $rendered->assertSee('Order Summary')->assertSee('Recorded VAT');
+            }
             $workspace->call('closeWorkspaceRecordDialog')->assertSet('recordDialogId', null)
                 ->assertSet('activeTab', 'orders')->assertSet('search', 'retained-search')->assertNoRedirect();
         }

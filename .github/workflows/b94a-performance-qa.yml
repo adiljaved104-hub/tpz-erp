@@ -24,7 +24,7 @@ jobs:
       mysql:
         image: mysql:8.4
         env:
-          MYSQL_DATABASE: tpz_b94a_performance_test
+          MYSQL_DATABASE: tpz_renewed_direct_ship_test
           MYSQL_USER: tpz_test
           MYSQL_PASSWORD: disposable_ci_only
           MYSQL_ROOT_PASSWORD: disposable_root_only
@@ -38,7 +38,7 @@ jobs:
       DB_CONNECTION: ${{ matrix.database }}
       DB_HOST: 127.0.0.1
       DB_PORT: '3306'
-      DB_DATABASE: tpz_b94a_performance_test
+      DB_DATABASE: tpz_renewed_direct_ship_test
       DB_USERNAME: tpz_test
       DB_PASSWORD: disposable_ci_only
       DB_URL: ''
@@ -93,7 +93,6 @@ jobs:
           if [ "$DB_CONNECTION" = mysql ]; then test "$DB_USERNAME" = tpz_test; fi
           vendor/bin/phpunit --bootstrap tests/Support/B94PerformanceBootstrap.php --log-junit b94a-performance.xml tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php
           vendor/bin/phpunit --bootstrap tests/Support/B94PerformanceBootstrap.php --log-junit b94a-adjustments.xml tests/Feature/Inventory/InventoryAdjustmentTest.php
-          vendor/bin/phpunit --bootstrap tests/Support/B94PerformanceBootstrap.php --filter 'test_normal_shipping_still_requires_qc|test_filament_confirmation_uses|test_mobile_and_web_reauthorize|test_workspace_popup_requires_reason' --log-junit b94a-qc.xml tests/Feature/Orders/RenewedDirectShipmentTest.php
           php artisan view:cache
           cat .codex/b94a-performance-*.json
       - name: Matched baseline measurement on unchanged application source
@@ -115,6 +114,10 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/.codex/baseline"
           cp .codex/b94a-performance-*.json .codex/baseline-budget.txt "$GITHUB_WORKSPACE/.codex/baseline/"
           cat .codex/b94a-performance-*.json
+      - name: Existing guarded MySQL shipment confirmation and QC regressions
+        if: matrix.database == 'mysql'
+        run: |
+          vendor/bin/phpunit --bootstrap tests/Support/B94PerformanceBootstrap.php --filter 'test_normal_shipping_still_requires_qc|test_filament_confirmation_uses|test_mobile_and_web_reauthorize|test_workspace_popup_requires_reason' --log-junit b94a-qc.xml tests/Feature/Orders/RenewedDirectShipmentTest.php
       - name: Sanitized synthetic measurement summary
         if: always()
         run: |

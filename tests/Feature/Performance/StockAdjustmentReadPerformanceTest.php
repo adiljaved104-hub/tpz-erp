@@ -27,6 +27,7 @@ use App\Services\Inventory\InventoryAllocationService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -217,8 +218,8 @@ class StockAdjustmentReadPerformanceTest extends TestCase
 
     private function actor(EmployeeRole $role): User
     {
-        $user = User::factory()->create();
-        Employee::factory()->for($user)->role($role)->create();
+        $user = User::factory()->create(['email' => 'b94-'.Str::uuid().'@techpointzone.com']);
+        Employee::factory()->for($user)->role($role)->create(['email' => $user->email]);
 
         return $user->refresh()->load('employee');
     }

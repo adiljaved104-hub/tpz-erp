@@ -7,7 +7,7 @@ require dirname(__DIR__, 2).'/vendor/autoload.php';
 $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 $db = $app->make('db')->connection();
-$mysql = $db->getDriverName() === 'mysql' && preg_match('/^tpz_b94a_[a-z0-9_]*test$/', $db->getDatabaseName())
+$mysql = $db->getDriverName() === 'mysql' && $db->getDatabaseName() === 'tpz_renewed_direct_ship_test'
     && str_starts_with($db->selectOne('SELECT VERSION() AS version')->version, '8.4.');
 $sqlite = $db->getDriverName() === 'sqlite' && basename($db->getDatabaseName()) === 'b94a-performance-test.sqlite';
 if (! $app->environment('testing') || (! $mysql && ! $sqlite)

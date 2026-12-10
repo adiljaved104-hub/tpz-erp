@@ -49,3 +49,5 @@ Product list rendering also issued 90 product-existence authorization queries ac
 OrderForm also appears in operational PR #294, but its reviewed edits are customer-TRN fields/reset at separate hunks. Preserve both when integrating; this candidate changes only the empty condition lookup.
 
 Local elapsed times are sensitive to cold Blade compilation/Windows filesystem overhead. They must not be represented as production latency or a guaranteed percentage speedup. The full measurement report and hosted final-head status remain pending.
+
+The disposable MySQL database is named `tpz_renewed_direct_ship_test` to honor the existing shipment suite's exact-name/8.4/no-outer-transaction guard. The B9.4A bootstrap also requires this exact name (rather than a broad test-name pattern). Shipment regressions run after rolled-back read/baseline profiling, on MySQL only as required by their unchanged guard. Synthetic accounts use unique approved-domain emails, so HTTP profiling exercises the normal login policy without a legacy Owner-ID exception.

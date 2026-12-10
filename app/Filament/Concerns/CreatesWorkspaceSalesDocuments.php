@@ -70,7 +70,6 @@ trait CreatesWorkspaceSalesDocuments
         return Action::make('createWorkspaceTaxInvoice')
             ->label('Create Tax Invoice')
             ->modalHeading('Create Tax Invoice')
-            ->modalDescription('Enter VAT-inclusive prices. VAT and totals are calculated automatically; the invoice number is assigned when saved.')
             ->modalWidth('6xl')
             ->extraModalWindowAttributes(['class' => 'tpz-tax-invoice-modal'])
             ->modalSubmitAction(false)

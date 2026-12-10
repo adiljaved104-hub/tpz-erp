@@ -3,6 +3,16 @@
         <div><h2>Stock Reservations</h2><small>Manual stock holds, Sales reservations and transfer holds. Employee ownership never changes through Release.</small></div>
         <div class="tpz-reservation-legend" aria-label="Reservation legend"><span>● Active</span><span>○ Released</span><span>✓ Fulfilled</span></div>
     </div>
+    @if($reservationCounts)
+        <div class="tpz-native-overview-metrics grid gap-3 sm:grid-cols-2 xl:grid-cols-4 mb-3" aria-label="Authorized Sales reservation counts">
+            @foreach(['total' => ['Total Reservations', 'blue'], 'active' => ['Active', 'amber'], 'fulfilled' => ['Fulfilled', 'green'], 'released' => ['Released', 'violet']] as $key => [$label, $tone])
+                <button type="button" wire:click="selectStatus('{{ $key === 'total' ? '' : $key }}')" class="tpz-native-overview-metric tpz-native-overview-metric--{{ $tone }} text-left">
+                    <span class="tpz-native-overview-icon"><x-filament::icon icon="heroicon-o-bookmark" class="size-5" /></span>
+                    <span class="tpz-native-overview-label">{{ $label }}</span><strong>{{ number_format($reservationCounts->{$key} ?? 0) }}</strong>
+                </button>
+            @endforeach
+        </div>
+    @endif
     <form wire:submit="applyFilters" class="tpz-stock-filters"><label class="min-w-48 flex-1 text-xs">Search<x-filament::input.wrapper><x-filament::input placeholder="Order ID, reservation, SKU or product" wire:model="search" /></x-filament::input.wrapper></label>
         <label class="text-xs">Status<x-filament::input.wrapper><x-filament::input.select wire:model="status"><option value="">All statuses</option><option value="active">Active (Reserved)</option><option value="released">Released</option><option value="fulfilled">Fulfilled</option></x-filament::input.select></x-filament::input.wrapper></label>
         <label class="text-xs">Marketplace<x-filament::input.wrapper><x-filament::input.select wire:model="platform"><option value="">All</option>@foreach($platforms as $id=>$name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
@@ -34,7 +44,11 @@
                 <td class="font-semibold tabular-nums">{{ number_format((int) $row->quantity) }}</td>
                 <td>
                     @if($canViewOrder)
-                        <a class="font-semibold text-blue-700 hover:underline dark:text-blue-300" href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl('view', ['record'=>$linkedOrder]) }}">{{ $linkedOrder->reference }}</a>
+                        @if($this->salesOnly && $this->includeIndependentSalesHolds)
+                            <button type="button" class="font-semibold text-blue-700 hover:underline dark:text-blue-300" wire:click="$dispatch('sales-workspace-linked-order', { id: {{ $linkedOrder->id }} })">{{ $linkedOrder->reference }}</button>
+                        @else
+                            <a class="font-semibold text-blue-700 hover:underline dark:text-blue-300" href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl('view', ['record'=>$linkedOrder]) }}">{{ $linkedOrder->reference }}</a>
+                        @endif
                     @elseif($linkedOrder)
                         <span class="text-gray-500">Restricted order</span>
                     @else
@@ -44,7 +58,7 @@
                 <td><span class="block whitespace-nowrap">{{ app(\App\Services\UserTimezoneResolver::class)->format($row->reserved_at) }}</span><small class="block text-gray-500">{{ $row->reservedBy?->name ?? '—' }}</small></td>
                 <td><span class="tpz-reservation-status">{{ $row->status->value === 'active' ? 'Reserved' : ucfirst($row->status->value) }}</span></td>
                 <td>
-                @if(\App\Filament\Resources\InventoryReservations\InventoryReservationResource::canView($row))<a class="tpz-stock-view" href="{{ \App\Filament\Resources\InventoryReservations\InventoryReservationResource::getUrl('view', ['record'=>$row]) }}">View</a>@endif
+                @if(\App\Filament\Resources\InventoryReservations\InventoryReservationResource::canView($row))@if($this->salesOnly && $this->includeIndependentSalesHolds)<button type="button" class="tpz-stock-view" wire:click="$dispatch('sales-workspace-reservation-detail', { id: {{ $row->id }} })">View</button>@else<a class="tpz-stock-view" href="{{ \App\Filament\Resources\InventoryReservations\InventoryReservationResource::getUrl('view', ['record'=>$row]) }}">View</a>@endif@endif
                 @if($releaseAllowed->get($row->id, false))<button type="button" class="tpz-stock-view tpz-stock-release" wire:click="prepareRelease({{ $row->id }})">Release</button>@endif
                 @if($conversion->eligible(auth()->user(), $row))<button type="button" class="tpz-stock-view" wire:click="prepareConvert({{ $row->id }})">Convert to Order</button>@endif
                 @if($row->converted_order_id && $canViewOrder)<a class="tpz-stock-view" href="{{ \App\Filament\Resources\Orders\OrderResource::getUrl('view', ['record'=>$linkedOrder]) }}">Open Sales Order</a>@endif

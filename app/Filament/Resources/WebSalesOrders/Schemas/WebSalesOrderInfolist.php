@@ -46,8 +46,8 @@ class WebSalesOrderInfolist
                     TextEntry::make('stock_sources')->label('Stock Consumption')->state(fn (OrderItem $record): string => $record->reservation?->allocationLines
                         ->map(fn ($line): string => ($line->account?->name ?? 'Unavailable source').' × '.$line->quantity)
                         ->join(', ') ?: 'No allocation source recorded'),
-                    TextEntry::make('ordered_quantity')->label('Qty'), TextEntry::make('selling_price')->money('AED'),
-                    TextEntry::make('line_total')->label('Line Total')->money('AED'),
+                    TextEntry::make('ordered_quantity')->label('Qty'), TextEntry::make('selling_price')->money('AED')->visible(fn (): bool => self::allowed(WebSalesPermission::ViewRevenue)),
+                    TextEntry::make('line_total')->label('Line Total')->money('AED')->visible(fn (): bool => self::allowed(WebSalesPermission::ViewRevenue)),
                 ])->columns(['default' => 1, 'md' => 4]),
             ]),
             QcOrderAssignmentSection::make(),

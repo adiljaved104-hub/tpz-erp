@@ -104,6 +104,13 @@ class WorkspaceReservations extends Component
         $this->resetPage('reservation-page');
     }
 
+    public function selectStatus(string $status): void
+    {
+        abort_unless(in_array($status, ['', 'active', 'fulfilled', 'released'], true), 422);
+        $this->status = $status;
+        $this->resetPage('reservation-page');
+    }
+
     public function resetFilters(): void
     {
         $this->reset('search', 'status', 'location', 'platform');
@@ -217,6 +224,9 @@ class WorkspaceReservations extends Component
         $releaseAllowed = $rows->getCollection()->mapWithKeys(fn ($row) => [$row->id => $this->canRelease($row)]);
 
         return view('livewire.workspace-reservations', [
+            'reservationCounts' => $this->salesOnly && $this->includeIndependentSalesHolds
+                ? $this->query(false)->reorder()->toBase()->selectRaw("COUNT(*) AS total, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status = 'fulfilled' THEN 1 ELSE 0 END) AS fulfilled, SUM(CASE WHEN status = 'released' THEN 1 ELSE 0 END) AS released")->first()
+                : null,
             'convertPending' => $this->convertReservationId ? $this->query(false)->findOrFail($this->convertReservationId) : null,
             'conversion' => app(ManualReservationOrderConversion::class),
             'locations' => $this->query(false)->get()->pluck('warehouse')->unique('id')->pluck('name', 'id'),

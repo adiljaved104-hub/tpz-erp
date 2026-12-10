@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Performance;
 
+use App\Contracts\EmployeePermissionOverrideResolver;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryPermission;
 use App\Enums\ProductCondition;
@@ -143,6 +144,7 @@ class StockAdjustmentReadPerformanceTest extends TestCase
             'employee_id' => $employee->employee->id, 'permission_key' => InventoryPermission::AdjustStock->value,
             'effect' => 'allow', 'granted_by_user_id' => $owner->id, 'reason' => 'Synthetic combined adjustment permission.',
         ]);
+        app(EmployeePermissionOverrideResolver::class)->forgetEmployee($employee->employee->id);
         $this->actingAs($employee->fresh()->load('employee'));
         $page->drafts[$row->id]['allocation_account_id'] = app(InventoryAdjustmentScopeService::class)->ownAccountId($employee);
         $this->assertSame('Reserved Stock Involved', $page->rowStatus($physical));

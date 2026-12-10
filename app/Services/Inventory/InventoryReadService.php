@@ -44,7 +44,7 @@ class InventoryReadService
         if (! $this->authorization->allows($user, InventoryPermission::AdjustStock)) {
             $this->responsibilities->applyInventories($query->getQuery(), 'product_inventories', $user);
 
-            return $query;
+            return app(InventoryAdjustmentScopeService::class)->project($user, $query);
         }
 
         $query->where(function (Builder $visible) use ($user): void {
@@ -52,7 +52,7 @@ class InventoryReadService
             $visible->orWhereIn('product_inventories.id', $this->warehouseActions->adjustmentInventoryIds($user));
         });
 
-        return $query;
+        return app(InventoryAdjustmentScopeService::class)->project($user, $query);
     }
 
     private function inventoryQuery(User $user): Builder

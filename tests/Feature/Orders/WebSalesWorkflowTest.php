@@ -487,6 +487,29 @@ class WebSalesWorkflowTest extends TestCase
         $this->assertSame(0, app(WebSalesReadService::class)->scopedForDashboard($unassigned)->count());
     }
 
+    public function test_web_sales_customer_trn_is_optional_validated_and_persisted_on_creation(): void
+    {
+        [$owner, , $product] = $this->foundation();
+        foreach ([null, '', '100123456789012'] as $trn) {
+            $base = $this->data($product);
+            $data = new WebSalesOrderData($base->customerName, $base->customerPhone, $base->channel, $base->deliveryType,
+                $base->courierName, $base->trackingNumber, $base->items, $base->idempotencyKey, customerTrn: $trn);
+            $order = app(WebSalesService::class)->createConfirmed($data, $owner);
+            $this->assertSame($trn ?: null, $order->fresh()->invoice_customer_trn);
+            $this->assertSame(OrderStatus::Reserved, $order->status);
+        }
+        $base = $this->data($product);
+        $invalid = new WebSalesOrderData($base->customerName, $base->customerPhone, $base->channel, $base->deliveryType,
+            $base->courierName, $base->trackingNumber, $base->items, $base->idempotencyKey, customerTrn: '10012345678901X');
+        try {
+            app(WebSalesService::class)->createConfirmed($invalid, $owner);
+            $this->fail('Invalid Web Sales TRN accepted.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('invoice_customer_trn', $exception->errors());
+        }
+        $this->assertFalse(Order::query()->where('idempotency_key', $base->idempotencyKey)->exists());
+    }
+
     /** @return array{User, Warehouse, Product, ProductInventory} */
     private function foundation(int $available = 20, int $reserved = 0, string $averageCost = '500.0000'): array
     {

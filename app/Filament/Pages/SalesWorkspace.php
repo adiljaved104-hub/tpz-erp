@@ -40,6 +40,7 @@ use App\Services\Authorization\QcAuthorization;
 use App\Services\Authorization\QuotationAuthorization;
 use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\BusinessTimezone;
+use App\Services\Dashboard\DashboardTrendSeries;
 use App\Services\Dashboard\ErpDashboardService;
 use App\Services\Inventory\InventoryReadService;
 use App\Services\Invoices\MarketplaceOrderInvoiceService;
@@ -427,7 +428,15 @@ class SalesWorkspace extends Page
                 continue;
             }
 
-            if ($this->status !== 'all' && in_array($this->status, array_column(OrderStatus::cases(), 'value'), true)) {
+            if ($this->status === 'shipped') {
+                $query->where('orders.status', 'fulfilled')->whereNull('orders.delivered_at');
+            } elseif ($this->status === 'delivered') {
+                $query->where('orders.status', '!=', 'cancelled')->whereNotNull('orders.delivered_at');
+            } elseif ($this->status === 'pending') {
+                $query->whereNotIn('orders.status', ['fulfilled', 'cancelled']);
+            } elseif ($this->status === 'returns') {
+                $query->whereHas('customerReturns');
+            } elseif ($this->status !== 'all' && in_array($this->status, array_column(OrderStatus::cases(), 'value'), true)) {
                 $query->where('orders.status', $this->status);
             }
             if (trim($this->search) !== '') {
@@ -458,6 +467,32 @@ class SalesWorkspace extends Page
         foreach ([$ordersQuery, $webSalesQuery] as $query) {
             if ($query !== null) {
                 $this->applyOverviewDates($query, 'orders.order_date');
+            }
+        }
+
+        $salesModuleMetrics = [];
+        $metricQuery = match ($this->activeTab) {
+            'orders' => $ordersQuery, 'webSales' => $webSalesQuery, default => null,
+        };
+        if ($metricQuery !== null) {
+            $canSeeValue = $this->activeTab === 'orders'
+                ? app(OrderAuthorization::class)->allows($user, OrderPermission::ViewSellingPrice)
+                : app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::ViewRevenue);
+            $counts = (clone $metricQuery)->reorder()->toBase()->select([])->selectRaw(
+                "COUNT(*) AS total, SUM(CASE WHEN orders.status = 'fulfilled' THEN 1 ELSE 0 END) AS fulfilled, SUM(CASE WHEN orders.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled, SUM(CASE WHEN orders.status NOT IN ('fulfilled','cancelled') THEN 1 ELSE 0 END) AS pending"
+                .($this->activeTab === 'webSales' ? ", SUM(CASE WHEN orders.status = 'fulfilled' AND orders.delivered_at IS NULL THEN 1 ELSE 0 END) AS shipped, SUM(CASE WHEN orders.status != 'cancelled' AND orders.delivered_at IS NOT NULL THEN 1 ELSE 0 END) AS delivered" : '')
+                .($canSeeValue ? ', SUM(orders.grand_total) AS value' : ''),
+            )->first();
+            $metricDefinitions = $this->activeTab === 'webSales'
+                ? [['Total Web Sales', 'total', 'all', 'blue'], ['Delivered', 'delivered', 'delivered', 'green'], ['Shipped', 'shipped', 'shipped', 'blue'], ['Pending / Reserved', 'pending', 'pending', 'amber']]
+                : [['Total Orders', 'total', 'all', 'blue'], ['Fulfilled', 'fulfilled', 'fulfilled', 'green'], ['Pending / Reserved', 'pending', 'pending', 'amber'], ['Cancelled', 'cancelled', 'cancelled', 'danger']];
+            foreach ($metricDefinitions as [$label, $key, $filter, $tone]) {
+                $salesModuleMetrics[] = compact('label', 'filter', 'tone') + ['value' => number_format($counts->{$key} ?? 0)];
+            }
+            $salesModuleMetrics[] = ['label' => 'Orders with Returns', 'filter' => 'returns', 'tone' => 'violet',
+                'value' => number_format((clone $metricQuery)->whereHas('customerReturns')->count())];
+            if ($canSeeValue) {
+                $salesModuleMetrics[] = ['label' => 'Total Sales Value', 'filter' => 'all', 'tone' => 'blue', 'value' => 'AED '.number_format((float) ($counts->value ?? 0), 2)];
             }
         }
 
@@ -493,14 +528,20 @@ class SalesWorkspace extends Page
             : collect();
 
         $quotations = collect();
+        $quotationMetrics = [];
         if ($canQuotations && $this->activeTab === 'quotations') {
             $quotationQuery = QuotationResource::getEloquentQuery()->with('salesperson:id,name');
             $this->applyOverviewDates($quotationQuery, 'quotation_date');
             $needle = mb_substr(trim($this->quotationSearch), 0, 200);
             if ($needle !== '') {
+                $needle = addcslashes($needle, '%_\\');
                 $quotationQuery->where(fn (Builder $query) => $query
                     ->where('reference', 'like', '%'.$needle.'%')
-                    ->orWhere('customer_name', 'like', '%'.$needle.'%'));
+                    ->orWhere('customer_name', 'like', '%'.$needle.'%')
+                    ->orWhere('customer_company', 'like', '%'.$needle.'%')
+                    ->orWhere('external_reference', 'like', '%'.$needle.'%')
+                    ->orWhereHas('items', fn (Builder $items) => $items
+                        ->where('description', 'like', '%'.$needle.'%')->orWhere('sku', 'like', '%'.$needle.'%')));
             }
             if (in_array($this->quotationType, array_column(QuotationDocumentType::cases(), 'value'), true)) {
                 $quotationQuery->where('document_type', $this->quotationType);
@@ -512,6 +553,14 @@ class SalesWorkspace extends Page
                 if (in_array($this->quotationStatus, ['draft', 'sent'], true)) {
                     $quotationQuery->whereDate('valid_until', '>=', today());
                 }
+            }
+            $today = today()->toDateString();
+            $quoteCounts = (clone $quotationQuery)->reorder()->toBase()->select([])->selectRaw(
+                "COUNT(*) AS total, SUM(CASE WHEN status = 'draft' AND valid_until >= ? THEN 1 ELSE 0 END) AS draft, SUM(CASE WHEN status = 'sent' AND valid_until >= ? THEN 1 ELSE 0 END) AS sent, SUM(CASE WHEN status = 'accepted' THEN 1 ELSE 0 END) AS accepted, SUM(CASE WHEN status IN ('draft','sent') AND valid_until < ? THEN 1 ELSE 0 END) AS expired",
+                [$today, $today, $today],
+            )->first();
+            foreach ([['Total Quotations', 'total', '', 'blue'], ['Draft', 'draft', 'draft', 'amber'], ['Sent', 'sent', 'sent', 'blue'], ['Accepted', 'accepted', 'accepted', 'green'], ['Expired', 'expired', 'expired', 'danger']] as [$label, $key, $filter, $tone]) {
+                $quotationMetrics[] = compact('label', 'filter', 'tone') + ['value' => number_format($quoteCounts->{$key} ?? 0)];
             }
             $quotations = $quotationQuery->latest('created_at')->orderByDesc('id')->paginate(10, pageName: 'quotation-page');
         }
@@ -546,6 +595,7 @@ class SalesWorkspace extends Page
         }
 
         $salesTrends = [];
+        $salesTrendSeries = [];
         if ($this->activeTab === 'overview' && $this->validOverviewDates() && $this->from !== '' && $this->to !== '') {
             $start = CarbonImmutable::createFromFormat('!Y-m-d', $this->from);
             $end = CarbonImmutable::createFromFormat('!Y-m-d', $this->to);
@@ -563,13 +613,14 @@ class SalesWorkspace extends Page
                     continue;
                 }
 
-                $previous = $query->whereDate($column, '>=', $previousStart)->whereDate($column, '<=', $previousEnd)->count();
-                $salesTrends[$key] = $this->overviewTrend($salesCounts[$key], $previous);
+                $summary = app(DashboardTrendSeries::class)->summarize($query, $column, $start, $end->addDay(), dateOnly: true);
+                $salesTrends[$key] = $summary['trend']['label'];
+                $salesTrendSeries[$key] = $summary;
             }
             if ($overviewSalesValue !== null && $previousOrders !== null && $previousWebSales !== null) {
                 $previous = bcadd(
-                    (string) (clone $previousOrders)->where('orders.status', OrderStatus::Fulfilled)->sum('orders.grand_total'),
-                    (string) (clone $previousWebSales)->where('orders.status', OrderStatus::Fulfilled)->sum('orders.grand_total'),
+                    (string) (clone $previousOrders)->whereDate('orders.order_date', '>=', $previousStart)->whereDate('orders.order_date', '<=', $previousEnd)->where('orders.status', OrderStatus::Fulfilled)->sum('orders.grand_total'),
+                    (string) (clone $previousWebSales)->whereDate('orders.order_date', '>=', $previousStart)->whereDate('orders.order_date', '<=', $previousEnd)->where('orders.status', OrderStatus::Fulfilled)->sum('orders.grand_total'),
                     2,
                 );
                 $salesTrends['value'] = $this->overviewTrend((float) $overviewSalesValue, (float) $previous);
@@ -672,6 +723,7 @@ class SalesWorkspace extends Page
                 'reference' => $row['reference'], 'status' => $row['status'], 'source' => $row['source'],
                 'date' => $row['date'], 'timestamp' => $row['timestamp'], 'url' => $row['url'],
                 'id' => $row['id'], 'type' => $row['type'],
+                'product' => $row['product'], 'handler' => $row['handler'], 'platform' => $row['platform'],
                 'detail' => number_format($row['units']).' unit(s)', 'icon' => 'heroicon-o-shopping-bag',
             ]);
             if ($salesReservations !== null && InventoryReservationResource::canViewAny()) {
@@ -719,13 +771,16 @@ class SalesWorkspace extends Page
             'salesCounts' => $salesCounts,
             'canReserveStock' => $canReserveStock,
             'salesTrends' => $salesTrends,
+            'salesTrendSeries' => $salesTrendSeries,
             'salesActivity' => $salesActivity,
+            'salesModuleMetrics' => $salesModuleMetrics,
             'overviewDatesValid' => $this->validOverviewDates(),
             'overviewSalesValue' => $overviewSalesValue,
             'canSeeOverviewAmounts' => $user->employee?->role === EmployeeRole::Owner && ($canOrders && app(OrderAuthorization::class)->allows($user, OrderPermission::ViewSellingPrice) || $canWebSales && app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::ViewRevenue)),
             'salesAttention' => $salesAttention,
             'salesRecentUpdates' => $salesRecentUpdates,
             'quotations' => $quotations,
+            'quotationMetrics' => $quotationMetrics,
             'orders' => $orders,
             'webSales' => $webSales,
             'canSeeOrderValues' => $canOrders && app(OrderAuthorization::class)->allows($user, OrderPermission::ViewSellingPrice),
@@ -775,7 +830,14 @@ class SalesWorkspace extends Page
     #[On('sales-workspace-linked-order')]
     public function openLinkedReservationOrder(int $id): void
     {
-        $this->openOrderQuickView('orders', $id);
+        $this->openSalesRecord('orders', $id);
+    }
+
+    public function openSalesRecord(string $type, int $id): void
+    {
+        abort_unless(in_array($type, ['orders', 'webSales'], true), 403);
+        $this->closeOrderQuickView();
+        $this->openWorkspaceRecordDialog($type === 'orders' ? 'orders' : 'web-sales-orders', 'process', $id);
     }
 
     #[On('sales-workspace-reservation-detail')]

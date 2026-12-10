@@ -197,7 +197,9 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
             })
             ->slideOver($this->module === 'tax-invoices' && $operation === 'process')
             ->modalWidth('6xl')->extraModalWindowAttributes(['class' => 'tpz-operational-form-dialog'])
-            ->modalSubmitAction(false)->modalCancelAction($this->module === 'tax-invoices' && $operation === 'process')
+            ->modalSubmitAction(false)
+            ->modalCancelAction(fn (Action $action): Action|bool => $operation === 'process'
+                ? $action->label('Back to Workspace') : false)
             ->visible(fn (?Model $record): bool => $this->pageAllowed($operation, $record))
             ->authorize(fn (?Model $record): bool => $this->pageAllowed($operation, $record))
             ->modalContent(function (?Model $record) use ($operation): View {
@@ -331,6 +333,20 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
     {
         $this->resource();
 
-        return view('livewire.operational-resource-table');
+        $invoiceMetrics = null;
+        if ($this->module === 'tax-invoices') {
+            // Use the very same filtered, searched and authorized invoice query
+            // as the table. No separate finance scope or accounting calculation.
+            $invoiceQuery = $this->getFilteredTableQuery();
+            $invoiceMetrics = (clone $invoiceQuery)->reorder()->toBase()->select([])->selectRaw(
+                "COUNT(*) AS total, SUM(CASE WHEN status = 'issued' THEN 1 ELSE 0 END) AS issued, SUM(CASE WHEN status = 'issued' THEN grand_total ELSE 0 END) AS value"
+            )->first();
+            // Payment status is an immutable event projection, not a column or
+            // an accounting balance. Reuse the canonical filter relationship.
+            $invoiceMetrics->paid = (clone $invoiceQuery)->whereHas('latestPaymentEvent', fn ($query) => $query->where('status', 'paid'))->count();
+            $invoiceMetrics->unpaid = (clone $invoiceQuery)->whereHas('latestPaymentEvent', fn ($query) => $query->where('status', 'unpaid'))->count();
+        }
+
+        return view('livewire.operational-resource-table', compact('invoiceMetrics'));
     }
 }

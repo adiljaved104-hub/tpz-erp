@@ -8,7 +8,7 @@ if ($LASTEXITCODE -eq 0 -and $current -ne '.githooks') {
     throw "Existing custom hooks path: $current. Review and integrate it before installation."
 }
 if (-not (Test-Path 'vendor/bin/pint')) {
-    throw 'Locked Pint is missing. Install the repository's locked development dependencies.'
+    throw 'Locked Pint is missing. Install the repository''s locked development dependencies.'
 }
 git config core.hooksPath .githooks
 if ($LASTEXITCODE -ne 0) { throw 'Hook setup failed.' }

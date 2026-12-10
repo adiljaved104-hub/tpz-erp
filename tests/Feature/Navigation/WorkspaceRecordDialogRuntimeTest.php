@@ -1,0 +1,190 @@
+<?php
+
+namespace Tests\Feature\Navigation;
+
+use App\DTOs\Orders\OrderItemData;
+use App\DTOs\Orders\SaveAndReserveOrderData;
+use App\Enums\EmployeeRole;
+use App\Filament\Pages\MarketplaceOperations;
+use App\Filament\Pages\SalesWorkspace;
+use App\Livewire\OperationalResourceTable;
+use App\Livewire\WorkspaceReservations;
+use App\Livewire\Workspaces\Records\EmbeddedEditQuotation;
+use App\Livewire\Workspaces\Records\EmbeddedViewOrder;
+use App\Livewire\Workspaces\Records\EmbeddedViewQuotation;
+use App\Livewire\Workspaces\Records\EmbeddedViewSalesReservation;
+use App\Livewire\Workspaces\Records\EmbeddedViewTaxInvoice;
+use App\Livewire\Workspaces\Records\EmbeddedViewWebSalesOrder;
+use App\Models\InventoryReservation;
+use App\Models\MarketplaceMonitorObservation;
+use App\Models\ProductMarketplaceListing;
+use App\Services\CompanyProfileService;
+use App\Services\Invoices\TaxInvoiceService;
+use App\Services\Navigation\NavigationPreferenceService;
+use App\Services\Orders\OrderService;
+use App\Services\Quotations\QuotationService;
+use Filament\Actions\Action;
+use Filament\Facades\Filament;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+use Tests\Support\ResponsibilityTestFoundation;
+use Tests\TestCase;
+use TypeError;
+
+class WorkspaceRecordDialogRuntimeTest extends TestCase
+{
+    use RefreshDatabase, ResponsibilityTestFoundation;
+
+    public function test_filament_cancel_customization_must_return_an_action_not_true(): void
+    {
+        $this->assertInstanceOf(Action::class, Action::make('safe')->modalCancelAction(fn (Action $action) => $action->label('Back to Workspace'))->getModalCancelAction());
+        $this->assertNull(Action::make('hidden')->modalCancelAction(false)->getModalCancelAction());
+        $this->expectException(TypeError::class);
+        Action::make('regression')->modalCancelAction(fn () => true)->getModalCancelAction();
+    }
+
+    public function test_real_order_web_sale_and_reservation_dialogs_mount_render_and_close_without_mutations(): void
+    {
+        $f = $this->responsibilityFoundation(10, 1);
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($f['owner'], true);
+        $makeOrder = fn () => app(OrderService::class)->saveDraft(new SaveAndReserveOrderData(
+            $f['inventory']->warehouse_id, null, null, now()->toDateString(), $f['owner']->employee->id,
+            'Synthetic runtime dialog regression', [new OrderItemData($f['product']->id, 1, '150.00')], (string) Str::uuid(),
+        ), $f['owner']);
+        $order = $makeOrder();
+        $web = $makeOrder();
+        $web->forceFill(['web_sales_channel' => 'whatsapp', 'customer_name' => 'Synthetic runtime customer', 'customer_phone' => '0000000000'])->save();
+        $reservation = InventoryReservation::factory()->create([
+            'product_inventory_id' => $f['inventory']->id, 'product_id' => $f['product']->id,
+            'warehouse_id' => $f['inventory']->warehouse_id, 'order_item_id' => $order->items()->firstOrFail()->id,
+            'reserved_by_user_id' => $f['owner']->id,
+        ]);
+        $f['product']->update(['name' => 'CHANGED CATALOG MUST NOT REPLACE ORDER SNAPSHOT']);
+        $before = DB::table('product_inventories')->where('id', $f['inventory']->id)->first();
+        foreach ([['orders', $order, EmbeddedViewOrder::class], ['web-sales-orders', $web, EmbeddedViewWebSalesOrder::class],
+            ['sales-reservations', $reservation, EmbeddedViewSalesReservation::class]] as [$module, $record, $component]) {
+            $workspace = Livewire::test(SalesWorkspace::class)->set('activeTab', 'orders')->set('search', 'retained-search')
+                ->call('openWorkspaceRecordDialog', $module, 'process', $record->id)
+                ->assertOk()->assertSet('recordDialogId', $record->id)->assertActionMounted('workspaceRecordDialog')
+                ->assertNoRedirect();
+            // Filament renders mounted actions through a separate partial request.
+            // Exercise its cancel-action contract explicitly, then render the real
+            // nested record component instead of asserting only registration.
+            $cancel = $workspace->instance()->getAction('workspaceRecordDialog')->getModalCancelAction();
+            $this->assertInstanceOf(Action::class, $cancel);
+            $this->assertSame('Back to Workspace', $cancel->getLabel());
+            Livewire::test($component, ['record' => $record->id])->assertOk()->assertSee($record->reference)
+                ->assertDontSee('CHANGED CATALOG MUST NOT REPLACE ORDER SNAPSHOT')->assertNoRedirect();
+            $workspace->call('closeWorkspaceRecordDialog')->assertSet('recordDialogId', null)
+                ->assertSet('activeTab', 'orders')->assertSet('search', 'retained-search')->assertNoRedirect();
+        }
+        $native = Livewire::test(SalesWorkspace::class)->call('openOrderQuickView', 'orders', $order->id)
+            ->call('openSalesRecord', 'orders', $order->id)->assertSet('quickViewOrderId', null)
+            ->assertSet('recordDialogId', $order->id)->assertNoRedirect();
+        $this->assertCount(1, $native->get('mountedActions'));
+        Livewire::test(WorkspaceReservations::class, ['salesOnly' => true, 'includeIndependentSalesHolds' => true])
+            ->assertOk()->assertSee('Total Reservations')->call('selectStatus', 'active')->assertOk();
+        $native->call('openSalesRecord', 'webSales', $web->id)->assertSet('recordDialogModule', 'web-sales-orders');
+        $this->assertCount(1, $native->get('mountedActions'));
+        $this->assertEquals($before, DB::table('product_inventories')->where('id', $f['inventory']->id)->first());
+        $this->assertDatabaseCount('orders', 2);
+        $this->assertDatabaseCount('inventory_reservations', 1);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_marketplace_tables_and_observation_history_are_read_only_and_filter_unknown_separately(): void
+    {
+        $f = $this->responsibilityFoundation();
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        foreach (['yes', 'no', 'unknown'] as $state) {
+            $listing = ProductMarketplaceListing::query()->create([
+                'product_id' => $f['product']->id, 'marketplace_platform_id' => $f['platform']->id,
+                'marketplace_identifier' => 'SYNTHETIC-'.$state, 'listing_sku' => 'SYNTHETIC-'.$state,
+                'listing_title' => 'Synthetic listing', 'monitor_enabled' => true,
+            ]);
+            $listing->forceFill(['featured_offer_state' => $state])->save();
+            MarketplaceMonitorObservation::query()->create([
+                'listing_id' => $listing->id, 'source' => 'synthetic', 'listing_active_state' => 'yes',
+                'featured_offer_state' => $state, 'observed_at' => now(), 'safe_error' => 'DO-NOT-EXPOSE-RAW-SOURCE',
+            ]);
+        }
+        $page = Livewire::test(MarketplaceOperations::class)->assertOk()->assertSee('Activity History')
+            ->assertViewHas('monitoredListings', fn ($rows): bool => $rows->total() === 3)
+            ->set('listingOffer', 'unknown')->assertOk()
+            ->assertViewHas('monitoredListings', fn ($rows): bool => $rows->total() === 1 && $rows->first()->featured_offer_state === 'unknown')
+            ->assertViewHas('monitoringHistory', fn ($rows): bool => $rows->total() === 1 && $rows->first()->featured_offer_state === 'unknown')
+            ->assertDontSee('DO-NOT-EXPOSE-RAW-SOURCE');
+        $page->call('setPage', 2, 'listings-page')->set('listingSearch', 'SYNTHETIC-unknown')
+            ->assertSet('paginators.listings-page', 1)->assertOk();
+        $this->assertDatabaseCount('marketplace_monitor_observations', 3);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_unauthorized_employee_cannot_mount_an_out_of_scope_order_dialog(): void
+    {
+        $f = $this->responsibilityFoundation();
+        $order = app(OrderService::class)->saveDraft(new SaveAndReserveOrderData(
+            $f['inventory']->warehouse_id, null, null, today()->toDateString(), $f['owner']->employee->id,
+            'Out-of-scope synthetic order', [new OrderItemData($f['product']->id, 1, '150.00')], (string) Str::uuid(),
+        ), $f['owner']);
+        $staff = $this->responsibilityUser(EmployeeRole::Staff);
+        $this->actingAs($staff);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->expectException(ModelNotFoundException::class);
+        Livewire::test(SalesWorkspace::class)->call('openWorkspaceRecordDialog', 'orders', 'process', $order->id);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_quotation_view_edit_and_invoice_processing_render_native_actions(): void
+    {
+        $f = $this->responsibilityFoundation();
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(CompanyProfileService::class)->save([
+            'company_name_en' => 'Synthetic dialog company', 'address_en' => 'Demo office',
+            'trn' => '100000000000001', 'phone' => '+9714000000', 'email' => 'demo@example.test',
+        ], $f['owner']);
+        $items = [['product_id' => $f['product']->id, 'description' => 'Historical synthetic description',
+            'quantity' => 1, 'unit_price_including_vat' => '105.00', 'discount_amount' => '0.00', 'vat_rate' => '5.0000']];
+        $quote = app(QuotationService::class)->create([
+            'warehouse_id' => $f['inventory']->warehouse_id, 'document_type' => 'quotation',
+            'quotation_date' => today()->toDateString(), 'valid_until' => today()->addDays(14)->toDateString(),
+            'customer_name' => 'Synthetic customer', 'customer_address' => 'Demo address',
+            'idempotency_key' => (string) Str::uuid(), 'items' => $items,
+        ], $f['owner']);
+        $invoice = app(TaxInvoiceService::class)->create([
+            'customer_name' => 'Synthetic customer', 'customer_address' => 'Demo address',
+            'invoice_date' => today()->toDateString(), 'order_reference' => 'SYNTHETIC-RUNTIME',
+            'idempotency_key' => (string) Str::uuid(), 'title_mode' => 'auto', 'terms_profile' => 'auto',
+            'include_stamp' => '0', 'payment_status' => 'unpaid', 'items' => $items,
+        ], $f['owner']);
+        $quoteBefore = $quote->fresh()->toArray();
+        $invoiceBefore = $invoice->fresh()->toArray();
+        Livewire::test(SalesWorkspace::class)->set('activeTab', 'quotations')
+            ->set('quotationSearch', 'Historical synthetic')->assertOk()->assertSee($quote->reference)
+            ->assertViewHas('quotationMetrics', fn ($metrics): bool => $metrics[0]['value'] === '1');
+        Livewire::test(EmbeddedViewQuotation::class, ['record' => $quote->id])->assertOk()
+            ->assertSee($quote->reference)->callAction('edit')->assertNoRedirect()
+            ->assertDispatched('workspace-record-page-open', module: 'quotations', operation: 'edit', recordId: $quote->id);
+        Livewire::test(EmbeddedEditQuotation::class, ['record' => $quote->id])->assertOk()->assertSee('Save');
+        $workspace = Livewire::test(SalesWorkspace::class)->set('activeTab', 'quotations')->set('quotationSearch', 'retained')
+            ->call('openWorkspaceRecordDialog', 'quotations', 'process', $quote->id)
+            ->call('openWorkspaceRecordDialog', 'quotations', 'edit', $quote->id)
+            ->assertSet('recordDialogOperation', 'edit')->assertSet('quotationSearch', 'retained')->assertNoRedirect();
+        $this->assertCount(1, $workspace->get('mountedActions'));
+        Livewire::test(EmbeddedViewTaxInvoice::class, ['record' => $invoice->id])->assertOk()->assertSee($invoice->invoice_number);
+        $table = Livewire::test(OperationalResourceTable::class, ['module' => 'tax-invoices'])
+            ->assertViewHas('invoiceMetrics', fn ($metrics): bool => (int) $metrics->total === 1 && (int) $metrics->unpaid === 1 && (int) $metrics->paid === 0)
+            ->mountTableAction('workspace_process', $invoice)->assertOk()->assertNoRedirect();
+        $this->assertInstanceOf(Action::class, $table->instance()->getTable()->getFlatRecordActions()['workspace_process']->getModalCancelAction());
+        $this->assertSame($quoteBefore, $quote->fresh()->toArray());
+        $this->assertSame($invoiceBefore, $invoice->fresh()->toArray());
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+}

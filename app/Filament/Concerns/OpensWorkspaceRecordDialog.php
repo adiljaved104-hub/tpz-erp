@@ -72,7 +72,7 @@ trait OpensWorkspaceRecordDialog
                 'stock-requests' => 'Create Stock Request', 'stock-transfers' => 'Create Stock Transfer',
                 'customer-returns' => 'Record Customer Return', default => 'Record Details',
             } : 'Record Details')
-            ->modalSubmitAction(false)->modalCancelAction(fn (): bool => $this->recordDialogOperation === 'process')
+            ->modalSubmitAction(false)->modalCancelAction(false)
             ->modalContent(fn () => view('filament.pages.partials.workspace-record-page', $this->authorizedWorkspaceDialog()));
     }
 

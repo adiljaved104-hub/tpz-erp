@@ -41,7 +41,7 @@ Twenty warm history reads: **p50 50.33 ms, p95 65.84 ms** wall time; measured SQ
 
 ## CI boundaries
 
-A dedicated non-deploying MySQL 8.4 / SQLite matrix runs the new and existing history regressions. Old Staging UI-only guards now delegate only their migration portion to an explicit complete-three-file analytics boundary. It permits no migration delta or exactly the three newly added reviewed files, rejects any old migration edit/deletion/rename or incomplete batch, verifies their analytics-only table groups, and retains all dependency/protected-service and real regression checks. The B7.1 legacy single-file allowance is preserved separately. No branch protection or deployment guard is changed.
+A dedicated non-deploying MySQL 8.4 / SQLite matrix runs the new and existing history regressions. Old Staging UI-only guards now delegate only their migration portion to an explicit complete-three-file analytics boundary. It permits no migration delta or exactly the three newly added reviewed files, rejects any old migration edit/deletion/rename or incomplete batch, verifies their analytics-only table groups, and retains all dependency/protected-service and real regression checks. The B7.1 legacy single-file allowance is preserved separately. No branch protection or deployment guard is changed. Positive/negative disposable Git rehearsals accepted empty/exact-three deltas and rejected incomplete batches and existing migration edits. The three older product/photo/grid migration allowlists retain their accepted baseline migrations and now recognize only the exact H2 batch after the shared whole-tree check.
 
 ## Separate approvals and release procedure
 
@@ -62,3 +62,9 @@ Rollback disables read/capture feature use and reverts application code through 
 ## Remaining verification
 
 Remote MySQL principal capabilities, remote migration rehearsal/backup/disk checks, a real Staging capture, browser graph acceptance and scheduled operation are pending Owner-approved execution. No observed snapshot can supply missing July–December history before its actual capture time. The current small storage/latency sample does not certify large-scale retention or a future B9 crosswalk.
+
+## Hosted execution checkpoint
+
+At head `2fca471bad9d3fb6855ab119ef8588b71f16676b`, the dedicated H2 MySQL and SQLite jobs passed. Seven other Staging jobs failed during trigger DDL with MySQL error 1419 (schema-limited migration user with binary logging enabled); three older migration allowlists rejected the new names before DDL. The allowlists are corrected with the same exact-three boundary, without altering protected paths or skipping regressions.
+
+A proposed broad change to existing CI migration principals was rejected by automatic approval review as an unapproved security-sensitive scope expansion. It was not executed, and no CI migration-principal/server-setting change is included. Separate explicit approval is needed for a reviewed migration-only DDL-principal change in the affected disposable CI jobs; application-test principals must remain unchanged. No remote migration or capture approval is implied.

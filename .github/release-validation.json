@@ -52,7 +52,7 @@
     "tests/Feature/Inventory/StockRequestExecutionTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "77036ecd10d05f9d3232a45fcbe39069d000c7cf550f70fdec388d8b9994e46c"
+      "sha256": "b6bdcd3041a3f9ec666d56e9ec19fe1b6071f4de22d769244693fcc44b00101b"
     },
     "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
       "kind": "protected",

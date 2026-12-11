@@ -30,11 +30,13 @@ use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\Notifications\StockRequestNotificationDispatcher;
 use App\Services\Orders\OrderService;
 use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Support\ResponsibilityTestFoundation;
 use Tests\TestCase;
 
@@ -99,6 +101,59 @@ class StockRequestExecutionTest extends TestCase
         $this->assertDatabaseCount('stock_request_execution_lines', 1);
         $this->assertSame(1, (int) $line->refresh()->transferred_quantity);
         $this->assertSame(2, $f['inventory']->refresh()->available_quantity);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_bundled_duplicate_execution_calls_return_a_successful_completed_response(bool $ownerTransfer): void
+    {
+        $f = $this->responsibilityFoundation(2);
+        app(InventoryAllocationService::class)->ensureShadowCoverage($f['inventory'], $f['owner']);
+        $request = $this->request($f['owner'], StockRequestPurpose::PermanentTransfer, $f['inventory']->id, 1);
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($f['owner'], true);
+        $component = Livewire::test(InventoryWorkspace::class)->call('setTab', 'requests');
+
+        if ($ownerTransfer) {
+            $component->call('prepareOwnerApproveTransfer', $request->id)
+                ->set('ownerTransferQuantities', [$request->sourceLines()->sole()->id => 1]);
+            $method = 'submitOwnerApproveTransfer';
+            $pending = 'pendingOwnerTransferRequestId';
+        } else {
+            $this->approveAll($request, $f['owner']);
+            $component->call('prepareStockRequestExecution', $request->id);
+            $method = 'executePreparedStockRequest';
+            $pending = 'pendingExecutionRequestId';
+        }
+
+        // Both clicks belong to one response: the second must not reject a committed first call.
+        $call = ['path' => '', 'method' => $method, 'params' => []];
+        $response = $this->withoutMiddleware()->postJson(app('livewire')->getUpdateUri(), [
+            'components' => [[
+                'snapshot' => json_encode($component->snapshot),
+                'updates' => [],
+                'calls' => [$call, $call],
+            ]],
+        ], ['X-Livewire' => 'true']);
+
+        $this->assertDatabaseCount('stock_request_executions', 1);
+        $this->assertDatabaseCount('stock_request_execution_lines', 1);
+        $this->assertSame(1, (int) $request->sourceLines()->sole()->transferred_quantity);
+        $this->assertSame(2, $f['inventory']->refresh()->available_quantity);
+        $response->assertOk();
+
+        $snapshot = json_decode($response->json('components.0.snapshot'), true);
+        $this->assertNull($snapshot['data'][$pending]);
+        $html = $response->json('components.0.effects.html');
+        $this->assertStringContainsString('Completed', $html);
+        $this->assertStringNotContainsString('Execute approved', $html);
+        $this->assertStringNotContainsString('Approve &amp; Transfer', $html);
+        $this->assertSame(StockRequestStatus::Completed, $request->refresh()->status);
+        Notification::assertNotified($ownerTransfer
+            ? 'Approved stock transferred successfully' : 'Stock Request executed successfully');
+        $this->assertTrue(collect($response->json('components.0.effects.dispatches'))
+            ->contains(fn (array $event): bool => $event['name'] === 'workspace-stock-changed'));
     }
 
     public function test_post_commit_notification_failure_returns_the_committed_execution_and_retry(): void

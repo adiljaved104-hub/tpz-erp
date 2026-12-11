@@ -186,3 +186,14 @@ suite result only when its commit/tree, target baseline, environment and test
 contract match; otherwise run the necessary integrated check once. Avoid adding
 another full regression pass merely to duplicate a job name. Integrating those
 proposals and commissioning the server remain separately reviewed work.
+
+## Current Staging integration checkpoint
+
+Staging advanced during review to `e46f1b7e6c3725b53fdae4dd65f3739eb78f1281`
+via approved H3.1 PR #302. This CI branch incorporates that target through a
+normal merge, preserving its application, assets, deployment preparation and
+strengthened H3 runtime tests byte-for-byte. The three TRN guard pins from #302
+are retained in the manual historical inventory audits; permanent migration
+validation uses the current target and forbids editing its existing TRN migration.
+The PR's own delta remains CI infrastructure, documentation and the two described
+UI test harness repairs. No H3 implementation or release is performed here.

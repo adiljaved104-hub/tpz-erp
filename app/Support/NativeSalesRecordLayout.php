@@ -21,7 +21,7 @@ final class NativeSalesRecordLayout
 {
     public static function configure(Schema $schema, bool $webSale = false): Schema
     {
-        $header = $details = $qc = $timeline = $information = $customer = $notes = $documentSummary = [];
+        $header = $details = $qc = $timeline = $information = $customer = $notes = $documentSummary = $secondary = [];
         foreach ($schema->getComponents(withHidden: true) as $component) {
             $heading = $component instanceof Section ? $component->getHeading() : null;
             if (in_array($heading, ['Order', 'Web Sale'], true)) {
@@ -29,22 +29,33 @@ final class NativeSalesRecordLayout
                 foreach ($component->getChildSchema()->getComponents(withHidden: true) as $entry) {
                     $name = $entry instanceof TextEntry ? $entry->getName() : '';
                     if (in_array($name, ['reference', 'status', 'web_sales_status', 'order_date'], true)) {
-                        $identity[] = $entry;
+                        if ($name === 'reference') {
+                            $entry->weight('bold');
+                        }
+                        $identity[] = $entry->label($name === 'web_sales_status' ? 'Delivery Status' : ($name === 'status' ? 'Order Status' : $entry->getLabel()));
                     } elseif (str_starts_with($name, 'customer_')) {
-                        $customer[] = $entry;
+                        $customer[] = $entry->columnSpan(1);
                     } elseif ($name === 'notes') {
                         $notes[] = $entry;
                     } elseif (str_starts_with($name, 'marketplace_invoice')) {
                         $documentSummary[] = $entry;
                     } else {
-                        $information[] = $entry;
+                        $information[] = $entry->columnSpan(1);
                     }
                 }
-                $header[] = $component->heading(null)->schema($identity)->columns(3)->compact()->columnSpanFull();
+                if ($webSale) {
+                    $identity[] = TextEntry::make('status')->label('Order Status')->badge();
+                }
+                $header[] = $component->heading(null)->schema($identity)->columns($webSale ? 4 : 3)->compact()->columnSpanFull();
             } elseif ($heading === 'QC Unit Traceability') {
                 $qc[] = $component;
             } elseif ($heading === 'Timeline') {
                 $timeline[] = $component->collapsed(false);
+            } elseif (in_array($heading, ['Financial Summary', 'Returns / Service'], true)) {
+                // Preserve the original permission-controlled entries, away from the customer-facing totals.
+                $secondary[] = $component->columns(2)->compact()->collapsed()->columnSpanFull();
+            } elseif ($heading === 'Delivery') {
+                $secondary[] = $component->columns(2)->compact()->columnSpanFull();
             } else {
                 if ($heading === 'Products') {
                     $order = $schema->getRecord();
@@ -56,6 +67,12 @@ final class NativeSalesRecordLayout
                         if ($selling) {
                             array_push($fields, 'selling_price', 'line_total');
                         }
+                        // The Web Sales read projection includes grand_total only.
+                        // Fetch its already-recorded component totals AFTER the same
+                        // row and revenue guards, without recalculating or saving.
+                        $totals = $selling ? WorkspaceModules::recordQuery($webSale ? 'web-sales-orders' : 'orders')
+                            ->whereKey($order->id)->addSelect(['subtotal', 'discount_total', 'vat_total', 'grand_total'])
+                            ->first()?->only(['subtotal', 'discount_total', 'vat_total', 'grand_total']) : [];
                         $component->heading('Order Items')->schema([
                             View::make('filament.pages.partials.workspace-order-items')->viewData([
                                 'items' => $order->items()->select($fields)->with($webSale
@@ -63,6 +80,9 @@ final class NativeSalesRecordLayout
                                 'showPrices' => $selling,
                                 'showStockSources' => $webSale,
                             ]),
+                            ...($selling ? [View::make('filament.pages.partials.native-order-totals')->viewData([
+                                'totals' => $totals ?? [],
+                            ])] : []),
                         ]);
                     }
                 }
@@ -71,21 +91,21 @@ final class NativeSalesRecordLayout
         }
 
         $details = [
-            ...($customer ? [Section::make('Customer Information')->schema($customer)->columns(2)->compact()->columnSpanFull()] : []),
+            Section::make('Customer Information')->icon('heroicon-o-user')->schema($customer ?: [
+                TextEntry::make('customer_name')->label('Customer')->placeholder('Not recorded'),
+            ])->columns(1)->compact()->columnSpan(1),
+            ...($information ? [Section::make('Order Information')->icon('heroicon-o-shopping-bag')->schema($information)->columns(1)->compact()->columnSpan(1)] : []),
             ...$details,
-            ...($information ? [Section::make('Order Information')->schema($information)->columns(2)->compact()->columnSpanFull()] : []),
             ...($notes ? [Section::make('Notes')->schema($notes)->compact()->columnSpanFull()] : []),
         ];
         $order = $schema->getRecord();
-        if (! $webSale && $order instanceof Order && app(OrderAuthorization::class)->allows(auth()->user(), OrderPermission::ViewSellingPrice, $order)) {
-            $details[] = Section::make('Order Summary')->columns(2)->compact()->schema([
-                TextEntry::make('subtotal')->label('Items Total')->money('AED')->placeholder('Not recorded'),
-                TextEntry::make('discount_total')->label('Discount')->money('AED')->placeholder('Not recorded'),
-                TextEntry::make('vat_total')->label('Recorded VAT')->money('AED')->placeholder('Not recorded'),
-                TextEntry::make('grand_total')->label('Order Total (AED)')->money('AED')->weight('bold')->placeholder('Not recorded'),
-            ]);
-        }
-        $tabs = [Tab::make('Order Details')->icon('heroicon-o-list-bullet')->schema($details)];
+        $invoices = $order instanceof Order && TaxInvoiceResource::canViewAny()
+            ? TaxInvoiceResource::getEloquentQuery()->where('source_order_id', $order->id)->latest('id')->limit(25)->get()
+                ->filter(fn ($invoice): bool => TaxInvoiceResource::canView($invoice)) : collect();
+        $details[] = Section::make('Payment & Status')->icon('heroicon-o-credit-card')->compact()->columnSpanFull()->schema([
+            View::make('filament.pages.partials.native-order-payment')->viewData(['invoices' => $invoices]),
+        ]);
+        $tabs = [Tab::make('Order Details')->icon('heroicon-o-list-bullet')->columns(2)->schema($details)];
         if ($timeline === [] && $order instanceof Order) {
             $timeline[] = Section::make('Order Timeline')->schema([
                 View::make('filament.pages.partials.workspace-order-timeline')->viewData([
@@ -99,12 +119,14 @@ final class NativeSalesRecordLayout
         if ($timeline !== []) {
             $tabs[] = Tab::make('Timeline')->icon('heroicon-o-clock')->schema($timeline);
         }
+        if ($secondary !== []) {
+            $tabs[] = Tab::make('Delivery & Financials')->schema($secondary);
+        }
         if ($order instanceof Order && ($documentSummary || TaxInvoiceResource::canViewAny())) {
             $tabs[] = Tab::make('Documents')->icon('heroicon-o-document-text')->schema([
                 ...($documentSummary ? [Section::make('Recorded Document Status')->schema($documentSummary)->columns(2)->compact()] : []),
                 ...(TaxInvoiceResource::canViewAny() ? [View::make('filament.pages.partials.workspace-order-documents')->viewData([
-                    'invoices' => TaxInvoiceResource::getEloquentQuery()->where('source_order_id', $order->id)
-                        ->latest('id')->limit(25)->get()->filter(fn ($invoice): bool => TaxInvoiceResource::canView($invoice)),
+                    'invoices' => $invoices,
                 ])] : []),
             ]);
         }

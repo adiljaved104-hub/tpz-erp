@@ -97,12 +97,12 @@
     ".github/workflows/stock-location-live-filter-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "0b1006efa7ffbeaa05ca7ee178174eb6ebc3f95ef9f71e3877ff3efb4636d3d0"
+      "sha256": "2f54aa39a1d327a84d3abddedc548fd910fe12f6cf6a65240b8b8a9312de4c9d"
     },
     ".github/workflows/stock-product-level-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "68b97dc9ebf9138d8137b1f9eb52f36c4fa617228561c7fd7fad72caae6c4022"
+      "sha256": "aab79fafbdd32a4f0f7411ba66f07cbcab777c9d0b0a8d876fad86bbecf28e2f"
     },
     ".github/workflows/stock-request-cards-staging-qa.yml": {
       "kind": "protected",
@@ -147,7 +147,7 @@
     "scripts/ci/historical/product-picture-qa.sh": {
       "kind": "protected",
       "status": "A",
-      "sha256": "a10b336d6d556c47a62046a45f3433354e7ad0064a7ab98a80855937dd69e286"
+      "sha256": "930708de2b2263cc6cb601f3783507e97ccb07abaf32b3e48818ad30e1da3844"
     },
     "scripts/ci/historical/responsibility-b1-223-qa.sh": {
       "kind": "protected",

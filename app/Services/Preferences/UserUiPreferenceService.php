@@ -54,6 +54,22 @@ class UserUiPreferenceService
         return is_array($value) ? $this->stringValues($value) : $default;
     }
 
+    /** @param array<int, string> $keys @return array<string, array<int, string>> */
+    public function getMany(User $user, array $keys): array
+    {
+        foreach ($keys as $key) {
+            $this->assertKey($key);
+        }
+
+        // Absent/invalid values stay absent; a saved empty list is meaningful.
+        return UserUiPreference::query()->where('user_id', $user->id)
+            ->whereIn('preference_key', array_unique($keys))->get()
+            ->filter(fn (UserUiPreference $preference): bool => is_array($preference->preference_value))
+            ->mapWithKeys(fn (UserUiPreference $preference): array => [
+                $preference->preference_key => $this->stringValues($preference->preference_value),
+            ])->all();
+    }
+
     /** @param array<int, string> $value */
     public function put(User $user, string $key, array $value): UserUiPreference
     {

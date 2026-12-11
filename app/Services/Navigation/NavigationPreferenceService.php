@@ -47,8 +47,13 @@ class NavigationPreferenceService
         if ($this->workspaceModeEnabled($user)) {
             $groups = $this->workspaceGroups($groups);
         }
-        $hidden = $this->hiddenItems($user, $groups);
-        $order = $this->preferences->get($user, $this->groupOrderKey($user));
+        $preferences = $this->preferences->getMany($user, [
+            UserUiPreferenceService::NAVIGATION_HIDDEN_ITEMS,
+            UserUiPreferenceService::NAVIGATION_WORKSPACE_HIDDEN_ITEMS,
+            $this->groupOrderKey($user),
+        ]);
+        $hidden = $this->hiddenItems($user, $groups, $preferences);
+        $order = $preferences[$this->groupOrderKey($user)] ?? [];
 
         $filtered = collect($groups)->map(function (NavigationGroup $group) use ($hidden): ?NavigationGroup {
             $group = clone $group;
@@ -277,8 +282,13 @@ class NavigationPreferenceService
         if ($this->workspaceModeEnabled($user)) {
             $groups = $this->workspaceGroups($groups);
         }
-        $hidden = $this->hiddenItems($user, $groups);
-        $order = $this->preferences->get($user, $this->groupOrderKey($user));
+        $preferences = $this->preferences->getMany($user, [
+            UserUiPreferenceService::NAVIGATION_HIDDEN_ITEMS,
+            UserUiPreferenceService::NAVIGATION_WORKSPACE_HIDDEN_ITEMS,
+            $this->groupOrderKey($user),
+        ]);
+        $hidden = $this->hiddenItems($user, $groups, $preferences);
+        $order = $preferences[$this->groupOrderKey($user)] ?? [];
         $positions = array_flip($order);
 
         return collect($groups)->map(function (NavigationGroup $group) use ($hidden): array {
@@ -472,7 +482,7 @@ class NavigationPreferenceService
     }
 
     /** @param array<int, NavigationGroup> $groups @return array<int, string> */
-    private function hiddenItems(User $user, array $groups): array
+    private function hiddenItems(User $user, array $groups, ?array $preferences = null): array
     {
         $defaults = [];
         if (in_array($user->employee?->role, [EmployeeRole::Staff, EmployeeRole::Manager], true)) {
@@ -487,16 +497,21 @@ class NavigationPreferenceService
             }
         }
 
+        $preferences ??= $this->preferences->getMany($user, [
+            UserUiPreferenceService::NAVIGATION_HIDDEN_ITEMS,
+            UserUiPreferenceService::NAVIGATION_WORKSPACE_HIDDEN_ITEMS,
+        ]);
+
         // The workspace view inherits existing hidden items on first enable,
         // but edits stay independent so switching back restores the legacy layout.
         if ($this->workspaceModeEnabled($user)) {
-            $legacy = $this->preferences->get($user, UserUiPreferenceService::NAVIGATION_HIDDEN_ITEMS, $defaults);
+            $legacy = $preferences[UserUiPreferenceService::NAVIGATION_HIDDEN_ITEMS] ?? $defaults;
 
-            return $this->preferences->get($user, UserUiPreferenceService::NAVIGATION_WORKSPACE_HIDDEN_ITEMS, $legacy);
+            return $preferences[UserUiPreferenceService::NAVIGATION_WORKSPACE_HIDDEN_ITEMS] ?? $legacy;
         }
 
         // A saved empty list means the user explicitly chose to show every authorized item.
-        return $this->preferences->get($user, UserUiPreferenceService::NAVIGATION_HIDDEN_ITEMS, $defaults);
+        return $preferences[UserUiPreferenceService::NAVIGATION_HIDDEN_ITEMS] ?? $defaults;
     }
 
     private function hiddenItemsKey(User $user): string

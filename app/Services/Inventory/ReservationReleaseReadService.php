@@ -39,8 +39,7 @@ class ReservationReleaseReadService
             $candidates = $this->orderScope->applyOrders(Order::query()->whereKey($chunk->pluck('id')), $actor)
                 ->where('status', OrderStatus::Reserved)->whereNull('web_sales_channel')
                 ->whereDoesntHave('fulfillment')->get();
-            $candidates = $candidates->filter(fn (Order $order): bool =>
-                $this->orders->allows($actor, OrderPermission::View, $order)
+            $candidates = $candidates->filter(fn (Order $order): bool => $this->orders->allows($actor, OrderPermission::View, $order)
                 && $this->orders->allows($actor, OrderPermission::Reserve, $order));
             if ($candidates->isEmpty()) {
                 continue;
@@ -63,8 +62,7 @@ class ReservationReleaseReadService
                 $active = $bundle->where('status', InventoryReservationStatus::Active);
                 $result[$order->id] = $active->isNotEmpty()
                     && ! $bundle->contains('status', InventoryReservationStatus::Fulfilled)
-                    && $active->every(fn (InventoryReservation $reservation): bool =>
-                        $reservation->inventory !== null
+                    && $active->every(fn (InventoryReservation $reservation): bool => $reservation->inventory !== null
                         && $visibleIds->has($reservation->product_inventory_id)
                         && $this->inventories->allows($actor, InventoryPermission::ReleaseReservation, $reservation->inventory));
             }

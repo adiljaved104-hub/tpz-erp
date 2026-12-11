@@ -225,8 +225,7 @@ class WorkspaceReservations extends Component
         $orderRelease = $this->manualContext ? [] : app(ReservationReleaseReadService::class)->decisions(
             auth()->user(), $rows->getCollection()->map(fn ($row) => $row->orderItem?->order)->filter()->unique('id'),
         );
-        $releaseAllowed = $rows->getCollection()->mapWithKeys(fn ($row) => [$row->id =>
-            $row->orderItem?->order
+        $releaseAllowed = $rows->getCollection()->mapWithKeys(fn ($row) => [$row->id => $row->orderItem?->order
                 ? $row->status === InventoryReservationStatus::Active && ($orderRelease[$row->orderItem->order->id] ?? false)
                 : $this->canRelease($row),
         ]);

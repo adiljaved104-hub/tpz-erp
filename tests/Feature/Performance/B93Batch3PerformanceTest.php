@@ -3,43 +3,42 @@
 namespace Tests\Feature\Performance;
 
 use App\Actions\Orders\SaveAndReserveOrder;
+use App\Contracts\EmployeePermissionOverrideResolver;
 use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\SaveAndReserveOrderData;
+use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
+use App\Enums\InventoryPermission;
+use App\Enums\InventoryReservationStatus;
+use App\Enums\OrderStatus;
 use App\Filament\Pages\InventoryWorkspace;
 use App\Filament\Pages\SalesWorkspace;
-use App\Filament\Resources\Products\ProductResource;
+use App\Filament\Resources\Orders\OrderResource;
+use App\Filament\Resources\Orders\Pages\CreateOrder;
+use App\Filament\Resources\TaxInvoices\Pages\CreateTaxInvoice;
 use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
+use App\Livewire\WorkspaceReservations;
 use App\Models\Employee;
+use App\Models\EmployeePermissionOverride;
 use App\Models\InventoryAllocationBalance;
 use App\Models\InventoryReservation;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductBrand;
 use App\Models\ProductInventory;
 use App\Models\ResponsibilityAssignment;
 use App\Models\ResponsibilityAssignmentBrand;
-use App\Models\Task;
 use App\Models\User;
 use App\Models\Warehouse;
-use App\Enums\EmployeePermissionEffect;
-use App\Enums\InventoryPermission;
-use App\Enums\InventoryReservationStatus;
-use App\Enums\OrderStatus;
-use App\Models\EmployeePermissionOverride;
-use App\Models\Order;
+use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\ReservationReleaseReadService;
 use App\Services\Orders\OrderReservationReleaseService;
 use App\Services\Preferences\UserUiPreferenceService;
-use App\Livewire\WorkspaceReservations;
-use App\Contracts\EmployeePermissionOverrideResolver;
-use App\Filament\Resources\Orders\Pages\CreateOrder;
-use App\Filament\Resources\TaxInvoices\Pages\CreateTaxInvoice;
-use App\Filament\Resources\Orders\OrderResource;
-use App\Services\Inventory\InventoryAllocationService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -169,7 +168,7 @@ class B93Batch3PerformanceTest extends TestCase
         $this->assertSame(['changed'], $service->getMany($one, $keys)[$keys[1]]);
         $service->forget($one, $keys[1]);
         $this->assertArrayNotHasKey($keys[1], $service->getMany($one, $keys));
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->expectException(ValidationException::class);
         $service->getMany($one, ['not-an-allowed-key']);
     }
 
@@ -204,6 +203,7 @@ class B93Batch3PerformanceTest extends TestCase
         }
         $this->assertSame($before, $this->inventoryState());
     }
+
     private function fixture(): array
     {
         $owner = $this->actor(EmployeeRole::Owner);
@@ -237,6 +237,7 @@ class B93Batch3PerformanceTest extends TestCase
 
         return [$owner, $employee, $hidden];
     }
+
     private function actor(EmployeeRole $role): User
     {
         $user = User::factory()->create(['email' => 'b94-'.Str::uuid().'@techpointzone.com']);
@@ -244,6 +245,7 @@ class B93Batch3PerformanceTest extends TestCase
 
         return $user->refresh()->load('employee');
     }
+
     private function inventoryState(): array
     {
         $state = [];
@@ -253,6 +255,7 @@ class B93Batch3PerformanceTest extends TestCase
 
         return $state;
     }
+
     private function repeatedQueries(array $queries): array
     {
         // SQL templates only: never collect bindings, record contents or credentials.
@@ -260,6 +263,7 @@ class B93Batch3PerformanceTest extends TestCase
             ->map(fn ($group, string $sql): array => ['sql' => $sql, 'count' => $group->count(), 'sql_ms' => round($group->sum('time'), 3)])
             ->sortByDesc('count')->take(8)->values()->all();
     }
+
     private function writeEvidence(string $key, array $data): void
     {
         $directory = base_path('.codex');

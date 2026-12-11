@@ -8,7 +8,7 @@ const verifier = path.resolve(__dirname, '../verify-assets.cjs');
 for (const [name, file, content, imports, allowed] of [
     ['valid manifest', 'assets/app-abc.js', 'built', [], true],
     ['missing output', 'assets/missing.js', null, [], false],
-    ['empty output', 'assets/app.js', '', [], false],
+    ['valid empty Vite JS module', 'assets/app.js', '', [], true],
     ['path traversal', 'assets/../../secret.js', null, [], false],
     ['unknown import', 'assets/app.js', 'built', ['absent'], false],
 ]) test(name, () => {

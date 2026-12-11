@@ -10,7 +10,8 @@ for (const entry of Object.values(manifest)) {
     for (const file of [entry.file, ...(entry.css || []), ...(entry.assets || [])]) {
         if (typeof file !== 'string' || !/^assets\/[A-Za-z0-9_./-]+$/.test(file) || file.includes('..')) throw Error('Unsafe Vite asset');
         const absolute = path.resolve(root, file);
-        if (!fs.lstatSync(absolute).isFile() || fs.realpathSync(absolute) !== absolute || fs.statSync(absolute).size === 0) throw Error('Missing or linked Vite asset');
+        // Vite legitimately emits an empty JS module for comment-only entries.
+        if (!fs.lstatSync(absolute).isFile() || fs.realpathSync(absolute) !== absolute) throw Error('Missing or linked Vite asset');
     }
 }
 console.log('VITE_MANIFEST_AND_FILES=PASS');

@@ -12,6 +12,7 @@ use App\Enums\OrderStatus;
 use App\Enums\StockRequestPurpose;
 use App\Enums\StockRequestSourceStatus;
 use App\Enums\StockRequestStatus;
+use App\Filament\Pages\InventoryWorkspace;
 use App\Models\InventoryAllocationBalance;
 use App\Models\InventoryAllocationEvent;
 use App\Models\InventoryAllocationReservationLine;
@@ -25,11 +26,15 @@ use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\StockRequestApprovalService;
 use App\Services\Inventory\StockRequestExecutionService;
 use App\Services\Inventory\StockRequestService;
+use App\Services\Navigation\NavigationPreferenceService;
+use App\Services\Notifications\StockRequestNotificationDispatcher;
 use App\Services\Orders\OrderService;
+use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\Support\ResponsibilityTestFoundation;
 use Tests\TestCase;
 
@@ -37,6 +42,107 @@ class StockRequestExecutionTest extends TestCase
 {
     use RefreshDatabase;
     use ResponsibilityTestFoundation;
+
+    public function test_workspace_execute_approved_returns_completed_response_and_closes_confirmation(): void
+    {
+        $f = $this->responsibilityFoundation(2);
+        app(InventoryAllocationService::class)->ensureShadowCoverage($f['inventory'], $f['owner']);
+        $request = $this->request($f['owner'], StockRequestPurpose::PermanentTransfer, $f['inventory']->id, 1);
+        $this->approveAll($request, $f['owner']);
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($f['owner'], true);
+
+        Livewire::test(InventoryWorkspace::class)
+            ->call('setTab', 'requests')
+            ->call('prepareStockRequestExecution', $request->id)
+            ->assertSet('pendingExecutionRequestId', $request->id)
+            ->call('executePreparedStockRequest')
+            ->assertSuccessful()
+            ->assertSet('pendingExecutionRequestId', null)
+            ->assertNotified('Stock Request executed successfully')
+            ->assertSee('Completed')
+            ->assertDontSee('Execute approved')
+            ->call('executePreparedStockRequest')
+            ->assertSuccessful()
+            ->assertNotified('Stock Request executed successfully');
+
+        $this->assertSame(StockRequestStatus::Completed, $request->refresh()->status);
+        $this->assertDatabaseCount('stock_request_executions', 1);
+        $this->assertDatabaseCount('stock_request_execution_lines', 1);
+        $this->assertSame(2, $f['inventory']->refresh()->available_quantity);
+    }
+
+    public function test_workspace_owner_transfer_closes_modal_and_completed_retry_does_not_transfer_again(): void
+    {
+        $f = $this->responsibilityFoundation(2);
+        app(InventoryAllocationService::class)->ensureShadowCoverage($f['inventory'], $f['owner']);
+        $request = $this->request($f['owner'], StockRequestPurpose::PermanentTransfer, $f['inventory']->id, 1);
+        $line = $request->sourceLines()->sole();
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($f['owner'], true);
+
+        Livewire::test(InventoryWorkspace::class)
+            ->call('setTab', 'requests')
+            ->call('prepareOwnerApproveTransfer', $request->id)
+            ->set('ownerTransferQuantities', [$line->id => 1])
+            ->call('submitOwnerApproveTransfer')
+            ->assertSuccessful()
+            ->assertSet('pendingOwnerTransferRequestId', null)
+            ->assertNotified('Approved stock transferred successfully')
+            ->assertSee('Completed')
+            ->call('submitOwnerApproveTransfer')
+            ->assertSuccessful();
+
+        $this->assertDatabaseCount('stock_request_executions', 1);
+        $this->assertDatabaseCount('stock_request_execution_lines', 1);
+        $this->assertSame(1, (int) $line->refresh()->transferred_quantity);
+        $this->assertSame(2, $f['inventory']->refresh()->available_quantity);
+    }
+
+    public function test_post_commit_notification_failure_returns_the_committed_execution_and_retry(): void
+    {
+        $f = $this->responsibilityFoundation(2);
+        app(InventoryAllocationService::class)->ensureShadowCoverage($f['inventory'], $f['owner']);
+        $request = $this->request($f['owner'], StockRequestPurpose::PermanentTransfer, $f['inventory']->id, 1);
+        $this->approveAll($request, $f['owner']);
+        $this->mock(StockRequestNotificationDispatcher::class)
+            ->shouldReceive('completed')->twice()->andThrow(new \RuntimeException('Disposable notification failure'));
+        $service = app(StockRequestExecutionService::class);
+        $first = $service->execute($request, (string) Str::uuid(), $f['owner']);
+        $retry = $service->execute($request->fresh(), (string) Str::uuid(), $f['owner']);
+        $this->assertSame($first->id, $retry->id);
+        $this->assertSame(StockRequestStatus::Completed, $request->refresh()->status);
+        $this->assertDatabaseCount('stock_request_execution_lines', 1);
+    }
+
+    public function test_workspace_partial_owner_transfer_retries_reuse_the_same_contribution(): void
+    {
+        $f = $this->responsibilityFoundation(3);
+        app(InventoryAllocationService::class)->ensureShadowCoverage($f['inventory'], $f['owner']);
+        $request = $this->request($f['owner'], StockRequestPurpose::PermanentTransfer, $f['inventory']->id, 2);
+        $line = $request->sourceLines()->sole();
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($f['owner'], true);
+
+        Livewire::test(InventoryWorkspace::class)
+            ->call('setTab', 'requests')
+            ->call('prepareOwnerApproveTransfer', $request->id)
+            ->set('ownerTransferQuantities', [$line->id => 1])
+            ->call('submitOwnerApproveTransfer')
+            ->assertSuccessful()
+            ->assertSet('pendingOwnerTransferRequestId', null)
+            ->set('ownerTransferQuantities', [$line->id => 1])
+            ->call('submitOwnerApproveTransfer')
+            ->assertSuccessful();
+
+        $this->assertSame(StockRequestStatus::PartiallyApproved, $request->refresh()->status);
+        $this->assertSame(1, (int) $line->refresh()->transferred_quantity);
+        $this->assertDatabaseCount('stock_request_execution_lines', 1);
+        $this->assertSame(3, $f['inventory']->refresh()->available_quantity);
+    }
 
     public function test_permanent_transfer_moves_exact_approved_sources_without_changing_physical_or_quantity_responsibility(): void
     {

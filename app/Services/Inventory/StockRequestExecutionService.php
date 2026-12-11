@@ -71,7 +71,17 @@ class StockRequestExecutionService
         $execution = $request->purpose === StockRequestPurpose::ForOrder
             ? $this->executeForOrder($request, $idempotencyKey, $actor)
             : $this->executePermanentTransfer($request, $idempotencyKey, $actor);
-        $this->notifications->completed($request->refresh());
+        // The transfer is committed. A notification transport failure must not
+        // report that inventory execution failed or invite another transfer.
+        try {
+            $this->notifications->completed($request->refresh());
+        } catch (\Throwable $exception) {
+            try {
+                report($exception);
+            } catch (\Throwable) {
+                // Reporting is also outside the inventory transaction.
+            }
+        }
 
         return $execution;
     }
@@ -104,7 +114,7 @@ class StockRequestExecutionService
             $this->authorizeWholeRequest($actor, $locked);
             abort_unless($actor->employee?->role === EmployeeRole::Owner
                 && $this->authorization->allows($actor, InventoryPermission::DecideAllStockRequestSources), 403);
-            if ($existing = $this->existingExecution($locked, $idempotencyKey, $actor, exactOnly: true)) {
+            if ($existing = $this->existingExecution($locked, $idempotencyKey, $actor, exactOnly: $locked->status !== StockRequestStatus::Completed)) {
                 return $existing;
             }
             $this->requests->assertRequesterStillEligible($locked);

@@ -1,194 +1,80 @@
 {
   "version": 1,
-  "reason": "Separate Owner-requested Main CI-only installation from the current Main baseline; no application, database, dependency or deployment delta.",
-  "validation": "Run exact current-target release validation, all twelve regression owners, Main compatibility/data preservation rehearsals, negative policy checks and unchanged locked Pint gate on the submitted candidate.",
-  "recovery": "Revert only this reviewed infrastructure installation by a normal protected PR after Owner authorization; retain all application code, migrations, schema, data and server settings. No deployment or rollback is executed.",
+  "reason": "Independent Main operational hotfix for mixed Web Sales source loss, completed Stock Request responses/retries and automatic Sales Order invoice date; preserves PR 298 and excludes H2/H3/B9 development.",
+  "validation": "Focused disposable SQLite inventory and Livewire response/retry suites; committed MySQL 8.4 backdated automatic invoice regressions with reference guard; locked Pint; current-base consolidated ERP CI and separate Staging integration before Owner-approved Main release.",
+  "recovery": "Owner-reviewed protected forward code recovery retaining the nullable source-snapshot migration, column and all recorded evidence; no force reset, historical backfill, invoice rewrite or automatic database restoration.",
   "files": {
-    ".github/CODEOWNERS": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "416f7cec6f39318b312e46ee05067be073d6c96e7ec9b1d4deacdc70069fed23"
-    },
-    ".github/workflows/accounting-b2-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "d7796283f836a69882fdd92eeb4b29e524b3f450224a41b01aa92f0ed1b36b90"
-    },
-    ".github/workflows/ai-assistant-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "e61b0bd9c1ed5b25b109adbe979fa9cc2b24e1478c6dab3869c353e940012adc"
-    },
-    ".github/workflows/b71-marketplace-removal-lifecycle-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "8980db34cbd94373ed4ef1afda0ffa6724dcf5f1156bea41b0be0efaeb3b11e6"
-    },
-    ".github/workflows/b77-workspaces-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "5cd8b1922334589b8f129c833f3082631a2a1b620916bac1cdd6ef22ac62fe58"
-    },
-    ".github/workflows/dashboard-b74-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "2e7148ba3212f8c3b54b25746f360d59d43ef51cd643f15124d82bbfa4a1396d"
-    },
-    ".github/workflows/enterprise-auth-staging-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "764da91ac7cf9a29918ea70afb2d6ea42ceaf8649b3f874c145b88e376173664"
-    },
-    ".github/workflows/erp-ci.yml": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "da3b466d9c829dbb4d6dccccef73a19b6d49babab50024a18b7c30deedcf9695"
-    },
-    ".github/workflows/inventory-stock-scope-ui-staging-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "2dd06f3d1f5a6b25682335159dc98dc8e5dfe7902774902d8330d38eb1d1e782"
-    },
-    ".github/workflows/main-enterprise-auth-ui-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "40bfb89fdf7c9bf270ad37326e357dab95701d71e76602583cc511a14a755712"
-    },
-    ".github/workflows/main-frontend-security-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "ab8060cdef58345534809439c819583be3797200f05f6f0f0eefd3767b7c5651"
-    },
-    ".github/workflows/main-inventory-picture-integration-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "8855a873ec9c623dbba13e98a3f40f9430e9504ecf6bfa18e4712f0c6c761f8b"
-    },
     ".github/workflows/main-operational-regression-qa.yml": {
       "kind": "protected",
+      "status": "M",
+      "sha256": "4384e8d3f944d502a0bd32b445a066b265e0aa3a865e8ec6ce62ddbb5f722651"
+    },
+    "app/Services/Inventory/InventoryAllocationService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "4a2b554c4d7c6e0a50da7629aea8c1feb869f91460a0aae50456f7de8f901a5b"
+    },
+    "app/Services/Inventory/StockRequestExecutionService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "fffa2ff700c8d9d18c1ba57573bf33e5709d3f31dde60363c20a8a7a8a018415"
+    },
+    "app/Services/Invoices/TaxInvoiceService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "c1c890fa4cd8c2224837a4c6880119c4754c2f4e93d47a8336731825f165766e"
+    },
+    "app/Services/Orders/ManualSourcingShipmentService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2604717237a12f123df730b2cb6499d3757b51bab4c0c98836745949e572a9f0"
+    },
+    "app/Services/Orders/OrderService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "af85b55b0f8004f597cd34278eaf2981e61a363409bdbbf34ab1d048658c5d1b"
+    },
+    "app/Services/Orders/WebSalesService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "1852d1229d8f3f4f044d1fd88c5d01a311e3fd0293c4343f19d4fd129f945736"
+    },
+    "database/migrations/2026_12_11_150000_add_stock_source_snapshot_to_order_items.php": {
+      "kind": "migration",
       "status": "A",
-      "sha256": "0e5cc95953803ff33323c7ba2f31562c842e492d094f5fab3a4f80bf9d8f2908"
+      "sha256": "b44bea07c07f44537d74ca49ce6236fac7c92b3d20a6ed3d540ae83a6850b73c"
     },
-    ".github/workflows/main-stock-request-approval-cards-qa.yml": {
+    "resources/views/invoices/tax-invoice.blade.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "3abc519946ca539620a96c648d25c80edf52c3692047ece4c76d4138a11c2101"
+      "sha256": "9e46cc0bc3c5f7ead0660d2776ef8d048c8ab5826aef2c0391917ab2252862e4"
     },
-    ".github/workflows/multisource-stock-request-rejection-qa.yml": {
+    "tests/Feature/Inventory/StockRequestExecutionTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "25e468f3ae02a4253e6c72887de31efc6ce8a1e637497e8c3557fc3f9d55177d"
+      "sha256": "77036ecd10d05f9d3232a45fcbe39069d000c7cf550f70fdec388d8b9994e46c"
     },
-    ".github/workflows/pr296-main-release-compatibility.yml": {
+    "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "e200222080af3f7cc8b9eb3c696b8170f044d9d20515eeedd69f36fa0287f4e0"
+      "sha256": "be9ce08228d601384b8a0a178e36e99beab917d7f09e7b25873d86a818d7e74a"
     },
-    ".github/workflows/product-display-hotfix-qa.yml": {
+    "tests/Feature/Orders/ManualSourcingShipmentIntegrationTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "5a08c07521eeebc2cccf9ab81020eb70e0f5bb65a14041027f1c36b7fe1cdd50"
+      "sha256": "27d2b9c6df4beeb35006412dd7376a1f43942772ea69353d91769b52bae4c288"
     },
-    ".github/workflows/product-picture-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "3715b41278574e8eac8cf07041d1199a1ec31c96c3e11bc3d03f92fda70f73cd"
-    },
-    ".github/workflows/responsibility-b1-223-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "eca920814a3a150737747e51fa9b1380e8a702a8ee0226359b5d497b8fa37508"
-    },
-    ".github/workflows/responsibility-b2-223-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "eb8dc1c72baf62a47ceef134e75dbc8f7ea11330e9f26bd7b00d4c3708647edd"
-    },
-    ".github/workflows/stock-location-live-filter-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "2f54aa39a1d327a84d3abddedc548fd910fe12f6cf6a65240b8b8a9312de4c9d"
-    },
-    ".github/workflows/stock-product-level-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "aab79fafbdd32a4f0f7411ba66f07cbcab777c9d0b0a8d876fad86bbecf28e2f"
-    },
-    ".github/workflows/stock-request-cards-staging-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "89e7e0d80a00d73379864e790eba92fa5bb54b60d7d9c09709381d6496367344"
-    },
-    ".github/workflows/web-sales-cancellation-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "9a03e7ccb49655ab7ec824a97b8fa61df9f395c7a03f0cf1c1b5a492d069382d"
-    },
-    ".github/workflows/zip-photo-main-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "47f602f77db7a8f027592a742f0a750a0647f1cf7b6b42c505f24cd4c1bbceb4"
-    },
-    "scripts/ci/historical/b71-marketplace-removal-lifecycle-qa.sh": {
+    "tests/Support/OperationalHotfixBootstrap.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "a7506dffdb9005f1448e42e048341ebdb7794e8bab376c8e5b604944bd58a825"
-    },
-    "scripts/ci/historical/b77-workspaces-qa.sh": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "fcb132b39106ecccc9f457f187af61b8e3473f6155520bc22d8322e7ea54d67a"
-    },
-    "scripts/ci/historical/dashboard-b74-qa.sh": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "1403d86b7d9063fddd456acf9fa5ad3575de362711c03ae09b85c161d92d365a"
-    },
-    "scripts/ci/historical/product-display-hotfix-qa.sh": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "b830185927b5401fcbb71b7ab3cf92cbaf1d8cef004724d7cd5d714088803435"
-    },
-    "scripts/ci/historical/product-picture-qa.sh": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "930708de2b2263cc6cb601f3783507e97ccb07abaf32b3e48818ad30e1da3844"
-    },
-    "scripts/ci/historical/responsibility-b1-223-qa.sh": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "c3177eaf042e8a48603bd89cdcf120ab9ae20ccc61134919f16d06c666cd9b04"
-    },
-    "scripts/ci/historical/web-sales-cancellation-qa.sh": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "2fdfd3a45d86286f7004448683042cf2d8067b9cb264202b74e321eecacbea77"
-    },
-    "scripts/ci/validate_release.py": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "0fae4dde64aa237172ac758f034c9d4e60d5bb422c8f6b1d44eb3a542d185f0c"
-    },
-    "tests/CI/test_release_validation.py": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "fff2cfddfba021ed430b23e90e2b8e19b04bb3050f947b79df8d1b5cd1f2eac7"
-    },
-    "tests/CI/test_workflow_contract.py": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "aaab08ca9bf07684ffcd583a740da6b5a819a25c315cd37386ec96927df1c57e"
-    },
-    "tests/Feature/Orders/OrderFilamentTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "6b5efacf42287c53dc6b25f3939bc14c11204ec3964e84ce2c877be5d7da3186"
-    },
-    "tests/Feature/Orders/WebSalesManualConditionFormTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "3554c7f2bc87a967235f89dd35d8799f11b8ea4a1350c0caa5d3c649b70c356f"
+      "sha256": "f13d5754f443a23516bcb712d63f1df43f30df6832b9de08a86f94fd0ba3c624"
     }
   },
-  "migrations": {}
+  "migrations": {
+    "database/migrations/2026_12_11_150000_add_stock_source_snapshot_to_order_items.php": {
+      "upgrade": "Ordinary migrate on new disposable SQLite and MySQL schemas; adds only nullable JSON order_items.stock_source_snapshot and performs no historical update or backfill.",
+      "compatibility": "Existing normal order creation fixtures omit the nullable field successfully. Old code can continue inserting without it; immutable reservations and invoices are preserved.",
+      "recovery": "Retain the migration and nullable column during forward code recovery. Down refuses to drop recorded source snapshots; no production rollback is automatic."
+    }
+  }
 }

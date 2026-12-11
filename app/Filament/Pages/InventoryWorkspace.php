@@ -4,11 +4,13 @@ namespace App\Filament\Pages;
 
 use App\DTOs\StockRequests\CreateStockRequestData;
 use App\DTOs\StockRequests\StockRequestItemData;
+use App\Enums\EmployeeRole;
 use App\Enums\InventoryPermission;
 use App\Enums\InventoryReservationStatus;
 use App\Enums\ProductPermission;
 use App\Enums\StockRequestPurpose;
 use App\Enums\StockRequestSourceStatus;
+use App\Enums\StockRequestStatus;
 use App\Filament\Concerns\OpensWorkspaceRecordDialog;
 use App\Filament\Pages\Inventory\InventoryOverview;
 use App\Filament\Pages\Inventory\StockAdjustments;
@@ -123,7 +125,16 @@ class InventoryWorkspace extends Page
 
     public ?int $pendingExecutionRequestId = null;
 
+    #[Locked]
+    public ?int $completedExecutionRequestId = null;
+
     public ?int $pendingOwnerTransferRequestId = null;
+
+    #[Locked]
+    public ?int $lastOwnerTransferRequestId = null;
+
+    #[Locked]
+    public ?string $ownerTransferSubmissionKey = null;
 
     /** @var array<int|string, int|string> */
     public array $ownerTransferQuantities = [];
@@ -690,8 +701,9 @@ class InventoryWorkspace extends Page
 
     public function executePreparedStockRequest(): void
     {
-        abort_unless($this->pendingExecutionRequestId !== null, 403);
-        $request = $this->authorizedExecutableRequest($this->pendingExecutionRequestId);
+        $requestId = $this->pendingExecutionRequestId ?? $this->completedExecutionRequestId;
+        abort_unless($requestId !== null, 403);
+        $request = $this->authorizedExecutableRequest($requestId, allowCompleted: true);
         $this->pendingExecutionRequestId = null;
 
         try {
@@ -699,6 +711,8 @@ class InventoryWorkspace extends Page
                 $request, (string) str()->uuid(), auth()->user()
             );
             if ($execution instanceof StockRequestExecution) {
+                $this->completedExecutionRequestId = $request->id;
+                $this->dispatch('workspace-stock-changed');
                 Notification::make()->success()->title('Stock Request executed successfully')->send();
             }
         } catch (AuthorizationException $e) {
@@ -722,7 +736,7 @@ class InventoryWorkspace extends Page
             && app(StockRequestExecutionService::class)->canExecute($user, $request);
     }
 
-    private function authorizedExecutableRequest(int $requestId): StockRequest
+    private function authorizedExecutableRequest(int $requestId, bool $allowCompleted = false): StockRequest
     {
         abort_unless(static::canAccess()
             && $requestId > 0
@@ -734,7 +748,10 @@ class InventoryWorkspace extends Page
             ->whereKey($requestId)->first();
         abort_unless($request instanceof StockRequest, 404);
         abort_unless(app(StockRequestService::class)->canView($user, $request), 403);
-        abort_unless(app(StockRequestExecutionService::class)->canExecute($user, $request), 403);
+        abort_unless(app(StockRequestExecutionService::class)->canExecute($user, $request)
+            || ($allowCompleted && $request->status === StockRequestStatus::Completed
+                && app(InventoryAuthorization::class)->allows($user, InventoryPermission::ExecuteStockRequests)
+                && app(StockRequestService::class)->hasCompleteOperationalScope($user, $request)), 403);
 
         return $request;
     }
@@ -893,6 +910,7 @@ class InventoryWorkspace extends Page
     {
         $request = $this->authorizedOwnerTransferRequest($requestId);
         $this->pendingOwnerTransferRequestId = $request->id;
+        $this->ownerTransferSubmissionKey = (string) Str::uuid();
         $this->ownerTransferQuantities = $request->sourceLines()
             ->where('status', StockRequestSourceStatus::Pending->value)
             ->orderBy('id')->pluck('id')->mapWithKeys(fn (int $id): array => [$id => 0])->all();
@@ -901,13 +919,19 @@ class InventoryWorkspace extends Page
     public function cancelOwnerApproveTransfer(): void
     {
         $this->pendingOwnerTransferRequestId = null;
+        $this->lastOwnerTransferRequestId = null;
+        $this->ownerTransferSubmissionKey = null;
         $this->ownerTransferQuantities = [];
     }
 
     public function submitOwnerApproveTransfer(): void
     {
-        abort_unless($this->pendingOwnerTransferRequestId !== null, 403);
-        $request = $this->authorizedOwnerTransferRequest($this->pendingOwnerTransferRequestId);
+        $requestId = $this->pendingOwnerTransferRequestId ?? $this->lastOwnerTransferRequestId;
+        abort_unless($requestId !== null && $this->ownerTransferSubmissionKey !== null, 403);
+        $request = $this->authorizedOwnerTransferRequest($requestId, allowCompleted: true);
+        $completed = $request->status === StockRequestStatus::Completed;
+        $replay = $request->execution()->where(fn ($query) => $query->where('idempotency_key', $this->ownerTransferSubmissionKey)
+            ->orWhereHas('lines', fn ($line) => $line->where('idempotency_key', $this->ownerTransferSubmissionKey)))->exists();
 
         // Validate every submitted source against this exact request before
         // passing it to the existing transaction/locking implementation.
@@ -915,7 +939,7 @@ class InventoryWorkspace extends Page
             ->where('status', StockRequestSourceStatus::Pending->value)
             ->get()->keyBy('id');
         $quantities = [];
-        foreach ($this->ownerTransferQuantities as $lineId => $rawQuantity) {
+        foreach ($completed || $replay ? [] : $this->ownerTransferQuantities as $lineId => $rawQuantity) {
             abort_unless(ctype_digit((string) $lineId) && $pending->has((int) $lineId), 403);
             if (filter_var($rawQuantity, FILTER_VALIDATE_INT) === false || (int) $rawQuantity < 0) {
                 Notification::make()->warning()->title('Invalid approval quantity')
@@ -938,7 +962,7 @@ class InventoryWorkspace extends Page
 
         $alreadyApproved = $request->sourceLines()->where('approved_quantity', '>', 0)
             ->whereColumn('approved_quantity', '>', 'transferred_quantity')->exists();
-        if ($quantities === [] && ! $alreadyApproved) {
+        if (! $completed && ! $replay && $quantities === [] && ! $alreadyApproved) {
             Notification::make()->warning()->title('No stock selected')
                 ->body('Enter a quantity for a pending source or approve stock first.')->send();
 
@@ -947,10 +971,13 @@ class InventoryWorkspace extends Page
 
         try {
             $execution = app(StockRequestExecutionService::class)->approveAndTransfer(
-                $request, (string) str()->uuid(), auth()->user(), $quantities
+                $request, $this->ownerTransferSubmissionKey, auth()->user(), $quantities
             );
-            $this->cancelOwnerApproveTransfer();
             if ($execution instanceof StockRequestExecution) {
+                $this->lastOwnerTransferRequestId = $request->id;
+                $this->pendingOwnerTransferRequestId = null;
+                $this->ownerTransferQuantities = [];
+                $this->dispatch('workspace-stock-changed');
                 Notification::make()->success()->title('Approved stock transferred successfully')->send();
             }
         } catch (AuthorizationException $e) {
@@ -974,7 +1001,7 @@ class InventoryWorkspace extends Page
             && app(StockRequestExecutionService::class)->canApproveAndTransfer($user, $request);
     }
 
-    private function authorizedOwnerTransferRequest(int $requestId): StockRequest
+    private function authorizedOwnerTransferRequest(int $requestId, bool $allowCompleted = false): StockRequest
     {
         abort_unless(static::canAccess() && $requestId > 0
             && StockRequestResource::canViewAny(), 403);
@@ -984,7 +1011,12 @@ class InventoryWorkspace extends Page
             ->whereKey($requestId)->first();
         abort_unless($request instanceof StockRequest, 404);
         abort_unless(app(StockRequestService::class)->canView($user, $request), 403);
-        abort_unless(app(StockRequestExecutionService::class)->canApproveAndTransfer($user, $request), 403);
+        abort_unless(app(StockRequestExecutionService::class)->canApproveAndTransfer($user, $request)
+            || ($allowCompleted && $request->status === StockRequestStatus::Completed
+                && $user->employee?->role === EmployeeRole::Owner
+                && app(InventoryAuthorization::class)->allows($user, InventoryPermission::ExecuteStockRequests)
+                && app(InventoryAuthorization::class)->allows($user, InventoryPermission::DecideAllStockRequestSources)
+                && app(StockRequestService::class)->hasCompleteOperationalScope($user, $request)), 403);
 
         return $request;
     }

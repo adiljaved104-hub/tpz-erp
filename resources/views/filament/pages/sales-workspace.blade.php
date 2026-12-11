@@ -210,7 +210,7 @@
                                         <td>{{ $update['item_count'] }} / {{ number_format($update['units']) }}</td>
                                         @if($canSeeOverviewAmounts)<td class="text-right font-semibold">{{ $update['amount'] !== null ? number_format((float) $update['amount'], 2) : '—' }}</td>@endif
                                         <td><span class="tpz-reference-status-badge tpz-reference-status-badge--{{ \App\Support\WorkspaceVisuals::recordTone($update['status']) }}">{{ $update['status'] }}</span></td>
-                                        <td><x-filament::button type="button" color="gray" size="xs" icon="heroicon-o-eye" wire:click="openSalesRecord('{{ $update['type'] }}', {{ $update['id'] }})">View</x-filament::button></td>
+                                        <td>@include('filament.pages.partials.native-sales-row-actions', ['type' => $update['type'], 'id' => $update['id'], 'reference' => $update['reference'], 'canEdit' => $update['can_edit'] ?? false])</td>
                                     </tr>
                                 @endforeach
                                 @if($salesRecentUpdates->isEmpty())
@@ -389,7 +389,7 @@
                                     @if($canSeeOrderValues)<td class="text-right font-semibold tabular-nums">{{ number_format((float) ($order->grand_total ?? 0), 2) }}</td>@endif
                                     <td class="tpz-b61-status"><x-filament::badge :color="$order->status?->getColor() ?? 'gray'">{{ $order->status?->getLabel() ?? 'Unknown' }}</x-filament::badge></td>
                                     <td class="tpz-b61-tax">@include('filament.orders.marketplace-invoice-status', ['order' => $order])</td>
-                                    <td class="tpz-b61-action"><x-filament::button type="button" size="xs" color="gray" wire:click="openSalesRecord('orders', {{ $order->id }})">View</x-filament::button></td>
+                                    <td class="tpz-b61-action">@include('filament.pages.partials.native-sales-row-actions', ['type' => 'orders', 'id' => $order->id, 'reference' => $order->reference, 'canEdit' => \App\Livewire\Workspaces\Records\EmbeddedViewOrder::canEditWorkspaceRecord($order)])</td>
                                 </tr>
                             @empty
                                 <tr><td colspan="{{ $canSeeOrderValues ? 11 : 10 }}" class="py-8 text-center text-sm text-gray-500">No Sales Orders match these filters.</td></tr>
@@ -424,7 +424,7 @@
                                     <td class="text-right tabular-nums">{{ number_format($order->units ?? 0) }}</td>
                                     @if($canSeeWebSalesValues)<td class="text-right font-semibold tabular-nums">{{ number_format((float) ($order->grand_total ?? 0), 2) }}</td>@endif
                                     <td><x-filament::badge :color="$order->status?->getColor() ?? 'gray'">{{ $order->status?->getLabel() ?? 'Unknown' }}</x-filament::badge></td>
-                                    <td><x-filament::button type="button" size="xs" color="gray" wire:click="openSalesRecord('webSales', {{ $order->id }})">View</x-filament::button></td>
+                                    <td>@include('filament.pages.partials.native-sales-row-actions', ['type' => 'webSales', 'id' => $order->id, 'reference' => $order->reference, 'canEdit' => \App\Livewire\Workspaces\Records\EmbeddedViewWebSalesOrder::canEditWorkspaceRecord($order)])</td>
                                 </tr>
                             @empty
                                 <tr><td colspan="{{ $canSeeWebSalesValues ? 10 : 9 }}" class="py-8 text-center text-sm text-gray-500">No Web Sales Orders match these filters.</td></tr>

@@ -38,6 +38,10 @@ jobs:
             database: tpz_renewed_direct_ship_test
             bootstrap: tests/Support/B94PerformanceBootstrap.php
             suites: tests/Feature/Inventory/InventoryAdjustmentTest.php tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php
+          - batch: operational-hotfix
+            database: tpz_renewed_direct_ship_test
+            bootstrap: tests/Support/RenewedDirectShipmentMysqlBootstrap.php
+            suites: tests/Feature/Orders/ManualSourcingShipmentIntegrationTest.php tests/Feature/Inventory/StockRequestExecutionTest.php
     services:
       mysql:
         image: mysql:8.4

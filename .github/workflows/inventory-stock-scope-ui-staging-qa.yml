@@ -1,3 +1,4 @@
+# Manual inventory scope replay; ERP CI runs the full suites.
 name: Staging Inventory Scope and Stock Request Privacy QA (non-deploying)
 
 on:

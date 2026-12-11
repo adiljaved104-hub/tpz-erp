@@ -1,0 +1,193 @@
+{
+  "version": 1,
+  "reason": "Replace historical feature boundaries with permanent ERP regression and current-release gates; no application or deployment changes.",
+  "validation": "Eleven negative-policy/workflow contract tests; parsed workflow YAML and shell; merged-candidate ERP suite execution exposed and now tests two obsolete UI harness assumptions; unchanged locked Pint gate verifies changed PHP.",
+  "recovery": "Revert the reviewed CI infrastructure commit through a forward PR; no server, database, migration, dependency or application change to undo.",
+  "files": {
+    ".github/CODEOWNERS": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "416f7cec6f39318b312e46ee05067be073d6c96e7ec9b1d4deacdc70069fed23"
+    },
+    ".github/workflows/accounting-b2-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "d7796283f836a69882fdd92eeb4b29e524b3f450224a41b01aa92f0ed1b36b90"
+    },
+    ".github/workflows/ai-assistant-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "e61b0bd9c1ed5b25b109adbe979fa9cc2b24e1478c6dab3869c353e940012adc"
+    },
+    ".github/workflows/b71-marketplace-removal-lifecycle-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "8980db34cbd94373ed4ef1afda0ffa6724dcf5f1156bea41b0be0efaeb3b11e6"
+    },
+    ".github/workflows/b77-workspaces-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "a960b3a446b91e59263b1b8e33d886a9db54a19dacedbee4caa52533d8f12a72"
+    },
+    ".github/workflows/b94a-performance-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "f3e4d8eeed90133454957552ce74185bb405b890b6a4932e5df2cf75ec95506d"
+    },
+    ".github/workflows/dashboard-b74-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2e7148ba3212f8c3b54b25746f360d59d43ef51cd643f15124d82bbfa4a1396d"
+    },
+    ".github/workflows/enterprise-auth-staging-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "764da91ac7cf9a29918ea70afb2d6ea42ceaf8649b3f874c145b88e376173664"
+    },
+    ".github/workflows/erp-ci.yml": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "91781b9550ee8c45bc77d9b891208d14e920a667b6846dbd995120af46714855"
+    },
+    ".github/workflows/inventory-stock-scope-ui-staging-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2dd06f3d1f5a6b25682335159dc98dc8e5dfe7902774902d8330d38eb1d1e782"
+    },
+    ".github/workflows/main-enterprise-auth-ui-qa.yml": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "40bfb89fdf7c9bf270ad37326e357dab95701d71e76602583cc511a14a755712"
+    },
+    ".github/workflows/main-stock-request-approval-cards-qa.yml": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "3abc519946ca539620a96c648d25c80edf52c3692047ece4c76d4138a11c2101"
+    },
+    ".github/workflows/main-websales-qc-trn-stock-scope-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "9f2e6a5c1fbf088381f9e7bbee6315b8f5bc597fff25930d3a57f926f627468c"
+    },
+    ".github/workflows/multisource-stock-request-rejection-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "25e468f3ae02a4253e6c72887de31efc6ce8a1e637497e8c3557fc3f9d55177d"
+    },
+    ".github/workflows/pr294-pr295-staging-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "f42725b45c30ef71dccf177a718a65ee041842c351e4840eda7f1c6af3e3e0e3"
+    },
+    ".github/workflows/pr296-main-release-compatibility.yml": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "e200222080af3f7cc8b9eb3c696b8170f044d9d20515eeedd69f36fa0287f4e0"
+    },
+    ".github/workflows/product-display-hotfix-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "5a08c07521eeebc2cccf9ab81020eb70e0f5bb65a14041027f1c36b7fe1cdd50"
+    },
+    ".github/workflows/product-picture-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "3715b41278574e8eac8cf07041d1199a1ec31c96c3e11bc3d03f92fda70f73cd"
+    },
+    ".github/workflows/responsibility-b1-223-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "9b7be7a6ec513044b5b0e577106d384e563d92cbd72642b329962ed41270d5eb"
+    },
+    ".github/workflows/stock-location-live-filter-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2f54aa39a1d327a84d3abddedc548fd910fe12f6cf6a65240b8b8a9312de4c9d"
+    },
+    ".github/workflows/stock-product-level-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "aab79fafbdd32a4f0f7411ba66f07cbcab777c9d0b0a8d876fad86bbecf28e2f"
+    },
+    ".github/workflows/stock-request-cards-staging-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "89e7e0d80a00d73379864e790eba92fa5bb54b60d7d9c09709381d6496367344"
+    },
+    ".github/workflows/web-sales-cancellation-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "9a03e7ccb49655ab7ec824a97b8fa61df9f395c7a03f0cf1c1b5a492d069382d"
+    },
+    ".github/workflows/zip-photo-main-qa.yml": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "47f602f77db7a8f027592a742f0a750a0647f1cf7b6b42c505f24cd4c1bbceb4"
+    },
+    "scripts/ci/historical/b71-marketplace-removal-lifecycle-qa.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "a7506dffdb9005f1448e42e048341ebdb7794e8bab376c8e5b604944bd58a825"
+    },
+    "scripts/ci/historical/b77-workspaces-qa.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "fcb132b39106ecccc9f457f187af61b8e3473f6155520bc22d8322e7ea54d67a"
+    },
+    "scripts/ci/historical/dashboard-b74-qa.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "1403d86b7d9063fddd456acf9fa5ad3575de362711c03ae09b85c161d92d365a"
+    },
+    "scripts/ci/historical/pr294-pr295-staging-qa.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "3ea4968c4701d2c63f5ed560b8a3874fef6b93adc16834641a9ca9a7b4492300"
+    },
+    "scripts/ci/historical/product-display-hotfix-qa.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "b830185927b5401fcbb71b7ab3cf92cbaf1d8cef004724d7cd5d714088803435"
+    },
+    "scripts/ci/historical/product-picture-qa.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "930708de2b2263cc6cb601f3783507e97ccb07abaf32b3e48818ad30e1da3844"
+    },
+    "scripts/ci/historical/responsibility-b1-223-qa.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "c3177eaf042e8a48603bd89cdcf120ab9ae20ccc61134919f16d06c666cd9b04"
+    },
+    "scripts/ci/historical/web-sales-cancellation-qa.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "2fdfd3a45d86286f7004448683042cf2d8067b9cb264202b74e321eecacbea77"
+    },
+    "scripts/ci/validate_release.py": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "0fae4dde64aa237172ac758f034c9d4e60d5bb422c8f6b1d44eb3a542d185f0c"
+    },
+    "tests/CI/test_release_validation.py": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "fff2cfddfba021ed430b23e90e2b8e19b04bb3050f947b79df8d1b5cd1f2eac7"
+    },
+    "tests/CI/test_workflow_contract.py": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "1eb8397a17413d3ed2e94916c6259a4c4c1e33c46424935986c9b3f5ec7ab740"
+    },
+    "tests/Feature/Orders/OrderFilamentTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "6b5efacf42287c53dc6b25f3939bc14c11204ec3964e84ce2c877be5d7da3186"
+    },
+    "tests/Feature/Orders/WebSalesManualConditionFormTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "3554c7f2bc87a967235f89dd35d8799f11b8ea4a1350c0caa5d3c649b70c356f"
+    }
+  }
+}

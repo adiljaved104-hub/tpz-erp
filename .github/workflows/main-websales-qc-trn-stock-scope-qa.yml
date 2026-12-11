@@ -3,8 +3,6 @@ name: Main Web Sales QC, TRN and adjustment scope QA (non-deploying)
 on:
   push:
     branches: [codex/main-websales-qc-trn-stock-scope]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

@@ -40,6 +40,7 @@ class GenerateMarketplaceInvoiceAction
                 return [
                     'invoice_customer_name' => $order->invoice_customer_name,
                     'invoice_customer_address' => $order->invoice_customer_address,
+                    'invoice_customer_trn' => $order->invoice_customer_trn,
                     'items' => $order->items->map(fn ($item): array => ['id' => $item->id, 'product' => $item->product_name,
                         'invoice_description' => $item->invoice_description])->all(),
                 ];
@@ -47,6 +48,7 @@ class GenerateMarketplaceInvoiceAction
             ->schema([
                 TextInput::make('invoice_customer_name')->label('Customer Name')->required()->maxLength(255),
                 Textarea::make('invoice_customer_address')->label('Customer Address')->required()->maxLength(2000)->rows(2),
+                TextInput::make('invoice_customer_trn')->label('Customer TRN Number')->rules(['nullable', 'string', 'regex:/^[0-9]{15}$/'])->maxLength(15),
                 Repeater::make('items')->schema([
                     Hidden::make('id')->required(),
                     Placeholder::make('product')->content(fn ($get): string => (string) $get('product')),

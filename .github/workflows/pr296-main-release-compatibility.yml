@@ -1,0 +1,125 @@
+name: PR 296 Main release compatibility (non-deploying)
+
+on:
+  push:
+    branches: [codex/pr296-main-release]
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/pr296-main-release-compatibility.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - batch: main-workspace
+            database: tpz_renewed_direct_ship_test
+            bootstrap: tests/Support/B94PerformanceBootstrap.php
+          - batch: main-invoice-forms
+            database: tpz_marketplace_invoice_b6_test
+            bootstrap: tests/Support/MarketplaceInvoiceB6MysqlBootstrap.php
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: ${{ matrix.database }}
+          MYSQL_USER: tpz_test
+          MYSQL_PASSWORD: disposable_ci_only
+          MYSQL_ROOT_PASSWORD: disposable_root_only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdisposable_root_only"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: ${{ matrix.database }}
+      DB_USERNAME: tpz_test
+      DB_PASSWORD: disposable_ci_only
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      ERP_BACKUP_SCHEDULE_ENABLED: 'false'
+      HIKVISION_ENABLED: 'false'
+      MARKETPLACE_BROWSER_WORKER_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, pdo_sqlite, gd
+          coverage: none
+      - name: Locked dependencies and temporary key
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts
+          echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
+      - name: Main isolation, accepted code parity, exact nullable migration and Pint
+        run: |
+          base=98eede6d7acb102504eae920ef3b11fb74d362c5
+          accepted=9184fc98439d2dea79cf6f41512b6d512849bf62
+          staging_base=110b8bc18570aa72438c5604631ec7dee6c2e1c9
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --check "$base" HEAD
+          test -z "$(git diff --name-only "$base" HEAD -- composer.json composer.lock package.json package-lock.json config app/Services/Accounting app/Services/Responsibilities app/Livewire app/Support resources/css resources/js resources/views/invoices resources/views/filament/pages/sales-workspace.blade.php)"
+          expected=database/migrations/2026_12_10_120000_add_invoice_customer_trn_to_orders.php
+          test "$(git diff --name-status "$base" HEAD -- database/migrations)" = "$(printf 'A\t%s' "$expected")"
+          git diff --exit-code "$staging_base" "$base" -- database/migrations
+          mapfile -t accepted_paths < <(git diff --name-only "$staging_base" "$accepted" -- app resources tests database/migrations)
+          unexpected=$(comm -23 <(git diff --name-only "$base" HEAD -- app resources tests database/migrations | sort) <(printf '%s\n' "${accepted_paths[@]}" | sort))
+          test -z "$unexpected"
+          for path in "${accepted_paths[@]}"; do
+            case "$path" in
+              app/Filament/Pages/SalesWorkspace.php|tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php) continue ;;
+            esac
+            git diff --exit-code "$accepted" HEAD -- "$path"
+          done
+          test "$(git diff --numstat "$base" HEAD -- app/Filament/Pages/SalesWorkspace.php)" = "$(printf '1\t0\tapp/Filament/Pages/SalesWorkspace.php')"
+          mapfile -t paths < <(git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php')
+          for path in "${paths[@]}"; do php -l "$path"; done
+          vendor/bin/pint --test "${paths[@]}"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Locked Main assets and Blade compilation
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          php artisan view:cache
+      - name: Empty disposable Main compatibility schema only
+        env:
+          DB_USERNAME: root
+          DB_PASSWORD: disposable_root_only
+        run: php artisan migrate --force --no-interaction
+      - name: Existing Main workspace entry points and permissions
+        if: matrix.batch == 'main-workspace'
+        run: |
+          vendor/bin/phpunit --bootstrap ${{ matrix.bootstrap }} --log-junit main-workspace.xml --filter 'test_sales_order_modal_save|test_sales_workspace_create_order|test_sales_workspace_requires_selected_order|test_web_sales_workspace|test_inventory_workspace_embeds_adjustments|test_phase5_invoice_modal|test_tax_invoice_workspace_tab' tests/Feature/Navigation/NativeWorkspacesTest.php
+          vendor/bin/phpunit --bootstrap ${{ matrix.bootstrap }} --log-junit main-web-customer.xml --filter 'test_generate_invoice_service_snapshots_customer_trn|test_generate_invoice_service_copies_optional_web_sales_trn|test_selected_web_sales_product|test_tax_invoice_generation_is_idempotent' tests/Feature/Orders/WebSalesWorkflowV2Test.php
+          vendor/bin/phpunit --bootstrap ${{ matrix.bootstrap }} --log-junit main-adjustment-retry.xml --filter test_restricted_adjustment_replay_checks_identity_without_reposting_exhausted_stock tests/Feature/Inventory/InventoryAdjustmentTest.php
+          vendor/bin/phpunit --bootstrap ${{ matrix.bootstrap }} --log-junit main-performance.xml --filter 'test_seven_initial_documents|test_owner_and_employee_rows_have_bounded_queries' tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php
+      - name: Classic and Main workspace TRN transport to issued invoice
+        if: matrix.batch == 'main-invoice-forms'
+        run: vendor/bin/phpunit --bootstrap ${{ matrix.bootstrap }} --log-junit main-invoice-forms.xml --filter test_actual_filament_creation_forms_keep_metadata_and_issue_after_shipment tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pr296-${{ matrix.batch }}
+          include-hidden-files: true
+          path: |
+            main-*.xml
+            .codex/b94a-performance-*.json

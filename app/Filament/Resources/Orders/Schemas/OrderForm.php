@@ -243,6 +243,7 @@ class OrderForm
                     ->live()->afterStateUpdated(fn (Get $get, Set $set) => self::clearIneligibleOverride($get, $set)),
                 Hidden::make('invoice_customer_name')->rules(['nullable', 'string', 'max:255']),
                 Hidden::make('invoice_customer_address')->rules(['nullable', 'string', 'max:2000']),
+                Hidden::make('invoice_customer_trn')->rules(['nullable', 'string', 'regex:/^[0-9]{15}$/']),
             ]),
             Section::make('Notes')->schema([
                 Textarea::make('notes')->hiddenLabel()->placeholder('Enter notes (optional)')->maxLength(5000)->rows(2),
@@ -267,7 +268,12 @@ class OrderForm
 
     public static function containsRenewed(array $items): bool
     {
-        return Product::query()->whereKey(collect($items)->pluck('product_id')->filter())->get(['condition'])
+        $productIds = collect($items)->pluck('product_id')->filter()->unique();
+        if ($productIds->isEmpty()) {
+            return false;
+        }
+
+        return Product::query()->whereKey($productIds)->get(['condition'])
             ->contains(fn (Product $product): bool => app(RenewedQcRequirement::class)->conditionRequires($product->condition));
     }
 
@@ -636,6 +642,7 @@ class OrderForm
         $platformId = filled($state) ? (int) $state : null;
         $set('invoice_customer_name', null);
         $set('invoice_customer_address', null);
+        $set('invoice_customer_trn', null);
         $enabled = app(MarketplaceInvoiceMetadata::class)->enabled($platformId);
         foreach (($get('items') ?? []) as $key => $item) {
             $title = $enabled ? app(OrderResponsibilityScopeService::class)->applyProducts(

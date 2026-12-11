@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Str;
 
 class OrderItem extends Model
@@ -24,6 +25,7 @@ class OrderItem extends Model
             'vat_rate' => 'decimal:4',
             'vat_amount' => 'decimal:2',
             'line_total' => 'decimal:2',
+            'stock_source_snapshot' => 'array',
         ];
     }
 
@@ -93,6 +95,12 @@ class OrderItem extends Model
     public function manualSourcingLine(): HasOne
     {
         return $this->hasOne(WebSalesManualSourcingLine::class);
+    }
+
+    public function allocationConsumptionEvents(): MorphMany
+    {
+        return $this->morphMany(InventoryAllocationEvent::class, 'source')
+            ->whereIn('event_type', ['direct_fulfilment_consumption', 'legacy_system_consumption']);
     }
 
     public function qcAssignments(): HasMany

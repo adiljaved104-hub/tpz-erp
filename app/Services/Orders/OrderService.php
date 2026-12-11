@@ -1280,6 +1280,26 @@ class OrderService
             // Supplier-direct lines are fulfilled by the atomic manual-sourcing
             // shipment transaction and must never reserve warehouse stock.
             $physicalItems = $items->reject(fn (OrderItem $item): bool => $manualLines->get($item->id)?->source_mode === 'supplier_direct');
+            $unreservedItems = $physicalItems->reject(function (OrderItem $item) use ($order): bool {
+                $reservation = $item->reservation()->lockForUpdate()->first();
+                if ($reservation === null || $reservation->status->value === 'released') {
+                    if ($reservation !== null && $reservation->allocationLines()->where('status', 'reserved')->exists()) {
+                        throw ValidationException::withMessages(['items' => 'Released reservation attribution is inconsistent. Owner reconciliation is required.']);
+                    }
+                    if ($item->fulfillmentItem()->exists() || $item->allocationConsumptionEvents()->exists()) {
+                        throw ValidationException::withMessages(['items' => 'This line already records stock consumption. Owner reconciliation is required before shipment; stock cannot be deducted again.']);
+                    }
+
+                    return false;
+                }
+                if ($reservation->status->value !== 'active' || $reservation->quantity !== $item->ordered_quantity
+                    || $reservation->product_id !== $item->product_id || $reservation->warehouse_id !== $order->warehouse_id
+                    || (int) $reservation->allocationLines()->where('status', 'reserved')->sum('quantity') !== $item->ordered_quantity) {
+                    throw ValidationException::withMessages(['items' => 'Existing reservation evidence is inconsistent. Owner reconciliation is required.']);
+                }
+
+                return true;
+            });
 
             if ($items->isEmpty()) {
                 throw ValidationException::withMessages(['items' => 'Add at least one Product before reserving.']);
@@ -1290,7 +1310,7 @@ class OrderService
                 ->whereIn('product_id', $physicalItems->pluck('product_id'))
                 ->orderBy('product_id')->lockForUpdate()->get()->keyBy('product_id');
 
-            $requiredByProduct = $physicalItems->groupBy('product_id')->map(fn ($group): int => (int) $group->sum('ordered_quantity'));
+            $requiredByProduct = $unreservedItems->groupBy('product_id')->map(fn ($group): int => (int) $group->sum('ordered_quantity'));
             foreach ($requiredByProduct as $productId => $requiredQuantity) {
                 $product = Product::query()->products()->lockForUpdate()->findOrFail((int) $productId);
                 $inventory = $inventories->get((int) $productId);
@@ -1329,7 +1349,17 @@ class OrderService
             $movementGroup = (string) Str::uuid();
             $quantity = 0;
 
-            foreach ($physicalItems as $item) {
+            foreach ($unreservedItems as $item) {
+                $sources = $exactAllocationSourcesByItemId[$item->id] ?? null;
+                $recordedSources = false;
+                if ($order->web_sales_channel !== null && $manualLines->isNotEmpty() && $manualLines->get($item->id) === null && $sources === null) {
+                    $sources = $item->stock_source_snapshot['accounts'] ?? null;
+                    if (! is_array($sources) || $sources === []) {
+                        throw ValidationException::withMessages(['items' => 'This mixed Web Sale has no recorded stock source for '.$item->sku.'. Owner-approved sourcing reconciliation is required.']);
+                    }
+                    app(InventoryAllocationService::class)->assertOrderSources($inventories->get($item->product_id), $sources, $item->ordered_quantity, $actor);
+                    $recordedSources = true;
+                }
                 $this->inventory->reserveOrderItem(
                     $item->setRelation('order', $order),
                     $actor,
@@ -1338,8 +1368,8 @@ class OrderService
                     $postingKeys[$item->id],
                     $movementGroup,
                     $allocationAssignments[$item->product_id] ?? null,
-                    $exactAllocationSourcesByItemId[$item->id] ?? null,
-                    $authorizeExactSources,
+                    $sources,
+                    $authorizeExactSources || $recordedSources,
                 );
                 if ($item->upgradeSelection !== null) {
                     $this->upgrades->reserveComponents(

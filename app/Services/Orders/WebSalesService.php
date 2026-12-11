@@ -11,11 +11,14 @@ use App\Enums\WebSalesPermission;
 use App\Exceptions\DefaultWarehouseException;
 use App\Exceptions\InvalidOrderTransitionException;
 use App\Models\Order;
+use App\Models\ProductInventory;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\DefaultWarehouseService;
+use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Qc\RenewedQcRequirement;
+use App\Services\ReferenceSequenceService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -42,10 +45,46 @@ class WebSalesService
         }
         $data = $this->materializeManualLines($data, $actor);
         $isManual = collect($data->items)->contains(fn ($item): bool => $item->sourceType === 'manual_sourced');
-        $order = $isManual ? $this->orders->saveDraft($this->orderData($data, $actor), $actor) : $this->orders->saveAndReserve($this->orderData($data, $actor), $actor);
         if ($isManual) {
-            $order->forceFill(['status' => OrderStatus::PendingReview])->save();
-            $this->manualSourcing->recordLines($order, $data->items, $actor);
+            $orderData = $this->orderData($data, $actor);
+            $reference = app(ReferenceSequenceService::class)->nextSalesOrderReference((int) substr($orderData->orderDate, 0, 4));
+            $order = DB::transaction(function () use ($orderData, $data, $actor, $reference): Order {
+                $order = $this->orders->saveDraft($orderData, $actor, preallocatedReference: $reference);
+                // A concurrent retry must not rewrite a confirmed order's source evidence.
+                if ($order->status !== OrderStatus::Draft) {
+                    return $order;
+                }
+                $ledger = app(InventoryAllocationService::class);
+                $planned = [];
+                foreach ($order->items()->orderBy('line_number')->get() as $index => $item) {
+                    $input = $data->items[$index];
+                    if ($input->sourceType === 'manual_sourced') {
+                        continue;
+                    }
+                    $inventory = ProductInventory::query()->where('product_id', $item->product_id)
+                        ->where('warehouse_id', $order->warehouse_id)->lockForUpdate()->first();
+                    if ($inventory === null) {
+                        throw ValidationException::withMessages(['items' => 'Existing-product lines require received warehouse stock. Use the manual sourcing workflow for unreceived products.']);
+                    }
+                    $ledger->ensureShadowCoverage($inventory, $actor);
+                    $sources = $input->allocationSources ?? $ledger->plannedOrderSources($item, $inventory, $actor, $planned[$inventory->id] ?? []);
+                    $ledger->assertOrderSources($inventory, $sources, $item->ordered_quantity, $actor);
+                    $combined = $planned[$inventory->id] ?? [];
+                    foreach ($sources as $accountId => $quantity) {
+                        $combined[$accountId] = ($combined[$accountId] ?? 0) + $quantity;
+                    }
+                    $ledger->assertOrderSources($inventory, $combined, array_sum($combined), $actor);
+                    $planned[$inventory->id] = $combined;
+                    $item->forceFill(['stock_source_snapshot' => ['accounts' => $sources, 'selected_by_user_id' => $actor->id]])->save();
+                    $this->activity->log('web_sales.stock_source_recorded', $actor, $item, ['order_id' => $order->id, 'accounts' => $sources]);
+                }
+                $this->manualSourcing->recordLines($order, $data->items, $actor);
+                $order->forceFill(['status' => OrderStatus::PendingReview])->save();
+
+                return $order;
+            }, 5);
+        } else {
+            $order = $this->orders->saveAndReserve($this->orderData($data, $actor), $actor);
         }
         $this->logCreated($order, $actor, false);
 

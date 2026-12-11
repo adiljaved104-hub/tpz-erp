@@ -115,16 +115,17 @@ class MarketplaceAutomaticInvoiceTest extends TestCase
         $this->assertSame('not_applicable', app(MarketplaceOrderInvoiceService::class)->summary($order, $f['actor'])['status']);
     }
 
-    public function test_generate_later_uses_today_and_preserves_supply_stock_and_original_snapshots(): void
+    public function test_generate_later_uses_order_date_and_preserves_supply_stock_and_original_snapshots(): void
     {
         $f = $this->fixture();
-        $order = app(OrderService::class)->saveAsShipped($this->dto($f, complete: false), $f['actor']);
+        $order = app(OrderService::class)->saveAsShipped($this->dto($f, complete: false, orderDate: today()->subDays(7)->toDateString()), $f['actor']);
         $snapshot = $order->items()->sole()->only(['product_name', 'sku', 'selling_price', 'line_total']);
         $stock = $this->stock($f);
         $invoice = app(MarketplaceOrderInvoiceService::class)->generate($order, $f['actor'], $this->metadata($order));
         $this->assertSame($stock, $this->stock($f));
         $this->assertSame($snapshot, $order->items()->sole()->only(array_keys($snapshot)));
-        $this->assertSame(today()->toDateString(), $invoice->invoice_date->toDateString());
+        $this->assertSame($order->order_date->toDateString(), $invoice->invoice_date->toDateString());
+        $this->assertSame(today()->toDateString(), $invoice->created_at->toDateString());
         $this->assertSame($order->fulfillment->fulfilled_at->toDateString(), $invoice->seller_snapshot['supply_date_snapshot']);
         $this->assertSame('generated', $order->fresh()->marketplaceInvoice->status);
     }
@@ -609,9 +610,30 @@ class MarketplaceAutomaticInvoiceTest extends TestCase
         $this->assertSame(0, $order->taxInvoices()->count());
     }
 
-    private function dto(array $f, bool $complete = true, ?string $trn = null): SaveAndReserveOrderData
+    #[DataProvider('platforms')]
+    public function test_backdated_order_automatic_invoice_keeps_selected_date_and_actual_creation_time(string $platform): void
     {
-        return new SaveAndReserveOrderData($f['inventory']->warehouse_id, $f['platform']->id, 'B6-'.$f['key'], today()->toDateString(),
+        $f = $this->fixture($platform);
+        $date = today()->subDays(7)->toDateString();
+        $order = app(OrderService::class)->saveAsShipped($this->dto($f, trn: '100123456789012', orderDate: $date), $f['actor']);
+        $invoice = $order->taxInvoices()->sole();
+        $this->assertSame($date, $invoice->invoice_date->toDateString());
+        $this->assertSame(today()->toDateString(), $invoice->created_at->toDateString());
+        $this->assertSame($order->fulfillment->fulfilled_at->toDateString(), $invoice->seller_snapshot['supply_date_snapshot']);
+        $this->assertSame('100123456789012', $invoice->customer_trn);
+        $this->assertSame('paid', $invoice->payment_status);
+        $this->assertTrue($invoice->seller_snapshot['invoice_stamp_snapshot']['included']);
+        $snapshot = $invoice->fresh()->getRawOriginal();
+        $this->assertSame($invoice->id, app(MarketplaceOrderInvoiceService::class)->generate($order->fresh(), $f['actor'])->id);
+        $this->assertSame($snapshot, $invoice->fresh()->getRawOriginal());
+        $html = view('invoices.tax-invoice', app(TaxInvoiceDocumentService::class)->printViewData($invoice))->render();
+        $this->assertStringContainsString('Invoice Date', $html);
+        $this->assertSame(1, $order->taxInvoices()->count());
+    }
+
+    private function dto(array $f, bool $complete = true, ?string $trn = null, ?string $orderDate = null): SaveAndReserveOrderData
+    {
+        return new SaveAndReserveOrderData($f['inventory']->warehouse_id, $f['platform']->id, 'B6-'.$f['key'], $orderDate ?? today()->toDateString(),
             $f['actor']->employee->id, 'Synthetic B6 QA', [new OrderItemData($f['product']->id, 1, '1500.00',
                 invoiceDescription: $complete ? 'Marketplace custom title' : '  ')], $f['key'],
             invoiceCustomerName: $complete ? 'Synthetic customer' : ' ', invoiceCustomerAddress: $complete ? 'Synthetic Dubai address' : null,

@@ -3,9 +3,8 @@ on:
   push:
     branches:
       - fix/staging-multisource-stock-request-rejection-20261126
-  pull_request:
-    branches:
-      - staging
+  workflow_call:
+
 permissions:
   contents: read
 jobs:
@@ -64,4 +63,4 @@ jobs:
           php -l tests/Feature/Inventory/StockRequestApprovalTest.php
           vendor/bin/pint --test app/Services/Inventory/StockRequestApprovalService.php tests/Feature/Inventory/StockRequestApprovalTest.php
       - name: Focused stock approval tests
-        run: php artisan test --no-ansi tests/Feature/Inventory/StockRequestApprovalTest.php
+        run: php artisan test --fail-on-empty-test-suite --no-ansi tests/Feature/Inventory/StockRequestApprovalTest.php tests/Feature/Inventory/StockRequestWarehouseVisibilityTest.php

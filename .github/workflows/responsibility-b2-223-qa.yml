@@ -1,8 +1,6 @@
 name: Responsibility B2 Issue 223 Main focused QA
 
 on:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

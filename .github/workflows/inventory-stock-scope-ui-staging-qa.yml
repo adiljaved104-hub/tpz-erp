@@ -1,13 +1,10 @@
-name: Inventory Scope and Stock Request Privacy QA (non-deploying)
+# Manual inventory scope replay; ERP CI runs the full suites.
+name: Staging Inventory Scope and Stock Request Privacy QA (non-deploying)
 
 on:
   push:
     branches:
-      - release/inventory-scope-privacy-main-20261125
       - fix/staging-inventory-scope-ux-20261125
-  pull_request:
-    branches:
-      - main
 
 permissions:
   contents: read
@@ -82,7 +79,7 @@ jobs:
         run: php artisan view:cache --no-ansi
       - name: Scope, approval and workspace tests
         run: |
-          php artisan test --no-ansi tests/Feature/Inventory/StockRequestFoundationTest.php --filter=test_visibility_ends_for_old_requester_and_follows_current_responsibility_without_source_approval_inheritance
+          php artisan test --no-ansi tests/Feature/Inventory/StockRequestFoundationTest.php --filter=test_visibility_supports_requester_owner_admin_and_named_stock_source_not_unrelated_same_product_responsibility
           php artisan test --no-ansi tests/Feature/Inventory/StockRequestApprovalTest.php --filter=test_employee_holder_can_decide_only_own_line_and_can_see_routed_request
           php artisan test --no-ansi tests/Feature/Inventory/StockRequestWarehouseVisibilityTest.php
           php artisan test --no-ansi tests/Feature/Navigation/NativeWorkspacesTest.php

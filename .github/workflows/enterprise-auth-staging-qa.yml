@@ -5,9 +5,8 @@ on:
       - feature/staging-enterprise-login-otp-redesign-20261126
       - fix/staging-enterprise-auth-pixel-match-20261126
       - fix/staging-auth-final-visual-polish-20261126
-  pull_request:
-    branches:
-      - staging
+  workflow_call:
+
 permissions:
   contents: read
 jobs:
@@ -69,4 +68,4 @@ jobs:
           vendor/bin/pint --test app/Filament/Auth/Login.php app/Http/Controllers/Auth/EmailOtpAuthenticationController.php tests/Feature/Auth/EnterpriseAuthenticationUiTest.php
           php artisan view:cache --no-ansi
       - name: Isolated auth UI regression smoke tests
-        run: php artisan test --no-ansi tests/Feature/Auth/EnterpriseAuthenticationUiTest.php
+        run: php artisan test --fail-on-empty-test-suite --no-ansi tests/Feature/Auth/EnterpriseAuthenticationUiTest.php

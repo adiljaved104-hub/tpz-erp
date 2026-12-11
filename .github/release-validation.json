@@ -1,18 +1,18 @@
 {
   "version": 1,
   "reason": "Replace historical feature boundaries with permanent ERP regression and current-release gates; no application or deployment changes.",
-  "validation": "Eleven negative-policy and workflow-contract tests; parsed workflow YAML and shell; hosted merged-candidate ERP regression owners and unchanged Pint gate.",
+  "validation": "Eleven negative-policy/workflow contract tests; parsed workflow YAML and shell; merged-candidate ERP suite execution exposed and now tests two obsolete UI harness assumptions; unchanged locked Pint gate verifies changed PHP.",
   "recovery": "Revert the reviewed CI infrastructure commit through a forward PR; no server, database, migration, dependency or application change to undo.",
   "files": {
     ".github/workflows/accounting-b2-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "aea697aa264aa8e322865659a1849a3d0511ec0a4953cbc54b5df59f1838636b"
+      "sha256": "d7796283f836a69882fdd92eeb4b29e524b3f450224a41b01aa92f0ed1b36b90"
     },
     ".github/workflows/ai-assistant-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "1ca851d19c2e7b2e145ad888d0c9c4117d21ff58f2b69ea7b2ac3cb3cddfc114"
+      "sha256": "e61b0bd9c1ed5b25b109adbe979fa9cc2b24e1478c6dab3869c353e940012adc"
     },
     ".github/workflows/b71-marketplace-removal-lifecycle-qa.yml": {
       "kind": "protected",
@@ -67,7 +67,7 @@
     ".github/workflows/multisource-stock-request-rejection-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "9ef6aad939117822dddd2c45ce4c6c45f9cfd2adce7963091652b0d90ee80112"
+      "sha256": "25e468f3ae02a4253e6c72887de31efc6ce8a1e637497e8c3557fc3f9d55177d"
     },
     ".github/workflows/pr294-pr295-staging-qa.yml": {
       "kind": "protected",
@@ -162,7 +162,7 @@
     "scripts/ci/validate_release.py": {
       "kind": "protected",
       "status": "A",
-      "sha256": "7d15cecb6e5dfe99616ba09f78befb3e0ef0b4322d464f80d4b4a5d408c64fd7"
+      "sha256": "0fae4dde64aa237172ac758f034c9d4e60d5bb422c8f6b1d44eb3a542d185f0c"
     },
     "tests/CI/test_release_validation.py": {
       "kind": "protected",
@@ -173,6 +173,16 @@
       "kind": "protected",
       "status": "A",
       "sha256": "57f9f03ed637cdfe8e0c4493372e6bdbe533c51e92db44b9f308ab1648f83a83"
+    },
+    "tests/Feature/Orders/OrderFilamentTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "6b5efacf42287c53dc6b25f3939bc14c11204ec3964e84ce2c877be5d7da3186"
+    },
+    "tests/Feature/Orders/WebSalesManualConditionFormTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "3554c7f2bc87a967235f89dd35d8799f11b8ea4a1350c0caa5d3c649b70c356f"
     }
   }
 }

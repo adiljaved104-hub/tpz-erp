@@ -17,12 +17,14 @@ PROTECTED = (
     '.github/', 'scripts/ci/', 'scripts/deployment/', 'scripts/quality/',
     '.githooks/', 'app/Services/Accounting/', 'app/Services/Responsibilities/',
     'app/Services/Authorization/', 'app/Services/Inventory/',
-    'app/Services/Orders/', 'app/Services/Invoices/', 'app/Policies/',
-    'app/Http/Middleware/', 'app/Http/Controllers/Auth/', 'config/', 'routes/',
+    'app/Services/Orders/', 'app/Services/Invoices/', 'app/Services/Purchases/',
+    'app/Services/StockTransfers/', 'app/Services/Returns/', 'app/Services/Backup/',
+    'app/Policies/',
+    'app/Http/Middleware/', 'app/Http/Controllers/', 'app/Providers/', 'config/', 'routes/',
     'tests/', 'resources/views/invoices/',
 )
 PROTECTED_FILES = {'AGENTS.md', 'composer.json', 'composer.lock', 'package.json',
-                   'package-lock.json', 'phpunit.xml'}
+                   'package-lock.json', 'phpunit.xml', '.env.example', '.env.production.example'}
 
 
 def git(*args):

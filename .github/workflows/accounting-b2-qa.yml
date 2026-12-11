@@ -14,6 +14,7 @@ permissions:
 jobs:
   accounting-b2:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     services:
       mysql:
         image: mysql:8.4

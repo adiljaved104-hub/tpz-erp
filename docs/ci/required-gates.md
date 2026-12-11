@@ -38,7 +38,7 @@ and new commits cancel obsolete runs for that PR.
 Release validation and regressions run independently. A validation failure still
 blocks the final gate, while actual regression results remain available. Existing
 PHPUnit invocations in the reusable suites fail on an empty test selection.
-All existing application test files/assertions remain unchanged.
+Existing meaningful functional/security assertions are retained. Two stale UI test harness expectations were aligned with the current compact selector and the deliberate renewed-item Complete Sale hiding rule; stock neutrality, QC quantity, no-order creation and unreceived-stock denial remain asserted.
 
 ## Current release validation and protected paths
 
@@ -53,8 +53,8 @@ preservation/upgrade evidence must accompany future schema releases; a plan in
 the declaration is review material, not proof that a rehearsal passed.
 
 Protected changes (CI, tests, deployment/quality hooks, accounting, authorization,
-responsibility, inventory/order/invoice writers, policies, middleware, auth
-controllers, configuration, routes, invoice templates and dependency files) need
+responsibility, inventory/order/invoice writers, policies, middleware, HTTP
+controllers/providers, configuration, routes, invoice templates and dependency files) need
 an exact current declaration: kind, Git status and SHA-256, plus release reason,
 validation and recovery explanation. Missing, stale, additional or changed hashes
 fail. Protected deletions require an explicit `D`/null declaration. Environment
@@ -143,3 +143,26 @@ focused regression contract above, supplemented by those existing workflows.
 
 No live migrations, backups, release promotions, branch-protection writes, server
 commands or deployment activation are performed by this proposal.
+
+## Hosted discovery and UI harness maintenance
+
+The first merged-candidate run `48707161000` reached actual PHP suites instead
+of historical boundaries. Inventory (including concurrency), responsibility,
+product display, marketplace lifecycle, stock cards, authentication, AI security,
+operational QC/TRN/adjustments and both migration rehearsals executed. It exposed:
+
+- The newly expanded full OrderFilament suite still expected the old verbose
+  option label. It now verifies the current Available/Reserved label, Awaiting QC
+  and unavailable marker. The selected form still must display **QC Pending: 5**;
+  all inventory, movement, reservation and QC demand assertions remain.
+- The old unreceived-stock form test tried to invoke Complete Sale on a renewed
+  item, where current accepted code deliberately hides it. The test now first
+  asserts renewed Complete Sale is absent with zero order/stock effects, then
+  uses a new-condition item to reach and assert the actual unreceived-stock
+  rejection. This preserves both security boundaries; no application code changes.
+- An accidentally expanded fixed-file Pint list included an untouched historical
+  test. Its original list was restored; the unchanged submitted-delta Pint gate
+  covers all PHP changed by this PR, including the two harness repairs.
+
+These are test harness corrections accompanying the CI migration. No failing
+functional test was excluded, marked advisory or made non-blocking.

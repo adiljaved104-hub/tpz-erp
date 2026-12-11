@@ -59,6 +59,7 @@ class CreateOrder extends CreateRecord
                 idempotencyKey: (string) $data['idempotency_key'],
                 invoiceCustomerName: $data['invoice_customer_name'] ?? null,
                 invoiceCustomerAddress: $data['invoice_customer_address'] ?? null,
+                invoiceCustomerTrn: $data['invoice_customer_trn'] ?? null,
             );
 
             OrderForm::validateCreationStockSources($dto, auth()->user(), $this->shipDirectly);

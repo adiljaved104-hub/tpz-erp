@@ -147,6 +147,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      issues: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -155,16 +156,20 @@ jobs:
         env:
           BASELINE: ${{ needs.scope.outputs.baseline }}
           TARGET: ${{ github.sha }}
-          REVIEWERS: ${{ vars.TPZ_STAGING_RISK_REVIEWERS }}
+          GOVERNANCE: ${{ vars.TPZ_STAGING_GOVERNANCE }}
         with:
           script: |
             await require('./scripts/deployment/staging-review.cjs')({github, context, core,
-              baseline: process.env.BASELINE, target: process.env.TARGET, reviewers: process.env.REVIEWERS});
+              baseline: process.env.BASELINE, target: process.env.TARGET, governance: process.env.GOVERNANCE});
 
   deploy:
     needs: [scope, validate, authorize]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
     environment:
       name: staging-automation
       url: https://staging.tpzerp.cloud
@@ -180,6 +185,16 @@ jobs:
         with:
           name: staging-assets-${{ github.sha }}
           path: public/build
+      - name: Recheck exact-head Owner decision after deployment queue
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          BASELINE: ${{ needs.scope.outputs.baseline }}
+          TARGET: ${{ github.sha }}
+          GOVERNANCE: ${{ vars.TPZ_STAGING_GOVERNANCE }}
+        with:
+          script: |
+            await require('./scripts/deployment/staging-review.cjs')({github, context, core,
+              baseline: process.env.BASELINE, target: process.env.TARGET, governance: process.env.GOVERNANCE});
       - name: Guarded Staging deployment
         env:
           TPZ_STAGING_AUTODEPLOY: ${{ vars.TPZ_STAGING_AUTODEPLOY }}
@@ -213,4 +228,4 @@ jobs:
           BASELINE: ${{ needs.scope.outputs.baseline }}
           TARGET: ${{ github.sha }}
         run: |
-          printf '### Staging delivery report\n\nTarget: `%s`\n\nBaseline: `%s`\n\nScope: %s (eligible: %s)\n\nRelevant CI: %s\n\nRisk review: %s\n\nDeployment: %s\n\nA skipped deployment is not a deployed release. See the runbook for activation and failure recovery.\n' "$TARGET" "$BASELINE" "$SCOPE" "$ELIGIBLE" "$VALIDATION" "$AUTHORIZATION" "$DEPLOYMENT" >> "$GITHUB_STEP_SUMMARY"
+          printf '### Staging delivery report\n\nTarget: `%s`\n\nBaseline: `%s`\n\nScope: %s (eligible: %s)\n\nRelevant CI: %s\n\nOwner authorization: %s\n\nDeployment: %s\n\nA skipped deployment is not a deployed release. See the runbook for activation and failure recovery.\n' "$TARGET" "$BASELINE" "$SCOPE" "$ELIGIBLE" "$VALIDATION" "$AUTHORIZATION" "$DEPLOYMENT" >> "$GITHUB_STEP_SUMMARY"

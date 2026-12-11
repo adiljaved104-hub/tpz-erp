@@ -20,13 +20,18 @@ trait OpensWorkspaceRecordDialog
     #[Locked]
     public ?int $recordDialogId = null;
 
+    #[Locked]
+    public bool $recordDialogEditRequested = false;
+
     #[On('workspace-record-page-open')]
-    public function openWorkspaceRecordDialog(string $module, string $operation, ?int $recordId = null): void
+    public function openWorkspaceRecordDialog(string $module, string $operation, ?int $recordId = null, bool $edit = false): void
     {
         abort_unless(static::canAccess(), 403);
         $this->recordDialogModule = $module;
         $this->recordDialogOperation = $operation;
         $this->recordDialogId = $recordId;
+        abort_if($edit && ($operation !== 'process' || ! in_array($module, ['orders', 'web-sales-orders'], true)), 403);
+        $this->recordDialogEditRequested = $edit;
         $this->authorizedWorkspaceDialog();
         // Replace a native View/Edit panel rather than stacking another copy.
         // Validate the destination before dismissing the current record.
@@ -58,7 +63,7 @@ trait OpensWorkspaceRecordDialog
 
         return ['component' => $component, 'parameters' => $operation === 'create'
             ? ['dashboardAfterSave' => $this instanceof ErpDashboardOverview]
-            : ['record' => $this->recordDialogId]];
+            : ['record' => $this->recordDialogId, ...($this->recordDialogEditRequested ? ['workspaceEditRequested' => true] : [])]];
     }
 
     protected function workspaceRecordDialogAction(): Action
@@ -95,5 +100,6 @@ trait OpensWorkspaceRecordDialog
         $this->recordDialogModule = null;
         $this->recordDialogOperation = null;
         $this->recordDialogId = null;
+        $this->recordDialogEditRequested = false;
     }
 }

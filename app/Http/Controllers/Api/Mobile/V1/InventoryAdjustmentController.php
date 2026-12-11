@@ -9,6 +9,7 @@ use App\Models\ProductInventory;
 use App\Models\User;
 use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Inventory\InventoryAdjustmentOptionService;
+use App\Services\Inventory\InventoryAdjustmentScopeService;
 use App\Services\Inventory\InventoryAdjustmentService;
 use App\Services\Inventory\InventoryReadService;
 use Illuminate\Database\Eloquent\Builder;
@@ -129,12 +130,16 @@ class InventoryAdjustmentController extends MobileController
             'valuation_unit_cost' => ['nullable', 'regex:/^\d{1,11}(?:\.\d{1,4})?$/'],
             'idempotency_key' => ['required', 'uuid'],
         ]);
-        $inventory = $this->inventoryQuery($request->user())->findOrFail($data['inventory_id']);
+        $service = app(InventoryAdjustmentService::class);
+        // A completed own submission can outlive current positive custody. The
+        // service still verifies the full payload and current authorization.
+        $retry = $service->hasPostedSubmission($request->user(), (int) $data['inventory_id'], $data['idempotency_key']);
+        $inventory = ($retry ? ProductInventory::query() : $this->inventoryQuery($request->user()))->findOrFail($data['inventory_id']);
         abort_unless(app(InventoryAdjustmentOptionService::class)->canAdjust($request->user(), $inventory), 403);
         if (array_key_exists('valuation_unit_cost', $data) && $data['valuation_unit_cost'] !== null) {
             app(InventoryAuthorization::class)->authorize($request->user(), InventoryPermission::ViewFinancials, $inventory);
         }
-        $adjustment = app(InventoryAdjustmentService::class)->post(new InventoryAdjustmentData(
+        $adjustment = $service->post(new InventoryAdjustmentData(
             inventoryId: $inventory->id,
             type: $data['type'],
             quantity: $data['quantity'],
@@ -150,7 +155,7 @@ class InventoryAdjustmentController extends MobileController
 
     private function adjustmentQuery(User $user): Builder
     {
-        return InventoryAdjustment::query()->whereIn('product_inventory_id', $this->inventoryQuery($user)->select('product_inventories.id'));
+        return app(InventoryAdjustmentScopeService::class)->history($user);
     }
 
     private function inventoryQuery(User $user): Builder
@@ -192,6 +197,11 @@ class InventoryAdjustmentController extends MobileController
             'grn_reference' => $adjustment->grn_reference,
             'movement_reference' => $adjustment->movement_reference,
         ];
+        if (app(InventoryAdjustmentScopeService::class)->restricted($user, $adjustment->inventory)) {
+            foreach (['available_before', 'available_after', 'damaged_before', 'damaged_after'] as $physicalTotal) {
+                unset($fields[$physicalTotal]);
+            }
+        }
         $financial = app(InventoryAuthorization::class)->allows($user, InventoryPermission::ViewFinancials, $adjustment->inventory);
         if ($financial) {
             $fields['reference_unit_cost'] = $adjustment->reference_unit_cost;

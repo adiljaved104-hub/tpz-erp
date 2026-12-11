@@ -30,6 +30,8 @@ use App\Filament\Resources\Orders\Schemas\OrderForm;
 use App\Filament\Resources\Quotations\QuotationResource;
 use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
+use App\Livewire\Workspaces\Records\EmbeddedViewOrder;
+use App\Livewire\Workspaces\Records\EmbeddedViewWebSalesOrder;
 use App\Models\InventoryReservation;
 use App\Models\Order;
 use App\Models\Quotation;
@@ -300,6 +302,7 @@ class SalesWorkspace extends Page
                             idempotencyKey: (string) $data['idempotency_key'],
                             invoiceCustomerName: $data['invoice_customer_name'] ?? null,
                             invoiceCustomerAddress: $data['invoice_customer_address'] ?? null,
+                            invoiceCustomerTrn: $data['invoice_customer_trn'] ?? null,
                         );
 
                         OrderForm::validateCreationStockSources($dto, $user, true);
@@ -685,6 +688,7 @@ class SalesWorkspace extends Page
                         'activity_timestamp' => $order->updated_at?->timestamp ?? 0,
                         'source' => 'Sales Order',
                         'type' => 'orders',
+                        'can_edit' => EmbeddedViewOrder::canEditWorkspaceRecord($order),
                         'platform' => $order->platform?->name ?? 'Manual',
                         'product' => $order->items->first(),
                         'item_count' => $order->items->count(),
@@ -708,6 +712,7 @@ class SalesWorkspace extends Page
                         'activity_timestamp' => $order->updated_at?->timestamp ?? 0,
                         'source' => $order->web_sales_channel?->getLabel() ?? 'Web Sales',
                         'type' => 'webSales',
+                        'can_edit' => EmbeddedViewWebSalesOrder::canEditWorkspaceRecord($order),
                         'platform' => $order->platform?->name ?? $order->web_sales_channel?->getLabel() ?? 'Web Sales',
                         'product' => $order->items->first(),
                         'item_count' => $order->items->count(),
@@ -840,11 +845,11 @@ class SalesWorkspace extends Page
         $this->openSalesRecord('orders', $id);
     }
 
-    public function openSalesRecord(string $type, int $id): void
+    public function openSalesRecord(string $type, int $id, bool $edit = false): void
     {
         abort_unless(in_array($type, ['orders', 'webSales'], true), 403);
         $this->closeOrderQuickView();
-        $this->openWorkspaceRecordDialog($type === 'orders' ? 'orders' : 'web-sales-orders', 'process', $id);
+        $this->openWorkspaceRecordDialog($type === 'orders' ? 'orders' : 'web-sales-orders', 'process', $id, edit: $edit);
     }
 
     #[On('sales-workspace-reservation-detail')]

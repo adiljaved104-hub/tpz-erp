@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "reason": "Owner-requested explicit single-owner governance replaces the impossible non-author delivery prerequisite; no application/schema/credential changes.",
+  "validation": "34 exact-head Owner authorization/range rejection tests and five asset checks pass locally; existing maintenance/cache/scope/receiver/lock guards pass; hosted guard and Pint evidence must match this candidate.",
+  "recovery": "Keep automation disabled; revert reviewed infrastructure through a forward PR while preserving all application data, current Staging ancestry, nullable migrations and the last approved server configuration.",
+  "files": {
+    ".github/workflows/staging-delivery.yml": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "986faaf268b05ef2e5d7ba1ce69e3d19e5fd6faa0913311935ab20ef17109bb3"
+    },
+    "scripts/deployment/Apply-TpzRelease.sh": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "260461568a611f9b1ab0c105442bb95bf5476574add25d89e1963fe7bdcd1404"
+    },
+    "scripts/deployment/Deploy-TpzStagingCI.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "e67aa37ff5c593d4fb7c8b52fec06ada808bf7b512b47d48675aadd081f84a0b"
+    },
+    "scripts/deployment/README.md": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2e283ec07a8744860e448dfbb29bbdfbc895fe29b05eaff18bc3dc75e2fb4831"
+    },
+    "scripts/deployment/Receive-TpzStagingCI.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "fda9c774c03987251fad5aa938edb3b9bcfedbd742b978ec2e3647d12177c1d9"
+    },
+    "scripts/deployment/staging-policy.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "9dfa62d7d38d2e521bde076909da9d21d16fe82a8287a6f8973e9f4032fee9af"
+    },
+    "scripts/deployment/staging-review.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "0a6f78caa4e44f17a1aab92dac8850b62b1a325031d3e5d305a98ba8a0132669"
+    },
+    "scripts/deployment/tests/deployment-lock.test.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "bfb07b0e235bcb4750864e51e3711b551f946c0b2d5c9b9b80addbb6080055a2"
+    },
+    "scripts/deployment/tests/staging-assets.test.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "8105ccd9c0d87684c42980a5809e30636c5099e526e69676e9e98f3441f295b6"
+    },
+    "scripts/deployment/tests/staging-policy.test.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "d211d532b6a55e07f29f75ecaf273abfd0d354087c99b97c73a764c2e359933d"
+    },
+    "scripts/deployment/tests/staging-receiver.test.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "519f2a48768cfb32da024e5de2e445f892e83a86176302b52cd95bcaea2e956d"
+    },
+    "scripts/deployment/tests/staging-review.test.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "a13b774f8c6806645bac21e02dad30ace3fa1db730acec504f9763c368f1d470"
+    },
+    "scripts/deployment/verify-assets.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "37d027b24e52ef29c960474b2f4b8bec9d294ea5745e0605ad38c3a13403bb6f"
+    }
+  }
+}

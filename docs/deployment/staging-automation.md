@@ -19,9 +19,37 @@ Both applications share the documented host. These identities come from reposito
 
 `staging-delivery.yml` runs guard tests and a conservative path classifier on Staging PRs and pushes. Eligible application changes get changed-file Pint and syntax checks, Blade compilation, navigation/permission/financial-privacy regression, affected dashboard regression, and one Vite build. The same validation runs against the exact integrated Staging commit; PR validation and integration validation protect different commits. Build output is retained as a same-run immutable Actions artifact and verified again before upload. No dependency versions change; only locked dependencies are installed in disposable CI. No dependencies or test frameworks are installed on the VPS.
 
-Automatic delivery additionally requires repository variable `TPZ_STAGING_AUTODEPLOY=owner-approved-v1`, protected Staging, the current GitHub branch tip, a complete forward range of at most 100 commits, and a reviewed same-repository Staging PR covering every commit. Each PR must have a non-author approval of its exact head from an Owner-designated reviewer in `TPZ_STAGING_RISK_REVIEWERS` (comma-separated GitHub logins). The approval body must contain `[staging-low-risk]`. A later requested change or dismissed approval blocks eligibility. This is a risk classification under standing Owner approval, not a new Owner approval for each eligible release.
+The Owner confirmed that `adiljaved104-hub` is the sole administrator/contributor,
+with zero collaborators. The original non-author review rule is explicitly
+replaced; it is not silently bypassed. No independent human approval is claimed.
+See [single-owner governance](../ci/single-owner-governance.md).
 
-The reviewer must attest that the PR changes only eligible UI/UX, dashboard presentation, forms/layouts, navigation, filters/search, or read-only performance with unchanged authorization; contains no inventory transaction, accounting, permission, security or server configuration change; and has appropriate focused regression coverage. A path classifier cannot prove semantics of PHP, Blade or JavaScript. Financial, invoice, authorization and security paths are conservatively excluded even when a presentation-only change might otherwise qualify.
+Automatic delivery requires both `TPZ_STAGING_AUTODEPLOY=owner-approved-v1` and
+`TPZ_STAGING_GOVERNANCE=single-owner-v1` after separately approved commissioning.
+Neither variable is set here. Missing/legacy governance configuration fails closed.
+The current protected Staging tip, a complete forward range of at most 100
+commits and merged same-repository Staging PR coverage remain mandatory.
+
+For each covered PR, the actual repository Owner must issue a genuine comment
+whose first line is `[staging-owner-authorized] head=<exact 40-character PR head>`.
+The latest corresponding `[staging-owner-revoked] head=<SHA>` blocks delivery.
+Only a User matching the personal repository Owner with OWNER association may
+issue it; bot identities and App-issued comments do not authorize delivery.
+Missing, stale, quoted, ambiguous or invalid decisions fail closed. Old
+`[staging-low-risk]` markers, GitHub self-approvals and AI reviews are not receipts.
+The decision is rechecked inside the serialized delivery job before the step
+receives SSH credentials. A queued release cannot rely on a decision revoked
+before that recheck.
+
+The Owner attests that the exact head changes only eligible presentation,
+forms/layouts, navigation or read-only behavior with unchanged authority, has
+appropriate functional/security evidence and no prohibited operational effect.
+A path classifier cannot prove PHP/Blade/JavaScript semantics. Sensitive
+infrastructure, security, database, accounting and Main releases need explicit
+Owner authorization and the separately guarded release path. An Owner receipt
+never broadens automatic eligibility. This model lacks independent two-person
+control and cannot defend against a compromised sole administrator or a tool
+acting with that identity; the limitation is explicit, not disguised as review.
 
 The initial path allowance covers ordinary non-executable files under `resources/css`, `resources/js`, `resources/views` and `app/Filament`. New/modified migrations, services, policies, routes, dependencies, workflows, deployment scripts and tests are excluded, as are deletion, symlink and file-mode changes. Read-only service optimizations and unsupported modules use the existing explicit release path until a separately reviewed mapping/coverage extension is approved. The implementation PR itself is excluded. A green scope job with `eligible=false` means infrastructure checks passed; it does not establish application regression success or release eligibility.
 
@@ -31,15 +59,27 @@ The expected baseline is the push event's `before` SHA. The server must match it
 
 ## Credentials and installation: Owner approval required
 
-The proposed CI key must be distinct from the existing workstation key. Store it only as `STAGING_SSH_KEY` in the protected GitHub `staging-automation` environment. Store the independently verified Ed25519 known-hosts entry as `STAGING_KNOWN_HOSTS` there. Do not bootstrap trust with live `ssh-keyscan`, disable host checking, reuse Main credentials, print key material, or grant sudo to CI. Workflow tokens have only contents read and, in the review job, pull-request read. Secret-bearing jobs run only after successful merged-Staging validation and risk classification. All third-party actions are pinned to inspected full commit SHAs.
+The proposed CI key must be distinct from the existing workstation key. Store it only as `STAGING_SSH_KEY` in the protected GitHub `staging-automation` environment. Store the independently verified Ed25519 known-hosts entry as `STAGING_KNOWN_HOSTS` there. Do not bootstrap trust with live `ssh-keyscan`, disable host checking, reuse Main credentials, print key material, or grant sudo to CI. Workflow tokens have only contents read and, in the authorization/recheck jobs, pull-request and issue-comment read. Secret-bearing jobs run only after successful merged-Staging validation and risk classification. All third-party actions are pinned to inspected full commit SHAs.
 
 After separate explicit approval, an administrator must install the reviewed `Receive-TpzStagingCI.sh` and `Apply-TpzRelease.sh` outside the webroot under `/usr/local/lib/tpz-staging-automation/`, owned by root and not writable by `tpzadmin`, including all parent directories. Install from the reviewed GitHub commit and record checksums/version. The receiver requires this exact helper location and refuses an account-writable helper. This installation is a server/security configuration change and is not performed by this PR.
 
 Authorize the dedicated public key for the existing deploy account using an SSH forced command pointing at that administrator-owned receiver and the `restrict` option (no PTY, forwarding, agent forwarding, user rc or arbitrary shell). Review the actual OpenSSH configuration and `authorized_keys` ownership. Do not give the CI key unrestricted SSH/SCP/SFTP. Its only accepted command is `tpz-staging-deploy <target> <baseline> <unique-asset-name> <sha256>`; stdin contains a bounded, checksum-verified frontend archive. The receiver fixes the Staging path/database and invokes the existing guarded helper with zero migrations and `data_change=false`. Archive link/device entries and unsafe paths are rejected before extraction. Runtime writes are limited to existing deployment evidence/assets and the normal guarded Staging release operations. The account's existing application privileges remain a trust boundary; this PR does not claim OS isolation between applications on a shared host.
 
-Configure environment branch restrictions for `staging` only; keep a required Owner environment reviewer during commissioning. Require reviewed PRs, stale approval dismissal, required regression/format checks and no force/direct pushes on Staging. Protect workflow/deployment/policy changes with Owner review using repository rules/CODEOWNERS as separately approved. These GitHub configuration changes have not been made. Environment secrets are unavailable until its protection rules pass ([GitHub security reference](https://docs.github.com/en/actions/reference/security/secure-use)). No `workflow_run` or privileged PR-trigger checkout is used.
+Configure environment branch restrictions for `staging` only after explicit
+Owner approval. Preserve required PRs/checks, current-baseline validation,
+conversation resolution, no force/direct pushes and no branch deletion. The
+single-owner Staging ruleset requires zero human PR approvals and no independent
+last-pusher/Code Owner approval; CODEOWNERS routes to the real Owner only.
+Focused AI-assisted code/security review is evidence, not independent approval.
+An additional Owner environment approval during commissioning, where supported
+by the plan, must permit the sole Owner to review their own triggered deployment
+and must be labelled as Owner authorization. Do not claim two-person control.
+Do not silently remove a required commissioning control if a private repository
+plan lacks it: stop and agree an explicit supported Owner-authorization design.
+No environment, credential or server changes are performed here. No
+`workflow_run` or privileged PR-trigger checkout is used.
 
-Before removing the temporary commissioning approval gate, demonstrate on Staging under an explicit activation approval: forbidden-command rejection, wrong host key rejection, lock contention, baseline mismatch, clean worktree enforcement, wrong DB rejection, a reviewed UI release, asset and HTTP health, a deliberate recoverable failure, and GitHub forward recovery. Confirm helper parity for manual deployments. Then set the enablement variable last. Disable immediately by removing/changing that variable; this stops future authorization, but an already running deployment must be allowed to complete or handled through the failure procedure. Revoke the dedicated key separately if compromised. No activation steps have been executed here.
+Before removing the temporary commissioning approval gate, demonstrate on Staging under an explicit activation approval: forbidden-command rejection, wrong host key rejection, lock contention, baseline mismatch, clean worktree enforcement, wrong DB rejection, an exact-head Owner-authorized UI release, asset and HTTP health, a deliberate recoverable failure, and GitHub forward recovery. Confirm helper parity for manual deployments. Then set the enablement variable last. Disable immediately by removing/changing that variable; this stops future authorization, but an already running deployment must be allowed to complete or handled through the failure procedure. Revoke the dedicated key separately if compromised. No activation steps have been executed here.
 
 ## Success, history and acceptance
 
@@ -57,7 +97,7 @@ Success requires exact HEAD, clean worktree, unchanged `.env`, permission checks
 
 ## Rollback through GitHub
 
-Use a forward recovery PR that reverts the faulty application change while preserving current branch ancestry and schema compatibility. For an ordinary commit, use `git revert <bad-commit>` on an isolated branch; for a merge, review the correct mainline parent before `git revert -m 1 <merge>`. Submit and validate that PR normally, explicitly inspect the recovered behavior and unchanged authorization, and integrate it into Staging. Build assets from the recovery commit; the existing helper fast-forwards from actual live HEAD to it. A qualifying recovery PR may use standing low-risk approval; anything outside that policy needs separate Owner approval.
+Use a forward recovery PR that reverts the faulty application change while preserving current branch ancestry and schema compatibility. For an ordinary commit, use `git revert <bad-commit>` on an isolated branch; for a merge, review the correct mainline parent before `git revert -m 1 <merge>`. Submit and validate that PR normally, explicitly inspect the recovered behavior and unchanged authorization, and integrate it into Staging. Build assets from the recovery commit; the existing helper fast-forwards from actual live HEAD to it. A qualifying recovery PR still needs a current exact-head Owner authorization; anything outside that policy needs separate Owner approval.
 
 Retain `previous-build` for diagnosis and emergency evidence. Do not restore only old assets against newer PHP, check out a detached old commit, force the branch backwards, run `reset --hard`, or restore a DB as a UI rollback. The preserved fast-forward guard is intentional. For a broken site where the live tree cannot pass preflight, keep maintenance/operator control and request an explicit recovery plan rather than bypassing guards. Test forward recovery during commissioning before unattended use.
 
@@ -75,11 +115,32 @@ Retire an old workflow trigger only after mapping its unique assertions to a mai
 | --- | --- |
 | Existing maintenance failure/recovery scenarios | 7 passed |
 | Existing cache ownership/group/mode failure scenarios | 12 passed |
-| Trusted review/commit/branch rejection scenarios | 16 passed |
+| Single-owner authorization/commit/branch rejection scenarios | 34 passed locally; includes all retained range/identity guards |
 | Vite manifest/file validation scenarios | 5 passed |
 | UI scope and forbidden-path fixtures, symlink/deletion/SHA rejection | Passed |
 | Receiver arbitrary command/SCP/SFTP/Main rejection | Passed |
 | Bash syntax, workflow YAML parse, Git whitespace check | Passed |
 | Embedded PHP syntax and repository-locked Pint v1.30.3 format plus `--test` | Passed |
 
-Local tests exercise existing maintenance/cache failure handling, the new path policy, review authorization and locking order. Real `flock` contention runs on Linux CI; Git Bash lacks `flock`. The pipeline remains disabled, so live credential/receiver/deployment commissioning and browser acceptance are intentionally pending Owner approval. The draft PR's Actions run supplies Linux guard evidence without receiving deployment secrets. No VPS PHPUnit, database test suite, deployment, credentials activation or server configuration change was performed by this assignment.
+Local tests exercise existing maintenance/cache failure handling, the new path policy, exact-head Owner authorization/revocation and locking order. Real `flock` contention runs on Linux CI; Git Bash lacks `flock`. The pipeline remains disabled, so live credential/receiver/deployment commissioning and browser acceptance are intentionally pending Owner approval. The draft PR's Actions run supplies Linux guard evidence without receiving deployment secrets. No VPS PHPUnit, database test suite, deployment, credentials activation or server configuration change was performed by this assignment.
+
+## Consolidated CI and visibility coordination
+
+After approved #300 integration, normally incorporate the actual current Staging
+head, keeping H3.1 intact and declaring this PR's own protected infrastructure
+delta. Require the permanent `Release validation`, `Regression gate` and
+`pint-gate` contexts (GitHub Actions app 15368) for PR acceptance. Only after those
+gates are live may the overlapping delivery PR application suite be removed;
+keep guard tests and the exact integrated Staging push validation/build. Do not
+use the informational report job, old PR results or manual check names to unlock
+credentials. The classifier and server safeguards remain unchanged.
+
+B9.4 must review any separately approved public-to-private transition before it
+happens. The personal repository needs GitHub Pro-or-better for private branch
+rules/environments. Public standard runners are free; private compute/storage
+uses the account allowance and possible paid usage. GitHub Pro/Team private
+environments do not provide all public-only reviewer/wait controls. Verify the
+plan, preserved effective rules, Owner receipt enforcement, budget and private
+repository access for every runner, integration and server fetch. Keep the
+server-to-GitHub read credential separate from the Actions-to-server forced
+command key. No visibility or credential change is performed by this proposal.

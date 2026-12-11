@@ -81,7 +81,10 @@ class WorkspaceRecordDialogRuntimeTest extends TestCase
             $rendered = Livewire::test($component, ['record' => $record->id])->assertOk()->assertSee($record->reference)
                 ->assertDontSee('CHANGED CATALOG MUST NOT REPLACE ORDER SNAPSHOT')->assertNoRedirect();
             if ($module !== 'sales-reservations') {
-                $rendered->assertSeeInOrder(['Order Items', 'Order Information']);
+                $rendered->assertSeeInOrder(['Customer Information', 'Order Information', 'Order Items'])->assertSee('Payment &amp; Status', false);
+                $recordedTotals = Str::between($rendered->html(), 'aria-label="Order Summary"', '</dl>');
+                $this->assertStringNotContainsString('Not recorded', $recordedTotals);
+                $this->assertStringContainsString('AED 150.00', $recordedTotals);
             }
             if ($module === 'orders') {
                 $rendered->assertSee('Order Summary')->assertSee('Recorded VAT');
@@ -130,6 +133,65 @@ class WorkspaceRecordDialogRuntimeTest extends TestCase
             ->assertSet('paginators.listings-page', 1)->assertOk();
         $this->assertDatabaseCount('marketplace_monitor_observations', 3);
         $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_web_sale_edit_uses_the_original_action_inline_and_preserves_stock_and_snapshots(): void
+    {
+        $f = $this->responsibilityFoundation();
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $order = app(OrderService::class)->saveDraft(new SaveAndReserveOrderData(
+            $f['inventory']->warehouse_id, null, null, today()->toDateString(), $f['owner']->employee->id,
+            'Synthetic inline edit fixture', [new OrderItemData($f['product']->id, 1, '150.00')], (string) Str::uuid(),
+        ), $f['owner']);
+        $order->forceFill(['web_sales_channel' => 'whatsapp', 'customer_name' => 'Before edit', 'customer_phone' => '0000000000'])->save();
+        $stock = $f['inventory']->fresh()->getAttributes();
+        $items = $order->items()->get()->toArray();
+        $this->assertTrue(EmbeddedViewWebSalesOrder::canEditWorkspaceRecord($order));
+        $panel = Livewire::test(EmbeddedViewWebSalesOrder::class, ['record' => $order->id, 'workspaceEditRequested' => true])
+            ->call('startWorkspaceEdit')->assertActionMounted('editWebSale')->assertOk()
+            ->assertSee('Edit Sales Order')->assertSee('wire:submit="callMountedAction"', false)
+            ->assertNoRedirect();
+        $this->assertStringNotContainsString('wire:partial="action-modals"', $panel->html());
+        $panel->call('unmountAction')->assertOk()->assertSee('Order Details')->assertNoRedirect();
+        $panel->callAction('editWebSale', data: [
+            'customer_name' => 'After authorized edit', 'customer_phone' => '0000000000',
+            'customer_address' => 'Synthetic address', 'notes' => 'Synthetic updated notes',
+        ])->assertHasNoActionErrors()->assertSee('After authorized edit')->assertNoRedirect();
+        $this->assertSame('After authorized edit', $order->fresh()->customer_name);
+        $this->assertSame($stock, $f['inventory']->fresh()->getAttributes());
+        $this->assertSame($items, $order->items()->get()->toArray());
+        $this->assertDatabaseCount('stock_movements', 0);
+        $workspace = Livewire::test(SalesWorkspace::class)->set('search', 'retained-search')
+            ->call('openSalesRecord', 'webSales', $order->id, true)->assertSet('recordDialogEditRequested', true)
+            ->call('closeWorkspaceRecordDialog')->assertSet('recordDialogEditRequested', false)
+            ->assertSet('search', 'retained-search')->assertNoRedirect();
+        $this->assertSame([], $workspace->get('mountedActions'));
+    }
+
+    public function test_standard_amendment_renders_inline_and_stale_edit_requests_are_rejected(): void
+    {
+        $f = $this->responsibilityFoundation();
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $order = app(OrderService::class)->saveDraft(new SaveAndReserveOrderData(
+            $f['inventory']->warehouse_id, $f['platform']->id, null, today()->toDateString(), $f['owner']->employee->id,
+            'Synthetic native amendment', [new OrderItemData($f['product']->id, 1, '150.00')], (string) Str::uuid(),
+        ), $f['owner']);
+        $order = app(OrderService::class)->reserveDraft($order, $f['owner']);
+        $before = $f['inventory']->fresh()->getAttributes();
+        $movements = DB::table('stock_movements')->count();
+        $panel = Livewire::test(EmbeddedViewOrder::class, ['record' => $order->id])
+            ->call('startWorkspaceEdit')->assertActionMounted('amendOrder')->assertSee('Edit Sales Order')
+            ->assertSee('Reason for amendment')->assertNoRedirect();
+        $this->assertStringNotContainsString('wire:partial="action-modals"', $panel->html());
+        $panel->call('unmountAction')->assertSee('Order Details')->assertNoRedirect();
+        $this->assertSame($before, $f['inventory']->fresh()->getAttributes());
+        $this->assertSame($movements, DB::table('stock_movements')->count());
+        // Simulate a state transition in this disposable fixture between View and Edit.
+        DB::table('orders')->where('id', $order->id)->update(['status' => 'cancelled']);
+        $panel->call('startWorkspaceEdit')->assertForbidden();
+        $this->assertSame($movements, DB::table('stock_movements')->count());
     }
 
     public function test_unauthorized_employee_cannot_mount_an_out_of_scope_order_dialog(): void

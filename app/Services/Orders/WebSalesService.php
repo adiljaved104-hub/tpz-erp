@@ -82,6 +82,17 @@ class WebSalesService
         return $this->shipCore($order, $idempotencyKey, $actor);
     }
 
+    public function createAndDirectShipRenewed(WebSalesOrderData $data, User $actor, string $reason, bool $confirmed): Order
+    {
+        $this->authorization->authorize($actor, WebSalesPermission::Create);
+        $this->authorization->authorize($actor, WebSalesPermission::RenewedDirectShip);
+        if (collect($data->items)->contains(fn ($item): bool => $item->sourceType === 'manual_sourced')) {
+            throw ValidationException::withMessages(['items' => 'Manual sourced lines require verified receipt before fulfilment. Save and confirm the Web Sale first.']);
+        }
+
+        return $this->orders->saveAndDirectShipRenewedWebSale($this->orderData($data, $actor), $actor, $reason, $confirmed);
+    }
+
     public function canDirectShipRenewed(Order $order, User $actor): bool
     {
         return in_array($order->status, [OrderStatus::Reserved, OrderStatus::PendingReview], true)
@@ -205,6 +216,7 @@ class WebSalesService
             'customer_name' => ['required', 'string', 'max:255'],
             'customer_phone' => ['required', 'string', 'max:50'],
             'customer_address' => ['nullable', 'string', 'max:2000'],
+            'invoice_customer_trn' => ['nullable', 'string', 'regex:/^[0-9]{15}$/'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ])->validate();
 
@@ -223,6 +235,8 @@ class WebSalesService
             $next = [
                 'customer_name' => trim($validated['customer_name']),
                 'customer_phone' => $this->normalizePhone($validated['customer_phone']),
+                'invoice_customer_trn' => array_key_exists('invoice_customer_trn', $validated)
+                    ? ($validated['invoice_customer_trn'] ?: null) : $order->invoice_customer_trn,
                 'customer_address' => filled($validated['customer_address'] ?? null)
                     ? trim((string) $validated['customer_address']) : null,
                 'notes' => filled($validated['notes'] ?? null) ? trim((string) $validated['notes']) : null,
@@ -301,6 +315,7 @@ class WebSalesService
             customerName: trim($data->customerName),
             customerPhone: $this->normalizePhone($data->customerPhone),
             customerAddress: filled($data->customerAddress) ? trim((string) $data->customerAddress) : null,
+            invoiceCustomerTrn: $data->customerTrn,
             deliveryType: $data->deliveryType->value,
             courierName: $data->deliveryType === WebSalesDeliveryType::ShopPickup ? null : $data->courierName,
             trackingNumber: $data->deliveryType === WebSalesDeliveryType::ShopPickup ? null : $data->trackingNumber,
@@ -317,7 +332,7 @@ class WebSalesService
 
     private function materializeManualLines(WebSalesOrderData $data, User $actor): WebSalesOrderData
     {
-        return new WebSalesOrderData($data->customerName, $data->customerPhone, $data->channel, $data->deliveryType, $data->courierName, $data->trackingNumber, $this->manualSourcing->materializeItems($data->items, $actor), $data->idempotencyKey, $data->notes, $data->customerAddress);
+        return new WebSalesOrderData($data->customerName, $data->customerPhone, $data->channel, $data->deliveryType, $data->courierName, $data->trackingNumber, $this->manualSourcing->materializeItems($data->items, $actor), $data->idempotencyKey, $data->notes, $data->customerAddress, $data->customerTrn);
     }
 
     private function logCreated(Order $order, User $actor, bool $completed): void

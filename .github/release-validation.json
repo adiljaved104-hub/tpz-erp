@@ -32,7 +32,7 @@
     "app/Services/Orders/OrderService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "af85b55b0f8004f597cd34278eaf2981e61a363409bdbbf34ab1d048658c5d1b"
+      "sha256": "04b98e97310126920e6d97a0f14a558914778ef6b9086da8df5cec2638285ac3"
     },
     "app/Services/Orders/WebSalesService.php": {
       "kind": "protected",

@@ -55,6 +55,10 @@ jobs:
           php-version: '8.3'
           extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, pdo_sqlite, gd
           coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
       - name: Locked dependencies and unchanged schema/writers
         run: |
           composer install --no-interaction --prefer-dist --no-progress --no-scripts
@@ -87,6 +91,10 @@ jobs:
       - name: Disposable SQLite migration
         if: matrix.database == 'sqlite'
         run: php artisan migrate --force --no-interaction
+      - name: Locked frontend assets for existing full-page regressions
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
       - name: Focused rendering, scope, integrity and aggregate regressions
         run: |
           if [ "$DB_CONNECTION" = mysql ]; then test "$DB_USERNAME" = tpz_test; fi

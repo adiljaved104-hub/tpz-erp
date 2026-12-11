@@ -337,7 +337,7 @@ class InventoryWorkspace extends Page
             if ($movementDatesValid) {
                 $timezone = app(BusinessTimezone::class)->name();
                 $movementQuery = app(InventoryReadService::class)->movements($user)
-                    ->with([...OperationalProductDisplay::eagerLoads(), 'actor:id,name', 'warehouse:id,name']);
+                    ->with([...OperationalProductDisplay::eagerLoads(), 'actor:id,name', 'warehouse:id,name', 'inventory:id,product_id,warehouse_id']);
                 if ($this->movementFrom !== '') {
                     $movementQuery->where('occurred_at', '>=', CarbonImmutable::parse($this->movementFrom, $timezone)->startOfDay()->utc());
                 }

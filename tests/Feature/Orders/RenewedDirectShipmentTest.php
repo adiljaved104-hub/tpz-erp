@@ -17,6 +17,7 @@ use App\Enums\WebSalesDeliveryType;
 use App\Enums\WebSalesPermission;
 use App\Exceptions\InventoryInvariantException;
 use App\Filament\Pages\SalesWorkspace;
+use App\Filament\Resources\WebSalesOrders\Pages\CreateWebSalesOrder;
 use App\Filament\Resources\WebSalesOrders\Pages\ViewWebSalesOrder;
 use App\Models\ActivityLog;
 use App\Models\Employee;
@@ -39,6 +40,7 @@ use App\Services\Orders\WebSalesService;
 use App\Services\Qc\QcInspectionService;
 use App\Services\ReferenceSequenceService;
 use App\Services\Responsibilities\ResponsibilityAssignmentService;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +49,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 use Throwable;
@@ -346,6 +349,83 @@ class RenewedDirectShipmentTest extends TestCase
         $this->assertSame($before, $this->snapshot($f));
     }
 
+    public function test_creation_override_reserves_and_ships_once_and_preserves_delivery_lifecycle(): void
+    {
+        $f = $this->fixture(override: true);
+        $data = new WebSalesOrderData('Creation QC customer', '+971500000001', WebSalesChannel::Website,
+            WebSalesDeliveryType::Courier, 'Courier', null,
+            [new OrderItemData($f['product']->id, 1, '1500.00')], (string) Str::uuid());
+        $service = app(WebSalesService::class);
+        $order = $service->createAndDirectShipRenewed($data, $f['actor'], 'Owner approved physical shipment without QR', true);
+        $this->assertSame(OrderStatus::Fulfilled, $order->status);
+        $this->assertSame(WebSalesChannel::Website, $order->web_sales_channel);
+        $this->assertNull($order->delivered_at);
+        $this->assertSame(4, $f['inventory']->fresh()->available_quantity);
+        $this->assertSame(1, $f['inventory']->fresh()->reserved_quantity); // The earlier order remains reserved.
+        $before = $this->snapshot($f);
+        $this->assertSame($order->id, $service->createAndDirectShipRenewed($data, $f['actor'], 'Owner approved physical shipment without QR', true)->id);
+        $this->assertSame($before, $this->snapshot($f));
+        $this->assertSame(1, $order->fulfillment()->count());
+        $this->assertSame(1, $this->audits($order)->count());
+        $differentChannel = new WebSalesOrderData($data->customerName, $data->customerPhone, WebSalesChannel::WalkIn,
+            WebSalesDeliveryType::ShopPickup, null, null, $data->items, $data->idempotencyKey);
+        $this->reject(fn () => $service->createAndDirectShipRenewed($differentChannel, $f['actor'], 'Physical dispatch approved', true), HttpException::class);
+        $this->assertSame($before, $this->snapshot($f));
+        $this->assertNotNull($service->deliver($order, $f['actor'])->delivered_at);
+    }
+
+    public function test_creation_override_requires_web_capability_reason_and_explicit_confirmation(): void
+    {
+        $f = $this->fixture();
+        $data = new WebSalesOrderData('Creation QC customer', '+971500000001', WebSalesChannel::Website,
+            WebSalesDeliveryType::Courier, 'Courier', null,
+            [new OrderItemData($f['product']->id, 1, '1500.00')], (string) Str::uuid());
+        $service = app(WebSalesService::class);
+        $before = $this->snapshot($f);
+        $this->reject(fn () => $service->createAndDirectShipRenewed($data, $f['actor'], 'Physical dispatch approved', true), AuthorizationException::class);
+        $this->permission($f, WebSalesPermission::RenewedDirectShip->value);
+        $this->reject(fn () => $service->createAndDirectShipRenewed($data, $f['actor'], '', true), ValidationException::class);
+        $this->reject(fn () => $service->createAndDirectShipRenewed($data, $f['actor'], 'Physical dispatch approved', false), ValidationException::class);
+        $this->assertSame($before, $this->snapshot($f));
+        $this->assertFalse(Order::query()->where('idempotency_key', $data->idempotencyKey)->exists());
+    }
+
+    public function test_creation_form_surfaces_required_waiver_fields_without_creating_order(): void
+    {
+        $f = $this->fixture(override: true);
+        $this->actingAs($f['actor']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $key = (string) Str::uuid();
+        Livewire::test(CreateWebSalesOrder::class)->fillForm([
+            'customer_name' => 'QC creation form customer', 'customer_phone' => '+971500000001',
+            'web_sales_channel' => WebSalesChannel::Website->value, 'delivery_type' => WebSalesDeliveryType::Courier->value,
+            'courier_name' => 'Courier', 'idempotency_key' => $key,
+        ])->set('data.items', ['line' => ['product_id' => $f['product']->id, 'source_type' => 'existing_product', 'quantity' => 1, 'selling_price' => '1500.00']])
+            ->assertSee('Save as Shipped (QC Override)')
+            ->callAction(TestAction::make('saveDirectShipQcOverride')->schemaComponent('form-actions', 'content'))
+            ->assertHasErrors(['data.qc_override_reason', 'data.confirm_qc_override']);
+        $this->assertFalse(Order::query()->where('idempotency_key', $key)->exists());
+        $this->assertSame(5, $f['inventory']->fresh()->available_quantity);
+    }
+
+    public function test_creation_controls_follow_product_condition_and_override_permission(): void
+    {
+        $f = $this->fixture();
+        $this->actingAs($f['actor']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $component = Livewire::test(CreateWebSalesOrder::class)
+            ->set('data.items', ['line' => ['product_id' => $f['product']->id, 'source_type' => 'existing_product']]);
+        $component->assertDontSee('Save as Shipped (QC Override)')->assertDontSee('Complete Sale');
+        $this->permission($f, WebSalesPermission::RenewedDirectShip->value);
+        Livewire::test(CreateWebSalesOrder::class)
+            ->set('data.items', ['line' => ['product_id' => $f['product']->id, 'source_type' => 'existing_product']])
+            ->assertSee('Save as Shipped (QC Override)')->assertSee('QC Override Reason');
+        $f['product']->update(['condition' => ProductCondition::New]);
+        Livewire::test(CreateWebSalesOrder::class)
+            ->set('data.items', ['line' => ['product_id' => $f['product']->id, 'source_type' => 'existing_product']])
+            ->assertDontSee('Save as Shipped (QC Override)')->assertSee('Complete Sale');
+    }
+
     private function fixture(bool $override = false, ProductCondition $condition = ProductCondition::Renewed): array
     {
         $owner = $this->user(EmployeeRole::Owner);
@@ -419,7 +499,7 @@ class RenewedDirectShipmentTest extends TestCase
     private function user(EmployeeRole $role): User
     {
         $user = User::factory()->create(['email' => Str::uuid().'@techpointzone.com']);
-        Employee::factory()->for($user)->role($role)->create(['email' => $user->email, 'status' => true]);
+        Employee::factory()->for($user)->role($role)->create(['employee_id' => 'RDS-'.Str::random(20), 'email' => $user->email, 'status' => true]);
 
         return $user->refresh();
     }

@@ -2,17 +2,19 @@
 
 ## Scope and ownership
 
-This is a new performance-only branch from Staging `110b8bc18570aa72438c5604631ec7dee6c2e1c9`. Accepted PR #295 is classified under B9.3; its historical branch/workflow/file names remain unchanged.
+This is a new performance-only branch from Staging `9184fc98439d2dea79cf6f41512b6d512849bf62`. Accepted PR #295 is classified under B9.3; its historical branch/workflow/file names remain unchanged.
 
 The separate #294 session owns the combined #294/#295 integration. This batch does not change its Stock Adjustment, OrderForm, Web Sales, TRN, invoice service or migration files. Earlier local integration exploration was stopped and remains unpublished. No H2/H3 changes are imported.
 
 ## Confirmed changes
 
 1. Products performed 90 repeated per-record existence/scope checks in the prior fixture. ProductAuthorization now offers a read-only batch projection using the SAME applyVisibilityScope and ProductPermissionResolver, with current product existence enforced by one bounded ID query.
-2. ListProducts starts that projection only in its Livewire rendering lifecycle and clears it in rendered/exception hooks. It is request-scoped, keyed by actor, never serialized to Livewire/session/cache, and contains only current-page IDs and boolean decisions. Other actors and missing IDs fall back to fresh canonical authorization. Policy view/update and table presentation consult the projection only during rendering.
-3. ProductAuthorization::allows/authorize and all writer services remain fresh and unchanged. Livewire must reject direct client calls to rendering hooks; a regression explicitly verifies this. Revoked scope is rechecked by authoritative authorization even while a prior display projection exists.
+2. A server-only Livewire component hook starts that projection during Products rendering and clears it after render or exceptions. No public component hook/action is added. It is request-scoped, keyed by actor, never serialized to Livewire/session/cache, and contains only current-page IDs and boolean decisions. Other actors and missing IDs fall back to fresh canonical authorization. Policy view/update and table presentation consult the projection only during rendering.
+3. ProductAuthorization::allows/authorize and all writer services remain fresh and unchanged. A regression verifies clients cannot start a batch by calling a component rendering method. This Livewire version permits public rendering hooks, so the implementation uses the server ComponentHook API instead. Revoked scope is rechecked by authoritative authorization even while a prior display projection exists.
 4. TaskQueryService::summary groups three status counts into one query, retaining the same authorized Builder and active-status predicate. Grouped/limited builders retain the legacy path. Completion, overdue and due-soon rules are unchanged.
 5. Dashboard's approved/partially-received purchase counts share one conditional aggregate under the existing permission check. This also benefits Inventory Overview's use of the Dashboard service.
+
+6. The populated Inventory profile exposed per-movement lazy inventory loading. Eager load only inventory identity keys for the already-scoped recent movements; the existing fresh movement authorization remains unchanged.
 
 No new palette/layout, product data changes, title rewrites, financial calculations, invoice snapshots, reservation rules or permission grants.
 

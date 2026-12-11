@@ -270,6 +270,7 @@ use App\Services\Marketplace\NoonUaeMonitorAdapter;
 use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\ProductIntelligence\LocalProductQueryInterpreter;
 use App\Services\Products\ProductListingReadBatch;
+use App\Services\Products\ProductListingRenderHook;
 use App\Services\Reports\Providers\CoreReportProvider;
 use App\Services\Reports\Providers\ExpenseReportProvider;
 use App\Services\Reports\Providers\OfficeFinanceReportProvider;
@@ -287,6 +288,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -322,6 +324,7 @@ class AppServiceProvider extends ServiceProvider
         );
         $this->app->scoped(ServiceCaseAssigneeService::class);
         $this->app->scoped(ProductListingReadBatch::class);
+        Livewire::componentHook(ProductListingRenderHook::class);
         $this->app->scoped(NavigationPreferenceService::class);
         $this->app->singleton(MarketplaceMonitorManager::class, fn ($app): MarketplaceMonitorManager => new MarketplaceMonitorManager([
             $app->make(AmazonUaeMonitorAdapter::class),

@@ -137,7 +137,7 @@
                                 <td class="px-2 py-3">{{ $row->warehouse?->name }}</td>
                                 @endif
                                 @if ($this->columnVisible('saleable'))
-                                <td class="px-2 py-3 font-semibold">{{ $row->available_quantity }}</td>
+                                <td class="px-2 py-3 font-semibold">{{ $row->available_quantity }}<div class="text-xs font-normal text-gray-500">Available: {{ $row->sellableQuantity() }}</div></td>
                                 @endif
                                 @if ($this->columnVisible('damaged'))
                                 <td class="px-2 py-3">{{ $row->damaged_quantity }}</td>

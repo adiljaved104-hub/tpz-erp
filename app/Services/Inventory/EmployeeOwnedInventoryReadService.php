@@ -137,8 +137,24 @@ class EmployeeOwnedInventoryReadService
 
     public function canViewWarehouseStockHolders(User $user, int $inventoryId): bool
     {
-        return ! $this->isEmployeeView($user)
-            || $this->warehouseHolderVisibleInventoryIds($user)->where('product_inventories.id', $inventoryId)->exists();
+        return $this->visibleWarehouseStockHolderIds($user, collect([$inventoryId]))->contains($inventoryId);
+    }
+
+    /**
+     * Batch form of the existing holder-visibility decision, restricted to page IDs.
+     *
+     * @param  Collection<int, int>  $inventoryIds
+     * @return Collection<int, int>
+     */
+    public function visibleWarehouseStockHolderIds(User $user, Collection $inventoryIds): Collection
+    {
+        $inventoryIds = $inventoryIds->map(fn ($id): int => (int) $id)->unique()->values();
+        if ($inventoryIds->isEmpty() || ! $this->isEmployeeView($user)) {
+            return $inventoryIds;
+        }
+
+        return $this->warehouseHolderVisibleInventoryIds($user)
+            ->whereIn('product_inventories.id', $inventoryIds)->pluck('product_inventories.id');
     }
 
     public function apply(QueryBuilder $query, string $inventoryColumn, User $user, ?string $productColumn = null): void

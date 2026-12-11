@@ -28,6 +28,13 @@ class InventoryAdjustmentOptionService
     /** @return array<int, string> */
     public function holderOptions(User $actor, ProductInventory $inventory, ?string $type): array
     {
+        if (app(InventoryAdjustmentScopeService::class)->restricted($actor, $inventory)) {
+            $accountId = app(InventoryAdjustmentScopeService::class)->ownAccountId($actor);
+
+            return $accountId === null || ! $this->canAdjust($actor, $inventory) ? []
+                : InventoryAllocationAccount::query()->whereKey($accountId)->pluck('name', 'id')->all();
+        }
+
         return $type === 'saleable_increase'
             ? $this->increaseHolderOptions($actor, $inventory)
             : $this->existingHolderOptions($actor, $inventory, $type);
@@ -46,6 +53,10 @@ class InventoryAdjustmentOptionService
     {
         if (blank($type)) {
             return false;
+        }
+
+        if (app(InventoryAdjustmentScopeService::class)->restricted($actor, $inventory)) {
+            return $this->holderOptions($actor, $inventory, $type) !== [];
         }
 
         return $this->requiresScopedHolderTarget($actor, $inventory)

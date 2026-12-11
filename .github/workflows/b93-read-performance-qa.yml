@@ -58,7 +58,7 @@ jobs:
       - name: Locked dependencies and unchanged schema/writers
         run: |
           composer install --no-interaction --prefer-dist --no-progress --no-scripts
-          base=110b8bc18570aa72438c5604631ec7dee6c2e1c9
+          base=9184fc98439d2dea79cf6f41512b6d512849bf62
           git merge-base --is-ancestor "$base" HEAD
           git diff --check "$base" HEAD
           test -z "$(git diff --name-only "$base" HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Accounting app/Services/Responsibilities app/Services/Invoices app/Services/Orders app/Services/Inventory app/Filament/Pages/Inventory/StockAdjustmentGridPage.php app/Filament/Resources/Orders app/Filament/Resources/WebSalesOrders app/Filament/Pages/SalesWorkspace.php resources/views/invoices)"
@@ -95,7 +95,7 @@ jobs:
           php artisan view:cache
       - name: Matching populated baseline on unchanged Staging source
         run: |
-          git worktree add --detach ../b93-baseline 110b8bc18570aa72438c5604631ec7dee6c2e1c9
+          git worktree add --detach ../b93-baseline 9184fc98439d2dea79cf6f41512b6d512849bf62
           cp -a vendor ../b93-baseline/vendor
           mkdir -p ../b93-baseline/tests/Feature/Performance ../b93-baseline/.codex
           cp tests/Feature/Performance/B93ReadPerformanceTest.php ../b93-baseline/tests/Feature/Performance/

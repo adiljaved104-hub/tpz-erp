@@ -8,6 +8,7 @@ use App\Enums\WebSalesChannel;
 use App\Enums\WebSalesDeliveryType;
 use App\Enums\WebSalesPermission;
 use App\Exceptions\DefaultWarehouseException;
+use App\Filament\Resources\Orders\Schemas\OrderForm;
 use App\Models\Product;
 use App\Models\ProductBrand;
 use App\Models\ProductCategory;
@@ -24,7 +25,9 @@ use App\Services\Orders\WebSalesCustomerLookupService;
 use App\Services\Orders\WebSalesReadService;
 use App\Services\ProductIntelligence\ProductSearchOptions;
 use App\Services\Products\OperationalProductDisplay;
+use App\Services\Qc\RenewedQcRequirement;
 use App\Support\AedMoney;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
@@ -51,6 +54,8 @@ class WebSalesOrderForm
                     ->helperText('Selecting a result copies its latest saved details into this sale. The customer master is not changed.')
                     ->columnSpanFull(),
                 TextInput::make('customer_name')->label('Customer Name')->required()->maxLength(255),
+                TextInput::make('invoice_customer_trn')->label('Customer TRN Number (optional)')->maxLength(15)
+                    ->rules(['nullable', 'string', 'regex:/^[0-9]{15}$/'])->extraInputAttributes(['inputmode' => 'numeric']),
                 TextInput::make('customer_phone')->label('WhatsApp / Phone')->required()->maxLength(40)
                     ->placeholder('+971 50 123 4567')->live(onBlur: true)
                     ->afterStateUpdated(fn ($state, Get $get, Set $set) => self::suggestCustomer($state, $get, $set)),
@@ -149,7 +154,7 @@ class WebSalesOrderForm
                         ->content(fn (Get $get): string => self::upgradeSummary((int) $get('sales_configuration_id'), (int) $get('upgrade_recipe_id')))
                         ->visible(fn (Get $get): bool => (bool) $get('upgraded_configuration')),
                     Hidden::make('stock_context')->dehydrated(false),
-                ])->columns(['default' => 1, 'md' => 6, 'lg' => 12])->compact()->reorderable(false)->minItems(1)->defaultItems(1)->addActionLabel('Add Product / Configuration')->columnSpanFull(),
+                ])->columns(['default' => 1, 'md' => 6, 'lg' => 12])->compact()->reorderable(false)->minItems(1)->defaultItems(1)->addActionLabel('Add Product / Configuration')->columnSpanFull()->live(),
             ])->compact()->columnSpanFull(),
             Section::make('Delivery')->schema([
                 Select::make('delivery_type')->label('Delivery')->options(WebSalesDeliveryType::class)
@@ -167,12 +172,43 @@ class WebSalesOrderForm
                     ->visible(fn (Get $get): bool => self::deliveryValue($get('delivery_type')) === WebSalesDeliveryType::Courier->value),
                 Textarea::make('notes')->maxLength(5000)->rows(2)->columnSpanFull(),
             ])->columns(3)->compact(),
+            Section::make('QC Override')
+                ->visible(function (Get $get, Set $set): bool {
+                    $eligible = self::eligibleQcOverride(['items' => $get('items') ?? []], auth()->user());
+                    if (! $eligible) {
+                        $set('qc_override_reason', null);
+                        $set('confirm_qc_override', false);
+                    }
+
+                    return $eligible;
+                })
+                ->schema([
+                    Textarea::make('qc_override_reason')->label('QC Override Reason')->maxLength(2000),
+                    Checkbox::make('confirm_qc_override')->label('I confirm QC assignment / QR requirements are waived and physical stock will be deducted'),
+                ]),
+            Placeholder::make('normal_qc_route')->hiddenLabel()->content('Save & Confirm reserves stock. Use QC Pending Dispatch for renewed products, or an authorized QC Override.')
+                ->visible(fn (Get $get): bool => self::containsRenewed($get('items') ?? [])),
             Section::make('Summary & Actions')->schema([
                 Placeholder::make('summary_items')->label('Product Lines')->content(fn (Get $get): int => count((array) $get('items'))),
                 Placeholder::make('summary_quantity')->label('Total Quantity')->content(fn (Get $get): int => self::totalQuantity((array) $get('items'))),
                 Placeholder::make('summary_total')->label('Sale Total')->content(fn (Get $get): string => AedMoney::format(self::saleTotal((array) $get('items')))),
             ])->columns(['default' => 1, 'md' => 3, 'lg' => 3])->compact(),
         ]);
+    }
+
+    public static function containsRenewed(array $items): bool
+    {
+        return collect($items)->contains(fn (array $item): bool => ($item['source_type'] ?? 'existing_product') === 'manual_sourced'
+            && app(RenewedQcRequirement::class)->conditionRequires($item['manual_condition'] ?? null))
+            || OrderForm::containsRenewed($items);
+    }
+
+    public static function eligibleQcOverride(array $state, ?User $user): bool
+    {
+        return $user !== null && self::containsRenewed($state['items'] ?? [])
+            && ! collect($state['items'] ?? [])->contains(fn (array $item): bool => ($item['source_type'] ?? 'existing_product') === 'manual_sourced')
+            && app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::Create)
+            && app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::RenewedDirectShip);
     }
 
     private static function productOptions(string $search, bool $manualSourced = false): array

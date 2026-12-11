@@ -27,12 +27,14 @@ use App\Models\Warehouse;
 use App\Services\Authorization\ProductAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Products\ProductListingReadBatch;
+use App\Services\Products\ProductListingRenderHook;
 use App\Services\Tasks\TaskQueryService;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Livewire\Exceptions\MethodNotFoundException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -180,7 +182,7 @@ class B93ReadPerformanceTest extends TestCase
         $this->assertFalse($batch->allows($employee, ProductPermission::View, $own));
         $this->actingAs($owner);
         $batch->begin($owner, $products);
-        app(ListProducts::class)->exception(new \RuntimeException('Synthetic render failure'), fn () => null);
+        app(ProductListingRenderHook::class)->exception(new \RuntimeException('Synthetic render failure'), fn () => null);
         DB::flushQueryLog();
         DB::enableQueryLog();
         try {
@@ -201,7 +203,7 @@ class B93ReadPerformanceTest extends TestCase
             Livewire::actingAs($owner)->test(ListProducts::class)->call('rendering');
             $this->fail('Lifecycle hooks must not be callable as client actions.');
         } catch (\Throwable $exception) {
-            $this->assertStringContainsString('DirectlyCallingLifecycleHooksNotAllowedException', $exception::class);
+            $this->assertInstanceOf(MethodNotFoundException::class, $exception);
         }
     }
 

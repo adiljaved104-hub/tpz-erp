@@ -34,6 +34,7 @@ use App\Services\Inventory\ManualReservationOrderConversion;
 use App\Services\Inventory\ManualStockReservationService;
 use App\Services\Invoices\InvoiceSettingsService;
 use App\Services\Invoices\MarketplaceOrderInvoiceService;
+use App\Services\Invoices\TaxInvoiceDocumentService;
 use App\Services\Invoices\TaxInvoiceService;
 use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\Orders\OrderService;
@@ -531,12 +532,87 @@ class MarketplaceAutomaticInvoiceTest extends TestCase
         return $f + ['account' => $account, 'key' => (string) Str::uuid()];
     }
 
-    private function dto(array $f, bool $complete = true): SaveAndReserveOrderData
+    public function test_optional_customer_trn_is_snapshotted_and_does_not_change_catalog_or_paid_stamp(): void
+    {
+        foreach ([null, '', '100123456789012'] as $trn) {
+            $f = $this->fixture();
+            $order = app(OrderService::class)->saveAsShipped($this->dto($f, trn: $trn), $f['actor']);
+            $invoice = $order->taxInvoices()->sole();
+            $this->assertSame($trn ?: null, $order->fresh()->invoice_customer_trn);
+            $this->assertSame($trn ?: null, $invoice->customer_trn);
+            $this->assertSame('paid', $invoice->payment_status);
+            $this->assertTrue($invoice->seller_snapshot['invoice_stamp_snapshot']['included']);
+            $this->assertSame($f['product']->name, $f['product']->fresh()->name);
+            if (filled($trn)) {
+                $document = app(TaxInvoiceDocumentService::class);
+                $html = view('invoices.tax-invoice', $document->printViewData($invoice))->render();
+                $this->assertStringContainsString('Customer TRN:', $html);
+                $this->assertStringContainsString($trn, $html);
+                $this->assertStringStartsWith('%PDF-', $document->pdf($invoice)->output());
+            }
+            $order->forceFill(['invoice_customer_trn' => '100987654321098'])->save();
+            $this->assertSame($trn ?: null, $invoice->fresh()->customer_trn);
+        }
+    }
+
+    public function test_invalid_customer_trn_is_rejected_before_shipment(): void
+    {
+        foreach (['123', '10012345678901A', '1001234567890123'] as $trn) {
+            $f = $this->fixture();
+            $before = $this->stock($f);
+            try {
+                app(OrderService::class)->saveAsShipped($this->dto($f, trn: $trn), $f['actor']);
+                $this->fail('Invalid TRN accepted.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey('invoice_customer_trn', $exception->errors());
+            }
+            $this->assertSame($before, $this->stock($f));
+            $this->assertFalse(Order::query()->where('idempotency_key', $f['key'])->exists());
+        }
+    }
+
+    public function test_multiple_product_lines_share_one_customer_trn_and_blank_title_still_blocks_only_invoice(): void
+    {
+        $f = $this->fixture();
+        $dto = $this->dto($f, trn: '100123456789012');
+        $second = Product::factory()->create(['condition' => ProductCondition::New]);
+        $secondInventory = ProductInventory::factory()->create(['product_id' => $second->id, 'warehouse_id' => $dto->warehouseId,
+            'available_quantity' => 3, 'reserved_quantity' => 0, 'average_cost' => '1000.0000']);
+        app(InventoryAllocationService::class)->ensureShadowCoverage($secondInventory, $f['owner']);
+        app(InventoryAllocationService::class)->reconcile($secondInventory, $f['account'], 2, $f['owner'], 'Multi-product invoice fixture.');
+        app(ResponsibilityAssignmentService::class)->create(new CreateResponsibilityAssignmentData(
+            employeeId: $f['actor']->employee->id, mode: ResponsibilityAssignmentMode::Scope, brandId: null, platformId: null,
+            productId: $second->id, productInventoryId: null, assignedQuantity: null, effectiveAt: now()->subMinute()->toDateTimeString(),
+            reason: 'Second product invoice responsibility', notes: null, idempotencyKey: (string) Str::uuid(),
+        ), $f['owner']);
+        $data = new SaveAndReserveOrderData($dto->warehouseId, $dto->platformId, $dto->externalOrderNumber, $dto->orderDate,
+            $dto->handledByEmployeeId, $dto->notes,
+            [new OrderItemData($f['product']->id, 1, '1500.00', invoiceDescription: 'First title'),
+                new OrderItemData($second->id, 1, '1500.00', invoiceDescription: 'Second title')],
+            $dto->idempotencyKey, invoiceCustomerName: $dto->invoiceCustomerName,
+            invoiceCustomerAddress: $dto->invoiceCustomerAddress, invoiceCustomerTrn: $dto->invoiceCustomerTrn);
+        $order = app(OrderService::class)->saveAsShipped($data, $f['actor']);
+        $invoice = $order->taxInvoices()->sole();
+        $this->assertSame('100123456789012', $invoice->customer_trn);
+        $this->assertSame(2, $invoice->items()->count());
+        $f = $this->fixture();
+        $dto = $this->dto($f, trn: '100123456789012');
+        $incomplete = new SaveAndReserveOrderData($dto->warehouseId, $dto->platformId, $dto->externalOrderNumber, $dto->orderDate,
+            $dto->handledByEmployeeId, $dto->notes, [new OrderItemData($f['product']->id, 1, '1500.00', invoiceDescription: '')],
+            $dto->idempotencyKey, invoiceCustomerName: $dto->invoiceCustomerName, invoiceCustomerAddress: $dto->invoiceCustomerAddress,
+            invoiceCustomerTrn: $dto->invoiceCustomerTrn);
+        $order = app(OrderService::class)->saveAsShipped($incomplete, $f['actor']);
+        $this->assertSame(OrderStatus::Fulfilled, $order->status);
+        $this->assertSame(0, $order->taxInvoices()->count());
+    }
+
+    private function dto(array $f, bool $complete = true, ?string $trn = null): SaveAndReserveOrderData
     {
         return new SaveAndReserveOrderData($f['inventory']->warehouse_id, $f['platform']->id, 'B6-'.$f['key'], today()->toDateString(),
             $f['actor']->employee->id, 'Synthetic B6 QA', [new OrderItemData($f['product']->id, 1, '1500.00',
                 invoiceDescription: $complete ? 'Marketplace custom title' : '  ')], $f['key'],
-            invoiceCustomerName: $complete ? 'Synthetic customer' : ' ', invoiceCustomerAddress: $complete ? 'Synthetic Dubai address' : null);
+            invoiceCustomerName: $complete ? 'Synthetic customer' : ' ', invoiceCustomerAddress: $complete ? 'Synthetic Dubai address' : null,
+            invoiceCustomerTrn: $trn);
     }
 
     private function metadata(Order $order): array

@@ -23,5 +23,6 @@ final readonly class SaveAndReserveOrderData
         public ?string $customerAddress = null,
         public ?string $invoiceCustomerName = null,
         public ?string $invoiceCustomerAddress = null,
+        public ?string $invoiceCustomerTrn = null,
     ) {}
 }

@@ -181,6 +181,7 @@ class MarketplaceOrderInvoiceService
         $data = validator($data, [
             'invoice_customer_name' => 'required|string|max:255',
             'invoice_customer_address' => 'required|string|max:2000',
+            'invoice_customer_trn' => ['nullable', 'string', 'regex:/^[0-9]{15}$/'],
             'items' => 'required|array|min:1|max:100', 'items.*.id' => 'required|integer|distinct',
             'items.*.invoice_description' => 'required|string|max:2000',
         ])->validate();
@@ -191,10 +192,11 @@ class MarketplaceOrderInvoiceService
         if ($ids !== $actual) {
             throw ValidationException::withMessages(['items' => 'Invoice details must cover exactly this Order’s items.']);
         }
-        $order->forceFill(['invoice_customer_name' => trim($data['invoice_customer_name']), 'invoice_customer_address' => trim($data['invoice_customer_address'])])->save();
+        $order->forceFill(['invoice_customer_name' => trim($data['invoice_customer_name']), 'invoice_customer_address' => trim($data['invoice_customer_address']),
+            'invoice_customer_trn' => array_key_exists('invoice_customer_trn', $data) ? ($data['invoice_customer_trn'] ?: null) : $order->invoice_customer_trn])->save();
         foreach ($data['items'] as $item) {
             $order->items->find($item['id'])->forceFill(['invoice_description' => trim($item['invoice_description'])])->save();
         }
-        app(ActivityLogger::class)->log('order.marketplace_invoice.details_updated', $actor, $order, ['changed_fields' => ['invoice_customer_name', 'invoice_customer_address', 'invoice_description']]);
+        app(ActivityLogger::class)->log('order.marketplace_invoice.details_updated', $actor, $order, ['changed_fields' => ['invoice_customer_name', 'invoice_customer_address', 'invoice_customer_trn', 'invoice_description']]);
     }
 }

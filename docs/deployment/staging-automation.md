@@ -144,3 +144,20 @@ plan, preserved effective rules, Owner receipt enforcement, budget and private
 repository access for every runner, integration and server fetch. Keep the
 server-to-GitHub read credential separate from the Actions-to-server forced
 command key. No visibility or credential change is performed by this proposal.
+
+## Reconciliation after PR #300
+
+PR #300 is integrated at `c50e0151aece793e0b6ef09c7a26c9357561dc06`.
+The active Staging ruleset is `29266699`, with no bypass and all three permanent
+CI contexts. Eligible PRs use those current merged-candidate regression gates;
+the delivery workflow runs only fast guard/scope checks on PRs. It does not repeat
+its database/build/regression pass before merging. After an eligible Staging push,
+`validate` still tests/builds the exact integrated commit once, before Owner
+receipt verification and any secret-bearing job. An older PR result is never a
+substitute for that integrated-commit evidence. Failed/empty tests cannot pass.
+
+Main CI/protection is a separate infrastructure-only proposal in #303, based on
+Main's own code; it does not enable automatic Main deployment. Every Main release
+requires explicit Owner approval of the exact release and recovery scope. This
+workflow listens only to Staging, and its forced receiver rejects Main. No
+commissioning flag, credential, environment or server setting is activated here.

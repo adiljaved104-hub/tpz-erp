@@ -1,0 +1,11 @@
+# Permanent coverage: docs/ci/required-gates.md
+name: Main stock request manual replay
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    uses: ./.github/workflows/stock-request-cards-staging-qa.yml
+  approval:
+    uses: ./.github/workflows/multisource-stock-request-rejection-qa.yml

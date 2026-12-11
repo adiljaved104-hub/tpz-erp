@@ -2,9 +2,17 @@ name: Product Picture Upload QA (non-deploying)
 on:
   push:
     branches: [chatgpt/product-image-upload-20261129]
-  pull_request:
-    branches: [staging]
+  workflow_call:
+    inputs:
+      historical_boundary:
+        type: boolean
+        default: false
   workflow_dispatch:
+    inputs:
+      historical_boundary:
+        description: 'Run the original feature-specific release boundary audit'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -43,6 +51,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
@@ -56,36 +65,21 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - name: Frontend, syntax, Pint and migration delta
+      - name: Locked frontend and frontend regressions
         run: |
           npm ci
           npm run build
           node --test tests/Frontend/product-detail-picture.test.mjs
-          git diff --check 9a2a150bb8c1523f9607d131bcda6c950a1dca1f..HEAD
-          migration_delta="$(git diff 9a2a150bb8c1523f9607d131bcda6c950a1dca1f..HEAD --name-only -- database/migrations composer.lock)"
-          grep -Fxq "database/migrations/2026_11_29_120000_create_product_images_table.php" <<< "$migration_delta"
-          # PR #233: exact approved additive reservation metadata exception; no wildcard or dependency exception.
-          # B6: allow only the reviewed additive marketplace invoice migration.
-          # B7: exact Owner-approved nullable metadata migration; pin accepted contents.
-          # B7.1: exact approved append-only Marketplace Removal quantity-event table.
-          # PR #296: exact inherited nullable TRN migration, pinned to accepted Staging.
-          git diff --exit-code 9184fc98439d2dea79cf6f41512b6d512849bf62 HEAD -- database/migrations/2026_12_10_120000_add_invoice_customer_trn_to_orders.php
-          unexpected="$(printf '%s\n' "$migration_delta" | grep -vFx -e "database/migrations/2026_11_29_120000_create_product_images_table.php" -e "database/migrations/2026_11_29_180000_add_tax_invoice_stamp_settings.php" -e "database/migrations/2026_11_30_180000_add_manual_reservation_order_metadata.php" -e "database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php" -e "database/migrations/2026_12_02_230000_add_operational_display_metadata_to_products.php" -e "database/migrations/2026_12_03_120000_create_marketplace_return_removal_quantity_events_table.php" -e "database/migrations/2026_12_10_120000_add_invoice_customer_trn_to_orders.php" || true)"
-          test -z "$unexpected"
-          if git cat-file -e HEAD:database/migrations/2026_12_02_230000_add_operational_display_metadata_to_products.php 2>/dev/null; then git diff --exit-code a37572dbd84f47147ab12b3354afa3d87dc40558 HEAD -- database/migrations/2026_12_02_230000_add_operational_display_metadata_to_products.php; fi
-          if git cat-file -e HEAD:database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php 2>/dev/null; then git diff --exit-code 6dc0cc981c8906ad07658fae454fc40682a1ba5a HEAD -- database/migrations/2026_12_02_180000_add_marketplace_order_invoice_workflow.php; fi
-          mapfile -t paths < <(git diff 9a2a150bb8c1523f9607d131bcda6c950a1dca1f..HEAD --name-only -- '*.php')
-          if (( ${#paths[@]} > 0 )); then
-            for path in "${paths[@]}"; do php -l "$path"; done
-            vendor/bin/pint --test "${paths[@]}"
-          fi
+      - name: Historical feature release audit (explicit opt-in)
+        if: github.event_name == 'workflow_dispatch' && inputs.historical_boundary
+        run: bash scripts/ci/historical/product-picture-qa.sh
       - name: Disposable MySQL schema and Blade
         run: |
           php artisan migrate --force --no-interaction
           php artisan view:cache
       - name: Workspace, Sales identity, allocation, responsibility and upgrade regressions
         run: |
-          vendor/bin/phpunit --bootstrap tests/Support/TaxInvoiceDesignMysqlBootstrap.php --log-junit product-picture-results.xml \
+          vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/TaxInvoiceDesignMysqlBootstrap.php --log-junit product-picture-results.xml \
             tests/Feature/Inventory/ProductImageTest.php \
             tests/Feature/Inventory/ProductPhotoBatchTest.php \
             tests/Feature/Inventory/ProductImageLinksTest.php \
@@ -96,11 +90,12 @@ jobs:
             tests/Feature/Inventory/EmployeeOwnedInventoryTest.php \
             tests/Feature/Responsibilities/ResponsibilityAssignmentTest.php \
             tests/Feature/Upgrades/OrderUpgradeExecutionTest.php \
+            tests/Feature/Phase1A/FinancialAuthorizationTest.php \
+            tests/Feature/Phase1A/LastOwnerProtectionTest.php \
             tests/Feature/StockTransfers/StockTransferWorkflowTest.php
-          vendor/bin/phpunit --bootstrap tests/Support/TaxInvoiceDesignMysqlBootstrap.php --filter 'inventory_workspace_keeps_overview_stock_visible|my_inventory_rows_show_product_name' --log-junit product-picture-navigation-results.xml tests/Feature/Navigation/NativeWorkspacesTest.php
       - name: Nontransactional production reference guard and concurrent MySQL requests
         run: |
-          vendor/bin/phpunit --bootstrap tests/Support/TaxInvoiceDesignMysqlBootstrap.php --log-junit product-picture-concurrency-results.xml tests/Feature/Inventory/Workspace209MysqlConcurrencyTest.php
+          vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/TaxInvoiceDesignMysqlBootstrap.php --log-junit product-picture-concurrency-results.xml tests/Feature/Inventory/Workspace209MysqlConcurrencyTest.php
       - uses: actions/upload-artifact@v4
         if: always()
         with:

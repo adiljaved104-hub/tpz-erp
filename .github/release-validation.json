@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "reason": "Owner-requested explicit single-owner governance replaces the impossible non-author delivery prerequisite; no application/schema/credential changes.",
-  "validation": "34 exact-head Owner authorization/range rejection tests and five asset checks pass locally; existing maintenance/cache/scope/receiver/lock guards pass; hosted guard and Pint evidence must match this candidate.",
-  "recovery": "Keep automation disabled; revert reviewed infrastructure through a forward PR while preserving all application data, current Staging ancestry, nullable migrations and the last approved server configuration.",
+  "reason": "Reconcile disabled Staging-only automated delivery with integrated PR300 and the explicit single-owner authorization model.",
+  "validation": "Run deployment guard regressions, current-target release validation, the permanent required regression/Pint gates; retain exact integrated Staging commit database/assets validation before future commissioning.",
+  "recovery": "Keep delivery flags, secrets and server configuration disabled; revert only infrastructure by an Owner-authorized protected PR. No server operation, deployment, schema rollback or Main release is performed.",
   "files": {
     ".github/workflows/staging-delivery.yml": {
       "kind": "protected",
       "status": "A",
-      "sha256": "986faaf268b05ef2e5d7ba1ce69e3d19e5fd6faa0913311935ab20ef17109bb3"
+      "sha256": "04801fbf41776d4da717c7eb8cd862a9459df07093e455f79cacdf8a7a129f86"
     },
     "scripts/deployment/Apply-TpzRelease.sh": {
       "kind": "protected",
@@ -69,5 +69,6 @@
       "status": "A",
       "sha256": "37d027b24e52ef29c960474b2f4b8bec9d294ea5745e0605ad38c3a13403bb6f"
     }
-  }
+  },
+  "migrations": {}
 }

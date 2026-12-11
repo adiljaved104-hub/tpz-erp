@@ -1,0 +1,9 @@
+# Permanent coverage: docs/ci/required-gates.md
+name: Main product photo import manual replay
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    uses: ./.github/workflows/product-picture-qa.yml

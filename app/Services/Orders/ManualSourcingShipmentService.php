@@ -100,6 +100,23 @@ class ManualSourcingShipmentService
                 if ($line->status === ManualSourcingStatus::Fulfilled) {
                     continue;
                 }
+                $recorded = ManualSourcingShipmentPosting::query()->where('sourcing_line_id', $line->id)->lockForUpdate()->get();
+                if ($recorded->isNotEmpty()) {
+                    $posting = $recorded->first();
+                    if ($recorded->count() !== 1 || $posting->order_id !== $locked->id
+                        || $posting->order_item_id !== $line->order_item_id || $posting->quantity !== $line->quantity
+                        || $posting->purchase_id !== $line->purchase_id || $posting->purchase_receipt_id !== $line->purchase_receipt_id
+                        || $posting->custody_mode !== 'direct_to_customer'
+                        || ! PurchaseReceipt::query()->whereKey($posting->purchase_receipt_id)->where('purchase_id', $posting->purchase_id)
+                            ->where('direct_fulfillment_order_id', $locked->id)->where('custody_mode', 'direct_to_customer')->exists()
+                        || ! Purchase::query()->whereKey($posting->purchase_id)->where('status', PurchaseStatus::FullyReceived)->exists()) {
+                        throw ValidationException::withMessages(['items' => 'Recorded manual shipment provenance is inconsistent. Owner reconciliation is required.']);
+                    }
+
+                    // The normal fulfillment path validates the linked receipt.
+                    // A new shipment key never creates a second purchase/receipt.
+                    continue;
+                }
                 $postingKey = $this->postingKey($shipmentKey, (int) $line->id);
                 if (ManualSourcingShipmentPosting::query()->where('idempotency_key', $postingKey)->lockForUpdate()->exists()) {
                     continue;

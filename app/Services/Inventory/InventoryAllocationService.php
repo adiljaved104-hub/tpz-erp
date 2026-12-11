@@ -1076,6 +1076,28 @@ class InventoryAllocationService
             ->groupBy('product_inventory_id')->get()->keyBy('product_inventory_id');
     }
 
+    /** Resolve only the normal own/team/shadow sources, never unrelated holders. */
+    public function plannedOrderSources(OrderItem $item, ProductInventory $inventory, User $actor, array $alreadyPlanned = []): array
+    {
+        $remaining = $item->ordered_quantity;
+        $sources = [];
+        foreach ($this->candidateAccounts($item, $actor) as $account) {
+            if (! $this->canConsumeFromAccount($actor, $account, $inventory)) {
+                continue;
+            }
+            $balance = $this->balance($account, $inventory, true);
+            $take = min($remaining, max(0, $balance->availableQuantity() - ($alreadyPlanned[$account->id] ?? 0)));
+            if ($take > 0) {
+                $sources[$account->id] = $take;
+                $remaining -= $take;
+            }
+            if ($remaining === 0) {
+                return $sources;
+            }
+        }
+        throw ValidationException::withMessages(['items' => 'Insufficient authorized allocated inventory. Select an authorized stock source or use Stock Request.']);
+    }
+
     private function candidateAccounts(OrderItem $item, User $actor): array
     {
         $employeeId = $actor->employee?->id;

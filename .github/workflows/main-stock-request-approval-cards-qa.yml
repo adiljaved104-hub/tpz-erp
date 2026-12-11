@@ -7,3 +7,5 @@ permissions:
 jobs:
   replay:
     uses: ./.github/workflows/stock-request-cards-staging-qa.yml
+  approval:
+    uses: ./.github/workflows/multisource-stock-request-rejection-qa.yml

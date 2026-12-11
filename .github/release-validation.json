@@ -42,7 +42,7 @@
     ".github/workflows/erp-ci.yml": {
       "kind": "protected",
       "status": "A",
-      "sha256": "44f332b5ec3f6d6932c78984bd41e95c4c8209ab11b74d137a2ebe21f52c5812"
+      "sha256": "91781b9550ee8c45bc77d9b891208d14e920a667b6846dbd995120af46714855"
     },
     ".github/workflows/inventory-stock-scope-ui-staging-qa.yml": {
       "kind": "protected",
@@ -57,7 +57,7 @@
     ".github/workflows/main-stock-request-approval-cards-qa.yml": {
       "kind": "protected",
       "status": "A",
-      "sha256": "9d6c635996ad933d4ce68934c17a97af1775b01bca15648f55303500b7146dbe"
+      "sha256": "3abc519946ca539620a96c648d25c80edf52c3692047ece4c76d4138a11c2101"
     },
     ".github/workflows/main-websales-qc-trn-stock-scope-qa.yml": {
       "kind": "protected",
@@ -172,7 +172,7 @@
     "tests/CI/test_workflow_contract.py": {
       "kind": "protected",
       "status": "A",
-      "sha256": "57f9f03ed637cdfe8e0c4493372e6bdbe533c51e92db44b9f308ab1648f83a83"
+      "sha256": "1eb8397a17413d3ed2e94916c6259a4c4c1e33c46424935986c9b3f5ec7ab740"
     },
     "tests/Feature/Orders/OrderFilamentTest.php": {
       "kind": "protected",

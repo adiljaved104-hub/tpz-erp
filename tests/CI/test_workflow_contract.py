@@ -17,6 +17,8 @@ class WorkflowContractTest(unittest.TestCase):
         needed = re.search(r'    needs: \[(.+)\]', text).group(1).split(', ')
         self.assertEqual(set(needed), {'release-validation'} | {name for name, _ in calls})
         self.assertIn("job['result'] != 'success'", text)
+        self.assertIn("'Regression gate' || 'Manual regression result'", text)
+        self.assertIn("'Release validation' || 'Manual release validation'", text)
         for _, filename in calls:
             called = (ROOT / filename).read_text()
             self.assertIn('  workflow_call:', called, filename)

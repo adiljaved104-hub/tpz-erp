@@ -30,7 +30,8 @@ adding filenames to these old allowlists cannot provide a sustainable gate.
 The orchestrator has no PR path filters and covers PRs targeting **both** Staging
 and Main. It checks out GitHub's merged PR candidate, so target changes are tested
 with the PR. PR and manual base SHAs enter shell through environment variables.
-Validation requires exact full SHAs and target ancestry; it never silently falls
+Manual checks use distinct job names and cannot satisfy the required PR contexts
+by supplying an arbitrary manual base. Validation requires exact full SHAs and target ancestry; it never silently falls
 back to an old feature base. Manual validation requires an explicit target SHA.
 There is one PR event execution, no duplicate protected-branch push execution,
 and new commits cancel obsolete runs for that PR.
@@ -166,3 +167,22 @@ operational QC/TRN/adjustments and both migration rehearsals executed. It expose
 
 These are test harness corrections accompanying the CI migration. No failing
 functional test was excluded, marked advisory or made non-blocking.
+
+## Coordination with disabled Staging delivery PR #299
+
+PR #299 (`a778099bc4dd9bd7f1ab57a8c1119b5a52908f0f`) owns
+`.github/workflows/staging-delivery.yml`, the low-risk deployment classifier,
+non-author risk review, restricted receiver and server locking. This PR does not
+change those files, reviewers, credentials or activation variable. A hashed
+release declaration here must **never** make a schema/accounting/security change
+eligible for automatic low-risk delivery there.
+
+After separate approval of both infrastructure proposals, reconcile overlapping
+PR regression ownership using the table above. Preserve #299's exact integrated
+Staging commit validation, verified asset build/provenance, fresh risk review,
+excluded-path policy and deployment guard tests. A successful older PR check is
+not a substitute for its exact integrated commit validation. Reuse an asset or
+suite result only when its commit/tree, target baseline, environment and test
+contract match; otherwise run the necessary integrated check once. Avoid adding
+another full regression pass merely to duplicate a job name. Integrating those
+proposals and commissioning the server remain separately reviewed work.

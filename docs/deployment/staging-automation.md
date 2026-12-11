@@ -18,7 +18,7 @@ The existing `Deploy-TpzRelease.ps1` is a Windows/manual transport to `Apply-Tpz
 | Staging | `/var/www/tpz-erp-staging` | `staging` | `tpz_erp_staging` | Proposed, off |
 | Main/UAT | `/var/www/tpz-erp-uat` | `main` | `tpz_erp_uat` | Never |
 
-Both applications share the documented host. These identities come from repository scripts; this review has not logged into or audited live server configuration. GitHub Staging was fetched at `c50e0151aece793e0b6ef09c7a26c9357561dc06`, the normal integration of PR #300. The last operational coordination notice here reported live Staging at `e46f1b7e6c3725b53fdae4dd65f3739eb78f1281`; that is historical evidence, not a live readback. GitHub and the VPS must be checked independently at commissioning. No baseline is hardcoded into the automatic pipeline.
+Both applications share the documented host. These identities come from repository scripts; this review has not logged into or audited live server configuration. GitHub Staging advanced during this review from PR #300 at `c50e0151aece793e0b6ef09c7a26c9357561dc06` to accepted #305 at `b78bf3567d4d0e8a4928d980312eed82ed7ba50f`. Incorporating that newer operational/schema baseline into #299 remains pending approval; the activation plan records the stop condition. The last operational coordination notice here reported live Staging at `e46f1b7e6c3725b53fdae4dd65f3739eb78f1281`; that is historical evidence, not a live readback. GitHub and the VPS must be checked independently at commissioning. No baseline is hardcoded into the automatic pipeline.
 
 ## Delivery contract
 
@@ -116,7 +116,8 @@ failed dependency. Historical frozen-boundary predicates remain available throug
 explicit manual audits; they are not permanent release prerequisites. Specialized
 integration workflows retained by #300 still supply their distinct coverage.
 
-PR #299 inherits those files unchanged from current Staging. It neither restores
+PR #299 inherits the reviewed #300 CI implementation unchanged. The later #305
+operational-suite extension must be preserved during the pending integration. It neither restores
 retired automatic triggers nor introduces another pre-merge database/build pass.
 The fast delivery guards remain separate, and the eligible post-merge build/tests
 remain mandatory because the integrated SHA differs from the submitted PR head.

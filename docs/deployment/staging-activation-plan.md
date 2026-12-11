@@ -7,6 +7,31 @@ There are no schema changes in #299 and no VPS test-suite execution in this plan
 
 ## Reviewed checkpoint and reconciliation
 
+**Open integration prerequisite:** GitHub Staging advanced during this review
+from #300's `c50e0151aece793e0b6ef09c7a26c9357561dc06` to accepted #305 at
+`b78bf3567d4d0e8a4928d980312eed82ed7ba50f`. That newer baseline is not yet in
+#299. Normal integration and release-declaration reconciliation await approval;
+no merge or operational source change was performed here.
+
+#305 adds `2026_12_11_150000_add_stock_source_snapshot_to_order_items.php`,
+operational inventory changes and maintained operational regression coverage.
+Preserve them byte-for-byte when incorporating that accepted baseline. #299's
+own delta must still contain no application/schema/dependency changes. Review
+its exact declaration and require fresh current-base CI after integration; do
+not treat the prior target's green checks as current-target clearance.
+
+Prior #299 head `38880941255d0038d09ba553164def464b511214` passed all 19 ERP
+jobs, Linux deployment guards and Pint against #300. Local authorization/assets
+passed 39 tests. All 11 policy/contract tests passed on Linux; Windows had three
+fixture errors (symlink privilege and CRLF hashes). These establish the previous
+checkpoint, not readiness against #305.
+
+Before commissioning, independently verify whether #305's migration is applied
+on live Staging. A pending migration requires its own explicitly Owner-approved
+guarded schema release and recovery evidence. The automatic UI receiver always
+requests zero migrations and must never perform schema catch-up. This plan does
+not authorize that migration or any operational hotfix release.
+
 This review fetched GitHub Staging at
 `c50e0151aece793e0b6ef09c7a26c9357561dc06` (merged #300) and preserved the
 already-published #299 reconciliation at
@@ -15,7 +40,7 @@ The activation-document revision following that checkpoint has its own PR head;
 use the final reviewed head, never this historical SHA, for the approval packet.
 Current Staging must be fetched again if another change integrates.
 
-The #299 delta against that target contains only deployment infrastructure,
+The #299 delta against that original target contains only deployment infrastructure,
 its tests/declaration and governance/runbook documentation. Application,
 resources, migrations, dependency locks and #300's ERP CI, reusable suites,
 validator, CODEOWNERS and Pint workflow are unchanged. Inherited H3/operational

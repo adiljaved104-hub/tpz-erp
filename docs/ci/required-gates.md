@@ -4,7 +4,10 @@ PR #300 is integrated into Staging at
 `c50e0151aece793e0b6ef09c7a26c9357561dc06`. This document records its permanent
 CI contract and historical review evidence. It does not authorize an application
 release, server change or deployment automation. PR #299 commissioning is covered
-by the [activation plan](../deployment/staging-activation-plan.md).
+by the [activation plan](../deployment/staging-activation-plan.md). Current Staging
+subsequently advanced to accepted #305 at
+`b78bf3567d4d0e8a4928d980312eed82ed7ba50f`; #299 must preserve that operational
+coverage and reconcile its target before integration or commissioning.
 
 ## Why the old checks recur
 

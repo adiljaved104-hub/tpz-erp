@@ -2,7 +2,9 @@
 
 namespace App\Filament\Concerns;
 
+use App\Enums\OrderStatus;
 use App\Filament\Widgets\ErpDashboardOverview;
+use App\Services\Orders\OrderReferenceSearchService;
 use App\Support\WorkspaceModules;
 use App\Support\WorkspaceRecordPages;
 use Filament\Actions\Action;
@@ -23,13 +25,18 @@ trait OpensWorkspaceRecordDialog
     #[Locked]
     public bool $recordDialogEditRequested = false;
 
+    #[Locked]
+    public ?int $recordDialogSourceOrderId = null;
+
     #[On('workspace-record-page-open')]
-    public function openWorkspaceRecordDialog(string $module, string $operation, ?int $recordId = null, bool $edit = false): void
+    public function openWorkspaceRecordDialog(string $module, string $operation, ?int $recordId = null, bool $edit = false, ?int $sourceOrderId = null): void
     {
         abort_unless(static::canAccess(), 403);
         $this->recordDialogModule = $module;
         $this->recordDialogOperation = $operation;
         $this->recordDialogId = $recordId;
+        abort_if($sourceOrderId !== null && ($module !== 'customer-returns' || $operation !== 'create'), 403);
+        $this->recordDialogSourceOrderId = $sourceOrderId;
         abort_if($edit && ($operation !== 'process' || ! in_array($module, ['orders', 'web-sales-orders'], true)), 403);
         $this->recordDialogEditRequested = $edit;
         $this->authorizedWorkspaceDialog();
@@ -52,6 +59,11 @@ trait OpensWorkspaceRecordDialog
         abort_unless($component && $resource && $workspace && $workspace::canAccess() && $resource::canViewAny(), 403);
         if ($operation === 'create') {
             abort_unless($resource::canCreate(), 403);
+            if ($this->recordDialogSourceOrderId !== null) {
+                abort_unless(app(OrderReferenceSearchService::class)->findAuthorized(
+                    auth()->user(), $this->recordDialogSourceOrderId, [OrderStatus::Fulfilled],
+                ), 403);
+            }
         } else {
             $record = WorkspaceModules::recordQuery($module)->whereKey($this->recordDialogId)->firstOrFail();
             abort_unless($resource::canView($record), 403);
@@ -62,7 +74,7 @@ trait OpensWorkspaceRecordDialog
         }
 
         return ['component' => $component, 'parameters' => $operation === 'create'
-            ? ['dashboardAfterSave' => $this instanceof ErpDashboardOverview]
+            ? ['dashboardAfterSave' => $this instanceof ErpDashboardOverview, ...($this->recordDialogSourceOrderId !== null ? ['sourceOrderId' => $this->recordDialogSourceOrderId] : [])]
             : ['record' => $this->recordDialogId, ...($this->recordDialogEditRequested ? ['workspaceEditRequested' => true] : [])]];
     }
 
@@ -101,5 +113,6 @@ trait OpensWorkspaceRecordDialog
         $this->recordDialogOperation = null;
         $this->recordDialogId = null;
         $this->recordDialogEditRequested = false;
+        $this->recordDialogSourceOrderId = null;
     }
 }

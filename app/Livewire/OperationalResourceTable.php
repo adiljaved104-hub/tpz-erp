@@ -2,8 +2,11 @@
 
 namespace App\Livewire;
 
+use App\Enums\InvoicePermission;
+use App\Services\Authorization\InvoiceAuthorization;
 use App\Services\Products\OperationalProductDisplay;
 use App\Services\UserTimezoneResolver;
+use App\Support\WorkspaceCsvDownload;
 use App\Support\WorkspaceModules;
 use App\Support\WorkspaceRecordPages;
 use Carbon\CarbonImmutable;
@@ -22,12 +25,14 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Explicitly audited resource adapters; mutations use shared domain-backed actions only. */
 class OperationalResourceTable extends Component implements HasActions, HasSchemas, HasTable
@@ -74,6 +79,19 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
         abort_unless($workspace::canAccess() && $resource::canViewAny(), 403);
 
         return $resource;
+    }
+
+    public function exportInvoicePage(): StreamedResponse
+    {
+        $resource = $this->resource();
+        $authorization = app(InvoiceAuthorization::class);
+        abort_unless($this->module === 'tax-invoices' && $authorization->allows(auth()->user(), InvoicePermission::Export), 403);
+        $records = $this->getTableRecords();
+        $records = $records instanceof Paginator ? collect($records->items()) : collect($records);
+        $rows = $records->filter(fn ($record) => $resource::canView($record) && $authorization->allows(auth()->user(), InvoicePermission::Export, $record))
+            ->map(fn ($record) => [$record->invoice_number, $record->order_reference, $record->customer_name, $record->invoice_date?->toDateString(), $record->grand_total, $record->payment_status, $record->status])->all();
+
+        return WorkspaceCsvDownload::make('tax-invoices-current-page.csv', ['Invoice', 'Order', 'Customer', 'Date', 'Total (AED)', 'Payment', 'Status'], $rows);
     }
 
     public function table(Table $table): Table

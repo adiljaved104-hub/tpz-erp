@@ -2,6 +2,11 @@
 
 Status: proposed, disabled pending Owner approval. This PR does not install a key, change an SSH/server setting, deploy application code, run VPS tests, or enable delivery. It contains no database changes. H2, H3, PRs #294/#295 and B9.3 are outside its scope.
 
+The current commissioning sequence, approval packet, stop conditions and evidence
+matrix are in [the final activation plan](staging-activation-plan.md). This runbook
+describes the implementation and failure recovery; the plan does not authorize
+any activation action.
+
 ## Reviewed architecture
 
 GitHub `adiljaved104-hub/tpz-erp` is authoritative. Developers use separate `codex/`, `feature/` or `fix/` branches and worktrees; changes reach Staging through reviewed PRs. No workflow pushes to Staging or Main. CI runs on ephemeral Ubuntu runners with disposable MySQL 8.4, not on either VPS application.
@@ -13,11 +18,11 @@ The existing `Deploy-TpzRelease.ps1` is a Windows/manual transport to `Apply-Tpz
 | Staging | `/var/www/tpz-erp-staging` | `staging` | `tpz_erp_staging` | Proposed, off |
 | Main/UAT | `/var/www/tpz-erp-uat` | `main` | `tpz_erp_uat` | Never |
 
-Both applications share the documented host. These identities come from repository scripts; this assignment has not logged into or audited live server configuration. A separate release coordination notice reports Staging at `9184fc98439d2dea79cf6f41512b6d512849bf62` after PR #296 on 2026-12-11. This is contextual evidence, not a hardcoded baseline or authorization for this PR to deploy. Independently re-read GitHub and live HEAD at activation.
+Both applications share the documented host. These identities come from repository scripts; this review has not logged into or audited live server configuration. GitHub Staging was fetched at `c50e0151aece793e0b6ef09c7a26c9357561dc06`, the normal integration of PR #300. The last operational coordination notice here reported live Staging at `e46f1b7e6c3725b53fdae4dd65f3739eb78f1281`; that is historical evidence, not a live readback. GitHub and the VPS must be checked independently at commissioning. No baseline is hardcoded into the automatic pipeline.
 
 ## Delivery contract
 
-`staging-delivery.yml` runs guard tests and a conservative path classifier on Staging PRs and pushes. Eligible application changes get changed-file Pint and syntax checks, Blade compilation, navigation/permission/financial-privacy regression, affected dashboard regression, and one Vite build. The same validation runs against the exact integrated Staging commit; PR validation and integration validation protect different commits. Build output is retained as a same-run immutable Actions artifact and verified again before upload. No dependency versions change; only locked dependencies are installed in disposable CI. No dependencies or test frameworks are installed on the VPS.
+PR #300's permanent `Release validation`, `Regression gate` and `pint-gate` own pre-merge validation. `staging-delivery.yml` adds only fast deployment guard tests and scope classification on PRs. After an eligible Staging push, it runs changed-file Pint/syntax, Blade compilation, focused navigation/permission/financial-privacy and affected dashboard regression, and one Vite build against that exact integrated commit. These two stages protect different commits. Build output is retained as a same-run immutable Actions artifact and verified again before upload. No dependency versions change; only locked dependencies are installed in disposable CI. No dependencies or test frameworks are installed on the VPS.
 
 The Owner confirmed that `adiljaved104-hub` is the sole administrator/contributor,
 with zero collaborators. The original non-author review rule is explicitly
@@ -103,11 +108,28 @@ Retain `previous-build` for diagnosis and emergency evidence. Do not restore onl
 
 ## Sustainable CI strategy
 
-The reviewed Staging snapshot contains 67 workflows. Several broad `pull_request: branches: [staging]` workflows (B7.4, B7.7, enterprise auth, product picture and others) run for unrelated PRs. Others are dormant historical branch gates, such as `consolidated-main-integration-qa.yml` and many integration/release-specific workflows. Some use fixed historical fallback SHAs and enforce old release scope; they should not become universal delivery dependencies. Existing B7.4/B7.7 suites repeat schema creation, asset builds and overlapping dashboard/navigation tests; the new workflow reuses a single disposable database/build for its relevant suite. Existing historical workflows remain unchanged in this PR, including checks owned by other active assignments.
+The initial review found 67 workflows and overlapping historical Staging PR
+triggers. PR #300 has now implemented the permanent ownership map in
+[required-gates.md](../ci/required-gates.md): ERP CI calls twelve maintained
+regression owners and its final required gate rejects any skipped, cancelled or
+failed dependency. Historical frozen-boundary predicates remain available through
+explicit manual audits; they are not permanent release prerequisites. Specialized
+integration workflows retained by #300 still supply their distinct coverage.
 
-Adopt the new infrastructure guard tests on every deployment-tool change; keep changed-file Pint globally required. For application PRs, consolidate maintained module suites behind a stable required regression gate with path-based selection, an explicit mapping for shared services/layouts and a fail-closed broad suite for unmapped application paths. Shared CSS/JS runs dashboard/navigation/privacy regression; module changes add the corresponding current tests. Run financial/privacy/authorization regression even when a release is classified as low risk. Transaction/accounting/migration/security releases keep their stronger explicitly approved CI. Run full critical integration and migration-compatibility suites periodically and for Main release candidates on disposable CI databases. Do not schedule the periodic workflow until requested/approved.
+PR #299 inherits those files unchanged from current Staging. It neither restores
+retired automatic triggers nor introduces another pre-merge database/build pass.
+The fast delivery guards remain separate, and the eligible post-merge build/tests
+remain mandatory because the integrated SHA differs from the submitted PR head.
+No older PR artifact or manual check name can unlock delivery. Refer to #300's
+coverage table before any future deduplication; do not introduce selective suite
+skipping, another historical migration exception or a periodic schedule here.
 
-Retire an old workflow trigger only after mapping its unique assertions to a maintained suite, proving replacement results on representative PRs, and updating required-check rules without a protection gap. Preserve its tests; convert useful historical reproductions to manual dispatch/path filters. Do not declare a historical check obsolete merely because it fails. Prefer cached locked downloads, one build and same-run artifacts; avoid rerunning identical jobs unless code, baseline, dependency lock or a relevant environment changed. No bulk historical-workflow retirement is included in this infrastructure PR.
+Further cost improvements require measured overlap and preserved assertions,
+with stable required contexts and no protection gap. Reuse a result only when
+commit/tree, target baseline, environment and test contract match. Prefer cached
+locked downloads and same-run assets; rerun only when inputs change or a diagnosed
+failure requires it. Sensitive operational and Main releases retain their separate
+approval and validation contracts.
 
 ## Validation evidence and limits
 
@@ -126,9 +148,9 @@ Local tests exercise existing maintenance/cache failure handling, the new path p
 
 ## Consolidated CI and visibility coordination
 
-After approved #300 integration, normally incorporate the actual current Staging
-head, keeping H3.1 intact and declaring this PR's own protected infrastructure
-delta. Require the permanent `Release validation`, `Regression gate` and
+The reconciled branch incorporates #300's actual Staging integration through a
+normal merge, keeping H3.1 intact and declaring this PR's own protected
+infrastructure delta. Require the permanent `Release validation`, `Regression gate` and
 `pint-gate` contexts (GitHub Actions app 15368) for PR acceptance. Only after those
 gates are live may the overlapping delivery PR application suite be removed;
 keep guard tests and the exact integrated Staging push validation/build. Do not

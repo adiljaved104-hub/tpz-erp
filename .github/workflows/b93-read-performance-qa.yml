@@ -100,6 +100,7 @@ jobs:
           if [ "$DB_CONNECTION" = mysql ]; then test "$DB_USERNAME" = tpz_test; fi
           vendor/bin/phpunit --bootstrap tests/Support/B93ReadPerformanceBootstrap.php --log-junit b93-read-performance.xml tests/Feature/Performance/B93ReadPerformanceTest.php
           vendor/bin/phpunit --bootstrap tests/Support/B93ReadPerformanceBootstrap.php --log-junit b93-security-tasks.xml tests/Feature/Phase1C/ProductAuthorizationTest.php tests/Feature/Tasks/TaskWorkflowTest.php tests/Feature/Tasks/TaskResourceListTest.php
+          vendor/bin/phpunit --bootstrap tests/Support/B93ReadPerformanceBootstrap.php --filter 'test_unrelated_inventory_cannot_be_opened_by_a_forged_id|test_manual_stock_reserve_and_release|test_manual_hold_retries_and_overallocation|test_order_reservation_counts_existing_independent' --log-junit b93-reservation-scope.xml tests/Feature/Inventory/Workspace209Test.php
           php artisan view:cache
       - name: Matching populated baseline on unchanged Staging source
         run: |

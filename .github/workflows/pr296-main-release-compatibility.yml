@@ -1,12 +1,9 @@
+# Historical manual replay; permanent coverage is mapped in docs/ci/required-gates.md.
 name: PR 296 Main release compatibility (non-deploying)
 
 on:
   push:
     branches: [codex/pr296-main-release]
-  pull_request:
-    branches: [main]
-    paths:
-      - '.github/workflows/pr296-main-release-compatibility.yml'
   workflow_dispatch:
 
 permissions:

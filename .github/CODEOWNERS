@@ -1,0 +1,4 @@
+# Single-owner ERP model: routing/accountability, not independent approval.
+# Required review counts and Code Owner approval are intentionally zero/off.
+# Sensitive changes still require explicit Owner authorization; AI is advisory.
+* @adiljaved104-hub

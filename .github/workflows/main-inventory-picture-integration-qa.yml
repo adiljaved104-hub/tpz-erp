@@ -2,8 +2,6 @@ name: Main Inventory and Product Picture Integration QA (non-deploying)
 on:
   push:
     branches: [chatgpt/main-inventory-picture-integration-20261129]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

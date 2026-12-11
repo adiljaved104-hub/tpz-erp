@@ -3,9 +3,17 @@ name: Product Display Hotfix QA
 on:
   push:
     branches: [codex/product-display-category-profiles-20261203]
-  pull_request:
-    branches: [main]
+  workflow_call:
+    inputs:
+      historical_boundary:
+        type: boolean
+        default: false
   workflow_dispatch:
+    inputs:
+      historical_boundary:
+        description: 'Run the original feature-specific release boundary audit'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,6 +53,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
@@ -61,45 +70,9 @@ jobs:
           test -s vendor/filament/filament/resources/css/theme.css
           echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
           npm ci --no-audit --no-fund
-      - name: Hotfix boundaries and syntax
-        env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [ "${{ github.base_ref }}" = main ]; then
-            base=302f9616bca5a92543272c1c4aff9c3dfebadd68
-          else
-            base=a471ee0820ab2ffe2a4599ce1c409bf5b4c90c87
-          fi
-          git merge-base --is-ancestor "$base" HEAD
-          git diff --check "$base" HEAD
-          test -z "$(git diff --name-only "$base" HEAD -- database/migrations composer.json composer.lock package.json package-lock.json)"
-          # This product-display boundary must still reject mixed product/invoice changes.
-          # Other Main modules retain the full regression job without inheriting that feature-only scope.
-          enforce_product_boundary=true
-          boundary_base=$base
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            [[ "$PR_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
-            git merge-base --is-ancestor "$PR_BASE_SHA" HEAD
-            boundary_base=$PR_BASE_SHA
-            product_changes=$(git diff --name-only "$boundary_base" HEAD -- \
-              app/Services/Products app/Services/ProductIntelligence app/Filament/Resources/Products \
-              'app/Models/Product*.php' 'app/Enums/Product*.php' 'config/product*' \
-              resources/views/components/products resources/views/filament/resources/products \
-              resources/views/filament/tables/columns/product-photo.blade.php resources/css resources/js \
-              tests/Unit/Products tests/Feature/ProductIntelligence \
-              tests/Feature/Inventory/ProductDisplaySearchHotfixTest.php tests/Feature/Orders/OrderFilamentTest.php \
-              .github/workflows/product-display-hotfix-qa.yml)
-            if [[ -z "$product_changes" ]]; then enforce_product_boundary=false; fi
-          fi
-          if [[ "$enforce_product_boundary" == true ]]; then
-            test -z "$(git diff --name-only "$boundary_base" HEAD -- app/Services/Responsibilities app/Services/Invoices resources/views/invoices)"
-            echo 'PRODUCT_DISPLAY_BOUNDARY=STRICT'
-          else
-            echo 'PRODUCT_DISPLAY_BOUNDARY=NO_PRODUCT_DISPLAY_DELTA'
-          fi
-          mapfile -t paths < <(git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php')
-          for path in "${paths[@]}"; do php -l "$path"; done
-          vendor/bin/pint --test "${paths[@]}"
+      - name: Historical feature release audit (explicit opt-in)
+        if: github.event_name == 'workflow_dispatch' && inputs.historical_boundary
+        run: bash scripts/ci/historical/product-display-hotfix-qa.sh
       - name: Disposable schema, Blade and assets
         run: |
           php artisan migrate --force --no-interaction
@@ -107,7 +80,7 @@ jobs:
           npm run build
       - name: Title extraction, immutable metadata and display QA
         run: |
-          vendor/bin/phpunit --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit product-display.xml tests/Unit/Products/OperationalProductDisplayTest.php tests/Unit/Products/ProductTitleSpecificationsTest.php tests/Unit/Products/CategoryProductDisplayTest.php tests/Feature/ProductIntelligence/OperationalProductDisplayTest.php tests/Feature/Inventory/ProductDisplaySearchHotfixTest.php tests/Feature/ProductIntelligence/ProductSelectorIntegrationTest.php
+          vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit product-display.xml tests/Unit/Products/OperationalProductDisplayTest.php tests/Unit/Products/ProductTitleSpecificationsTest.php tests/Unit/Products/CategoryProductDisplayTest.php tests/Feature/ProductIntelligence/OperationalProductDisplayTest.php tests/Feature/Inventory/ProductDisplaySearchHotfixTest.php tests/Feature/ProductIntelligence/ProductSelectorIntegrationTest.php
       - uses: actions/upload-artifact@v4
         if: always()
         with:

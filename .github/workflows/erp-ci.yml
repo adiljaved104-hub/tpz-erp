@@ -1,0 +1,96 @@
+name: ERP CI
+
+on:
+  pull_request:
+    branches: [staging, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: 'Exact current target commit (40 characters); validation only, no deployment'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: erp-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-validation:
+    name: ${{ github.event_name == 'pull_request' && 'Release validation' || 'Manual release validation' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate infrastructure and guard negative cases
+        run: python3 -m unittest discover -s tests/CI -p 'test_*.py' -v
+      - name: Validate current release with target policy and candidate policy
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || inputs.base_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          head_sha=$(git rev-parse HEAD)
+          # Once installed, a PR cannot relax the target's policy by editing it.
+          if git cat-file -e "$BASE_SHA:scripts/ci/validate_release.py" 2>/dev/null; then
+            git show "$BASE_SHA:scripts/ci/validate_release.py" > "$RUNNER_TEMP/target-release-policy.py"
+            python3 "$RUNNER_TEMP/target-release-policy.py" --base "$BASE_SHA" --head "$head_sha"
+          fi
+          python3 scripts/ci/validate_release.py --base "$BASE_SHA" --head "$head_sha" > release-validation.json
+          cat release-validation.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: current-release-validation
+          path: release-validation.json
+          retention-days: 7
+
+  inventory:
+    uses: ./.github/workflows/product-picture-qa.yml
+  workspaces:
+    uses: ./.github/workflows/b77-workspaces-qa.yml
+  marketplace-removal:
+    uses: ./.github/workflows/b71-marketplace-removal-lifecycle-qa.yml
+  responsibility:
+    uses: ./.github/workflows/responsibility-b1-223-qa.yml
+  cancellation:
+    uses: ./.github/workflows/web-sales-cancellation-qa.yml
+  product-display:
+    uses: ./.github/workflows/product-display-hotfix-qa.yml
+  operational:
+    uses: ./.github/workflows/main-operational-regression-qa.yml
+  accounting:
+    uses: ./.github/workflows/accounting-b2-qa.yml
+  authentication:
+    uses: ./.github/workflows/enterprise-auth-staging-qa.yml
+  ai-authorization:
+    uses: ./.github/workflows/ai-assistant-qa.yml
+  multi-holder:
+    uses: ./.github/workflows/multisource-stock-request-rejection-qa.yml
+  stock-requests:
+    uses: ./.github/workflows/stock-request-cards-staging-qa.yml
+
+  regression-gate:
+    name: ${{ github.event_name == 'pull_request' && 'Regression gate' || 'Manual regression result' }}
+    if: always()
+    needs: [release-validation, inventory, workspaces, marketplace-removal, responsibility, cancellation, product-display, operational, accounting, authentication, ai-authorization, multi-holder, stock-requests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every validation and regression job to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          results = json.loads(os.environ['RESULTS'])
+          failed = {name: job['result'] for name, job in results.items() if job['result'] != 'success'}
+          assert not failed, f'Incomplete or failed ERP gates: {failed}'
+          print('All release and ERP regression gates passed.')
+          PY

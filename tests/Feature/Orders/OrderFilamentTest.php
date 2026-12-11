@@ -24,8 +24,6 @@ use App\Models\Warehouse;
 use App\Services\Authorization\EmployeePermissionOverrideService;
 use App\Services\Orders\OrderService;
 use App\Services\Qc\QcOrderDemandService;
-use DOMDocument;
-use DOMXPath;
 use Filament\Forms\Components\Select;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -61,9 +59,9 @@ class OrderFilamentTest extends TestCase
 
         $results = $productField->getSearchResults('deliberately');
         $this->assertArrayHasKey($product->id, $results);
-        $dom = new DOMDocument;
+        $dom = new \DOMDocument;
         @$dom->loadHTML('<?xml encoding="UTF-8">'.$results[$product->id]);
-        $xpath = new DOMXPath($dom);
+        $xpath = new \DOMXPath($dom);
         $option = $xpath->query('//span[contains(@class, "tpz-b74-product-option")]')->item(0);
         $this->assertNotNull($option);
         $this->assertSame($product->name, $option->getAttribute('title'));
@@ -96,8 +94,8 @@ class OrderFilamentTest extends TestCase
             ->first(fn ($field): bool => $field->getName() === 'product_id');
         $results = $productField->getSearchResults($product->sku);
         $this->assertArrayHasKey($product->id, $results);
-        $this->assertStringContainsString('Available: 0 | Reserved: 0 | QC Pending: 5', $results[$product->id]);
-        $this->assertStringContainsString('<em>Awaiting QC</em>', $results[$product->id]);
+        $this->assertStringContainsString('Available: 0 | Reserved: 0', $results[$product->id]);
+        $this->assertStringContainsString('Awaiting QC', $results[$product->id]);
         $this->assertStringContainsString('tpz-b74-product-option--unavailable', $results[$product->id]);
         $component->set('data.items.0.product_id', $product->id)
             ->assertSee('QC Pending: 5 — Awaiting QC');

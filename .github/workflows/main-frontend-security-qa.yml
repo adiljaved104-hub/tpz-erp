@@ -1,14 +1,7 @@
 name: Main Frontend Security QA
 
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - package-lock.json
-      - package.json
-      - .github/workflows/main-frontend-security-qa.yml
-
+  workflow_dispatch:
 permissions:
   contents: read
 

@@ -25,6 +25,11 @@ Base: `9184fc98439d2dea79cf6f41512b6d512849bf62` (Staging PR #296). Preserve its
 - Actual browser screenshots were displayed during review. They contain synthetic local fixtures, not operational data. No downloadable screenshot bundle is claimed.
 - The synthetic draft was removed after checking its exact marker/creator, draft status and absence of fulfillments/movements; local preview server stopped.
 - Final test counts, formatting/build results and all release workflow outcomes are recorded on the draft PR.
+- After integration with PR #296, the focused native runtime/Overview run passed again: 9 tests / 172 assertions. Hosted B7.7 passed 103 MySQL tests / 940 assertions and 23 SQLite tests / 205 assertions on `478ac738`, including scope, schema, Blade and asset checks.
+
+## Historical CI guard correction
+
+DevOps independently confirmed three fixed-baseline migration allowlists (product pictures, product-level stock and final polish) reject the already accepted PR #296 TRN migration identically on `9184fc98`. Their failed runs did not execute PHP tests and are not counted as passing coverage. This candidate adds only that exact migration path to those allowlists and pins its contents to `9184fc98439d2dea79cf6f41512b6d512849bf62`. All other migration/dependency restrictions and test steps remain intact. Fresh CI must execute the previously blocked suites before release; earlier Owner exceptions are not reused.
 
 ## Deliberate safeguards / remaining Owner UAT
 

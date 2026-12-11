@@ -1282,7 +1282,10 @@ class OrderService
             $physicalItems = $items->reject(fn (OrderItem $item): bool => $manualLines->get($item->id)?->source_mode === 'supplier_direct');
             $unreservedItems = $physicalItems->reject(function (OrderItem $item) use ($order): bool {
                 $reservation = $item->reservation()->lockForUpdate()->first();
-                if ($reservation === null) {
+                if ($reservation === null || $reservation->status->value === 'released') {
+                    if ($reservation !== null && $reservation->allocationLines()->where('status', 'reserved')->exists()) {
+                        throw ValidationException::withMessages(['items' => 'Released reservation attribution is inconsistent. Owner reconciliation is required.']);
+                    }
                     if ($item->fulfillmentItem()->exists() || $item->allocationConsumptionEvents()->exists()) {
                         throw ValidationException::withMessages(['items' => 'This line already records stock consumption. Owner reconciliation is required before shipment; stock cannot be deducted again.']);
                     }

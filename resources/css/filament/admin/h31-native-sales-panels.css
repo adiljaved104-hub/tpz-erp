@@ -1,0 +1,55 @@
+/* Native Sales drawers only. Existing schemas, actions and authorization are retained. */
+html.tpz-native-workspace .tpz-sales-record-dialog:has(.tpz-native-sales-record) { overflow-x:hidden; }
+html.tpz-native-workspace .tpz-sales-record-dialog:has(.tpz-native-sales-record) .fi-modal-content { min-width:0; overflow-x:hidden; }
+html.tpz-native-workspace .tpz-sales-record-dialog:has(.tpz-native-sales-heading)>.fi-modal-header { position:absolute; top:12px; right:12px; padding:0; z-index:20; background:transparent; border:0; }
+html.tpz-native-workspace .tpz-sales-record-dialog:has(.tpz-native-sales-heading)>.fi-modal-header .fi-modal-heading { display:none; }
+.tpz-native-sales-heading { padding-right:28px; }
+.tpz-native-sales-toolbar .fi-ac-btn-action.fi-color-primary,.tpz-native-sales-edit-footer .fi-ac-btn-action.fi-color-primary { background:#0665ff!important; color:white!important; }
+.tpz-native-sales-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; padding-bottom:12px; border-bottom:1px solid #e2eaf5; }
+.tpz-native-sales-heading-title { display:flex; align-items:flex-start; gap:12px; min-width:0; }
+.tpz-native-sales-heading-title>.fi-icon { flex:none; color:#0665ff; background:#e5f0ff; padding:8px; width:44px; height:44px; border-radius:12px; }
+.tpz-native-sales-heading h2 { color:#102448; font-size:23px; font-weight:750; line-height:1.2; }
+.tpz-native-sales-heading p { color:#61758e; font-size:12px; line-height:1.4; margin-top:4px; }
+.tpz-native-sales-toolbar { display:flex; flex-wrap:wrap; gap:8px; margin-left:auto; }
+.tpz-native-sales-record { min-width:0; font-size:14px; }
+.tpz-native-sales-record .fi-sc-section { min-width:0; border:1px solid #dce6f3; border-radius:12px; box-shadow:none; }
+.tpz-native-sales-record .fi-sc-section-header { padding:12px 14px; }
+.tpz-native-sales-record .fi-sc-section-content { padding:12px 14px; }
+.tpz-native-sales-record .fi-in-entry-content { font-size:14px; overflow-wrap:anywhere; }
+.tpz-native-sales-record .fi-in-entry-label { font-size:12px; color:#536b88; }
+.tpz-native-sales-record .fi-sc-section-header-heading { color:#143257; font-size:15px; }
+.tpz-native-sales-record .fi-sc-tabs { min-width:0; }
+.tpz-native-sales-record .fi-tabs { flex-wrap:wrap; overflow:visible; gap:3px; }
+.tpz-native-sales-record .fi-tabs-item { font-size:12px; padding:8px 9px; white-space:nowrap; }
+.tpz-native-sales-record .tpz-sales-snapshot-table { min-width:0!important; width:100%; table-layout:fixed; }
+.tpz-native-sales-record .tpz-sales-snapshot-table :is(th,td) { padding:10px 5px!important; font-size:12px!important; }
+.tpz-native-sales-record .tpz-sales-snapshot-table th { text-transform:none!important; letter-spacing:0!important; overflow-wrap:normal!important; }
+.tpz-native-sales-record .tpz-sales-snapshot-table :is(th,td):first-child { width:22px!important; }
+.tpz-native-sales-record .tpz-sales-snapshot-table :is(th,td):nth-child(3) { width:36px!important; white-space:nowrap; }
+.tpz-native-sales-record .tpz-sales-snapshot-table :is(th,td):nth-child(n+4) { width:74px!important; }
+.tpz-native-sales-record .tpz-sales-snapshot-table td:nth-child(2) { min-width:0; overflow-wrap:anywhere; }
+.tpz-native-order-totals { margin:12px 0 0 auto; max-width:360px; font-size:14px; }
+.tpz-native-order-totals>div { display:flex; justify-content:space-between; gap:12px; padding:8px 10px; }
+.tpz-native-order-totals dd { font-weight:650; white-space:nowrap; }
+.tpz-native-order-total { background:linear-gradient(110deg,#e8f2ff,#dceaff); color:#102448; font-weight:750; border-radius:8px; font-size:16px; }
+.tpz-native-order-payment>div { display:flex; flex-wrap:wrap; gap:10px 20px; padding:8px 0; }
+.tpz-native-order-payment p { font-size:12px; color:#61758e; }
+.tpz-native-sales-edit { display:grid; gap:16px; }
+.tpz-native-sales-edit-context { padding:14px; border:1px solid #dce6f3; border-radius:12px; }
+.tpz-native-sales-edit-context h3 { margin-bottom:10px; font-size:15px; font-weight:700; }
+.tpz-native-sales-edit-notice { padding:12px; background:#edf5ff; border:1px solid #d6e6fb; border-radius:10px; font-size:13px; color:#254566; }
+.tpz-native-sales-edit-footer { position:sticky; bottom:0; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; padding:14px 0; border-top:1px solid #dce6f3; background:#fff; z-index:10; }
+.tpz-sales-row-actions { display:flex; align-items:center; justify-content:flex-end; gap:5px; white-space:nowrap; }
+.tpz-sales-channel-legend li:not(:has(.tpz-sales-channel-dot)) { display:block; }
+.tpz-sales-row-menu { position:relative; }
+.tpz-sales-row-menu>summary { list-style:none; cursor:pointer; padding:4px 9px; border:1px solid #d5dfeb; border-radius:7px; font-size:18px; }
+.tpz-sales-row-menu>div { position:absolute; right:0; bottom:100%; width:210px; padding:6px; border:1px solid #d8e2ee; border-radius:9px; background:white; box-shadow:0 6px 22px #163d6620; z-index:25; }
+.tpz-sales-row-menu button { display:block; width:100%; padding:9px; text-align:left; font-size:12px; color:#13335a; white-space:normal; }
+html.tpz-native-workspace .tpz-reference-sales.tpz-sales-overview-final .tpz-native-record-table :is(th,td) { font-size:13px; }
+html.tpz-native-workspace .tpz-sales-overview-final .tpz-reference-sales-panels { grid-template-columns:1fr; gap:12px; }
+html.tpz-native-workspace .tpz-sales-overview-final .tpz-reference-sales-panels>.tpz-native-list-panel { height:auto; }
+.dark .tpz-native-sales-heading h2,.dark .tpz-native-sales-record .fi-sc-section-header-heading { color:#e6effb; }
+.dark .tpz-native-sales-edit-footer,.dark .tpz-sales-row-menu>div { background:#172c43; }
+.dark .tpz-native-sales-edit-notice { background:#1d3855; color:#d9e7f9; border-color:#395473; }
+@media(max-width:600px) { .tpz-native-sales-record .fi-sc-tabs-tab>.fi-sc { grid-template-columns:1fr!important; }.tpz-native-sales-record .fi-sc-tabs-tab>.fi-sc>* { grid-column:1/-1!important; } }
+@media(max-width:600px) { .tpz-native-sales-heading h2{font-size:20px}.tpz-native-sales-record .fi-sc-tab>.fi-sc { grid-template-columns:1fr!important; }.tpz-native-sales-record .fi-sc-tab>.fi-sc>* { grid-column:1/-1!important; }.tpz-native-sales-record .tpz-sales-snapshot-table :is(th,td):nth-child(n+4){width:62px!important}.tpz-native-sales-record .fi-sc-section-content{padding:10px}.tpz-native-sales-record .tpz-sales-snapshot-table :is(th,td){font-size:11px!important} }

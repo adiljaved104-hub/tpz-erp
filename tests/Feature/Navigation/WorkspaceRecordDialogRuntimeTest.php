@@ -2,19 +2,27 @@
 
 namespace Tests\Feature\Navigation;
 
+use App\Contracts\EmployeePermissionOverrideResolver;
 use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\SaveAndReserveOrderData;
+use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
+use App\Enums\InvoicePermission;
+use App\Enums\OrderPermission;
+use App\Enums\OrderStatus;
+use App\Enums\QuotationPermission;
 use App\Filament\Pages\MarketplaceOperations;
 use App\Filament\Pages\SalesWorkspace;
 use App\Livewire\OperationalResourceTable;
 use App\Livewire\WorkspaceReservations;
+use App\Livewire\Workspaces\Records\EmbeddedCreateCustomerReturn;
 use App\Livewire\Workspaces\Records\EmbeddedEditQuotation;
 use App\Livewire\Workspaces\Records\EmbeddedViewOrder;
 use App\Livewire\Workspaces\Records\EmbeddedViewQuotation;
 use App\Livewire\Workspaces\Records\EmbeddedViewSalesReservation;
 use App\Livewire\Workspaces\Records\EmbeddedViewTaxInvoice;
 use App\Livewire\Workspaces\Records\EmbeddedViewWebSalesOrder;
+use App\Models\EmployeePermissionOverride;
 use App\Models\InventoryReservation;
 use App\Models\MarketplaceMonitorObservation;
 use App\Models\ProductMarketplaceListing;
@@ -62,6 +70,7 @@ class WorkspaceRecordDialogRuntimeTest extends TestCase
         $reservation = InventoryReservation::factory()->create([
             'product_inventory_id' => $f['inventory']->id, 'product_id' => $f['product']->id,
             'warehouse_id' => $f['inventory']->warehouse_id, 'order_item_id' => $order->items()->firstOrFail()->id,
+            'converted_order_id' => $order->id,
             'reserved_by_user_id' => $f['owner']->id,
         ]);
         $f['product']->update(['name' => 'CHANGED CATALOG MUST NOT REPLACE ORDER SNAPSHOT']);
@@ -89,6 +98,10 @@ class WorkspaceRecordDialogRuntimeTest extends TestCase
             if ($module === 'orders') {
                 $rendered->assertSee('Order Summary')->assertSee('Recorded VAT');
             }
+            if ($module === 'sales-reservations') {
+                $rendered->assertSeeInOrder(['Recorded reservation quantities', 'Customer Information', 'Delivery & Order Information', 'Reserved Items'])
+                    ->assertSee('Related Sales Order')->assertSee('View Order')->assertSee('tpz-native-sales-document', false);
+            }
             $workspace->call('closeWorkspaceRecordDialog')->assertSet('recordDialogId', null)
                 ->assertSet('activeTab', 'orders')->assertSet('search', 'retained-search')->assertNoRedirect();
         }
@@ -97,7 +110,8 @@ class WorkspaceRecordDialogRuntimeTest extends TestCase
             ->assertSet('recordDialogId', $order->id)->assertNoRedirect();
         $this->assertCount(1, $native->get('mountedActions'));
         Livewire::test(WorkspaceReservations::class, ['salesOnly' => true, 'includeIndependentSalesHolds' => true])
-            ->assertOk()->assertSee('Total Reservations')->call('selectStatus', 'active')->assertOk();
+            ->assertOk()->assertSee('Total Reservations')->assertSee('sales-workspace-linked-order', false)
+            ->assertDontSee('/admin/orders/'.$order->id, false)->call('selectStatus', 'active')->assertOk();
         $native->call('openSalesRecord', 'webSales', $web->id)->assertSet('recordDialogModule', 'web-sales-orders');
         $this->assertCount(1, $native->get('mountedActions'));
         $this->assertEquals($before, DB::table('product_inventories')->where('id', $f['inventory']->id)->first());
@@ -150,7 +164,7 @@ class WorkspaceRecordDialogRuntimeTest extends TestCase
         $this->assertTrue(EmbeddedViewWebSalesOrder::canEditWorkspaceRecord($order));
         $panel = Livewire::test(EmbeddedViewWebSalesOrder::class, ['record' => $order->id, 'workspaceEditRequested' => true])
             ->call('startWorkspaceEdit')->assertActionMounted('editWebSale')->assertOk()
-            ->assertSee('Edit Sales Order')->assertSee('wire:submit="callMountedAction"', false)
+            ->assertSee('Edit Web Sale')->assertSee('wire:submit="callMountedAction"', false)
             ->assertNoRedirect();
         $this->assertStringNotContainsString('wire:partial="action-modals"', $panel->html());
         $panel->call('unmountAction')->assertOk()->assertSee('Order Details')->assertNoRedirect();
@@ -241,18 +255,85 @@ class WorkspaceRecordDialogRuntimeTest extends TestCase
             ->assertSee($quote->reference)->callAction('edit')->assertNoRedirect()
             ->assertDispatched('workspace-record-page-open', module: 'quotations', operation: 'edit', recordId: $quote->id);
         Livewire::test(EmbeddedEditQuotation::class, ['record' => $quote->id])->assertOk()->assertSee('Save');
+        Livewire::test(SalesWorkspace::class)->set('activeTab', 'quotations')->set('quotationCustomer', 'Synthetic customer')
+            ->assertSee($quote->reference)->call('exportQuotationPage')->assertFileDownloaded('quotations-current-page.csv');
         $workspace = Livewire::test(SalesWorkspace::class)->set('activeTab', 'quotations')->set('quotationSearch', 'retained')
             ->call('openWorkspaceRecordDialog', 'quotations', 'process', $quote->id)
             ->call('openWorkspaceRecordDialog', 'quotations', 'edit', $quote->id)
             ->assertSet('recordDialogOperation', 'edit')->assertSet('quotationSearch', 'retained')->assertNoRedirect();
         $this->assertCount(1, $workspace->get('mountedActions'));
-        Livewire::test(EmbeddedViewTaxInvoice::class, ['record' => $invoice->id])->assertOk()->assertSee($invoice->invoice_number);
+        Livewire::test(EmbeddedViewTaxInvoice::class, ['record' => $invoice->id])->assertOk()->assertSee($invoice->invoice_number)
+            ->assertSee('Invoice Information')->assertSee('Status &amp; Payment', false)->assertSee('Related Records')->assertSee('Activity &amp; History', false);
         $table = Livewire::test(OperationalResourceTable::class, ['module' => 'tax-invoices'])
             ->assertViewHas('invoiceMetrics', fn ($metrics): bool => (int) $metrics->total === 1 && (int) $metrics->unpaid === 1 && (int) $metrics->paid === 0)
             ->mountTableAction('workspace_process', $invoice)->assertOk()->assertNoRedirect();
+        Livewire::test(OperationalResourceTable::class, ['module' => 'tax-invoices'])->call('exportInvoicePage')->assertFileDownloaded('tax-invoices-current-page.csv');
         $this->assertInstanceOf(Action::class, $table->instance()->getTable()->getFlatRecordActions()['workspace_process']->getModalCancelAction());
         $this->assertSame($quoteBefore, $quote->fresh()->toArray());
         $this->assertSame($invoiceBefore, $invoice->fresh()->toArray());
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_native_document_exports_do_not_grant_employee_export_permissions(): void
+    {
+        $owner = $this->responsibilityUser(EmployeeRole::Owner);
+        $staff = $this->responsibilityUser(EmployeeRole::Staff);
+        foreach ([QuotationPermission::Export, InvoicePermission::Export, OrderPermission::Export] as $permission) {
+            EmployeePermissionOverride::query()->create([
+                'employee_id' => $staff->employee->id,
+                'permission_key' => $permission->value,
+                'effect' => EmployeePermissionEffect::Deny,
+                'granted_by_user_id' => $owner->id,
+                'reason' => 'Synthetic explicit export denial',
+            ]);
+        }
+        app(EmployeePermissionOverrideResolver::class)->forgetEmployee($staff->employee->id);
+        $this->actingAs($staff);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Livewire::test(SalesWorkspace::class)->set('activeTab', 'quotations')->call('exportQuotationPage')->assertForbidden();
+        Livewire::test(OperationalResourceTable::class, ['module' => 'tax-invoices'])->call('exportInvoicePage')->assertForbidden();
+        foreach (['orders', 'webSales'] as $tab) {
+            Livewire::test(SalesWorkspace::class)->set('activeTab', $tab)->call('exportSalesPage')->assertForbidden();
+        }
+    }
+
+    public function test_authorized_sales_exports_use_filtered_pages_without_inventory_writes(): void
+    {
+        $f = $this->responsibilityFoundation();
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $order = app(OrderService::class)->saveDraft(new SaveAndReserveOrderData(
+            $f['inventory']->warehouse_id, null, null, today()->toDateString(), $f['owner']->employee->id,
+            'Synthetic CSV presentation', [new OrderItemData($f['product']->id, 1, '150.00')], (string) Str::uuid(),
+        ), $f['owner']);
+        Livewire::test(SalesWorkspace::class)->set('activeTab', 'orders')->set('search', $order->reference)
+            ->call('exportSalesPage')->assertFileDownloaded('sales-orders-current-page.csv');
+        $order->forceFill(['web_sales_channel' => 'whatsapp'])->save();
+        Livewire::test(SalesWorkspace::class)->set('activeTab', 'webSales')->set('search', $order->reference)
+            ->call('exportSalesPage')->assertFileDownloaded('web-sales-current-page.csv');
+        Livewire::test(WorkspaceReservations::class, ['salesOnly' => true, 'includeIndependentSalesHolds' => true])
+            ->set('dateFrom', '2026-12-10')->set('dateTo', '2026-12-01')->call('applyFilters')->assertHasErrors(['dateTo'])
+            ->call('resetFilters')->assertSet('dateFrom', '')->assertSet('dateTo', '');
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_native_return_handoff_retains_source_and_rejects_unfulfilled_sources(): void
+    {
+        $f = $this->responsibilityFoundation();
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $order = app(OrderService::class)->saveDraft(new SaveAndReserveOrderData(
+            $f['inventory']->warehouse_id, null, null, today()->toDateString(), $f['owner']->employee->id,
+            'Synthetic return presentation', [new OrderItemData($f['product']->id, 1, '150.00')], (string) Str::uuid(),
+        ), $f['owner']);
+        Livewire::test(SalesWorkspace::class)->call('openWorkspaceRecordDialog', 'customer-returns', 'create', null, false, $order->id)->assertForbidden();
+        // UI-only fixture: no fulfillment operation or inventory write is performed.
+        $order->forceFill(['status' => OrderStatus::Fulfilled, 'web_sales_channel' => 'whatsapp'])->save();
+        Livewire::test(EmbeddedViewWebSalesOrder::class, ['record' => $order->id])->callAction('createReturn')->assertNoRedirect()
+            ->assertDispatched('workspace-record-page-open', module: 'customer-returns', operation: 'create', sourceOrderId: $order->id);
+        Livewire::test(EmbeddedCreateCustomerReturn::class, ['sourceOrderId' => $order->id])
+            ->assertOk()->assertSet('data.order_id', $order->id)->assertSee('Save Pending')->assertNoRedirect();
+        $this->assertDatabaseCount('customer_returns', 0);
         $this->assertDatabaseCount('stock_movements', 0);
     }
 }

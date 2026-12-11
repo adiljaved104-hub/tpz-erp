@@ -12,7 +12,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$baseline = '9184fc98439d2dea79cf6f41512b6d512849bf62'
+$baseline = 'b78bf3567d4d0e8a4928d980312eed82ed7ba50f'
 $ssh = Join-Path $env:WINDIR 'System32\OpenSSH\ssh.exe'
 $key = Join-Path $env:USERPROFILE '.ssh\tpz_erp_vps_2026'
 $stage = 'read-only-preflight'

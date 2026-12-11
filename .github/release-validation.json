@@ -4,6 +4,11 @@
   "validation": "Eleven negative-policy/workflow contract tests; parsed workflow YAML and shell; merged-candidate ERP suite execution exposed and now tests two obsolete UI harness assumptions; unchanged locked Pint gate verifies changed PHP.",
   "recovery": "Revert the reviewed CI infrastructure commit through a forward PR; no server, database, migration, dependency or application change to undo.",
   "files": {
+    ".github/CODEOWNERS": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "416f7cec6f39318b312e46ee05067be073d6c96e7ec9b1d4deacdc70069fed23"
+    },
     ".github/workflows/accounting-b2-qa.yml": {
       "kind": "protected",
       "status": "M",

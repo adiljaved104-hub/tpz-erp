@@ -108,42 +108,32 @@ intentional overlap remains for their distinct integration/bootstrap checks.
 Do not claim all repository tests are run: the permanent gate is the preserved
 focused regression contract above, supplemented by those existing workflows.
 
-## Review and activation sequence
+## Single-owner review and integration sequence
 
-1. Review this isolated Staging PR, its exact CI-only diff and declaration.
-   Require green current-head hosted results and resolve any real regression
-   uncovered after the old boundaries are removed. A known old failure is still
-   a failed gate; no `continue-on-error` is added to permanent regressions.
-2. After approval, merge through the normal process. The GitHub connection
-   returned 403 for branch-protection reads, so existing required-check settings
-   could not be verified or changed. A repository administrator must inspect
-   rulesets and protection for **both** branches. Add the three stable checks
-   above, enforce up-to-date PR checks and appropriate protected-change review,
-   then retire the superseded feature workflow contexts only after their new
-   owners pass. Do not remove existing requirements before replacements pass.
-   Human review/Owner approval is separate from a successful declaration check.
-3. Coordinate #297 without changing its application branch in this task. Merge
-   the approved CI change into its branch normally (no history rewrite), refresh
-   its exact candidate/review identity, and let the single PR event run the new
-   suites. Compare its actual delta with current Staging: do not add TRN or the
-   already deployed writers to #297's declaration. Any new protected changes
-   in #297 need their own exact declaration. No extra manual reruns of identical
-   suites merely to change old check names.
-4. Promote the reviewed **infrastructure files only** to Main in a separately
-   approved normal integration. Main and Staging have differing workflow versions;
-   reconcile trigger changes in `inventory-stock-scope-ui-staging-qa.yml` and
-   other conflicts using this coverage map, retaining Main application files and
-   its existing frontend-security workflow. Do not merge Staging application/H3
-   history into Main. The reusable H3 step already excludes Main explicitly.
-   Validate Main's merge candidate before activating its stable contexts.
-5. A future automated Staging deployment must consume successful checks for its
-   exact approved candidate/target identity. Keep the existing helpers' baseline,
-   ancestry, protected host/path/database, exact expected migration list, verified
-   backup, clean-worktree, maintenance/recovery and Owner-approval controls. This
-   PR does not wire any success event to deployment or alter a server/script.
+The Owner confirmed that `adiljaved104-hub` is the sole administrator/contributor
+with zero collaborators. The unavailable non-author approval prerequisite is
+explicitly replaced by [single-owner-governance.md](single-owner-governance.md).
+AI-assisted review is advisory, never an independent human approval.
 
-No live migrations, backups, release promotions, branch-protection writes, server
-commands or deployment activation are performed by this proposal.
+Staging ruleset `29263621` is now Active for exactly `refs/heads/staging`, with
+no bypass actors; mandatory PRs, all three app-bound required checks, current-base
+validation, conversation resolution, force-push and deletion protection remain.
+Human approval count is zero; Code Owner/last-pusher-independent approval are off.
+CODEOWNERS names the real Owner for routing only. Sensitive infrastructure,
+security, database, accounting and Main release changes still require explicit
+Owner authorization of their exact candidate/scope. Do not invent approvals.
+
+Review #300's exact delta/declaration and use its normal current-candidate checks.
+After explicit Owner authorization, merge normally, retain the actual integrated
+SHA/tree and notify B9.3 Session 4 to reconcile #297 without history rewriting.
+Main receives only separately approved infrastructure files and validation;
+Staging/H3 history must not be imported as an application promotion.
+
+#299 must explicitly replace its unusable non-author classifier with the
+single-owner exact-head authorization/ revocation policy, not delete the gate.
+Its low-risk exclusions, exact integrated-commit validation/build, restricted
+credentials and all server safeguards remain. No credential, server, visibility
+or Main deployment activation is included in this governance change.
 
 ## Hosted discovery and UI harness maintenance
 
@@ -172,14 +162,14 @@ functional test was excluded, marked advisory or made non-blocking.
 
 PR #299 (`a778099bc4dd9bd7f1ab57a8c1119b5a52908f0f`) owns
 `.github/workflows/staging-delivery.yml`, the low-risk deployment classifier,
-non-author risk review, restricted receiver and server locking. This PR does not
+risk-authorization policy, restricted receiver and server locking. The original non-author prerequisite is superseded by the explicit single-owner policy. This PR does not
 change those files, reviewers, credentials or activation variable. A hashed
 release declaration here must **never** make a schema/accounting/security change
 eligible for automatic low-risk delivery there.
 
 After separate approval of both infrastructure proposals, reconcile overlapping
 PR regression ownership using the table above. Preserve #299's exact integrated
-Staging commit validation, verified asset build/provenance, fresh risk review,
+Staging commit validation, verified asset build/provenance, fresh exact-head Owner authorization,
 excluded-path policy and deployment guard tests. A successful older PR check is
 not a substitute for its exact integrated commit validation. Reuse an asset or
 suite result only when its commit/tree, target baseline, environment and test

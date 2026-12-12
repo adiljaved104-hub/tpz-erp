@@ -30,7 +30,11 @@ jobs:
             composer --no-plugins --no-scripts --no-interaction audit --locked --format=json "${extra[@]}" > "$audit_dir/$scope.json" 2> "$audit_dir/$scope.err" || status=$?
             jq -e --arg scope "$scope" --argjson status "$status" '
               if has("advisories") then
-                {scope: $scope, exit: $status, advisories: ([.advisories[]?[]?] | length), abandoned: (.abandoned // [] | length)}
+                [.advisories[]?[]?] as $entries |
+                {scope: $scope, exit: $status, advisories: ($entries | length),
+                 affected_packages: (.advisories | length),
+                 severity: ($entries | map((.severity // "unknown") | ascii_downcase) | group_by(.) | map({key: .[0], value: length}) | from_entries),
+                 abandoned: (.abandoned // [] | length)}
               else error("missing advisory result") end
             ' "$audit_dir/$scope.json"
             if [[ "$status" != 0 ]]; then combined=1; fi

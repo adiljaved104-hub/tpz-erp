@@ -1,5 +1,6 @@
 <div class="tpz-operational-resource-table">
     @if($invoiceMetrics)
+        @if(app(\App\Services\Authorization\InvoiceAuthorization::class)->allows(auth()->user(), \App\Enums\InvoicePermission::Export))<div class="flex justify-end mb-3"><x-filament::button type="button" color="gray" size="sm" icon="heroicon-o-arrow-down-tray" wire:click="exportInvoicePage">Export current page CSV</x-filament::button></div>@endif
         <div class="tpz-native-overview-metrics tpz-native-overview-metrics--primary mb-3" aria-label="Filtered Tax Invoice metrics">
             @foreach(['total' => ['Total Invoices', 'blue'], 'issued' => ['Issued', 'green'], 'unpaid' => ['Unpaid', 'violet'], 'paid' => ['Paid', 'blue'], 'value' => ['Issued Value (Incl. VAT)', 'amber']] as $key => [$label, $tone])
                 <div class="tpz-native-overview-metric tpz-native-overview-metric--{{ $tone }}">

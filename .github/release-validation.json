@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "reason": "Reconcile disabled Staging-only automated delivery with integrated PR300 and the explicit single-owner authorization model.",
-  "validation": "Run deployment guard regressions, current-target release validation, the permanent required regression/Pint gates; retain exact integrated Staging commit database/assets validation before future commissioning.",
+  "reason": "Reconcile disabled Staging delivery with protected Staging e0a6f712c1229094435cbcbdb4c75c43c90aa3a7; preserve accepted security lockfile, operational changes, immutable schema and H3 source unchanged.",
+  "validation": "Current-target and candidate release validation, mandatory consolidated ERP regression and submitted-commit Pint; retain deployment guard tests and exact integrated Staging validation before any separately approved commissioning.",
   "recovery": "Keep delivery flags, secrets and server configuration disabled; revert only infrastructure by an Owner-authorized protected PR. No server operation, deployment, schema rollback or Main release is performed.",
   "files": {
     ".github/workflows/staging-delivery.yml": {

@@ -7,30 +7,24 @@ There are no schema changes in #299 and no VPS test-suite execution in this plan
 
 ## Reviewed checkpoint and reconciliation
 
-**Open integration prerequisite:** GitHub Staging advanced during this review
-from #300's `c50e0151aece793e0b6ef09c7a26c9357561dc06` to accepted #305 at
-`b78bf3567d4d0e8a4928d980312eed82ed7ba50f`. That newer baseline is not yet in
-#299. Normal integration and release-declaration reconciliation await approval;
-no merge or operational source change was performed here.
+**Current reconciled target:** protected Staging
+`e0a6f712c1229094435cbcbdb4c75c43c90aa3a7` (#309). The Owner explicitly approved
+normal integration into #299, preserving accepted #305 operational/schema changes,
+#306 H3 source and #309 security lockfile. The sole declaration conflict is resolved;
+#299's own protected scope remains the same 13 infrastructure files. Application,
+resources, schema, dependency locks and maintained CI match this target unchanged.
+Fresh mandatory checks on the resulting PR head replace the older-target checkpoint.
 
-#305 adds `2026_12_11_150000_add_stock_source_snapshot_to_order_items.php`,
-operational inventory changes and maintained operational regression coverage.
-Preserve them byte-for-byte when incorporating that accepted baseline. #299's
-own delta must still contain no application/schema/dependency changes. Review
-its exact declaration and require fresh current-base CI after integration; do
-not treat the prior target's green checks as current-target clearance.
+Branch integration does not establish the live deployment state. Independently
+verify live HEAD, pending migrations and installed framework/vendor compatibility
+before any separately approved commissioning. The UI helper deliberately rejects
+Composer lockfile changes and cannot deploy #309 by removing that guard; a reviewed
+dependency-aware release/recovery procedure is separate from #299. A pending #305
+migration likewise requires its own approved schema release. Automatic UI delivery
+must never perform dependency or schema catch-up. No rollout is authorized here.
 
-Prior #299 head `38880941255d0038d09ba553164def464b511214` passed all 19 ERP
-jobs, Linux deployment guards and Pint against #300. Local authorization/assets
-passed 39 tests. All 11 policy/contract tests passed on Linux; Windows had three
-fixture errors (symlink privilege and CRLF hashes). These establish the previous
-checkpoint, not readiness against #305.
-
-Before commissioning, independently verify whether #305's migration is applied
-on live Staging. A pending migration requires its own explicitly Owner-approved
-guarded schema release and recovery evidence. The automatic UI receiver always
-requests zero migrations and must never perform schema catch-up. This plan does
-not authorize that migration or any operational hotfix release.
+Earlier review evidence below records the prior #300 checkpoint, not the current
+runtime state or approval to commission credentials, a server or automation.
 
 This review fetched GitHub Staging at
 `c50e0151aece793e0b6ef09c7a26c9357561dc06` (merged #300) and preserved the

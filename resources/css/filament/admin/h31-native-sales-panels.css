@@ -1,4 +1,49 @@
 /* Native Sales drawers only. Existing schemas, actions and authorization are retained. */
+.tpz-native-sales-document { min-width:0; font-size:14px; }
+.tpz-native-sales-document .fi-sc-section { min-width:0; border:1px solid #dce6f3; border-radius:12px; box-shadow:0 2px 7px #15385d09; }
+.tpz-native-sales-document .fi-sc-section-header { padding:12px 16px; border-bottom:1px solid #e4ecf5; }
+.tpz-native-sales-document .fi-sc-section-header-heading { color:#102448; font-size:16px; }
+.tpz-native-sales-document .fi-in-entry-content { overflow-wrap:anywhere; font-size:14px; }
+.tpz-native-sales-document .fi-in-entry-label { color:#536b88; font-size:12px; }
+.tpz-native-sales-document .fi-sc,.tpz-native-sales-document .fi-sc-tabs { min-width:0; }
+.tpz-native-sales-document .fi-tabs { flex-wrap:wrap; overflow:visible; }
+.tpz-native-document-workflows { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; flex-basis:100%; }
+.tpz-native-document-workflows:not(:has(.fi-ac-btn-action)) { display:none; }
+.tpz-operational-form-dialog:has(.tpz-native-document-heading)>.fi-modal-header { position:absolute; top:12px; right:12px; padding:0; z-index:20; border:0; background:transparent; }
+.tpz-operational-form-dialog:has(.tpz-native-document-heading)>.fi-modal-header .fi-modal-heading { display:none; }
+.tpz-native-sales-document .fi-sc-section-content { padding:16px; }
+.tpz-native-sales-document .fi-in-repeatable { min-width:0; }
+.tpz-native-sales-document :is(th,td) { padding:10px 8px; font-size:12px; overflow-wrap:anywhere; }
+.tpz-native-sales-document .fi-in-repeatable table { width:100%; }
+.tpz-native-document-history { border-left:2px solid #d7e5f7; padding-left:16px; margin:4px 0; }
+.tpz-native-document-history li { padding:0 0 18px; position:relative; }
+.tpz-native-document-history li:before { content:''; width:10px; height:10px; background:#12b779; border-radius:50%; position:absolute; left:-22px; top:5px; }
+.tpz-native-document-history small { display:block; color:#61758e; margin-top:4px; }
+.tpz-marketplace-reference .fi-section { border:1px solid #dce6f3; border-radius:12px; box-shadow:0 2px 7px #15385d09; }
+.tpz-marketplace-reference .fi-section-header-heading { color:#102448; font-size:18px; }
+.tpz-marketplace-reference .tpz-workspace-table thead { background:#edf3fb; color:#123154; }
+.tpz-marketplace-reference .tpz-workspace-table :is(th,td) { padding:12px 9px; font-size:12px; }
+.tpz-marketplace-reference section[role="dialog"] { min-width:0; overflow-x:hidden; }
+.tpz-marketplace-connection-identity { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px; background:#f2f7ff; border-radius:10px; }
+.tpz-marketplace-connection-tabs { display:flex; gap:12px; margin:16px 0; border-bottom:1px solid #dce6f3; }
+.tpz-marketplace-connection-tabs button { padding:12px 5px; font-size:12px; }
+.tpz-marketplace-connection-tabs button[aria-pressed="true"] { color:#0665ff; border-bottom:3px solid #0665ff; font-weight:700; }
+.tpz-marketplace-config-card { padding:16px; border:1px solid #dce6f3; border-radius:10px; font-size:13px; line-height:1.7; }
+.tpz-marketplace-config-card h3 { font-weight:700; margin-bottom:8px; }
+.dark .tpz-marketplace-reference .fi-section-header-heading { color:#e5efff; }
+.dark .tpz-marketplace-connection-identity { background:#1c3550; }
+.tpz-native-sales-document .fi-tabs-item[aria-selected="true"] { color:#0665ff; border-color:#0665ff; }
+@media(min-width:1500px) { html:has(.tpz-sales-overview-final) .fi-modal-window.tpz-sales-record-dialog:is([data-workspace-module="orders"],[data-workspace-module="web-sales-orders"]) { width:min(70vw,960px)!important; max-width:960px!important; } }
+.tpz-native-reservation-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.tpz-native-reservation-metrics>div { display:grid; grid-template-columns:36px 1fr; align-items:center; gap:4px 10px; padding:16px; border:1px solid #cce1fb; border-radius:12px; background:linear-gradient(110deg,#f2f8ff,#e4f1ff); color:#102448; }
+.tpz-native-reservation-metrics>div:nth-child(2) { background:#edfbf0; border-color:#d0efd6; }
+.tpz-native-reservation-metrics>div:nth-child(3) { background:#f4efff; border-color:#e2d6ff; }
+.tpz-native-reservation-metrics .fi-icon { grid-row:span 2; color:#0665ff; }
+.tpz-native-reservation-metrics strong { font-size:22px; line-height:1.2; }
+.tpz-native-reservation-metrics span { font-size:12px; }
+@media(max-width:640px) { .tpz-native-reservation-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }.tpz-native-sales-document .fi-sc { gap:12px; } }
+.dark .tpz-native-sales-document .fi-sc-section-header-heading { color:#e5efff; }
+.dark .tpz-native-reservation-metrics>div { background:#1c3550; color:#e5efff; border-color:#36516d; }
 html.tpz-native-workspace .tpz-sales-record-dialog:has(.tpz-native-sales-record) { overflow-x:hidden; }
 html.tpz-native-workspace .tpz-sales-record-dialog:has(.tpz-native-sales-record) .fi-modal-content { min-width:0; overflow-x:hidden; }
 html.tpz-native-workspace .tpz-sales-record-dialog:has(.tpz-native-sales-heading)>.fi-modal-header { position:absolute; top:12px; right:12px; padding:0; z-index:20; background:transparent; border:0; }

@@ -3,22 +3,28 @@
 namespace App\Livewire\Workspaces\Records;
 
 use App\Enums\QuotationPermission;
+use App\Filament\Resources\ActivityLogs\ActivityLogResource;
 use App\Filament\Resources\Quotations\Pages\ViewQuotation;
 use App\Filament\Resources\Quotations\QuotationResource;
 use App\Livewire\Workspaces\Concerns\AuthorizesWorkspaceRecordPage;
+use App\Livewire\Workspaces\Concerns\PresentsSalesDocument;
 use App\Support\WorkspaceModules;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\RepeatableEntry\TableColumn;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 
 /** Reuses the original page's form, lifecycle and domain operations. */
 class EmbeddedViewQuotation extends ViewQuotation
 {
     use AuthorizesWorkspaceRecordPage;
+    use PresentsSalesDocument;
 
     public function infolist(Schema $schema): Schema
     {
@@ -49,6 +55,12 @@ class EmbeddedViewQuotation extends ViewQuotation
                 $sourcing[] = $component;
             } elseif ($component instanceof RepeatableEntry && $component->getName() === 'emailDeliveries') {
                 $history[] = $component;
+            } elseif ($component instanceof RepeatableEntry && $component->getName() === 'items') {
+                $fields = collect($component->getChildSchema()->getComponents(withHidden: true))->keyBy(fn ($field) => $field->getName());
+                $details[] = Section::make('Line Items')->icon('heroicon-o-cube')->columnSpan(['default' => 1, 'lg' => 2])->schema([
+                    $component->hiddenLabel()->schema(collect(['description', 'sku', 'quantity', 'unit_price_including_vat', 'total_including_vat'])->map(fn ($name) => $fields[$name])->all())
+                        ->table([TableColumn::make('Product / Description'), TableColumn::make('SKU'), TableColumn::make('Qty'), TableColumn::make('Unit Price Incl. VAT (AED)'), TableColumn::make('Total (AED)')]),
+                ]);
             } else {
                 $details[] = $component->columnSpanFull();
             }
@@ -58,17 +70,25 @@ class EmbeddedViewQuotation extends ViewQuotation
             Section::make('Quotation / Proforma')->schema($identity)->columns(['default' => 1, 'md' => 4]),
             Section::make('Customer Information')->schema($customer)->columns(['default' => 1, 'md' => 3]),
             Tabs::make('Quotation record sections')->tabs([
-                Tab::make('Details')->schema([
-                    Section::make('Quotation Information')->schema($information)->columns(['default' => 1, 'md' => 3]),
-                    ...$details,
-                    Section::make('Quotation Summary')->schema([
-                        TextEntry::make('subtotal_excluding_vat')->label('Subtotal (Excl. VAT)')->money('AED'),
-                        TextEntry::make('discount_total')->label('Discount')->money('AED'),
-                        TextEntry::make('vat_amount')->label('VAT')->money('AED'),
-                        TextEntry::make('grand_total')->label('Grand Total (AED)')->money('AED')->weight('bold'),
-                    ])->columns(['default' => 1, 'md' => 4]),
+                Tab::make('Details')->columns(['default' => 1, 'lg' => 3])->schema([
+                    Section::make('Quotation Information')->schema($information)->columns(1),
+                    Grid::make(1)->columnSpan(['default' => 1, 'lg' => 2])->schema([
+                        ...array_map(fn ($detail) => $detail->columnSpanFull(), $details),
+                        Section::make('Quotation Summary')->schema([
+                            TextEntry::make('subtotal_excluding_vat')->label('Subtotal (Excl. VAT)')->money('AED'),
+                            TextEntry::make('discount_total')->label('Discount')->money('AED'),
+                            TextEntry::make('vat_amount')->label('VAT')->money('AED'),
+                            TextEntry::make('grand_total')->label('Grand Total (AED)')->money('AED')->weight('bold'),
+                        ])->columnSpan(['default' => 1, 'lg' => 2])->columns(1),
+                    ]),
                 ]),
                 Tab::make('Documents & Email History')->schema($history),
+                Tab::make('Activity Log')->schema([
+                    View::make('filament.pages.partials.workspace-order-activity')->viewData([
+                        'events' => ActivityLogResource::canViewAny() ? ActivityLogResource::getEloquentQuery()->whereMorphedTo('subject', $this->record)
+                            ->with('actor:id,name')->latest('id')->limit(50)->get(['id', 'actor_user_id', 'event', 'created_at']) : collect(),
+                    ]),
+                ])->visible(fn (): bool => ActivityLogResource::canViewAny()),
                 Tab::make('Internal Sourcing')->schema($sourcing)
                     ->visible(fn (): bool => QuotationResource::allowed(QuotationPermission::ViewSourceCost, $this->record)),
             ]),
@@ -77,7 +97,7 @@ class EmbeddedViewQuotation extends ViewQuotation
 
     protected function getHeaderActions(): array
     {
-        return array_map(function ($action) {
+        return $this->presentDocumentActions(array_map(function ($action) {
             if ($action->getName() === 'edit') {
                 // A plain navigation action must not inherit EditAction's generic
                 // model-save form. The destination uses updateDraft unchanged.
@@ -89,6 +109,6 @@ class EmbeddedViewQuotation extends ViewQuotation
             }
 
             return $action;
-        }, parent::getHeaderActions());
+        }, parent::getHeaderActions()));
     }
 }

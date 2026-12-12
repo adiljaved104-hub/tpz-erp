@@ -24,6 +24,11 @@ class EmbeddedViewWebSalesOrder extends ViewWebSalesOrder
     protected function nativeSalesActions(): array
     {
         return array_map(function ($action) {
+            if ($action->getName() === 'createReturn') {
+                return $action->url(null)->action(fn () => $this->dispatch(
+                    'workspace-record-page-open', module: 'customer-returns', operation: 'create', sourceOrderId: $this->record->id,
+                ));
+            }
             if ($action->getName() === 'taxInvoice' && TaxInvoiceResource::canViewAny()) {
                 $invoice = TaxInvoiceResource::getEloquentQuery()->where('source_order_id', $this->record->id)->oldest('id')->first();
                 if ($invoice && TaxInvoiceResource::canView($invoice)) {

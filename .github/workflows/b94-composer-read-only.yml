@@ -8,6 +8,18 @@ jobs:
   candidate:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: tpz_marketplace_invoice_b6_test
+          MYSQL_USER: tpz_test
+          MYSQL_PASSWORD: disposable_ci_only
+          MYSQL_ROOT_PASSWORD: disposable_root_only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdisposable_root_only"
+          --health-interval=10s --health-timeout=5s --health-retries=15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,6 +63,9 @@ jobs:
           name: reviewed-laravel-candidate-lockfile
           path: composer.lock
           retention-days: 5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Install exact candidate and run focused regression tests
         env:
           APP_ENV: testing
@@ -65,4 +80,27 @@ jobs:
           set -euo pipefail
           composer --no-plugins --no-scripts --no-interaction install --prefer-dist --no-progress
           php artisan package:discover --ansi
-          vendor/bin/phpunit tests/Feature/Authentication/MobileAuthenticationTest.php tests/Feature/Authentication/ApplicationSecurityHardeningTest.php tests/Feature/Authentication/ProtectedDocumentSecurityPolicyTest.php tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php tests/Feature/Marketplace/MarketplaceIntegrationFoundationTest.php
+          npm ci --no-audit --no-fund
+          npm run build
+          vendor/bin/phpunit tests/Feature/Authentication/MobileAuthenticationTest.php tests/Feature/Authentication/ApplicationSecurityHardeningTest.php tests/Feature/Authentication/ProtectedDocumentSecurityPolicyTest.php tests/Feature/Marketplace/MarketplaceIntegrationFoundationTest.php
+      - name: Marketplace invoice MySQL production-guard regression
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_DATABASE: tpz_marketplace_invoice_b6_test
+          DB_USERNAME: tpz_test
+          DB_PASSWORD: disposable_ci_only
+          DB_URL: ''
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+          QUEUE_CONNECTION: sync
+          MAIL_MAILER: array
+          ERP_BACKUP_SCHEDULE_ENABLED: 'false'
+          HIKVISION_ENABLED: 'false'
+          MARKETPLACE_BROWSER_WORKER_ENABLED: 'false'
+        run: |
+          export APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+          php artisan migrate --force --no-interaction
+          vendor/bin/phpunit --bootstrap tests/Support/MarketplaceInvoiceB6MysqlBootstrap.php tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php

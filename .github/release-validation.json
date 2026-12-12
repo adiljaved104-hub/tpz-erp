@@ -1,13 +1,14 @@
 {
   "version": 1,
-  "reason": "B9.4 isolated Laravel security dependency update. This declaration records the reviewed lockfile scope and does not authorize deployment.",
-  "validation": "Exact PHP 8.3 lockfile validation, advisory audit, 100 focused tests and current-base consolidated ERP CI. Verify production package platform, outbound client compatibility and protected release scopes before deployment.",
-  "recovery": "Keep the prior code-and-vendor pair and caches available, with a guarded recovery decision if verification fails. No schema, data, assets or workflow changes in this release.",
+  "reason": "Owner-approved documentation-only Codex credit-efficiency policy, preserving every existing project safeguard.",
+  "validation": "Review the appended guidance and two-file scope; validate its exact protected-file hash and run normal mandatory PR CI without manual duplicate runs.",
+  "recovery": "Revert only the documentation policy and its release declaration through a normal protected PR; no application, database, dependency, credential or deployment change.",
   "files": {
-    "composer.lock": {
+    "AGENTS.md": {
       "kind": "protected",
       "status": "M",
-      "sha256": "288b56aafe4934b1a92914b39f9536a567bacb138992cb30e2c8c3962532c4f5"
+      "sha256": "b3afa4e099ee991fea0aa051d4e378a1595ef4de1f2a1c929e0b5a5e8cd69ec6"
     }
-  }
+  },
+  "migrations": {}
 }

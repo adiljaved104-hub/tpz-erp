@@ -12,6 +12,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, pdo_mysql, sqlite, pdo_sqlite, zip, gd
+          tools: composer:v2
+          coverage: none
       - name: Resolve an allowed Laravel version with minimal dependency changes
         shell: bash
         run: |
@@ -20,6 +26,7 @@ jobs:
           cp composer.lock "$RUNNER_TEMP/old-composer.lock"
           composer --no-plugins --no-scripts --no-interaction update laravel/framework --with-dependencies --minimal-changes --no-install
           git diff --exit-code -- composer.json
+          composer --no-plugins --no-scripts check-platform-reqs --lock
           php -r '$lock=json_decode(file_get_contents("composer.lock"),true); foreach($lock["packages"] as $p) {if($p["name"]==="laravel/framework"){echo $p["version"],PHP_EOL; exit(version_compare(ltrim($p["version"],"v"),"13.27.0","<")?1:0);}} exit(1);'
           python3 -c 'import json,os; load=lambda p: {x["name"]:x["version"] for key in ("packages","packages-dev") for x in json.load(open(p))[key]}; a=load(os.environ["RUNNER_TEMP"]+"/old-composer.lock"); b=load("composer.lock"); print({k:[a.get(k),b.get(k)] for k in sorted(a.keys()|b.keys()) if a.get(k)!=b.get(k)})'
       - name: Audit candidate runtime dependencies

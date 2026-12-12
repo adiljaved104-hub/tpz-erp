@@ -36,12 +36,15 @@ class EmbeddedViewTaxInvoice extends ViewTaxInvoice
                 foreach ($component->getChildSchema()->getComponents(withHidden: true) as $entry) {
                     $name = $entry instanceof TextEntry ? $entry->getName() : '';
                     if (str_starts_with($name, 'customer_')) {
-                        $customer[] = $entry->columnSpan(1);
+                        $customer[] = $entry->columnSpan(1)->inlineLabel();
                     } elseif (in_array($name, ['subtotal_excluding_vat', 'vat_amount', 'grand_total'], true)) {
-                        $totals[] = $entry;
+                        $totals[] = $entry->inlineLabel()->extraAttributes(['class' => $name === 'grand_total' ? 'tpz-record-total-highlight' : 'tpz-record-total-row']);
                     } elseif ($name === 'title_mode') {
                         $information[] = $entry;
                     } else {
+                        if ($name === 'invoice_number') {
+                            $entry->extraAttributes(['class' => 'tpz-record-reference']);
+                        }
                         $identity[] = $entry;
                     }
                 }
@@ -76,7 +79,7 @@ class EmbeddedViewTaxInvoice extends ViewTaxInvoice
         }
 
         return $schema->columns(['default' => 1, 'lg' => 3])->components([
-            Section::make('Tax Invoice')->schema($identity)->columns(['default' => 1, 'md' => 5])->columnSpanFull(),
+            Section::make('Tax Invoice')->schema($identity)->columns(['default' => 2, 'md' => 3, 'xl' => 6])->compact()->columnSpanFull()->extraAttributes(['class' => 'tpz-record-identity']),
             Grid::make(['default' => 1, 'md' => 2])->columnSpan(['default' => 1, 'lg' => 2])->schema([
                 Section::make('Customer & Billing Details')->icon('heroicon-o-user')->schema($customer)->columns(1),
                 Section::make('Invoice Information')->icon('heroicon-o-document-text')->schema([
@@ -94,7 +97,7 @@ class EmbeddedViewTaxInvoice extends ViewTaxInvoice
                     TextEntry::make('payment_status')->label('Payment Status')->badge()->color(fn ($state) => match ($state) {
                         'paid' => 'success', 'unpaid' => 'warning', default => 'gray'
                     }),
-                    TextEntry::make('grand_total')->label('Grand Total (AED)')->money('AED')->weight('bold'),
+                    TextEntry::make('grand_total')->label('Grand Total (AED)')->money('AED')->weight('bold')->inlineLabel()->extraAttributes(['class' => 'tpz-record-total-highlight']),
                 ]),
                 Section::make('Related Records')->icon('heroicon-o-link')->schema($related ?: [TextEntry::make('related_record_notice')->hiddenLabel()->state('No authorized related order available.')]),
                 Section::make('Activity & History')->icon('heroicon-o-clock')->schema([

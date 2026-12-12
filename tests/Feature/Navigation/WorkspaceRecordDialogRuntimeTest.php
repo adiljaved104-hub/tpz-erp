@@ -25,6 +25,7 @@ use App\Livewire\Workspaces\Records\EmbeddedViewWebSalesOrder;
 use App\Models\EmployeePermissionOverride;
 use App\Models\InventoryReservation;
 use App\Models\MarketplaceMonitorObservation;
+use App\Models\OrderFulfillment;
 use App\Models\ProductMarketplaceListing;
 use App\Services\CompanyProfileService;
 use App\Services\Invoices\TaxInvoiceService;
@@ -90,7 +91,8 @@ class WorkspaceRecordDialogRuntimeTest extends TestCase
             $rendered = Livewire::test($component, ['record' => $record->id])->assertOk()->assertSee($record->reference)
                 ->assertDontSee('CHANGED CATALOG MUST NOT REPLACE ORDER SNAPSHOT')->assertNoRedirect();
             if ($module !== 'sales-reservations') {
-                $rendered->assertSeeInOrder(['Customer Information', 'Order Information', 'Order Items'])->assertSee('Payment &amp; Status', false);
+                $rendered->assertSeeInOrder(['Order Items', 'Order Summary', 'Additional Information'])->assertSee('Payment &amp; Fulfillment', false)
+                    ->assertSee('tpz-record-context', false)->assertSee('Recorded Order Timeline');
                 $recordedTotals = Str::between($rendered->html(), 'aria-label="Order Summary"', '</dl>');
                 $this->assertStringNotContainsString('Not recorded', $recordedTotals);
                 $this->assertStringContainsString('AED 150.00', $recordedTotals);
@@ -100,7 +102,8 @@ class WorkspaceRecordDialogRuntimeTest extends TestCase
             }
             if ($module === 'sales-reservations') {
                 $rendered->assertSeeInOrder(['Recorded reservation quantities', 'Customer Information', 'Delivery & Order Information', 'Reserved Items'])
-                    ->assertSee('Related Sales Order')->assertSee('View Order')->assertSee('tpz-native-sales-document', false);
+                    ->assertSee('Related Sales Order')->assertSee('View Order')->assertSee('tpz-native-sales-document', false)
+                    ->assertDontSee('Convert to Order');
             }
             $workspace->call('closeWorkspaceRecordDialog')->assertSet('recordDialogId', null)
                 ->assertSet('activeTab', 'orders')->assertSet('search', 'retained-search')->assertNoRedirect();
@@ -314,6 +317,37 @@ class WorkspaceRecordDialogRuntimeTest extends TestCase
         Livewire::test(WorkspaceReservations::class, ['salesOnly' => true, 'includeIndependentSalesHolds' => true])
             ->set('dateFrom', '2026-12-10')->set('dateTo', '2026-12-01')->call('applyFilters')->assertHasErrors(['dateTo'])
             ->call('resetFilters')->assertSet('dateFrom', '')->assertSet('dateTo', '');
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_compact_shipped_editor_keeps_reason_required_and_does_not_rewrite_history(): void
+    {
+        $f = $this->responsibilityFoundation();
+        $this->actingAs($f['owner']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $order = app(OrderService::class)->saveDraft(new SaveAndReserveOrderData(
+            $f['inventory']->warehouse_id, null, null, today()->toDateString(), $f['owner']->employee->id,
+            'Synthetic shipped editor UI', [new OrderItemData($f['product']->id, 1, '150.00')], (string) Str::uuid(),
+        ), $f['owner']);
+        // Disposable UI fixture only: no shipping or stock mutation service is called.
+        $order->forceFill(['status' => OrderStatus::Fulfilled, 'web_sales_channel' => 'whatsapp', 'reserved_at' => now()])->save();
+        $fulfillment = OrderFulfillment::query()->create([
+            'order_id' => $order->id, 'reference' => 'SYNTHETIC-UI-'.Str::uuid(),
+            'movement_group' => Str::uuid(), 'idempotency_key' => Str::uuid(),
+            'fulfilled_by_user_id' => $f['owner']->id, 'fulfilled_at' => now(),
+        ]);
+        $shipmentBefore = $fulfillment->fresh()->getAttributes();
+        $stockBefore = $f['inventory']->fresh()->getAttributes();
+        $itemsBefore = $order->items()->get()->toArray();
+        $panel = Livewire::test(EmbeddedViewWebSalesOrder::class, ['record' => $order->id])
+            ->call('startWorkspaceEdit')->assertActionMounted('postShipmentCorrection')
+            ->assertSee('data-native-sales-editor', false)->assertSee('Selling Prices (locked quantities)')
+            ->assertSee('Reason for correction')->assertSee('snapshots will not be rewritten')->assertNoRedirect();
+        $panel->set('mountedActions.0.data.reason', '')->callMountedAction()->assertHasActionErrors(['reason' => 'required']);
+        $this->assertSame($shipmentBefore, $fulfillment->fresh()->getAttributes());
+        $this->assertSame($stockBefore, $f['inventory']->fresh()->getAttributes());
+        $this->assertSame($itemsBefore, $order->items()->get()->toArray());
+        $this->assertDatabaseCount('tax_invoices', 0);
         $this->assertDatabaseCount('stock_movements', 0);
     }
 

@@ -3,10 +3,12 @@
 namespace App\Livewire\Workspaces\Concerns;
 
 use App\Models\Order;
+use App\Support\NativeSalesActionLayout;
 use App\Support\WorkspaceModules;
 use App\Support\WorkspaceRecordPages;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Schemas\Schema;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 
@@ -69,6 +71,15 @@ trait PresentsNativeSalesRecord
         return $action && in_array($action->getName(), $this->nativeEditNames(), true) ? $action : null;
     }
 
+    protected function getMountedActionSchema(?int $actionNestingIndex = null, ?Action $mountedAction = null): ?Schema
+    {
+        $schema = parent::getMountedActionSchema($actionNestingIndex, $mountedAction);
+        $action = $mountedAction ?? $this->getMountedAction();
+
+        return $schema && $action && in_array($action->getName(), $this->nativeEditNames(), true)
+            ? NativeSalesActionLayout::configure($schema) : $schema;
+    }
+
     public function getView(): string
     {
         return 'filament.pages.partials.native-sales-record';
@@ -99,6 +110,8 @@ trait PresentsNativeSalesRecord
             }
             if ($action instanceof Action && $action->getName() === $editName) {
                 $primary[] = $action->label('Edit Order')->icon('heroicon-o-pencil-square')->color('primary');
+            } elseif ($action instanceof Action && $action->getName() === 'downloadMarketplaceInvoice') {
+                $primary[] = $action;
             } else {
                 $remaining[] = $action;
             }

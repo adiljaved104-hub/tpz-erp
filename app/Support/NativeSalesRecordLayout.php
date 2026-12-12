@@ -21,7 +21,7 @@ final class NativeSalesRecordLayout
 {
     public static function configure(Schema $schema, bool $webSale = false): Schema
     {
-        $header = $details = $qc = $timeline = $information = $customer = $notes = $documentSummary = $secondary = [];
+        $header = $details = $qc = $timeline = $information = $customer = $notes = $documentSummary = $secondary = $context = $summary = [];
         foreach ($schema->getComponents(withHidden: true) as $component) {
             $heading = $component instanceof Section ? $component->getHeading() : null;
             if (in_array($heading, ['Order', 'Web Sale'], true)) {
@@ -30,9 +30,16 @@ final class NativeSalesRecordLayout
                     $name = $entry instanceof TextEntry ? $entry->getName() : '';
                     if (in_array($name, ['reference', 'status', 'web_sales_status', 'order_date'], true)) {
                         if ($name === 'reference') {
-                            $entry->weight('bold');
+                            $entry->weight('bold')->extraAttributes(['class' => 'tpz-record-reference']);
                         }
                         $identity[] = $entry->label($name === 'web_sales_status' ? 'Delivery Status' : ($name === 'status' ? 'Order Status' : $entry->getLabel()));
+                    } elseif (in_array($name, ['platform.name', 'web_sales_channel', 'warehouse.name', 'handledBy.name', 'customer_name'], true)) {
+                        if (in_array($name, ['platform.name', 'web_sales_channel'], true)) {
+                            $entry->badge()->color('primary');
+                        } else {
+                            $entry->icon($name === 'warehouse.name' ? 'heroicon-o-building-storefront' : 'heroicon-o-user');
+                        }
+                        $context[] = $entry->columnSpan(1);
                     } elseif (str_starts_with($name, 'customer_')) {
                         $customer[] = $entry->columnSpan(1);
                     } elseif ($name === 'notes') {
@@ -46,7 +53,7 @@ final class NativeSalesRecordLayout
                 if ($webSale) {
                     $identity[] = TextEntry::make('status')->label('Order Status')->badge();
                 }
-                $header[] = $component->heading(null)->schema($identity)->columns($webSale ? 4 : 3)->compact()->columnSpanFull();
+                $header[] = $component->heading(null)->schema($identity)->columns(['default' => 2, 'md' => 4])->compact()->columnSpanFull()->extraAttributes(['class' => 'tpz-record-identity']);
             } elseif ($heading === 'QC Unit Traceability') {
                 $qc[] = $component;
             } elseif ($heading === 'Timeline') {
@@ -64,6 +71,9 @@ final class NativeSalesRecordLayout
                             ? app(WebSalesAuthorization::class)->allows(auth()->user(), WebSalesPermission::ViewRevenue, $order)
                             : app(OrderAuthorization::class)->allows(auth()->user(), OrderPermission::ViewSellingPrice, $order);
                         $fields = ['id', 'order_id', 'line_number', 'product_id', 'sku', 'product_name', 'ordered_quantity'];
+                        if ($webSale) {
+                            $fields[] = 'stock_source_snapshot';
+                        }
                         if ($selling) {
                             array_push($fields, 'selling_price', 'line_total');
                         }
@@ -76,14 +86,16 @@ final class NativeSalesRecordLayout
                         $component->heading('Order Items')->schema([
                             View::make('filament.pages.partials.workspace-order-items')->viewData([
                                 'items' => $order->items()->select($fields)->with($webSale
-                                    ? ['upgradeSelection', 'reservation.allocationLines.account:id,name'] : ['upgradeSelection'])->orderBy('line_number')->get(),
+                                    ? ['upgradeSelection', 'reservation.allocationLines.account:id,name', 'manualSourcingLine', 'allocationConsumptionEvents', 'order:id,warehouse_id'] : ['upgradeSelection'])->orderBy('line_number')->get(),
                                 'showPrices' => $selling,
                                 'showStockSources' => $webSale,
                             ]),
-                            ...($selling ? [View::make('filament.pages.partials.native-order-totals')->viewData([
-                                'totals' => $totals ?? [],
-                            ])] : []),
                         ]);
+                        if ($selling) {
+                            $summary[] = Section::make('Order Summary')->icon('heroicon-o-calculator')->compact()->schema([
+                                View::make('filament.pages.partials.native-order-totals')->viewData(['totals' => $totals ?? []]),
+                            ])->extraAttributes(['class' => 'tpz-record-summary']);
+                        }
                     }
                 }
                 $details[] = $component->columnSpanFull();
@@ -91,20 +103,25 @@ final class NativeSalesRecordLayout
         }
 
         $details = [
-            Section::make('Customer Information')->icon('heroicon-o-user')->schema($customer ?: [
-                TextEntry::make('customer_name')->label('Customer')->placeholder('Not recorded'),
-            ])->columns(1)->compact()->columnSpan(1),
-            ...($information ? [Section::make('Order Information')->icon('heroicon-o-shopping-bag')->schema($information)->columns(1)->compact()->columnSpan(1)] : []),
             ...$details,
+            ...$summary,
+            ...($information || $customer ? [Section::make('Additional Information')->icon('heroicon-o-information-circle')->schema([...$information, ...$customer])->columns(['default' => 1, 'md' => 2])->compact()->columnSpan(1)->extraAttributes(['class' => 'tpz-record-information'])] : []),
             ...($notes ? [Section::make('Notes')->schema($notes)->compact()->columnSpanFull()] : []),
         ];
         $order = $schema->getRecord();
         $invoices = $order instanceof Order && TaxInvoiceResource::canViewAny()
             ? TaxInvoiceResource::getEloquentQuery()->where('source_order_id', $order->id)->latest('id')->limit(25)->get()
                 ->filter(fn ($invoice): bool => TaxInvoiceResource::canView($invoice)) : collect();
-        $details[] = Section::make('Payment & Status')->icon('heroicon-o-credit-card')->compact()->columnSpanFull()->schema([
+        $details[] = Section::make('Payment & Fulfillment')->icon('heroicon-o-credit-card')->compact()->columnSpan(1)->schema([
             View::make('filament.pages.partials.native-order-payment')->viewData(['invoices' => $invoices]),
         ]);
+        if ($order instanceof Order) {
+            $details[] = Section::make('Recorded Order Timeline')->icon('heroicon-o-clock')->compact()->columnSpan(1)->schema([
+                View::make('filament.pages.partials.workspace-order-timeline')->viewData([
+                    'events' => $order->statusEvents()->with('actor:id,name')->oldest('id')->limit(20)->get(),
+                ]),
+            ]);
+        }
         $tabs = [Tab::make('Order Details')->icon('heroicon-o-list-bullet')->columns(2)->schema($details)];
         if ($timeline === [] && $order instanceof Order) {
             $timeline[] = Section::make('Order Timeline')->schema([
@@ -141,6 +158,7 @@ final class NativeSalesRecordLayout
 
         return $schema->columns(1)->components([
             ...$header,
+            ...($context ? [Section::make()->schema($context)->columns(['default' => 2, 'md' => 4])->compact()->columnSpanFull()->extraAttributes(['class' => 'tpz-record-context'])] : []),
             Tabs::make('Sales record sections')->tabs($tabs)->columnSpanFull(),
         ]);
     }

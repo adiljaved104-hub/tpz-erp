@@ -52,6 +52,14 @@ jobs:
           path: composer.lock
           retention-days: 5
       - name: Install exact candidate and run focused regression tests
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+          DB_URL: ''
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+          QUEUE_CONNECTION: sync
         shell: bash
         run: |
           set -euo pipefail

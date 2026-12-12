@@ -1,4 +1,4 @@
-name: B9.4 guarded deployment artifact preparation
+name: Independent B9.4 residual dependency candidate
 on:
   push:
     branches: [codex/b94-composer-read-only-20261212]
@@ -7,22 +7,11 @@ permissions:
 jobs:
   candidate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_DATABASE: tpz_marketplace_invoice_b6_test
-          MYSQL_USER: tpz_test
-          MYSQL_PASSWORD: disposable_ci_only
-          MYSQL_ROOT_PASSWORD: disposable_root_only
-        ports: ['3306:3306']
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdisposable_root_only"
-          --health-interval=10s --health-timeout=5s --health-retries=15
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 7859255e6c4193bd97924592694f937ae27d3305
           persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
@@ -30,32 +19,20 @@ jobs:
           extensions: mbstring, intl, pdo_mysql, sqlite, pdo_sqlite, zip, gd
           tools: composer:v2
           coverage: none
-      - name: Resolve an allowed Laravel version with minimal dependency changes
+      - name: Resolve next security candidate
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object composer.lock)" = 96b507d0d20ecf881e0651693f13afd6d2d47862
-          cp composer.lock "$RUNNER_TEMP/old-composer.lock"
-          composer --no-plugins --no-scripts --no-interaction update laravel/framework --with-dependencies --minimal-changes --no-install
-          git diff --exit-code -- composer.json
-          composer --no-plugins --no-scripts check-platform-reqs --lock
-          php -r '$lock=json_decode(file_get_contents("composer.lock"),true); foreach($lock["packages"] as $p) {if($p["name"]==="laravel/framework"){echo $p["version"],PHP_EOL; exit(version_compare(ltrim($p["version"],"v"),"13.27.0","<")?1:0);}} exit(1);'
-          python3 -c 'import json,os; load=lambda p: {x["name"]:x["version"] for key in ("packages","packages-dev") for x in json.load(open(p))[key]}; a=load(os.environ["RUNNER_TEMP"]+"/old-composer.lock"); b=load("composer.lock"); print({k:[a.get(k),b.get(k)] for k in sorted(a.keys()|b.keys()) if a.get(k)!=b.get(k)})'
-      - name: Build exact production vendor archive
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
           test "$(git hash-object composer.lock)" = a6deb040456f799105539c9d9777e2c7de87d7d7
-          composer --no-plugins --no-scripts --no-interaction install --no-dev --prefer-dist --no-progress --optimize-autoloader
-          composer --no-plugins --no-scripts check-platform-reqs --no-dev
-          test -z "$(find vendor ! -type d ! -type f -print -quit)"
-          mkdir "$RUNNER_TEMP/b94-release"
-          tar -czf "$RUNNER_TEMP/b94-release/vendor.tar.gz" vendor
-          cd "$RUNNER_TEMP/b94-release"
-          sha256sum vendor.tar.gz | tee vendor.sha256
+          composer --no-plugins --no-scripts --no-interaction update phpoffice/phpspreadsheet symfony/html-sanitizer league/csv 'filament/*' --with-dependencies --minimal-changes --no-install
+          git diff --exit-code -- composer.json
+          composer --no-plugins --no-scripts check-platform-reqs --lock --no-dev
+          rc=0
+          composer --no-plugins --no-scripts --no-interaction audit --locked --no-dev --format=json > "$RUNNER_TEMP/audit.json" || rc=$?
+          jq -e --argjson rc "$rc" 'if has("advisories") then {audit_exit:$rc, advisory_count:([.advisories[]?[]?]|length),severity:([.advisories[]?[]?]|map(.severity // "unknown")|group_by(.)|map({key:.[0],value:length})|from_entries)} else error("missing audit result") end' "$RUNNER_TEMP/audit.json"
+          git diff --stat -- composer.lock
       - uses: actions/upload-artifact@v4
         with:
-          name: b94-reviewed-production-vendor
-          path: ${{ runner.temp }}/b94-release/
+          name: independent-residual-advisory-candidate-lockfile
+          path: composer.lock
           retention-days: 5

@@ -131,8 +131,11 @@ class ProductMatchService
                     ? implode("\n", array_filter(array_intersect_key(app(OperationalProductDisplay::class)->format($product), array_flip(['heading', 'specifications', 'details', 'identifiers']))))
                     : null,
             );
-        })->filter(fn (ProductMatchResult $result): bool => $result->score >= 15 || $result->classification === ProductMatchClassification::BuildableConfiguration)
-            ->sortBy([['score', 'desc'], ['productId', 'asc']])
+        })->filter(fn (ProductMatchResult $result): bool => strcasecmp($result->sku, trim($request->query)) === 0
+            || $result->score >= 15 || $result->classification === ProductMatchClassification::BuildableConfiguration)
+            ->sortBy(fn (ProductMatchResult $result): array => [
+                strcasecmp($result->sku, trim($request->query)) === 0 ? 0 : 1, -$result->score, $result->productId,
+            ])
             ->take(max(1, min($request->limit, 30)))->values();
 
         $this->lastMetrics = [
@@ -234,7 +237,10 @@ class ProductMatchService
             });
         }
 
-        $candidates = $narrowed->orderBy('id')->limit($candidateLimit)->get();
+        // Rank literal identity inside the existing authorized query, before
+        // the candidate cap. Common SKU prefixes must not crowd out its row.
+        $candidates = $narrowed->orderByRaw('CASE WHEN LOWER(sku) = ? THEN 0 ELSE 1 END', [mb_strtolower(trim($request->query))])
+            ->orderBy('id')->limit($candidateLimit)->get();
         $this->metricQueries++;
         if ($candidates->count() < min(10, $candidateLimit)) {
             $fallback = $query->orderBy('id')->limit($candidateLimit)->get();

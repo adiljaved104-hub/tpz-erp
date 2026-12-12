@@ -43,3 +43,11 @@
 - Install the repository hook via `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/quality/Enable-PintHook.ps1` on Windows or `git config core.hooksPath .githooks` on Linux/macOS after reviewing any existing custom hooks. Local hooks do not cover direct GitHub API commits.
 - For direct GitHub edits, the TPZ Pint formatting gate generates a verified correction patch if needed. Apply it or use the opt-in bot, then verify the new commit and its full relevant regression CI. Do not interpret formatting on a temporary runner copy as a passing submitted commit.
 - No automated pushes to staging, main or forks. No force pushes, migration edits, dependency upgrades or CI bypasses for formatting. Never include a bot token in chat, source code or command output.
+
+## Codex credit efficiency
+
+- Reuse accepted assessments and successful validation evidence while the commit/tree, target baseline, dependencies, environment and test contract remain applicable. Repeat only checks affected by changes, failures or unresolved risks.
+- Focus on implementation, targeted local validation and mandatory CI. Avoid duplicate builds, unchanged successful test reruns and restarting completed work; never skip a required gate.
+- Use medium reasoning effort for routine tasks where selectable.
+- Keep progress updates and documentation concise and proportional to the task.
+- Credit savings never weaken security, authorization, inventory or accounting integrity, business rules, migration/protected-file validation, Owner approval requirements or deployment safeguards. All existing project rules remain in effect.

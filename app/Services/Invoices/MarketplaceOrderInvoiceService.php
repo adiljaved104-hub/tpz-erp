@@ -126,6 +126,7 @@ class MarketplaceOrderInvoiceService
                 if ($state->tax_invoice_id !== null) {
                     throw ValidationException::withMessages(['invoice' => 'This Invoice was voided. Use the existing authorized correction workflow; do not automatically reissue it.']);
                 }
+                $this->assertNoUnlinkedIssuedInvoice($locked);
                 if ($metadata !== null) {
                     $this->saveMetadata($locked, $metadata, $actor);
                 }
@@ -174,6 +175,14 @@ class MarketplaceOrderInvoiceService
                 throw $exception;
             }
         });
+    }
+
+    public function assertNoUnlinkedIssuedInvoice(Order $order): void
+    {
+        $references = array_values(array_filter([trim((string) $order->reference), trim((string) $order->external_order_number)], fn (string $reference): bool => $reference !== ''));
+        if (TaxInvoice::query()->where('status', 'issued')->whereNull('source_order_id')->whereIn('order_reference', $references)->exists()) {
+            throw ValidationException::withMessages(['invoice' => 'An issued Tax Invoice already matches this Order or marketplace reference without a confirmed Order link. An authorized invoice review is required before another Invoice can be generated. Existing Invoices have not been changed.']);
+        }
     }
 
     private function saveMetadata(Order $order, array $data, User $actor): void

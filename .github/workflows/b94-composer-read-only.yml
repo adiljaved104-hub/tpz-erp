@@ -1,0 +1,38 @@
+name: B9.4 Composer read-only audit
+on:
+  push:
+    branches: [codex/b94-composer-read-only-20261212]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Audit exact lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object composer.lock)" = 96b507d0d20ecf881e0651693f13afd6d2d47862
+          git hash-object composer.lock
+          composer --version
+          umask 077
+          audit_dir=$(mktemp -d)
+          trap 'rm -rf "$audit_dir"' EXIT
+          combined=0
+          for scope in full runtime; do
+            extra=()
+            if [[ "$scope" == runtime ]]; then extra+=(--no-dev); fi
+            status=0
+            composer --no-plugins --no-scripts --no-interaction audit --locked --format=json "${extra[@]}" > "$audit_dir/$scope.json" 2> "$audit_dir/$scope.err" || status=$?
+            jq -e --arg scope "$scope" --argjson status "$status" '
+              if has("advisories") then
+                {scope: $scope, exit: $status, advisories: ([.advisories[]?[]?] | length), abandoned: (.abandoned // [] | length)}
+              else error("missing advisory result") end
+            ' "$audit_dir/$scope.json"
+            if [[ "$status" != 0 ]]; then combined=1; fi
+          done
+          exit "$combined"

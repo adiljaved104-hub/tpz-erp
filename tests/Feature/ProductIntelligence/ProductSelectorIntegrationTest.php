@@ -9,6 +9,7 @@ use App\Enums\ProductMatchContext;
 use App\Filament\Resources\Quotations\Pages\CreateQuotation;
 use App\Filament\Resources\WebSalesOrders\Pages\CreateWebSalesOrder;
 use App\Models\Employee;
+use App\Models\InventoryReservation;
 use App\Models\Product;
 use App\Models\ProductBrand;
 use App\Models\ProductInventory;
@@ -16,15 +17,18 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\ProductIntelligence\ProductMatchService;
 use App\Services\ProductIntelligence\ProductSearchOptions;
+use App\Services\Responsibilities\ResponsibilityAssignmentService;
 use Filament\Forms\Components\Select;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Tests\Support\ResponsibilityTestFoundation;
 use Tests\TestCase;
 
 class ProductSelectorIntegrationTest extends TestCase
 {
     use RefreshDatabase;
+    use ResponsibilityTestFoundation;
 
     public function test_web_sales_uses_bounded_stock_aware_product_intelligence_and_excludes_components(): void
     {
@@ -92,6 +96,33 @@ class ProductSelectorIntegrationTest extends TestCase
         $this->assertSame($normal->toJson(), $flagged->toJson());
         $this->assertSame($before, $product->refresh()->getRawOriginal());
         $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_exact_sku_survives_candidate_limit_and_cannot_expand_responsibility_scope(): void
+    {
+        $foundation = $this->responsibilityFoundation();
+        $staff = $foundation['employee']->user;
+        app(ResponsibilityAssignmentService::class)->create(
+            $this->assignmentData($foundation), $foundation['owner'],
+        );
+        config(['product_matching.candidate_limit' => 3]);
+        foreach (range(1, 4) as $number) {
+            Product::factory()->create(['sku' => 'TPZ-00000'.$number, 'name' => 'Unrelated laptop', 'brand_id' => $foundation['brand']->id, 'brand' => $foundation['brand']->name]);
+        }
+        $exact = Product::factory()->create(['sku' => 'TPZ-000364', 'name' => 'Lenovo ThinkBook 16 G8 IAL',
+            'brand_id' => $foundation['brand']->id, 'brand' => $foundation['brand']->name]);
+        $request = new ProductMatchRequest(query: 'TPZ-000364', context: ProductMatchContext::OrderDraft, user: $staff,
+            warehouseId: $foundation['inventory']->warehouse_id, platformId: $foundation['platform']->id);
+        $results = app(ProductMatchService::class)->match($request);
+        $this->assertSame($exact->id, $results->first()?->productId);
+        $this->assertLessThanOrEqual(3, app(ProductMatchService::class)->lastMetrics()['candidate_count']);
+        $otherBrand = ProductBrand::factory()->create(['name' => 'Other authorized scope', 'normalized_name' => 'other-authorized-scope']);
+        $hidden = Product::factory()->create(['sku' => 'TPZ-HIDDEN-364', 'brand_id' => $otherBrand->id, 'brand' => $otherBrand->name]);
+        $denied = app(ProductMatchService::class)->match(new ProductMatchRequest(query: $hidden->sku,
+            context: ProductMatchContext::OrderDraft, user: $staff, warehouseId: $foundation['inventory']->warehouse_id,
+            platformId: $foundation['platform']->id));
+        $this->assertFalse($denied->contains(fn ($result): bool => $result->productId === $hidden->id));
+        $this->assertSame(0, InventoryReservation::where('product_id', $exact->id)->count());
     }
 
     private function owner(): User

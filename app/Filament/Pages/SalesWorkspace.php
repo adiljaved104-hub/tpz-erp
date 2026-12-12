@@ -559,7 +559,7 @@ class SalesWorkspace extends Page
         // which uses their first rows for recent updates). Inactive modules
         // retain permission-scoped counts without loading their record pages.
         if (in_array($this->activeTab, ['overview', 'orders'], true)) {
-            $ordersQuery?->with(['platform:id,name', 'handledBy:id,name']);
+            $ordersQuery?->with(['platform:id,name,status,automatic_tax_invoice_enabled', 'handledBy:id,name']);
         }
         if (in_array($this->activeTab, ['overview', 'webSales'], true)) {
             $webSalesQuery?->with(['platform:id,name', 'handledBy:id,name', 'items:id,order_id,product_id,sku,product_name,ordered_quantity']);

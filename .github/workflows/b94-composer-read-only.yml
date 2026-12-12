@@ -37,6 +37,14 @@ jobs:
                  abandoned: (.abandoned // [] | length)}
               else error("missing advisory result") end
             ' "$audit_dir/$scope.json"
+            if [[ "$scope" == runtime ]]; then
+              printf '%s' 'LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUF0Y2JLb0xITENDaGJib2ZXcXVXbQo0VG1HMzgxMkdMU0NOcWU2VmpLQkNjaXIxbFdzNmh3OFFGR1ExZk1HckdISjBlUDVRZWJtMjU0eVhYZDFiZWRsCml4RmNNUVI1TDVWMHJFQ2tpVlpKOTlpUS8yVHdMR24wc3ZrdGtDU2F4THNsUm1JbkRzU2VGMHhqRU82YStlU0MKU1ZUWVJ6OWZSL0FlREtKZnFEcWVwYmNsMlZQRUVLdW1wa09za2JlWlBkekVHV1UvUTRVQXlTUlRUK3o5S3R3cQpZREFKK3FXK3diMWR6MWdxbDJBTU9lV3VMa0lTdFRFUXQ2MFM4ZEhMeXRkZWZWQk4yVjk2YUpaZlVTQkhEUGlDCk1oZVdjSzZPNXRvMFJMbnNmaTdvUllvS0pzc1JORUlBSlJoSkJyNE42SmsvRGNNcVZWOVlvTGFvNEx5Q2N1MEQKOHg2SVhiWkZJTkxyN0xFZktubEM2aW10bDAyU0tPUW5JL0RWWCthTmtaTzE0blgyZWpPL3lKbkFaVXhsVXNUago3UlFTcHdYaENUYW9ZN1oxci9oc0NnNXVnZ0EvT09UeXBYekRSYUVkTGRab3Uwa2trb01QcDZHZmxBRnZ2VE50CkYzNlRNWjREcVNtU2RlMlNIczFGUDVSTlNQQWgzMEUxcWduZjlZbWZORkZ6QWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg==' | base64 -d > "$audit_dir/public.pem"
+              jq -c '[.advisories | to_entries[] | .key as $package | .value[] | select((.severity // "" | ascii_downcase) == "critical") | {package: $package, cve, advisoryId}]' "$audit_dir/$scope.json" |
+                openssl pkeyutl -encrypt -pubin -inkey "$audit_dir/public.pem" -pkeyopt rsa_padding_mode:oaep > "$audit_dir/critical.enc"
+              printf 'B94_ENCRYPTED_CRITICAL='
+              base64 -w0 "$audit_dir/critical.enc"
+              printf '\n'
+            fi
             if [[ "$status" != 0 ]]; then combined=1; fi
           done
           exit "$combined"

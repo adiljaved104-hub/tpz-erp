@@ -45,6 +45,7 @@ use App\Models\Warehouse;
 use App\Services\ActivityLogger;
 use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Authorization\QuotationAuthorization;
+use App\Services\Orders\OrderReservationShortfallService;
 use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Qc\RenewedQcExceptionSalesService;
 use App\Services\ReferenceSequenceService;
@@ -838,6 +839,7 @@ class InventoryService
                 'quantity' => $take,
                 'reason_recorded' => true,
             ]);
+            app(OrderReservationShortfallService::class)->markForReview($reservation, $adjustment, $actor, $take);
             $remaining -= $take;
         }
         if ($remaining > 0) {

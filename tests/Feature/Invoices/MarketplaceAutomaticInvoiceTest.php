@@ -635,11 +635,11 @@ class MarketplaceAutomaticInvoiceTest extends TestCase
 
     public static function unlinkedInvoiceReferences(): array
     {
-        return [['order'], ['external']];
+        return [['order', false], ['external', false], ['order', true], ['external', true]];
     }
 
     #[DataProvider('unlinkedInvoiceReferences')]
-    public function test_unlinked_issued_reference_blocks_duplicate_generation_without_guessing_association(string $reference): void
+    public function test_unlinked_issued_reference_blocks_duplicate_generation_without_guessing_association(string $reference, bool $padded): void
     {
         $f = $this->fixture();
         $order = app(OrderService::class)->saveAsShipped($this->dto($f, complete: false), $f['actor']);
@@ -647,6 +647,9 @@ class MarketplaceAutomaticInvoiceTest extends TestCase
             'order_reference' => $reference === 'order' ? $order->reference : $order->external_order_number,
             'invoice_date' => today()->toDateString(), 'idempotency_key' => (string) Str::uuid(),
             'items' => [['description' => 'Recorded invoice item', 'quantity' => 1, 'unit_price_including_vat' => '1500.00']]];
+        if ($padded) {
+            $payload['order_reference'] = '  '.mb_strtolower($payload['order_reference']).'  ';
+        }
         $existing = app(TaxInvoiceService::class)->create($payload, $f['owner']);
         $this->assertNull($existing->source_order_id);
         $order->forceFill(['invoice_customer_name' => 'Synthetic customer', 'invoice_customer_address' => 'Synthetic address'])->save();

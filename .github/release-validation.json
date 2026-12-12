@@ -1,23 +1,23 @@
 {
   "version": 1,
-  "reason": "Repair recursive marketplace invoice action rendering and exact SKU candidate exclusion while preserving optional TRN, authorization, immutable invoices and stock ownership.",
+  "reason": "Repair recursive invoice actions, partial eligibility projections, optional TRN snapshots and exact SKU exclusion; prevent duplicate issuance for unlinked issued-reference conflicts without guessing associations.",
   "validation": "Reuse accepted operational and reservation evidence; focused disposable MySQL invoice/Livewire cases and SQLite stock/scope/search regressions, locked Pint and mandatory current-base consolidated ERP CI.",
   "recovery": "Use a reviewed forward application correction retaining issued invoice snapshots, durable numbering and audit evidence; no database restore, historical invoice issuance, stock backfill or schema rollback.",
   "files": {
     "app/Services/Invoices/MarketplaceOrderInvoiceService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "76f6be11c01e0eeffcc43eb7576a53d579d43ab89d252a245581df6ecf9b8be3"
+      "sha256": "efc40c5cf4ffb57328c9edba811b39df03bb50fbf02d83facdf3435e79c4ab66"
     },
     "app/Services/Invoices/TaxInvoiceService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "c9a82a8dbdcc4fe290078d496aa4db63bd37873561c9479cf6f2799d0f26763f"
+      "sha256": "c1732d8bc866e5de8f9f6eb99a1b1801885f30fce762fbe7eb6d2331b597872b"
     },
     "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "6f615ce47854ef795c58c3dd87b5a96f3e515df0547903daf66e95a736efdbd4"
+      "sha256": "a9f8bbbe97198c35f30d86c650d3cc810c5175e5d8419329eee01c15aec9744e"
     },
     "tests/Feature/ProductIntelligence/ProductSelectorIntegrationTest.php": {
       "kind": "protected",

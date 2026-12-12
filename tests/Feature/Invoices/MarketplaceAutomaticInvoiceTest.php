@@ -633,6 +633,55 @@ class MarketplaceAutomaticInvoiceTest extends TestCase
         $this->assertSame(1, $order->taxInvoices()->count());
     }
 
+    public static function unlinkedInvoiceReferences(): array
+    {
+        return [['order'], ['external']];
+    }
+
+    #[DataProvider('unlinkedInvoiceReferences')]
+    public function test_unlinked_issued_reference_blocks_duplicate_generation_without_guessing_association(string $reference): void
+    {
+        $f = $this->fixture();
+        $order = app(OrderService::class)->saveAsShipped($this->dto($f, complete: false), $f['actor']);
+        $payload = ['customer_name' => 'Recorded customer', 'customer_address' => 'Recorded address',
+            'order_reference' => $reference === 'order' ? $order->reference : $order->external_order_number,
+            'invoice_date' => today()->toDateString(), 'idempotency_key' => (string) Str::uuid(),
+            'items' => [['description' => 'Recorded invoice item', 'quantity' => 1, 'unit_price_including_vat' => '1500.00']]];
+        $existing = app(TaxInvoiceService::class)->create($payload, $f['owner']);
+        $this->assertNull($existing->source_order_id);
+        $order->forceFill(['invoice_customer_name' => 'Synthetic customer', 'invoice_customer_address' => 'Synthetic address'])->save();
+        $order->items()->sole()->forceFill(['invoice_description' => 'Required invoice title'])->save();
+        $before = $order->fresh()->getRawOriginal();
+        $invoiceBefore = $existing->fresh()->getRawOriginal();
+        $items = $existing->items()->get()->toArray();
+        $payments = $existing->paymentEvents()->get()->toArray();
+        $stock = $this->stock($f);
+        $number = DB::table('reference_sequences')->where('key', 'tax_invoice')->value('next_value');
+        $invoiceCount = TaxInvoice::count();
+        app(MarketplaceOrderInvoiceService::class)->afterShipment($order->id);
+        foreach (['order-action', 'invoice-module'] as $surface) {
+            try {
+                if ($surface === 'order-action') {
+                    app(MarketplaceOrderInvoiceService::class)->generate($order, $f['actor'], $this->metadata($order));
+                } else {
+                    app(TaxInvoiceService::class)->create([...$payload, 'source_order_id' => $order->id, 'idempotency_key' => (string) Str::uuid()], $f['owner']);
+                }
+                $this->fail('Unlinked invoice reference must require review.');
+            } catch (ValidationException $exception) {
+                $this->assertStringContainsString('authorized invoice review', $exception->errors()['invoice'][0]);
+            }
+        }
+        $this->assertSame($invoiceCount, TaxInvoice::count());
+        $this->assertSame($number, DB::table('reference_sequences')->where('key', 'tax_invoice')->value('next_value'));
+        $this->assertSame($stock, $this->stock($f));
+        $this->assertSame($before, $order->fresh()->getRawOriginal());
+        $this->assertSame($invoiceBefore, $existing->fresh()->getRawOriginal());
+        $this->assertSame($items, $existing->items()->get()->toArray());
+        $this->assertSame($payments, $existing->paymentEvents()->get()->toArray());
+        $this->assertSame(0, $order->taxInvoices()->count());
+        $this->assertSame(0, $order->marketplaceInvoice()->count());
+    }
+
     public static function invoiceActionSurfaces(): array
     {
         return [['workspace'], ['order-page'], ['orders-table']];

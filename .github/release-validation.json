@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "reason": "Owner-approved documentation-only Codex credit-efficiency policy, preserving every existing project safeguard.",
-  "validation": "Review the appended guidance and two-file scope; validate its exact protected-file hash and run normal mandatory PR CI without manual duplicate runs.",
-  "recovery": "Revert only the documentation policy and its release declaration through a normal protected PR; no application, database, dependency, credential or deployment change.",
+  "reason": "Owner-authorized documentation-only permanent risk-aware ERP development policy; preserve all existing instructions and credit-efficiency safeguards.",
+  "validation": "Verify append-only AGENTS.md preservation, identical policy on Staging and Main, exact protected-file hash and documentation-only scope; use normal mandatory CI without duplicate runs.",
+  "recovery": "Revert only this policy addition and its release declaration through a normal protected PR; no application, schema, dependency, server or deployment changes.",
   "files": {
     "AGENTS.md": {
       "kind": "protected",
       "status": "M",
-      "sha256": "b3afa4e099ee991fea0aa051d4e378a1595ef4de1f2a1c929e0b5a5e8cd69ec6"
+      "sha256": "337b3ee04cc888f8cf6fe588ea9ffcdb528a717d6aa596b8f0bdc10644e4c64e"
     }
   },
   "migrations": {}

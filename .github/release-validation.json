@@ -23,6 +23,11 @@
       "kind": "protected",
       "status": "M",
       "sha256": "4ff05c0177865193e6cbeea9f72977034f0721914e068d8aa9f387527c35dab0"
+    },
+    "tests/Feature/Orders/WebSalesWorkflowV2Test.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "a3380fc6ccc550979ee1483e5f6135a4056a62ceb4052536fb747b79ad7f770c"
     }
   },
   "migrations": {}

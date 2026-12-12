@@ -7,7 +7,6 @@ use App\Services\Authorization\MarketplaceInvoiceAuthorization;
 use App\Services\Invoices\MarketplaceOrderInvoiceService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -25,7 +24,7 @@ class GenerateMarketplaceInvoiceAction
 
         return Action::make('generateMarketplaceInvoice')->label('Generate Invoice')->icon('heroicon-o-document-plus')
             ->modalHeading('Generate marketplace Tax Invoice')->modalWidth('4xl')->databaseTransaction(false)
-            ->modalDescription('Creates one official, stamped, Paid Tax Invoice. This does not ship again, deduct stock, record a bank receipt or create an accounting posting. The issue date is today; the original supply date is retained.')
+            ->modalDescription('Creates one official, stamped, Paid Tax Invoice. Customer name, address, marketplace Order ID and every Product Title are required; Customer TRN is optional. Invoice Date follows the Sales Order date and the original supply date is retained. This does not ship again, deduct stock, record a bank receipt or create an accounting posting.')
             ->visible(function (?Order $record, array $arguments) use ($resolve): bool {
                 $order = $resolve($record, $arguments);
 
@@ -35,6 +34,7 @@ class GenerateMarketplaceInvoiceAction
             ->fillForm(function (?Order $record, array $arguments) use ($resolve): array {
                 $order = $resolve($record, $arguments);
                 abort_unless($order, 404);
+                $order->refresh()->loadMissing('items');
                 app(MarketplaceInvoiceAuthorization::class)->authorize(auth()->user(), $order);
 
                 return [
@@ -51,7 +51,7 @@ class GenerateMarketplaceInvoiceAction
                 TextInput::make('invoice_customer_trn')->label('Customer TRN Number')->rules(['nullable', 'string', 'regex:/^[0-9]{15}$/'])->maxLength(15),
                 Repeater::make('items')->schema([
                     Hidden::make('id')->required(),
-                    Placeholder::make('product')->content(fn ($get): string => (string) $get('product')),
+                    TextInput::make('product')->label('Product')->disabled()->dehydrated(false),
                     Textarea::make('invoice_description')->label('Product Title for Tax Invoice')->required()->maxLength(2000)->rows(2),
                 ])->addable(false)->deletable(false)->reorderable(false),
             ])
@@ -62,7 +62,8 @@ class GenerateMarketplaceInvoiceAction
                     $invoice = app(MarketplaceOrderInvoiceService::class)->generate($order, auth()->user(), $data);
                     Notification::make()->success()->title('Tax Invoice generated')->body($invoice->invoice_number)->send();
                 } catch (ValidationException $e) {
-                    Notification::make()->warning()->title('Invoice details need attention')->body('Review the invoice details and the marketplace Order ID. Shipment has not been repeated.')->send();
+                    Notification::make()->warning()->title('Invoice details need attention')
+                        ->body(collect($e->errors())->flatten()->unique()->implode(' '))->send();
                     throw $e;
                 } catch (AuthorizationException $e) {
                     throw $e;

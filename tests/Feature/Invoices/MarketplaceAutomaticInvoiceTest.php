@@ -17,6 +17,8 @@ use App\Enums\ProductCondition;
 use App\Enums\ResponsibilityAssignmentMode;
 use App\Filament\Pages\SalesWorkspace;
 use App\Filament\Resources\Orders\Pages\CreateOrder;
+use App\Filament\Resources\Orders\Pages\ListOrders;
+use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Models\Employee;
 use App\Models\MarketplacePlatform;
 use App\Models\Order;
@@ -629,6 +631,98 @@ class MarketplaceAutomaticInvoiceTest extends TestCase
         $html = view('invoices.tax-invoice', app(TaxInvoiceDocumentService::class)->printViewData($invoice))->render();
         $this->assertStringContainsString('Invoice Date', $html);
         $this->assertSame(1, $order->taxInvoices()->count());
+    }
+
+    public static function invoiceActionSurfaces(): array
+    {
+        return [['workspace'], ['order-page'], ['orders-table']];
+    }
+
+    #[DataProvider('invoiceActionSurfaces')]
+    public function test_generate_invoice_modal_renders_and_issues_once_with_blank_trn(string $surface): void
+    {
+        $f = $this->fixture();
+        $order = app(OrderService::class)->saveAsShipped($this->dto($f, complete: false), $f['actor']);
+        $stock = $this->stock($f);
+        $this->actingAs($f['actor']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        if ($surface === 'workspace') {
+            app(NavigationPreferenceService::class)->setWorkspaceMode($f['actor'], true);
+            $page = Livewire::test(SalesWorkspace::class)->mountAction('generateMarketplaceInvoice', arguments: ['orderId' => $order->id]);
+        } elseif ($surface === 'order-page') {
+            $page = Livewire::test(ViewOrder::class, ['record' => $order->getRouteKey()])->mountAction('generateMarketplaceInvoice');
+        } else {
+            $order->forceFill(['invoice_customer_name' => 'Recorded customer'])->save();
+            $page = Livewire::test(ListOrders::class);
+            $listedOrder = $page->instance()->getTableRecord((string) $order->getKey());
+            $this->assertNotNull($listedOrder);
+            $summary = app(MarketplaceOrderInvoiceService::class)->summary($listedOrder, $f['actor']);
+            $this->assertTrue($summary['can_generate'], json_encode(['summary' => $summary, 'listed' => $listedOrder->getAttributes()], JSON_THROW_ON_ERROR));
+            $page->mountTableAction('generateMarketplaceInvoice', (string) $order->getKey())
+                ->assertSet('mountedActions.0.name', 'generateMarketplaceInvoice');
+            $this->assertSame('Recorded customer', $page->get('mountedActions.0.data.invoice_customer_name'));
+        }
+        $page->assertStatus(200)->assertSee($f['product']->name)
+            ->fillForm([...$this->metadata($order), 'invoice_customer_trn' => '   '])
+            ->set('mountedActions.0.data.items', ['invoice-line' => $this->metadata($order)['items'][0]]);
+        if ($surface === 'orders-table') {
+            $page->callMountedTableAction()->assertHasNoErrors();
+        } else {
+            $page->callMountedAction()->assertHasNoActionErrors();
+        }
+        $this->assertSame(1, $order->taxInvoices()->count());
+        $invoice = $order->taxInvoices()->sole();
+        $this->assertNull($invoice->customer_trn);
+        $this->assertNull($order->fresh()->invoice_customer_trn);
+        $this->assertSame($invoice->id, app(MarketplaceOrderInvoiceService::class)->generate($order, $f['actor'])->id);
+        $this->assertSame(1, $order->taxInvoices()->count());
+        $this->assertSame($stock, $this->stock($f));
+        $this->assertSame(1, $invoice->paymentEvents()->count());
+    }
+
+    public function test_whitespace_trn_on_existing_order_is_normalized_before_automatic_invoice_snapshot(): void
+    {
+        $f = $this->fixture();
+        $order = app(OrderService::class)->saveAsShipped($this->dto($f, complete: false), $f['actor']);
+        $order->forceFill(['invoice_customer_name' => 'Synthetic customer', 'invoice_customer_address' => 'Synthetic address', 'invoice_customer_trn' => '   '])->save();
+        $order->items()->sole()->forceFill(['invoice_description' => 'Recorded invoice title'])->save();
+        app(MarketplaceOrderInvoiceService::class)->afterShipment($order->id);
+        $this->assertNull($order->taxInvoices()->sole()->customer_trn);
+    }
+
+    public static function blankTrnForms(): array
+    {
+        return [['popup', null], ['popup', ''], ['popup', '   '], ['full-page', null], ['full-page', ''], ['full-page', '   ']];
+    }
+
+    #[DataProvider('blankTrnForms')]
+    public function test_blank_trn_creation_forms_generate_eligible_invoice(string $surface, ?string $trn): void
+    {
+        $f = $this->fixture();
+        $this->actingAs($f['actor']);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $data = ['warehouse_id' => $f['inventory']->warehouse_id, 'marketplace_platform_id' => $f['platform']->id,
+            'external_order_number' => 'B6-'.$f['key'], 'order_date' => today()->subDays(3)->toDateString(),
+            'handled_by_employee_id' => $f['actor']->employee->id, 'idempotency_key' => $f['key'],
+            'invoice_customer_name' => 'Synthetic customer', 'invoice_customer_address' => 'Synthetic address', 'invoice_customer_trn' => $trn,
+            'items' => [['product_id' => $f['product']->id, 'quantity' => 1, 'selling_price' => '1500.00',
+                'invoice_description' => 'Required product title', 'discount_total' => '0.00', 'vat_rate' => '0.0000', 'allocation_sources' => []]],
+            'confirm_physical_shipment' => true];
+        if ($surface === 'popup') {
+            app(NavigationPreferenceService::class)->setWorkspaceMode($f['actor'], true);
+            Livewire::test(SalesWorkspace::class)->mountAction('createSalesOrder')->fillForm($data)
+                ->set('mountedActions.0.data.items', ['blank-trn-line' => $data['items'][0]])
+                ->callMountedAction(arguments: ['mode' => 'shipped'])->assertHasNoActionErrors();
+        } else {
+            Livewire::test(CreateOrder::class)->fillForm($data)->call('create')->assertHasNoFormErrors();
+        }
+        $order = Order::where('idempotency_key', $f['key'])->sole();
+        $invoice = $order->taxInvoices()->sole();
+        $this->assertNull($invoice->customer_trn);
+        $this->assertSame($data['order_date'], $invoice->invoice_date->toDateString());
+        $this->assertSame('paid', $invoice->payment_status);
+        $this->assertTrue($invoice->seller_snapshot['invoice_stamp_snapshot']['included']);
+        $this->assertSame('Required product title', $invoice->items()->sole()->description);
     }
 
     private function dto(array $f, bool $complete = true, ?string $trn = null, ?string $orderDate = null): SaveAndReserveOrderData

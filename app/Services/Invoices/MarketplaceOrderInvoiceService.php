@@ -178,6 +178,10 @@ class MarketplaceOrderInvoiceService
 
     private function saveMetadata(Order $order, array $data, User $actor): void
     {
+        if (is_string($data['invoice_customer_trn'] ?? null)) {
+            $trn = trim($data['invoice_customer_trn']);
+            $data['invoice_customer_trn'] = $trn === '' ? null : $trn;
+        }
         $data = validator($data, [
             'invoice_customer_name' => 'required|string|max:255',
             'invoice_customer_address' => 'required|string|max:2000',

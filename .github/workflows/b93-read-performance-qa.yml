@@ -1,0 +1,132 @@
+name: B9.3 Read Performance Batch 2 QA
+on:
+  push:
+    branches: [feature/b93-read-performance-20261210]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [mysql, sqlite]
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: tpz_b93_read_performance_test
+          MYSQL_USER: tpz_test
+          MYSQL_PASSWORD: disposable_ci_only
+          MYSQL_ROOT_PASSWORD: disposable_root_only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdisposable_root_only"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+    env:
+      APP_ENV: testing
+      APP_KEY: 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+      DB_CONNECTION: ${{ matrix.database }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: tpz_b93_read_performance_test
+      DB_USERNAME: tpz_test
+      DB_PASSWORD: disposable_ci_only
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      ERP_BACKUP_SCHEDULE_ENABLED: 'false'
+      HIKVISION_ENABLED: 'false'
+      MARKETPLACE_BROWSER_WORKER_ENABLED: 'false'
+      INVENTORY_ANALYTICS_CAPTURE_ENABLED: 'false'
+      INVENTORY_ANALYTICS_READ_ENABLED: 'false'
+      INVENTORY_ANALYTICS_HOURLY_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, pdo_sqlite, gd
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Locked dependencies and unchanged schema/writers
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts
+          base=9184fc98439d2dea79cf6f41512b6d512849bf62
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --check "$base" HEAD
+          test -z "$(git diff --name-only "$base" HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Accounting app/Services/Responsibilities app/Services/Invoices app/Services/Orders app/Services/Inventory app/Filament/Pages/Inventory/StockAdjustmentGridPage.php app/Filament/Resources/Orders app/Filament/Resources/WebSalesOrders app/Filament/Pages/SalesWorkspace.php resources/views/invoices)"
+          mapfile -t paths < <(git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php')
+          test "${#paths[@]}" -gt 0
+          for path in "${paths[@]}"; do php -l "$path"; done
+          if ! vendor/bin/pint --test "${paths[@]}"; then
+            mkdir -p .codex
+            vendor/bin/pint "${paths[@]}"
+            git diff --binary > .codex/pint-correction.patch
+            cat .codex/pint-correction.patch
+            exit 1
+          fi
+      - name: Select disposable SQLite database
+        if: matrix.database == 'sqlite'
+        run: |
+          mkdir -p .codex
+          touch .codex/b93-performance-test.sqlite
+          echo "DB_DATABASE=$GITHUB_WORKSPACE/.codex/b93-performance-test.sqlite" >> "$GITHUB_ENV"
+      - name: Disposable MySQL migration with step-local DDL identity
+        if: matrix.database == 'mysql'
+        env:
+          DB_USERNAME: root
+          DB_PASSWORD: disposable_root_only
+        run: php artisan migrate --force --no-interaction
+      - name: Disposable SQLite migration
+        if: matrix.database == 'sqlite'
+        run: php artisan migrate --force --no-interaction
+      - name: Locked frontend assets for existing full-page regressions
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Focused rendering, scope, integrity and aggregate regressions
+        run: |
+          if [ "$DB_CONNECTION" = mysql ]; then test "$DB_USERNAME" = tpz_test; fi
+          vendor/bin/phpunit --bootstrap tests/Support/B93ReadPerformanceBootstrap.php --log-junit b93-read-performance.xml tests/Feature/Performance/B93ReadPerformanceTest.php
+          vendor/bin/phpunit --bootstrap tests/Support/B93ReadPerformanceBootstrap.php --log-junit b93-security-tasks.xml tests/Feature/Phase1C/ProductAuthorizationTest.php tests/Feature/Tasks/TaskWorkflowTest.php tests/Feature/Tasks/TaskResourceListTest.php
+          vendor/bin/phpunit --bootstrap tests/Support/B93ReadPerformanceBootstrap.php --filter 'test_unrelated_inventory_cannot_be_opened_by_a_forged_id|test_manual_stock_reserve_and_release|test_manual_hold_retries_and_overallocation|test_order_reservation_counts_existing_independent' --log-junit b93-reservation-scope.xml tests/Feature/Inventory/Workspace209Test.php
+          php artisan view:cache
+      - name: Matching populated baseline on unchanged Staging source
+        run: |
+          git worktree add --detach ../b93-baseline 9184fc98439d2dea79cf6f41512b6d512849bf62
+          cp -a vendor ../b93-baseline/vendor
+          mkdir -p ../b93-baseline/tests/Feature/Performance ../b93-baseline/.codex
+          cp tests/Feature/Performance/B93ReadPerformanceTest.php ../b93-baseline/tests/Feature/Performance/
+          cp tests/Support/B93ReadPerformanceBootstrap.php ../b93-baseline/tests/Support/
+          cd ../b93-baseline
+          composer dump-autoload --no-scripts --quiet
+          vendor/bin/phpunit --bootstrap tests/Support/B93ReadPerformanceBootstrap.php --filter test_populated_initial_documents_preserve_operational_state tests/Feature/Performance/B93ReadPerformanceTest.php
+          mkdir -p "$GITHUB_WORKSPACE/.codex/baseline"
+          cp .codex/b93-performance-*.json "$GITHUB_WORKSPACE/.codex/baseline/"
+      - name: Sanitized synthetic measurement summary
+        if: always()
+        run: |
+          for path in .codex/b93-performance-*.json .codex/baseline/*.json; do
+            if [ -f "$path" ]; then echo "$path"; cat "$path"; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b93-batch2-${{ matrix.database }}-evidence
+          include-hidden-files: true
+          path: |
+            .codex/pint-correction.patch
+            .codex/b93-performance-*.json
+            .codex/baseline/*
+            b93-*.xml

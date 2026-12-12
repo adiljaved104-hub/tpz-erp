@@ -1,13 +1,53 @@
 {
   "version": 1,
-  "reason": "Owner-authorized documentation-only permanent risk-aware ERP development policy; preserve all existing instructions and credit-efficiency safeguards.",
-  "validation": "Verify append-only AGENTS.md preservation, identical policy on Staging and Main, exact protected-file hash and documentation-only scope; use normal mandatory CI without duplicate runs.",
-  "recovery": "Revert only this policy addition and its release declaration through a normal protected PR; no application, schema, dependency, server or deployment changes.",
+  "reason": "Owner-directed consolidated code-only Main operational release: exact accepted invoice/TRN/SKU/legacy-duplicate corrections from PR316 plus reservation shortfall correction from PR310. Preserve deployed dependencies; no PR309, UI, schema or historical data changes.",
+  "validation": "Reuse accepted exact-source focused evidence. Source application/test files are byte-identical to PR316 and PR310 and do not overlap; one mandatory current-base combined CI run validates the new release tree. Fresh Main preflight remains applicable while its baseline/dependencies/runtime contract stay unchanged.",
+  "recovery": "Coordinate an exclusive manual window with Main-only worker/FPM controls and verified backup. Use reviewed forward code recovery preserving issued invoices, numbering, inventory and audit records; no implicit database restore, dependency resolution or branch reset.",
   "files": {
-    "AGENTS.md": {
+    "app/Services/Invoices/MarketplaceOrderInvoiceService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "337b3ee04cc888f8cf6fe588ea9ffcdb528a717d6aa596b8f0bdc10644e4c64e"
+      "sha256": "107a0d1f5d995fe7b18b89db820ad8513df2b369f51040209087c04dab1d7beb"
+    },
+    "app/Services/Invoices/TaxInvoiceService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "c1732d8bc866e5de8f9f6eb99a1b1801885f30fce762fbe7eb6d2331b597872b"
+    },
+    "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "bb4a6c50ed10fe973700a3ecb4f3216ee05835631128b15572a615e24d104c52"
+    },
+    "tests/Feature/ProductIntelligence/ProductSelectorIntegrationTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "4ff05c0177865193e6cbeea9f72977034f0721914e068d8aa9f387527c35dab0"
+    },
+    "tests/Feature/Orders/WebSalesWorkflowV2Test.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "a3380fc6ccc550979ee1483e5f6135a4056a62ceb4052536fb747b79ad7f770c"
+    },
+    "app/Services/Inventory/InventoryAdjustmentService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "e758604e9cffc73ce7496c649de3cb76f22b2eefecf6e85b7b78143a7f1dd84f"
+    },
+    "app/Services/Inventory/InventoryService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2d7ce261d70034a3135f57206039e3712a47d1b9fb0e0b5eef8a31fe63759616"
+    },
+    "app/Services/Orders/OrderReservationShortfallService.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "fc4b1a44b23cb2a2af2f829a91d27aa290d681b578f2e8e5002a1f6236fce198"
+    },
+    "tests/Feature/Inventory/InventoryAdjustmentTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "f62d46ddd706a7653a6823bfb6af54f5c962af608bb080d533aeef16208d1ed2"
     }
   },
   "migrations": {}

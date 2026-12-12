@@ -21,6 +21,8 @@ use App\Filament\Pages\Inventory\StockAdjustments;
 use App\Filament\Pages\Purchasing\QuickStockPurchase;
 use App\Filament\Resources\PurchaseReceipts\Pages\ViewPurchaseReceipt;
 use App\Http\Controllers\Api\Mobile\V1\InventoryAdjustmentController;
+use App\Models\ActivityLog;
+use App\Models\CompanyProfile;
 use App\Models\Employee;
 use App\Models\EmployeePermissionOverride;
 use App\Models\InventoryAdjustment;
@@ -40,14 +42,18 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehouseStockVisibilityGrant;
+use App\Services\ActivityLogger;
 use App\Services\Inventory\InventoryAdjustmentOptionService;
 use App\Services\Inventory\InventoryAdjustmentScopeService;
 use App\Services\Inventory\InventoryAdjustmentService;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\InventoryReadService;
+use App\Services\Orders\OrderService;
+use App\Services\Orders\WebSalesTaxInvoiceService;
 use App\Services\Purchases\PurchaseReceivingService;
 use App\Services\Responsibilities\WarehouseStockVisibilityGrantService;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -68,6 +74,173 @@ class InventoryAdjustmentTest extends TestCase
         if (! Schema::hasTable('inventory_adjustments')) {
             (require database_path('migrations/2026_09_30_010000_create_inventory_adjustments.php'))->up();
         }
+    }
+
+    public function test_adjustment_full_release_marks_web_order_pending_review_and_retry_does_not_repeat_transition(): void
+    {
+        [$owner, $order, $inventory] = $this->adjustmentHeldOrder(1);
+        $reservation = $order->items()->sole()->reservation;
+        $data = $this->data($inventory, 'saleable_decrease', 4);
+        $first = app(InventoryAdjustmentService::class)->post($data, $owner);
+        $this->assertSame('pending_review', $order->fresh()->status->value);
+        $this->assertNull($order->fresh()->reserved_at);
+        $this->assertSame('released', $reservation->refresh()->status->value);
+        $this->assertSame(0, $inventory->refresh()->available_quantity);
+        $this->assertSame(0, $inventory->reserved_quantity);
+        $this->assertSame(0, (int) $inventory->allocationBalances()->sum('allocated_quantity'));
+        $this->assertSame(1, $order->statusEvents()->where('to_status', 'pending_review')->count());
+        $context = $order->statusEvents()->where('to_status', 'pending_review')->sole()->context;
+        $this->assertSame($first->id, $context['inventory_adjustment_id']);
+        $this->assertSame($reservation->id, $context['inventory_reservation_id']);
+        $this->assertSame(1, ActivityLog::query()->where('event', 'order.reservation_shortfall')->where('subject_id', $order->id)->count());
+        $this->assertSame($first->id, app(InventoryAdjustmentService::class)->post($data, $owner)->id);
+        $this->assertSame(1, $order->statusEvents()->where('to_status', 'pending_review')->count());
+    }
+
+    public function test_adjustment_partial_release_does_not_leave_order_reserved_or_release_unaffected_units(): void
+    {
+        [$owner, $order, $inventory] = $this->adjustmentHeldOrder(3);
+        $reservation = $order->items()->sole()->reservation;
+        app(InventoryAdjustmentService::class)->post($this->data($inventory, 'saleable_decrease', 2), $owner);
+        $this->assertSame('pending_review', $order->fresh()->status->value);
+        $this->assertSame(3, $order->items()->sole()->ordered_quantity);
+        $this->assertSame('active', $reservation->refresh()->status->value);
+        $this->assertSame(2, $reservation->quantity);
+        $this->assertSame(2, $inventory->refresh()->available_quantity);
+        $this->assertSame(2, $inventory->reserved_quantity);
+        $this->assertSame(2, (int) $inventory->allocationBalances()->sum('reserved_quantity'));
+    }
+
+    public function test_damage_adjustment_with_reservation_shortfall_marks_order_for_review(): void
+    {
+        [$owner, $order, $inventory] = $this->adjustmentHeldOrder(3);
+        app(InventoryAdjustmentService::class)->post($this->data($inventory, 'mark_damaged', 2), $owner);
+        $this->assertSame('pending_review', $order->fresh()->status->value);
+        $this->assertSame(2, $inventory->refresh()->available_quantity);
+        $this->assertSame(2, $inventory->reserved_quantity);
+        $this->assertSame(2, $inventory->damaged_quantity);
+    }
+
+    public function test_adjustment_of_unreserved_stock_keeps_order_reserved(): void
+    {
+        [$owner, $order, $inventory] = $this->adjustmentHeldOrder(1);
+        app(InventoryAdjustmentService::class)->post($this->data($inventory, 'saleable_decrease', 2), $owner);
+        $this->assertSame('reserved', $order->fresh()->status->value);
+        $this->assertSame('active', $order->items()->sole()->reservation->status->value);
+        $this->assertSame(2, $inventory->refresh()->available_quantity);
+        $this->assertSame(1, $inventory->reserved_quantity);
+        $this->assertSame(0, $order->statusEvents()->where('to_status', 'pending_review')->count());
+    }
+
+    public function test_adjustment_shortfall_audit_failure_rolls_back_stock_reservation_and_parent_state(): void
+    {
+        [$owner, $order, $inventory] = $this->adjustmentHeldOrder(1);
+        $before = $inventory->getAttributes();
+        app()->instance(ActivityLogger::class, new class extends ActivityLogger
+        {
+            public function log(string $event, ?User $actor = null, ?Model $subject = null, array $properties = [], ?string $description = null): ActivityLog
+            {
+                if ($event === 'order.reservation_shortfall') {
+                    throw new \RuntimeException('Disposable order shortfall audit failure');
+                }
+
+                return parent::log($event, $actor, $subject, $properties, $description);
+            }
+        });
+        try {
+            app(InventoryAdjustmentService::class)->post($this->data($inventory, 'saleable_decrease', 4), $owner);
+            $this->fail('Expected audit failure rollback');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Disposable order shortfall audit failure', $e->getMessage());
+        }
+        $this->assertSame($before, $inventory->fresh()->getAttributes());
+        $this->assertSame('reserved', $order->fresh()->status->value);
+        $this->assertSame('active', $order->items()->sole()->reservation->status->value);
+        $this->assertDatabaseCount('inventory_adjustments', 0);
+    }
+
+    public function test_adjustment_shortfall_keeps_issued_invoice_and_item_snapshots_unchanged(): void
+    {
+        [$owner, $order, $inventory] = $this->adjustmentHeldOrder(1);
+        CompanyProfile::create(['id' => 1, 'company_name_en' => 'Disposable Company', 'company_name_ar' => 'Disposable Company',
+            'trn' => '100000000000001', 'address_en' => 'Dubai', 'legal_statement_en' => 'Test company.', 'updated_by_user_id' => $owner->id]);
+        $invoice = app(WebSalesTaxInvoiceService::class)->generateOrFind($order, $owner);
+        $invoice->refresh();
+        $before = [$invoice->getAttributes(), $invoice->items()->get()->map->getAttributes()->all(), $invoice->paymentEvents()->get()->map->getAttributes()->all()];
+        $itemBefore = $order->items()->sole()->getAttributes();
+        app(InventoryAdjustmentService::class)->post($this->data($inventory, 'saleable_decrease', 4), $owner);
+        $this->assertSame('pending_review', $order->fresh()->status->value);
+        $this->assertSame($before, [$invoice->fresh()->getAttributes(), $invoice->items()->get()->map->getAttributes()->all(), $invoice->paymentEvents()->get()->map->getAttributes()->all()]);
+        $this->assertSame($itemBefore, $order->items()->sole()->getAttributes());
+        $this->assertDatabaseCount('tax_invoices', 1);
+    }
+
+    public function test_adjustment_shortfall_marks_each_affected_order_once_in_the_same_transaction(): void
+    {
+        [$owner, $first, $inventory] = $this->adjustmentHeldOrder(2);
+        $second = $this->reserveAdjustmentOrder($owner, $inventory, 2);
+        app(InventoryAdjustmentService::class)->post($this->data($inventory, 'saleable_decrease', 4), $owner);
+        $this->assertSame('pending_review', $first->fresh()->status->value);
+        $this->assertSame('pending_review', $second->fresh()->status->value);
+        $this->assertSame(1, $first->statusEvents()->where('to_status', 'pending_review')->count());
+        $this->assertSame(1, $second->statusEvents()->where('to_status', 'pending_review')->count());
+        $this->assertSame(0, $inventory->refresh()->available_quantity);
+        $this->assertSame(0, $inventory->reserved_quantity);
+    }
+
+    public function test_adjustment_shortfall_does_not_reopen_a_closed_order_or_post_the_adjustment(): void
+    {
+        [$owner, $order, $inventory] = $this->adjustmentHeldOrder(1);
+        $order->forceFill(['status' => 'cancelled'])->save();
+        try {
+            app(InventoryAdjustmentService::class)->post($this->data($inventory, 'saleable_decrease', 4), $owner);
+            $this->fail('Closed-order reservation must block the adjustment');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('closed or fulfilled', $e->getMessage());
+        }
+        $this->assertSame('cancelled', $order->fresh()->status->value);
+        $this->assertSame('active', $order->items()->sole()->reservation->status->value);
+        $this->assertSame(4, $inventory->refresh()->available_quantity);
+        $this->assertSame(1, $inventory->reserved_quantity);
+        $this->assertDatabaseCount('inventory_adjustments', 0);
+    }
+
+    public function test_adjustment_shortfall_marks_ordinary_confirmed_order_for_review_without_reopening_draft(): void
+    {
+        [$owner, $order, $inventory] = $this->adjustmentHeldOrder(1);
+        $order->forceFill(['web_sales_channel' => null])->save();
+        app(InventoryAdjustmentService::class)->post($this->data($inventory, 'saleable_decrease', 4), $owner);
+        $this->assertSame('pending_review', $order->fresh()->status->value);
+        $this->assertNull($order->fresh()->reserved_at);
+        $this->assertSame(0, $inventory->refresh()->available_quantity);
+        $this->assertSame(0, $inventory->reserved_quantity);
+    }
+
+    /** An actual received/allocated stock fixture, reserved through the canonical order service. */
+    private function adjustmentHeldOrder(int $quantity): array
+    {
+        [$owner] = $this->receivedPurchase();
+        $inventory = ProductInventory::query()->sole();
+        $order = $this->reserveAdjustmentOrder($owner, $inventory, $quantity);
+
+        return [$owner, $order, $inventory->refresh()];
+    }
+
+    private function reserveAdjustmentOrder(User $owner, ProductInventory $inventory, int $quantity): Order
+    {
+        $order = Order::create([
+            'reference' => 'SO-'.now()->format('Y').'-'.random_int(100000, 999999), 'source' => 'manual', 'status' => 'draft',
+            'warehouse_id' => $inventory->warehouse_id, 'order_date' => today(), 'web_sales_channel' => 'whatsapp',
+            'customer_name' => 'Disposable customer', 'customer_phone' => '+971501234567', 'customer_address' => 'Dubai',
+            'delivery_type' => 'courier', 'courier_name' => 'Courier', 'subtotal' => 100 * $quantity,
+            'discount_total' => 0, 'vat_total' => 0, 'grand_total' => 100 * $quantity,
+            'idempotency_key' => (string) Str::uuid(), 'created_by_user_id' => $owner->id, 'handled_by_employee_id' => $owner->employee->id,
+        ]);
+        OrderItem::create(['order_id' => $order->id, 'product_id' => $inventory->product_id, 'product_name' => $inventory->product->name,
+            'sku' => $inventory->product->sku, 'ordered_quantity' => $quantity, 'selling_price' => 100,
+            'discount_total' => 0, 'vat_rate' => 0, 'vat_amount' => 0, 'line_total' => 100 * $quantity]);
+
+        return app(OrderService::class)->reserveDraft($order, $owner);
     }
 
     public function test_linked_positive_discrepancy_preserves_grn_purchase_and_owner_allocation(): void

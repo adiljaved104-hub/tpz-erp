@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "reason": "DRAFT OWNER DECISION: consolidate PR317 invoice/TRN/SKU/duplicate protection, PR311 reservation correction and PR307 H3.1 UI. Explicitly defer PR309's undeployed dependency update by pinning the exact current live Staging composer.lock; preserve PR309 history and all security controls. Include approved AGENTS policy PR314.",
-  "validation": "Validate all component file blobs against accepted heads and the lock against live baseline e41cc784; reuse unchanged focused evidence and builds, then run mandatory exact-tree combined CI with the frozen dependencies. Rebuild assets only for this final UI tree. Verify live baseline/dependencies and scoped runtime before deployment; Owner browser acceptance required before Main UI promotion.",
+  "reason": "DRAFT OWNER DECISION: PR317 invoice/TRN/SKU/legacy-duplicate corrections and PR307 H3.1 UI on the currently deployed dependency set, plus approved AGENTS policy. Reservation PR311 is excluded pending its ordinary-order recovery review. Explicitly defer PR309's undeployed dependency update with its history preserved; Owner approval required.",
+  "validation": "All operational and UI source file blobs match accepted PR317 and PR307 heads; composer.lock exactly matches live baseline e41cc784 and all four dependency blobs are frozen. Reuse accepted source tests; normal mandatory CI must validate this revised tree. Build the final UI assets once for release, preserve authorization/invoice/stock invariants and require Owner browser acceptance before Main UI promotion.",
   "recovery": "Requires explicit Owner approval of temporary source dependency deferral and exact release/window. Retain current actual vendor/dependency set and code/assets/cache recovery evidence. Use reviewed forward code recovery without changing issued records, restoring live databases, resetting protected branches or activating automation; reintroduce the accepted PR309 lock in a later separately validated protected security release.",
   "files": {
     "app/Services/Invoices/MarketplaceOrderInvoiceService.php": {
@@ -28,26 +28,6 @@
       "kind": "protected",
       "status": "M",
       "sha256": "a3380fc6ccc550979ee1483e5f6135a4056a62ceb4052536fb747b79ad7f770c"
-    },
-    "app/Services/Inventory/InventoryAdjustmentService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "e758604e9cffc73ce7496c649de3cb76f22b2eefecf6e85b7b78143a7f1dd84f"
-    },
-    "app/Services/Inventory/InventoryService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "2d7ce261d70034a3135f57206039e3712a47d1b9fb0e0b5eef8a31fe63759616"
-    },
-    "app/Services/Orders/OrderReservationShortfallService.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "fc4b1a44b23cb2a2af2f829a91d27aa290d681b578f2e8e5002a1f6236fce198"
-    },
-    "tests/Feature/Inventory/InventoryAdjustmentTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "f62d46ddd706a7653a6823bfb6af54f5c962af608bb080d533aeef16208d1ed2"
     },
     "tests/Feature/Navigation/WorkspaceRecordDialogRuntimeTest.php": {
       "kind": "protected",

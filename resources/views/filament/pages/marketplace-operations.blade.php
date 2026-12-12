@@ -37,15 +37,15 @@
         @endforeach
     </div>
 
-    <x-filament::section heading="Operational status" description="Unknown source state is never treated as Featured Offer lost.">
+    <div class="tpz-marketplace-monitor-status" role="status"><strong>Operational status</strong><span>Unknown source state is never treated as Featured Offer lost.</span>
         <p class="text-sm">Latest successful check: {{ $latest_successful_check ? \Illuminate\Support\Carbon::parse($latest_successful_check)->format('d M Y, h:i A') : 'No successful observations yet' }}</p>
         <x-filament::badge color="gray" class="mt-2 w-fit">Unknown / unconfirmed: {{ number_format($featured_offer_unknown) }}</x-filament::badge>
-    </x-filament::section>
+    </div>
 
         </div>
         <div x-show="['overview', 'buy-box', 'listings'].includes(section)" class="space-y-4">
             <x-filament::section heading="Buy Box Performance / Monitored Listings" description="Last recorded offer state and source health. A failed check does not establish a lost offer.">
-                <div class="mb-4 flex flex-wrap items-end gap-3">
+                <div class="tpz-marketplace-filters mb-4 gap-3">
                     <label class="text-sm">Responsible<select wire:model.live="listingResponsible" class="fi-input mt-1 block rounded-lg border-gray-300"><option value="">All Employees</option>@foreach($responsibleOptions as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
                     <label class="min-w-48 flex-1 text-sm">Product or SKU
                         <input type="search" wire:model.live.debounce.400ms="listingSearch" maxlength="200" class="fi-input mt-1 w-full rounded-lg border-gray-300" placeholder="Search monitored listings">
@@ -112,7 +112,7 @@
             @forelse ($accounts as $account)
                 <div class="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div><strong>{{ $account->platform->name }} · {{ $account->name }}</strong><div class="text-xs text-gray-500">Condition: {{ $account->product_condition ?: 'General fallback' }}</div></div>
+                        <div class="tpz-marketplace-account-heading"><span class="tpz-marketplace-brand-mark" aria-hidden="true">{{ str($account->platform->name)->after('Demo ')->substr(0, 2)->upper() }}</span><div><strong>{{ $account->platform->name }} · {{ $account->name }}</strong><div class="text-xs text-gray-500">Condition: {{ $account->product_condition ?: 'General fallback' }}</div></div></div>
                         <div class="flex items-center gap-2"><x-filament::badge :color="$account->enabled ? 'success' : 'gray'">{{ $account->enabled ? 'Enabled' : 'Disabled' }}</x-filament::badge>@if($canManage)<x-filament::button size="xs" color="gray" wire:click="toggleAccount({{ $account->id }})">{{ $account->enabled ? 'Disable' : 'Enable' }}</x-filament::button>@endif</div>
                     </div>
                     <div class="mt-3 grid gap-2">

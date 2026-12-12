@@ -1,23 +1,13 @@
 {
   "version": 1,
-  "reason": "H3.1 approved Sales reference completion on protected Staging b78bf356; preserve PR296 and PR305 operational fixes. No migrations, dependencies, domain services or Main changes.",
-  "validation": "Reuse prior 12 focused tests/207 assertions where unchanged; added native/export privacy regressions, locked Pint, Blade/build and consolidated ERP CI. Owner-authorized post-deploy Staging visual acceptance if local helper remains unavailable.",
+  "reason": "H3.1 consolidated approved-reference visual refinement against protected Staging e41cc784: compact native layouts, original action visibility, snapshot thumbnails, financial highlights and responsive shared styling. No backend writers, migrations, dependencies or Main changes.",
+  "validation": "Reuse unchanged accepted regression evidence; focused updated hierarchy checks 2 tests/109 assertions and shipped correction validation/history check 1 test/16 assertions passed; locked Pint, Blade/build and mandatory consolidated ERP CI. Actual visual acceptance remains Owner-gated; browser helper currently fails initialization.",
   "recovery": "Protected forward code-only Staging recovery using existing guarded helper, retaining all nullable columns, stock-source snapshots and immutable invoices. No reset, historical backfill or automatic database restoration.",
   "files": {
-    "scripts/deployment/Prepare-TpzH31Staging.ps1": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "5a0ae567608e0f3763a459cd14748f36fc6b908831c1040650ac9f2dfd0681e8"
-    },
     "tests/Feature/Navigation/WorkspaceRecordDialogRuntimeTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "5f4c6d65d1ba7d799db3c20a000a9f3db7c1dfda19a05461f00fd11cfe5869a4"
-    },
-    "tests/Unit/WorkspaceCsvDownloadTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "89879e6a7721f32f2486de45354e8e9b0161dfe05666b1dae3291d87dc3a7076"
+      "sha256": "3e7cb25859a75171eb58c14cb6577b58146c3c7fcfbca971911089bff235eb8d"
     }
   },
   "accepted_baseline_evidence": {
@@ -100,6 +90,26 @@
           "compatibility": "Existing normal order creation fixtures omit the nullable field successfully. Old code can continue inserting without it; immutable reservations and invoices are preserved.",
           "recovery": "Retain the migration and nullable column during forward code recovery. Down refuses to drop recorded source snapshots; no production rollback is automatic."
         }
+      }
+    }
+  },
+  "previous_h31_release_evidence": {
+    "commit": "e41cc78459281f3189542d6136d73143fd87e7c2",
+    "files": {
+      "scripts/deployment/Prepare-TpzH31Staging.ps1": {
+        "kind": "protected",
+        "status": "M",
+        "sha256": "5a0ae567608e0f3763a459cd14748f36fc6b908831c1040650ac9f2dfd0681e8"
+      },
+      "tests/Feature/Navigation/WorkspaceRecordDialogRuntimeTest.php": {
+        "kind": "protected",
+        "status": "M",
+        "sha256": "5f4c6d65d1ba7d799db3c20a000a9f3db7c1dfda19a05461f00fd11cfe5869a4"
+      },
+      "tests/Unit/WorkspaceCsvDownloadTest.php": {
+        "kind": "protected",
+        "status": "A",
+        "sha256": "89879e6a7721f32f2486de45354e8e9b0161dfe05666b1dae3291d87dc3a7076"
       }
     }
   }

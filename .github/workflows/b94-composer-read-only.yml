@@ -7,7 +7,7 @@ permissions:
 jobs:
   candidate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,3 +51,10 @@ jobs:
           name: reviewed-laravel-candidate-lockfile
           path: composer.lock
           retention-days: 5
+      - name: Install exact candidate and run focused regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer --no-plugins --no-scripts --no-interaction install --prefer-dist --no-progress
+          php artisan package:discover --ansi
+          vendor/bin/phpunit tests/Feature/Authentication/MobileAuthenticationTest.php tests/Feature/Authentication/ApplicationSecurityHardeningTest.php tests/Feature/Authentication/ProtectedDocumentSecurityPolicyTest.php tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php tests/Feature/Marketplace/MarketplaceIntegrationFoundationTest.php

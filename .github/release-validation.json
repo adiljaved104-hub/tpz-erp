@@ -1,80 +1,13 @@
 {
   "version": 1,
-  "reason": "Independent Main operational hotfix for mixed Web Sales source loss, completed Stock Request responses/retries and automatic Sales Order invoice date; preserves PR 298 and excludes H2/H3/B9 development.",
-  "validation": "Focused disposable SQLite inventory and Livewire response/retry suites; committed MySQL 8.4 backdated automatic invoice regressions with reference guard; locked Pint; current-base consolidated ERP CI and separate Staging integration before Owner-approved Main release.",
-  "recovery": "Owner-reviewed protected forward code recovery retaining the nullable source-snapshot migration, column and all recorded evidence; no force reset, historical backfill, invoice rewrite or automatic database restoration.",
+  "reason": "B9.4 isolated Laravel security dependency update. This declaration records the reviewed lockfile scope and does not authorize deployment.",
+  "validation": "Exact PHP 8.3 lockfile validation, advisory audit, 100 focused tests and current-base consolidated ERP CI. Verify production package platform, outbound client compatibility and protected release scopes before deployment.",
+  "recovery": "Keep the prior code-and-vendor pair and caches available, with a guarded recovery decision if verification fails. No schema, data, assets or workflow changes in this release.",
   "files": {
-    ".github/workflows/main-operational-regression-qa.yml": {
+    "composer.lock": {
       "kind": "protected",
       "status": "M",
-      "sha256": "4384e8d3f944d502a0bd32b445a066b265e0aa3a865e8ec6ce62ddbb5f722651"
-    },
-    "app/Services/Inventory/InventoryAllocationService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "4a2b554c4d7c6e0a50da7629aea8c1feb869f91460a0aae50456f7de8f901a5b"
-    },
-    "app/Services/Inventory/StockRequestExecutionService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "fffa2ff700c8d9d18c1ba57573bf33e5709d3f31dde60363c20a8a7a8a018415"
-    },
-    "app/Services/Invoices/TaxInvoiceService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "c1c890fa4cd8c2224837a4c6880119c4754c2f4e93d47a8336731825f165766e"
-    },
-    "app/Services/Orders/ManualSourcingShipmentService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "2604717237a12f123df730b2cb6499d3757b51bab4c0c98836745949e572a9f0"
-    },
-    "app/Services/Orders/OrderService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "04b98e97310126920e6d97a0f14a558914778ef6b9086da8df5cec2638285ac3"
-    },
-    "app/Services/Orders/WebSalesService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "1852d1229d8f3f4f044d1fd88c5d01a311e3fd0293c4343f19d4fd129f945736"
-    },
-    "database/migrations/2026_12_11_150000_add_stock_source_snapshot_to_order_items.php": {
-      "kind": "migration",
-      "status": "A",
-      "sha256": "b44bea07c07f44537d74ca49ce6236fac7c92b3d20a6ed3d540ae83a6850b73c"
-    },
-    "resources/views/invoices/tax-invoice.blade.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "9e46cc0bc3c5f7ead0660d2776ef8d048c8ab5826aef2c0391917ab2252862e4"
-    },
-    "tests/Feature/Inventory/StockRequestExecutionTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "b6bdcd3041a3f9ec666d56e9ec19fe1b6071f4de22d769244693fcc44b00101b"
-    },
-    "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "be9ce08228d601384b8a0a178e36e99beab917d7f09e7b25873d86a818d7e74a"
-    },
-    "tests/Feature/Orders/ManualSourcingShipmentIntegrationTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "27d2b9c6df4beeb35006412dd7376a1f43942772ea69353d91769b52bae4c288"
-    },
-    "tests/Support/OperationalHotfixBootstrap.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "f13d5754f443a23516bcb712d63f1df43f30df6832b9de08a86f94fd0ba3c624"
-    }
-  },
-  "migrations": {
-    "database/migrations/2026_12_11_150000_add_stock_source_snapshot_to_order_items.php": {
-      "upgrade": "Ordinary migrate on new disposable SQLite and MySQL schemas; adds only nullable JSON order_items.stock_source_snapshot and performs no historical update or backfill.",
-      "compatibility": "Existing normal order creation fixtures omit the nullable field successfully. Old code can continue inserting without it; immutable reservations and invoices are preserved.",
-      "recovery": "Retain the migration and nullable column during forward code recovery. Down refuses to drop recorded source snapshots; no production rollback is automatic."
+      "sha256": "288b56aafe4934b1a92914b39f9536a567bacb138992cb30e2c8c3962532c4f5"
     }
   }
 }

@@ -14,6 +14,7 @@ use App\Services\Authorization\OrderAuthorization;
 use App\Services\Inventory\InventoryReadService;
 use App\Services\Inventory\ManualReservationOrderConversion;
 use App\Services\Inventory\ManualStockReservationService;
+use App\Services\Inventory\ReservationReleaseReadService;
 use App\Services\Orders\OrderReservationReleaseService;
 use App\Services\Products\OperationalProductDisplay;
 use Filament\Actions\Action;
@@ -234,7 +235,13 @@ class WorkspaceReservations extends Component
     {
         $pending = $this->releaseReservationId ? $this->query()->findOrFail($this->releaseReservationId) : null;
         $rows = $this->query()->latest('reserved_at')->orderByDesc('id')->paginate(15, pageName: 'reservation-page');
-        $releaseAllowed = $rows->getCollection()->mapWithKeys(fn ($row) => [$row->id => $this->canRelease($row)]);
+        $orderRelease = $this->manualContext ? [] : app(ReservationReleaseReadService::class)->decisions(
+            auth()->user(), $rows->getCollection()->map(fn ($row) => $row->orderItem?->order)->filter()->unique('id'),
+        );
+        $releaseAllowed = $rows->getCollection()->mapWithKeys(fn ($row) => [$row->id => $row->orderItem?->order
+                ? $row->status === InventoryReservationStatus::Active && ($orderRelease[$row->orderItem->order->id] ?? false)
+                : $this->canRelease($row),
+        ]);
 
         return view('livewire.workspace-reservations', [
             'reservationCounts' => $this->salesOnly && $this->includeIndependentSalesHolds

@@ -338,8 +338,11 @@ class ErpDashboardService
         if ($this->claims->allows($user, SafetClaimPermission::View)) {
             $query = $this->claims->scopeQuery(SafetClaim::query(), $user)
                 ->whereNotIn('status', ['rejected', 'closed', 'not_eligible']);
-            $count = $query->count();
-            $filing = (clone $query)->where('status', 'needs_filing')->count();
+            $claimCounts = $query->toBase()->selectRaw(
+                'COUNT(*) AS total, SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS filing', ['needs_filing'],
+            )->first();
+            $count = (int) ($claimCounts->total ?? 0);
+            $filing = (int) ($claimCounts->filing ?? 0);
             $url = SafetClaimResource::getUrl();
             if ($includeCards) {
                 $cards->push($this->card('claims', 'Open Claims', $count, 'Visible claim cases', $url));

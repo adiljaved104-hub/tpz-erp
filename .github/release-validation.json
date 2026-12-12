@@ -1,13 +1,74 @@
 {
   "version": 1,
-  "reason": "B9.4 isolated Laravel security dependency update. This declaration records the reviewed lockfile scope and does not authorize deployment.",
-  "validation": "Exact PHP 8.3 lockfile validation, advisory audit, 100 focused tests and current-base consolidated ERP CI. Verify production package platform, outbound client compatibility and protected release scopes before deployment.",
-  "recovery": "Keep the prior code-and-vendor pair and caches available, with a guarded recovery decision if verification fails. No schema, data, assets or workflow changes in this release.",
+  "reason": "Reconcile disabled Staging delivery with protected Staging e0a6f712c1229094435cbcbdb4c75c43c90aa3a7; preserve accepted security lockfile, operational changes, immutable schema and H3 source unchanged.",
+  "validation": "Current-target and candidate release validation, mandatory consolidated ERP regression and submitted-commit Pint; retain deployment guard tests and exact integrated Staging validation before any separately approved commissioning.",
+  "recovery": "Keep delivery flags, secrets and server configuration disabled; revert only infrastructure by an Owner-authorized protected PR. No server operation, deployment, schema rollback or Main release is performed.",
   "files": {
-    "composer.lock": {
+    ".github/workflows/staging-delivery.yml": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "04801fbf41776d4da717c7eb8cd862a9459df07093e455f79cacdf8a7a129f86"
+    },
+    "scripts/deployment/Apply-TpzRelease.sh": {
       "kind": "protected",
       "status": "M",
-      "sha256": "288b56aafe4934b1a92914b39f9536a567bacb138992cb30e2c8c3962532c4f5"
+      "sha256": "260461568a611f9b1ab0c105442bb95bf5476574add25d89e1963fe7bdcd1404"
+    },
+    "scripts/deployment/Deploy-TpzStagingCI.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "e67aa37ff5c593d4fb7c8b52fec06ada808bf7b512b47d48675aadd081f84a0b"
+    },
+    "scripts/deployment/README.md": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2e283ec07a8744860e448dfbb29bbdfbc895fe29b05eaff18bc3dc75e2fb4831"
+    },
+    "scripts/deployment/Receive-TpzStagingCI.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "fda9c774c03987251fad5aa938edb3b9bcfedbd742b978ec2e3647d12177c1d9"
+    },
+    "scripts/deployment/staging-policy.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "9dfa62d7d38d2e521bde076909da9d21d16fe82a8287a6f8973e9f4032fee9af"
+    },
+    "scripts/deployment/staging-review.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "0a6f78caa4e44f17a1aab92dac8850b62b1a325031d3e5d305a98ba8a0132669"
+    },
+    "scripts/deployment/tests/deployment-lock.test.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "bfb07b0e235bcb4750864e51e3711b551f946c0b2d5c9b9b80addbb6080055a2"
+    },
+    "scripts/deployment/tests/staging-assets.test.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "8105ccd9c0d87684c42980a5809e30636c5099e526e69676e9e98f3441f295b6"
+    },
+    "scripts/deployment/tests/staging-policy.test.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "d211d532b6a55e07f29f75ecaf273abfd0d354087c99b97c73a764c2e359933d"
+    },
+    "scripts/deployment/tests/staging-receiver.test.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "519f2a48768cfb32da024e5de2e445f892e83a86176302b52cd95bcaea2e956d"
+    },
+    "scripts/deployment/tests/staging-review.test.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "a13b774f8c6806645bac21e02dad30ace3fa1db730acec504f9763c368f1d470"
+    },
+    "scripts/deployment/verify-assets.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "37d027b24e52ef29c960474b2f4b8bec9d294ea5745e0605ad38c3a13403bb6f"
     }
-  }
+  },
+  "migrations": {}
 }

@@ -1,0 +1,231 @@
+name: TPZ Staging delivery
+
+on:
+  pull_request:
+    branches: [staging]
+  push:
+    branches: [staging]
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      eligible: ${{ steps.scope.outputs.eligible }}
+      baseline: ${{ steps.scope.outputs.baseline }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Deployment guard regression tests (no database or secrets)
+        run: |
+          bash -n scripts/deployment/Apply-TpzRelease.sh
+          bash -n scripts/deployment/Deploy-TpzStagingCI.sh
+          bash -n scripts/deployment/Receive-TpzStagingCI.sh
+          bash scripts/deployment/tests/maintenance-failure.test.sh
+          bash scripts/deployment/tests/cache-permissions.test.sh
+          bash scripts/deployment/tests/staging-policy.test.sh
+          bash scripts/deployment/tests/deployment-lock.test.sh
+          bash scripts/deployment/tests/staging-receiver.test.sh
+          node --test scripts/deployment/tests/staging-review.test.cjs
+          node --test scripts/deployment/tests/staging-assets.test.cjs
+      - name: Classify scope (never an authorization decision)
+        id: scope
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+        run: |
+          base="${PR_BASE:-$PUSH_BASE}"
+          [[ "$base" =~ ^[a-f0-9]{40}$ ]]
+          if [[ -n "$PR_BASE" ]]; then base=$(git merge-base "$base" HEAD); fi
+          echo "baseline=$base" >> "$GITHUB_OUTPUT"
+          if bash scripts/deployment/staging-policy.sh "$base" "$(git rev-parse HEAD)"; then
+            echo 'eligible=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'eligible=false' >> "$GITHUB_OUTPUT"
+            echo 'Automatic delivery excluded: use the separately approved release path.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  validate:
+    needs: scope
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging' && needs.scope.outputs.eligible == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: tpz_b7_workspace_qa2_test
+          MYSQL_USER: tpz_test
+          MYSQL_PASSWORD: disposable_ci_only
+          MYSQL_ROOT_PASSWORD: disposable_root_only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdisposable_root_only"
+          --health-interval=10s --health-timeout=5s --health-retries=15
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: tpz_b7_workspace_qa2_test
+      DB_USERNAME: tpz_test
+      DB_PASSWORD: disposable_ci_only
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      ERP_BACKUP_SCHEDULE_ENABLED: 'false'
+      HIKVISION_ENABLED: 'false'
+      MARKETPLACE_BROWSER_WORKER_ENABLED: 'false'
+      BASELINE: ${{ needs.scope.outputs.baseline }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@d52fc211a0436f8839a587b3b5b8efddab4744ea # v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, pdo_sqlite, gd
+          coverage: none
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Locked CI dependencies, changed-file Pint and syntax
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --no-scripts --no-plugins
+          echo "APP_KEY=base64:$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
+          bash scripts/quality/pint-changed.sh --base "$BASELINE" --check
+          git diff --check "$BASELINE" HEAD
+          while IFS= read -r -d '' path; do
+            [[ "$path" == *.blade.php ]] || php -l "$path"
+          done < <(git diff --name-only -z --diff-filter=AM "$BASELINE" HEAD -- '*.php')
+          npm ci --no-audit --no-fund
+      - name: Disposable schema, Blade compilation and one asset build
+        run: |
+          php artisan migrate --force --no-interaction
+          php artisan view:cache
+          npm run build
+          node scripts/deployment/verify-assets.cjs
+      - name: Navigation, financial privacy, permission and affected dashboard regression
+        run: |
+          tests=(tests/Feature/Navigation/NativeWorkspacesTest.php tests/Feature/Navigation/WorkspaceB7AdaptersTest.php tests/Feature/Phase1A/FinancialAuthorizationTest.php tests/Feature/AccessControl/AccessControlMatrixTest.php)
+          if git diff --name-only "$BASELINE" HEAD | grep -Eiq 'dashboard|widget|overview|resources/css|resources/js'; then
+            tests+=(tests/Feature/Dashboard/DashboardB74Test.php tests/Feature/Dashboard/DashboardB77Test.php tests/Feature/Dashboard/KpiSparklinePresentationTest.php tests/Feature/Navigation/SalesOverviewReferenceTest.php)
+          fi
+          vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit staging-regression.xml "${tests[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: staging-assets-${{ github.sha }}
+          path: public/build/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: staging-validation-${{ github.run_id }}
+          path: staging-regression.xml
+          retention-days: 14
+
+  authorize:
+    needs: [scope, validate]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/staging' &&
+      vars.TPZ_STAGING_AUTODEPLOY == 'owner-approved-v1' &&
+      needs.scope.outputs.eligible == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          BASELINE: ${{ needs.scope.outputs.baseline }}
+          TARGET: ${{ github.sha }}
+          GOVERNANCE: ${{ vars.TPZ_STAGING_GOVERNANCE }}
+        with:
+          script: |
+            await require('./scripts/deployment/staging-review.cjs')({github, context, core,
+              baseline: process.env.BASELINE, target: process.env.TARGET, governance: process.env.GOVERNANCE});
+
+  deploy:
+    needs: [scope, validate, authorize]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    environment:
+      name: staging-automation
+      url: https://staging.tpzerp.cloud
+    concurrency:
+      group: tpz-staging-deployment
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: staging-assets-${{ github.sha }}
+          path: public/build
+      - name: Recheck exact-head Owner decision after deployment queue
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          BASELINE: ${{ needs.scope.outputs.baseline }}
+          TARGET: ${{ github.sha }}
+          GOVERNANCE: ${{ vars.TPZ_STAGING_GOVERNANCE }}
+        with:
+          script: |
+            await require('./scripts/deployment/staging-review.cjs')({github, context, core,
+              baseline: process.env.BASELINE, target: process.env.TARGET, governance: process.env.GOVERNANCE});
+      - name: Guarded Staging deployment
+        env:
+          TPZ_STAGING_AUTODEPLOY: ${{ vars.TPZ_STAGING_AUTODEPLOY }}
+          TARGET: ${{ github.sha }}
+          BASELINE: ${{ needs.scope.outputs.baseline }}
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          STAGING_KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: bash scripts/deployment/Deploy-TpzStagingCI.sh
+      - name: Report result
+        if: always()
+        env:
+          RESULT: ${{ job.status }}
+          BASELINE: ${{ needs.scope.outputs.baseline }}
+          TARGET: ${{ github.sha }}
+        run: |
+          printf '### Staging deployment: %s\n\nBaseline: `%s`\n\nTarget: `%s`\n\nInspect retained VPS RELEASE_EVIDENCE on failure. Do not blindly rerun. Browser acceptance is required before Main promotion.\n' "$RESULT" "$BASELINE" "$TARGET" >> "$GITHUB_STEP_SUMMARY"
+
+  report:
+    needs: [scope, validate, authorize, deploy]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Validation and delivery report (includes blocked or skipped deployment)
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          ELIGIBLE: ${{ needs.scope.outputs.eligible }}
+          VALIDATION: ${{ needs.validate.result }}
+          AUTHORIZATION: ${{ needs.authorize.result }}
+          DEPLOYMENT: ${{ needs.deploy.result }}
+          BASELINE: ${{ needs.scope.outputs.baseline }}
+          TARGET: ${{ github.sha }}
+        run: |
+          printf '### Staging delivery report\n\nTarget: `%s`\n\nBaseline: `%s`\n\nScope: %s (eligible: %s)\n\nRelevant CI: %s\n\nOwner authorization: %s\n\nDeployment: %s\n\nA skipped deployment is not a deployed release. See the runbook for activation and failure recovery.\n' "$TARGET" "$BASELINE" "$SCOPE" "$ELIGIBLE" "$VALIDATION" "$AUTHORIZATION" "$DEPLOYMENT" >> "$GITHUB_STEP_SUMMARY"

@@ -1,4 +1,4 @@
-name: B9.4 private advisory triage
+name: B9.4 guarded deployment artifact preparation
 on:
   push:
     branches: [codex/b94-composer-read-only-20261212]
@@ -41,22 +41,21 @@ jobs:
           composer --no-plugins --no-scripts check-platform-reqs --lock
           php -r '$lock=json_decode(file_get_contents("composer.lock"),true); foreach($lock["packages"] as $p) {if($p["name"]==="laravel/framework"){echo $p["version"],PHP_EOL; exit(version_compare(ltrim($p["version"],"v"),"13.27.0","<")?1:0);}} exit(1);'
           python3 -c 'import json,os; load=lambda p: {x["name"]:x["version"] for key in ("packages","packages-dev") for x in json.load(open(p))[key]}; a=load(os.environ["RUNNER_TEMP"]+"/old-composer.lock"); b=load("composer.lock"); print({k:[a.get(k),b.get(k)] for k in sorted(a.keys()|b.keys()) if a.get(k)!=b.get(k)})'
-      - name: Encrypt advisory metadata for private triage
+      - name: Build exact production vendor archive
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object composer.lock)" = a6deb040456f799105539c9d9777e2c7de87d7d7
           umask 077
-          d=$(mktemp -d)
-          trap 'rm -rf "$d"' EXIT
-          rc=0
-          composer --no-plugins --no-scripts --no-interaction audit --locked --no-dev --format=json > "$d/raw.json" || rc=$?
-          test "$rc" -eq 0 || test "$rc" -eq 1
-          jq -ce '.advisories | to_entries | map(.key as $p | .value[] | {package:$p,advisoryId,cve,severity,affectedVersions,title,link})' "$d/raw.json" > "$d/triage.json"
-          jq length "$d/triage.json"
-          printf '%s' 'LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUF0Y2JLb0xITENDaGJib2ZXcXVXbQo0VG1HMzgxMkdMU0NOcWU2VmpLQkNjaXIxbFdzNmh3OFFGR1ExZk1HckdISjBlUDVRZWJtMjU0eVhYZDFiZWRsCml4RmNNUVI1TDVWMHJFQ2tpVlpKOTlpUS8yVHdMR24wc3ZrdGtDU2F4THNsUm1JbkRzU2VGMHhqRU82YStlU0MKU1ZUWVJ6OWZSL0FlREtKZnFEcWVwYmNsMlZQRUVLdW1wa09za2JlWlBkekVHV1UvUTRVQXlTUlRUK3o5S3R3cQpZREFKK3FXK3diMWR6MWdxbDJBTU9lV3VMa0lTdFRFUXQ2MFM4ZEhMeXRkZWZWQk4yVjk2YUpaZlVTQkhEUGlDCk1oZVdjSzZPNXRvMFJMbnNmaTdvUllvS0pzc1JORUlBSlJoSkJyNE42SmsvRGNNcVZWOVlvTGFvNEx5Q2N1MEQKOHg2SVhiWkZJTkxyN0xFZktubEM2aW10bDAyU0tPUW5JL0RWWCthTmtaTzE0blgyZWpPL3lKbkFaVXhsVXNUago3UlFTcHdYaENUYW9ZN1oxci9oc0NnNXVnZ0EvT09UeXBYekRSYUVkTGRab3Uwa2trb01QcDZHZmxBRnZ2VE50CkYzNlRNWjREcVNtU2RlMlNIczFGUDVSTlNQQWgzMEUxcWduZjlZbWZORkZ6QWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg==' | base64 -d > "$d/public.pem"
-          openssl rand -hex 32 > "$d/pass"
-          openssl pkeyutl -encrypt -pubin -inkey "$d/public.pem" -pkeyopt rsa_padding_mode:oaep -in "$d/pass" -out "$d/key.enc"
-          gzip -c "$d/triage.json" | openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:"$d/pass" -out "$d/advisories.enc"
-          printf 'B94_WRAPPED_KEY='; base64 -w0 "$d/key.enc"; printf '\n'
-          printf 'B94_ADVISORIES='; base64 -w0 "$d/advisories.enc"; printf '\n'
+          test "$(git hash-object composer.lock)" = a6deb040456f799105539c9d9777e2c7de87d7d7
+          composer --no-plugins --no-scripts --no-interaction install --no-dev --prefer-dist --no-progress --optimize-autoloader
+          composer --no-plugins --no-scripts check-platform-reqs --no-dev
+          test -z "$(find vendor ! -type d ! -type f -print -quit)"
+          mkdir "$RUNNER_TEMP/b94-release"
+          tar -czf "$RUNNER_TEMP/b94-release/vendor.tar.gz" vendor
+          cd "$RUNNER_TEMP/b94-release"
+          sha256sum vendor.tar.gz | tee vendor.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b94-reviewed-production-vendor
+          path: ${{ runner.temp }}/b94-release/
+          retention-days: 5

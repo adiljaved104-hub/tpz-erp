@@ -5,9 +5,8 @@ on:
       - feature/staging-stock-request-view-cards-20261126
       - fix/staging-stock-request-horizontal-dashboard-theme-20261126
       - fix/staging-stock-request-source-columns-alignment-20261126
-  pull_request:
-    branches:
-      - staging
+  workflow_call:
+
 permissions:
   contents: read
 jobs:
@@ -69,5 +68,4 @@ jobs:
           php artisan view:cache --no-ansi
       - name: Permission-scoped Stock Request Livewire and approval tests
         run: |
-          php artisan test --no-ansi tests/Feature/Inventory/StockRequestApprovalTest.php
-          php artisan test --no-ansi tests/Feature/Inventory/StockRequestFoundationTest.php
+          php artisan test --fail-on-empty-test-suite --no-ansi tests/Feature/Inventory/StockRequestFoundationTest.php

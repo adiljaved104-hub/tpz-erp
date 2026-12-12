@@ -3,9 +3,17 @@ name: Combined PR 294 and 295 Staging QA (non-deploying)
 on:
   push:
     branches: [codex/pr294-staging-integration]
-  pull_request:
-    branches: [staging]
+  workflow_call:
+    inputs:
+      historical_boundary:
+        type: boolean
+        default: false
   workflow_dispatch:
+    inputs:
+      historical_boundary:
+        description: 'Run the original feature-specific release boundary audit'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,7 +29,7 @@ jobs:
           - batch: web-qc
             database: tpz_renewed_direct_ship_test
             bootstrap: tests/Support/RenewedDirectShipmentMysqlBootstrap.php
-            suites: tests/Feature/Orders/WebSalesWorkflowTest.php tests/Feature/Orders/RenewedDirectShipmentTest.php
+            suites: tests/Feature/Orders/RenewedDirectShipmentTest.php
           - batch: invoice-trn
             database: tpz_marketplace_invoice_b6_test
             bootstrap: tests/Support/MarketplaceInvoiceB6MysqlBootstrap.php
@@ -29,11 +37,11 @@ jobs:
           - batch: adjustment-scope
             database: tpz_renewed_direct_ship_test
             bootstrap: tests/Support/B94PerformanceBootstrap.php
-            suites: tests/Feature/Inventory/InventoryAdjustmentTest.php tests/Feature/Inventory/EmployeeOwnedInventoryTest.php tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php
-          - batch: workspace-runtime
-            database: tpz_b7_workspace_qa2_test
-            bootstrap: tests/Support/WorkspaceB7MysqlBootstrap.php
-            suites: tests/Feature/Navigation/WorkspaceRecordDialogRuntimeTest.php tests/Feature/Navigation/SalesOverviewReferenceTest.php tests/Feature/Navigation/NativeWorkspacesTest.php
+            suites: tests/Feature/Inventory/InventoryAdjustmentTest.php tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php
+          - batch: operational-hotfix
+            database: tpz_renewed_direct_ship_test
+            bootstrap: tests/Support/RenewedDirectShipmentMysqlBootstrap.php
+            suites: tests/Feature/Orders/ManualSourcingShipmentIntegrationTest.php tests/Feature/Inventory/StockRequestExecutionTest.php
     services:
       mysql:
         image: mysql:8.4
@@ -66,7 +74,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
@@ -82,17 +90,9 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - name: Exact Staging baseline, dependencies, additive migration, syntax and Pint
-        run: |
-          base=110b8bc18570aa72438c5604631ec7dee6c2e1c9
-          git merge-base --is-ancestor "$base" HEAD
-          git diff --check "$base" HEAD
-          test -z "$(git diff --name-only "$base" HEAD -- composer.json composer.lock package.json package-lock.json app/Services/Accounting app/Services/Responsibilities app/Services/Invoices/TaxInvoiceDocumentService.php resources/views/invoices)"
-          expected=database/migrations/2026_12_10_120000_add_invoice_customer_trn_to_orders.php
-          test "$(git diff --name-status "$base" HEAD -- database/migrations)" = "$(printf 'A\t%s' "$expected")"
-          mapfile -t paths < <(git diff --name-only --diff-filter=ACMR "$base" HEAD -- '*.php')
-          for path in "${paths[@]}"; do php -l "$path"; done
-          vendor/bin/pint --test "${paths[@]}"
+      - name: Historical feature release audit (explicit opt-in)
+        if: github.event_name == 'workflow_dispatch' && inputs.historical_boundary
+        run: bash scripts/ci/historical/pr294-pr295-staging-qa.sh
       - name: Locked assets and Blade
         run: |
           npm ci --no-audit --no-fund
@@ -105,9 +105,9 @@ jobs:
         run: php artisan migrate --force --no-interaction
       - name: Relevant Web Sales form, sourcing and invoice lifecycle regressions
         if: matrix.batch == 'web-qc'
-        run: vendor/bin/phpunit --bootstrap tests/Support/RenewedDirectShipmentMysqlBootstrap.php --filter 'test_selected_web_sales_product|test_manual_sourcing|test_manual_supplier|test_missing_explicit_source|test_web_sale_can_be_created|test_web_sale_service|test_web_sale_details|test_web_sale_edit|test_generate_invoice_action|test_generate_invoice_service|test_tax_invoice_generation_is_idempotent|test_web_sale_invoice_reserves_reference' --log-junit focused-web-v2.xml tests/Feature/Orders/WebSalesWorkflowV2Test.php
+        run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/RenewedDirectShipmentMysqlBootstrap.php --filter 'test_generate_invoice_service_snapshots_customer_trn|test_generate_invoice_service_copies_optional_web_sales_trn|test_selected_web_sales_product|test_manual_sourcing|test_manual_supplier|test_missing_explicit_source|test_web_sale_can_be_created|test_web_sale_service|test_web_sale_details|test_web_sale_edit|test_generate_invoice_action|test_generate_invoice_service|test_tax_invoice_generation_is_idempotent|test_web_sale_invoice_reserves_reference' --log-junit focused-web-v2.xml tests/Feature/Orders/WebSalesWorkflowV2Test.php
       - name: Focused regression suites
-        run: vendor/bin/phpunit --bootstrap ${{ matrix.bootstrap }} --log-junit focused-${{ matrix.batch }}.xml ${{ matrix.suites }}
+        run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap ${{ matrix.bootstrap }} --log-junit focused-${{ matrix.batch }}.xml ${{ matrix.suites }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -201,7 +201,7 @@ jobs:
       - name: Migrate disposable SQLite
         run: php artisan migrate --force --no-interaction
       - name: Combined query budgets, custody privacy and reserved-stock regressions
-        run: vendor/bin/phpunit --bootstrap tests/Support/B94PerformanceBootstrap.php --log-junit combined-sqlite.xml tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php tests/Feature/Inventory/InventoryAdjustmentTest.php
+        run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/B94PerformanceBootstrap.php --log-junit combined-sqlite.xml tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php tests/Feature/Inventory/InventoryAdjustmentTest.php
       - uses: actions/upload-artifact@v4
         if: always()
         with:

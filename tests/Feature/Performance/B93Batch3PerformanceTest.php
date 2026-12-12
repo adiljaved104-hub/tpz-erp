@@ -184,15 +184,12 @@ class B93Batch3PerformanceTest extends TestCase
             $this->actingAs($actor);
             $evidence = [];
             foreach ($paths as $label => $path) {
-                // Manual Tax Invoice creation is Owner-only; assert denial for the restricted reader.
+                // Both fixture roles have existing create grants; no permission is added for these forms.
                 [$response, $cost] = $this->measure(fn () => $this->get($path));
-                $this->assertContains($response->getStatusCode(), $role === 'owner' ? [200] : [200, 403]);
+                $this->assertSame(200, $response->getStatusCode(), $role.' '.$label);
                 $evidence[$label] = ['status' => $response->getStatusCode(), ...$cost];
             }
             foreach ([CreateOrder::class => 'sales_order', CreateTaxInvoice::class => 'tax_invoice'] as $class => $label) {
-                if ($role === 'employee' && $class === CreateTaxInvoice::class) {
-                    continue;
-                }
                 $page = Livewire::actingAs($actor)->test($class)->assertSuccessful();
                 [$unused, $cost] = $this->measure(fn () => $page->set(
                     $class === CreateOrder::class ? 'data.notes' : 'data.customer_address', 'Synthetic interactive profiling',

@@ -62,7 +62,7 @@ jobs:
       - name: Locked dependencies and unchanged schema/writers
         run: |
           composer install --no-interaction --prefer-dist --no-progress --no-scripts
-          base=9184fc98439d2dea79cf6f41512b6d512849bf62
+          base=e41cc78459281f3189542d6136d73143fd87e7c2
           git merge-base --is-ancestor "$base" HEAD
           git diff --check "$base" HEAD
           test -z "$(git diff --name-only "$base" HEAD -- database/migrations composer.json composer.lock package.json package-lock.json app/Services/Accounting app/Services/Responsibilities app/Services/Invoices app/Services/Orders app/Services/Inventory/InventoryService.php app/Services/Inventory/ManualStockReservationService.php app/Services/Inventory/InventoryReadService.php app/Filament/Pages/Inventory/StockAdjustmentGridPage.php app/Filament/Resources/Orders app/Filament/Resources/WebSalesOrders app/Filament/Pages/SalesWorkspace.php resources/views/invoices)"
@@ -96,15 +96,20 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
       - name: Focused rendering, scope, integrity and aggregate regressions
+        id: focused
         run: |
           if [ "$DB_CONNECTION" = mysql ]; then test "$DB_USERNAME" = tpz_test; fi
           vendor/bin/phpunit --bootstrap tests/Support/B93Batch3Bootstrap.php --log-junit b93-read-performance.xml tests/Feature/Performance/B93Batch3PerformanceTest.php
-          vendor/bin/phpunit --bootstrap tests/Support/B93Batch3Bootstrap.php --log-junit b93-navigation.xml tests/Feature/Navigation/NavigationPreferenceTest.php
           vendor/bin/phpunit --bootstrap tests/Support/B93Batch3Bootstrap.php --filter 'test_complete_order_release|test_release_denial|test_release_requires_reason|test_a_failure_on_the_second_release|test_sales_workspace_rejects_forged|test_stock_inventory_cannot_release|test_audited_transfer_hold|test_staff_cannot_consume_other_allocations' --log-junit b93-release-security.xml tests/Feature/Inventory/Workspace209Test.php
           php artisan view:cache
-      - name: Matching populated baseline on unchanged Staging source
+      - name: Existing navigation regressions
+        if: always() && steps.focused.outcome == 'success'
         run: |
-          git worktree add --detach ../b93-batch3-baseline 9184fc98439d2dea79cf6f41512b6d512849bf62
+          vendor/bin/phpunit --bootstrap tests/Support/B93Batch3Bootstrap.php --log-junit b93-navigation.xml tests/Feature/Navigation/NavigationPreferenceTest.php
+      - name: Matching populated baseline on unchanged Staging source
+        if: always() && steps.focused.outcome == 'success'
+        run: |
+          git worktree add --detach ../b93-batch3-baseline e41cc78459281f3189542d6136d73143fd87e7c2
           cp -a vendor ../b93-batch3-baseline/vendor
           mkdir -p ../b93-batch3-baseline/tests/Feature/Performance ../b93-batch3-baseline/.codex
           cp tests/Feature/Performance/B93Batch3PerformanceTest.php ../b93-batch3-baseline/tests/Feature/Performance/
@@ -114,6 +119,7 @@ jobs:
           vendor/bin/phpunit --bootstrap tests/Support/B93Batch3Bootstrap.php --filter test_populated_documents_and_interactive_form_reads_preserve_state tests/Feature/Performance/B93Batch3PerformanceTest.php
           mkdir -p "$GITHUB_WORKSPACE/.codex/baseline"
           cp .codex/b93-batch3-*.json "$GITHUB_WORKSPACE/.codex/baseline/"
+          vendor/bin/phpunit --bootstrap tests/Support/B93Batch3Bootstrap.php --log-junit "$GITHUB_WORKSPACE/b93-baseline-navigation.xml" tests/Feature/Navigation/NavigationPreferenceTest.php
       - name: Sanitized synthetic measurement summary
         if: always()
         run: |

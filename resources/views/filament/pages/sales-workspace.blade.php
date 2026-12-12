@@ -110,8 +110,8 @@
         <header class="tpz-workspace-header tpz-workspace-header--plain flex flex-wrap items-start justify-between gap-4">
             <div>
                 <nav class="tpz-native-breadcrumb" aria-label="Breadcrumb"><span>Sales</span><span aria-hidden="true">/</span><span aria-current="page">{{ $activeTab === 'overview' ? 'Sales Overview' : 'Sales Workspace' }}</span></nav>
-                <h1 class="tpz-workspace-title tpz-b74-icon-heading">{{ $activeTab === 'overview' ? 'Sales Overview' : 'Sales Workspace' }}</h1>
-                <p class="tpz-workspace-subtitle">{{ $activeTab === 'overview' ? 'At-a-glance sales performance, orders and key metrics within your authorized scope.' : 'Orders, Web Sales and quotation work within your authorized scope.' }}</p>
+                <h1 class="tpz-workspace-title tpz-b74-icon-heading">{{ match($activeTab) { 'overview' => 'Sales Overview', 'webSales' => 'Web Sales', 'quotations' => 'Quotations & Proforma', 'reservations' => 'Reservations', 'extra' => $selectedExtra['label'] ?? 'Sales Workspace', default => 'Sales Workspace' } }}</h1>
+                <p class="tpz-workspace-subtitle">{{ match($activeTab) { 'overview' => 'At-a-glance sales performance, orders and key metrics within your authorized scope.', 'webSales' => 'Orders from web and direct sales channels, within your authorized scope.', 'quotations' => 'Create, manage and track quotations and proforma invoices for your customers.', 'reservations' => 'Manage stock reservations linked with Sales Orders.', default => 'Orders, Web Sales and quotation work within your authorized scope.' } }}</p>
             </div>
             <div class="tpz-workspace-context-actions flex flex-wrap gap-2" aria-label="Actions for selected sales section">
                 @if($activeTab === 'extra' && $activeExtraModule !== null && ($extraModules[$activeExtraModule]['url'] ?? '') === \App\Filament\Resources\TaxInvoices\TaxInvoiceResource::getUrl() && \App\Filament\Resources\TaxInvoices\TaxInvoiceResource::canCreate())
@@ -210,7 +210,7 @@
                                         <td>{{ $update['item_count'] }} / {{ number_format($update['units']) }}</td>
                                         @if($canSeeOverviewAmounts)<td class="text-right font-semibold">{{ $update['amount'] !== null ? number_format((float) $update['amount'], 2) : '—' }}</td>@endif
                                         <td><span class="tpz-reference-status-badge tpz-reference-status-badge--{{ \App\Support\WorkspaceVisuals::recordTone($update['status']) }}">{{ $update['status'] }}</span></td>
-                                        <td><x-filament::button type="button" color="gray" size="xs" icon="heroicon-o-eye" wire:click="openSalesRecord('{{ $update['type'] }}', {{ $update['id'] }})">View</x-filament::button></td>
+                                        <td>@include('filament.pages.partials.native-sales-row-actions', ['type' => $update['type'], 'id' => $update['id'], 'reference' => $update['reference'], 'canEdit' => $update['can_edit'] ?? false])</td>
                                     </tr>
                                 @endforeach
                                 @if($salesRecentUpdates->isEmpty())
@@ -371,6 +371,7 @@
             <x-filament::section>
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">Sales Orders</h2>
+                    @if($this->canExportSalesPage())<x-filament::button type="button" color="gray" size="sm" icon="heroicon-o-arrow-down-tray" wire:click="exportSalesPage">Export current page CSV</x-filament::button>@endif
                 </div>
                 <x-workspace-table-controls name="sales-orders" />
                 <div class="overflow-x-auto">
@@ -389,7 +390,7 @@
                                     @if($canSeeOrderValues)<td class="text-right font-semibold tabular-nums">{{ number_format((float) ($order->grand_total ?? 0), 2) }}</td>@endif
                                     <td class="tpz-b61-status"><x-filament::badge :color="$order->status?->getColor() ?? 'gray'">{{ $order->status?->getLabel() ?? 'Unknown' }}</x-filament::badge></td>
                                     <td class="tpz-b61-tax">@include('filament.orders.marketplace-invoice-status', ['order' => $order])</td>
-                                    <td class="tpz-b61-action"><x-filament::button type="button" size="xs" color="gray" wire:click="openSalesRecord('orders', {{ $order->id }})">View</x-filament::button></td>
+                                    <td class="tpz-b61-action">@include('filament.pages.partials.native-sales-row-actions', ['type' => 'orders', 'id' => $order->id, 'reference' => $order->reference, 'canEdit' => \App\Livewire\Workspaces\Records\EmbeddedViewOrder::canEditWorkspaceRecord($order)])</td>
                                 </tr>
                             @empty
                                 <tr><td colspan="{{ $canSeeOrderValues ? 11 : 10 }}" class="py-8 text-center text-sm text-gray-500">No Sales Orders match these filters.</td></tr>
@@ -407,6 +408,7 @@
             <x-filament::section>
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">Web Sales Orders</h2>
+                    @if($this->canExportSalesPage())<x-filament::button type="button" color="gray" size="sm" icon="heroicon-o-arrow-down-tray" wire:click="exportSalesPage">Export current page CSV</x-filament::button>@endif
                 </div>
                 <x-workspace-table-controls name="web-sales" />
                 <div class="overflow-x-auto">
@@ -424,7 +426,7 @@
                                     <td class="text-right tabular-nums">{{ number_format($order->units ?? 0) }}</td>
                                     @if($canSeeWebSalesValues)<td class="text-right font-semibold tabular-nums">{{ number_format((float) ($order->grand_total ?? 0), 2) }}</td>@endif
                                     <td><x-filament::badge :color="$order->status?->getColor() ?? 'gray'">{{ $order->status?->getLabel() ?? 'Unknown' }}</x-filament::badge></td>
-                                    <td><x-filament::button type="button" size="xs" color="gray" wire:click="openSalesRecord('webSales', {{ $order->id }})">View</x-filament::button></td>
+                                    <td>@include('filament.pages.partials.native-sales-row-actions', ['type' => 'webSales', 'id' => $order->id, 'reference' => $order->reference, 'canEdit' => \App\Livewire\Workspaces\Records\EmbeddedViewWebSalesOrder::canEditWorkspaceRecord($order)])</td>
                                 </tr>
                             @empty
                                 <tr><td colspan="{{ $canSeeWebSalesValues ? 10 : 9 }}" class="py-8 text-center text-sm text-gray-500">No Web Sales Orders match these filters.</td></tr>
@@ -441,12 +443,14 @@
         @if($activeTab === 'quotations' && isset($links['quotations']))
             <x-filament::section>
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-                    <h2 class="text-base font-semibold text-gray-950 dark:text-white">Quotations</h2>
+                    <h2 class="text-base font-semibold text-gray-950 dark:text-white">Quotations &amp; Proforma</h2>
+                    @if(\App\Filament\Resources\Quotations\QuotationResource::allowed(\App\Enums\QuotationPermission::Export))<x-filament::button type="button" color="gray" size="sm" icon="heroicon-o-arrow-down-tray" wire:click="exportQuotationPage">Export current page CSV</x-filament::button>@endif
                 </div>
                 <div class="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
                     <label class="text-xs">Search<x-filament::input.wrapper><x-filament::input type="search" wire:model.live.debounce.350ms="quotationSearch" placeholder="Reference, customer, product or SKU" /></x-filament::input.wrapper></label>
                     <label class="text-xs">Document type<x-filament::input.wrapper><x-filament::input.select wire:model.live="quotationType"><option value="">All types</option>@foreach(\App\Enums\QuotationDocumentType::cases() as $type)<option value="{{ $type->value }}">{{ $type->label() }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
                     <label class="text-xs">Status<x-filament::input.wrapper><x-filament::input.select wire:model.live="quotationStatus"><option value="">All statuses</option>@foreach(\App\Enums\QuotationStatus::cases() as $quoteStatus)<option value="{{ $quoteStatus->value }}">{{ $quoteStatus->label() }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
+                    <label class="text-xs">Customer<x-filament::input.wrapper><x-filament::input.select wire:model.live="quotationCustomer"><option value="">All Customers</option>@foreach($quotationCustomers as $name)<option value="{{ $name }}">{{ $name }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
                     <label class="text-xs">From<x-filament::input.wrapper><x-filament::input type="date" wire:model.live="from" /></x-filament::input.wrapper></label>
                     <label class="text-xs">To<x-filament::input.wrapper><x-filament::input type="date" wire:model.live="to" /></x-filament::input.wrapper></label>
                     <div><x-filament::button type="button" size="sm" color="gray" wire:click="clearFilters">Clear filters</x-filament::button></div>
@@ -459,7 +463,7 @@
                             @forelse($quotations as $quotation)
                                 <tr wire:key="workspace-quotation-{{ $quotation->getKey() }}">
                                     <td class="font-semibold">{{ $quotation->reference ?? '—' }}</td>
-                                    <td>{{ $quotation->document_type?->label() ?? '—' }}</td>
+                                    <td><x-filament::badge :color="$quotation->document_type?->value === 'proforma' ? 'info' : 'primary'">{{ $quotation->document_type?->label() ?? '—' }}</x-filament::badge></td>
                                     <td>{{ $quotation->customer_name ?? '—' }}</td>
                                     <td>{{ $quotation->salesperson?->name ?? '—' }}</td>
                                     <td>{{ $quotation->quotation_date?->format('d M Y') ?? '—' }}</td>

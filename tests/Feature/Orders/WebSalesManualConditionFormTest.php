@@ -209,6 +209,14 @@ class WebSalesManualConditionFormTest extends TestCase
         $data['web_sales_channel'] = 'walk_in';
         $data['delivery_type'] = 'shop_pickup';
         $before = $this->stockState();
+        // Renewed items deliberately hide Complete Sale and must follow QC.
+        Livewire::test(CreateWebSalesOrder::class)->fillForm($data)
+            ->assertDontSee('Complete Sale');
+        $this->assertFalse(Order::query()->where('idempotency_key', $data['idempotency_key'])->exists());
+        $this->assertSame($before, $this->stockState());
+
+        // Use an eligible condition to actually reach the unreceived-stock guard.
+        $data['items'][0]['manual_condition'] = ProductCondition::New->value;
         Livewire::test(CreateWebSalesOrder::class)->fillForm($data)
             ->callAction(TestAction::make('completeSale')->schemaComponent('form-actions', 'content'))
             ->assertNotified('Web Sale could not be saved');

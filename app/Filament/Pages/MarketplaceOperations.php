@@ -2,14 +2,18 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\InventoryPermission;
 use App\Enums\MarketplaceOperationsPermission;
 use App\Models\MarketplaceAccount;
 use App\Models\MarketplaceConnection;
 use App\Models\MarketplaceMonitorObservation;
+use App\Models\MarketplaceOperationIncident;
 use App\Models\MarketplacePlatform;
 use App\Models\ProductMarketplaceListing;
 use App\Models\User;
+use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Authorization\MarketplaceOperationsAuthorization;
+use App\Services\Inventory\InventoryReadService;
 use App\Services\Marketplace\MarketplaceCredentialReferenceService;
 use App\Services\Marketplace\MarketplaceIntegrationService;
 use App\Services\Marketplace\MarketplaceMonitoringSettingsService;
@@ -47,9 +51,11 @@ class MarketplaceOperations extends Page
 
     public string $listingPlatform = '';
 
+    public string $listingResponsible = '';
+
     public function updated(string $property): void
     {
-        if (in_array($property, ['listingSearch', 'listingOffer', 'listingPlatform'], true)) {
+        if (in_array($property, ['listingSearch', 'listingOffer', 'listingPlatform', 'listingResponsible'], true)) {
             $this->resetPage('listings-page');
             $this->resetPage('monitor-history-page');
         }
@@ -184,13 +190,26 @@ class MarketplaceOperations extends Page
                 ->where('listing_sku', 'like', '%'.addcslashes($search, '%_').'%')
                 ->orWhereHas('product', fn ($product) => $product->where('sku', 'like', '%'.addcslashes($search, '%_').'%')->orWhere('name', 'like', '%'.addcslashes($search, '%_').'%'))))
             ->when(ctype_digit($this->listingPlatform), fn ($query) => $query->where('marketplace_platform_id', (int) $this->listingPlatform))
+            ->when(ctype_digit($this->listingResponsible), fn ($query) => $query->whereHas('incidents', fn ($incidents) => $incidents->whereNull('resolved_at')->where('responsible_employee_id', (int) $this->listingResponsible)))
             ->when(in_array($this->listingOffer, ['yes', 'no'], true), fn ($query) => $query->where('featured_offer_state', $this->listingOffer))
             ->when($this->listingOffer === 'unknown', fn ($query) => $query->where(fn ($query) => $query->whereNull('featured_offer_state')->orWhereNotIn('featured_offer_state', ['yes', 'no'])));
         $limit = min(200, max(25, $this->listingLimit));
+        $page = (clone $listings)->orderByDesc('last_checked_at')->orderByDesc('id')->paginate($limit, ['*'], 'listings-page');
+        $visibleStockProducts = app(InventoryAuthorization::class)->allows($this->actor(), InventoryPermission::View)
+            ? app(InventoryReadService::class)->inventories($this->actor())->whereIn('product_id', $page->pluck('product_id'))->pluck('product_id') : collect();
+        $listingIncidents = MarketplaceOperationIncident::query()->whereIn('listing_id', $page->pluck('id'))->whereNull('resolved_at')
+            ->with('responsibleEmployee:id,name')->latest('id')->get(['id', 'listing_id', 'product_id', 'usable_quantity', 'responsible_employee_id'])->unique('listing_id');
+        $listingPresentation = $listingIncidents->mapWithKeys(fn ($incident) => [$incident->listing_id => [
+            'quantity' => $visibleStockProducts->contains($incident->product_id) ? $incident->usable_quantity : null,
+            'responsible' => $incident->responsibleEmployee?->name,
+        ]]);
 
         return app(MarketplaceOperationsSummaryService::class)->summary() + [
             'listingCount' => (clone $listings)->count(),
-            'monitoredListings' => (clone $listings)->orderByDesc('last_checked_at')->orderByDesc('id')->paginate($limit, ['*'], 'listings-page'),
+            'monitoredListings' => $page,
+            'listingPresentation' => $listingPresentation,
+            'responsibleOptions' => MarketplaceOperationIncident::query()->whereNull('resolved_at')->whereNotNull('responsible_employee_id')
+                ->join('employees', 'employees.id', '=', 'marketplace_operation_incidents.responsible_employee_id')->select('employees.id', 'employees.name')->distinct()->orderBy('employees.name')->limit(200)->pluck('name', 'id'),
             // Match the same View permission and current listing filters. Do not
             // expose credentials, response payloads, or historical raw errors.
             'monitoringHistory' => MarketplaceMonitorObservation::query()

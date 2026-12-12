@@ -12,12 +12,15 @@ use App\DTOs\Returns\InspectCustomerReturnItemData;
 use App\Enums\CustomerReturnStatus;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
+use App\Enums\InventoryPermission;
 use App\Enums\ManualSourcingStatus;
 use App\Enums\OrderStatus;
 use App\Enums\WebSalesChannel;
 use App\Enums\WebSalesDeliveryType;
 use App\Enums\WebSalesPermission;
+use App\Filament\Resources\WebSalesOrders\Schemas\WebSalesOrderInfolist;
 use App\Models\AccountingObligation;
+use App\Models\CompanyProfile;
 use App\Models\Employee;
 use App\Models\EmployeePermissionOverride;
 use App\Models\ManualSourcingShipmentPosting;
@@ -32,11 +35,18 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WebSalesManualSourcingLine;
+use App\Services\Authorization\EmployeePermissionOverrideService;
+use App\Services\Inventory\InventoryAllocationService;
+use App\Services\Inventory\InventoryService;
+use App\Services\Orders\ManualSourcingShipmentService;
 use App\Services\Orders\OrderService;
 use App\Services\Orders\WebSalesService;
+use App\Services\Orders\WebSalesTaxInvoiceService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Mockery;
 use RuntimeException;
 use Tests\TestCase;
@@ -44,6 +54,173 @@ use Tests\TestCase;
 class ManualSourcingShipmentIntegrationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_existing_manual_shipment_posting_is_reused_with_a_new_shipment_key(): void
+    {
+        $owner = $this->user(EmployeeRole::Owner);
+        $order = $this->createOrder($owner, [$this->directItem(Supplier::factory()->create(), 'RECORDED')]);
+        $manual = app(ManualSourcingShipmentService::class);
+        $oldKey = (string) Str::uuid();
+        $references = $manual->preallocateReferences($order, $oldKey);
+        DB::transaction(fn () => $manual->materialize($order, $oldKey, $owner, $references));
+        app(WebSalesService::class)->ship($order->fresh(), (string) Str::uuid(), $owner);
+        $this->assertDatabaseCount('purchases', 1);
+        $this->assertDatabaseCount('purchase_receipts', 1);
+        $this->assertDatabaseCount('manual_sourcing_shipment_postings', 1);
+        $this->assertDatabaseCount('order_line_fulfillment_events', 1);
+        $this->assertDatabaseCount('stock_movements', 2);
+        $this->assertSame(0, ProductInventory::query()->sole()->available_quantity);
+    }
+
+    public function test_mixed_own_stock_reuses_existing_reservation_and_preserves_issued_invoice(): void
+    {
+        $owner = $this->user(EmployeeRole::Owner);
+        $seller = $this->user(EmployeeRole::Admin);
+        $physical = Product::factory()->create(['condition' => 'new']);
+        $inventory = ProductInventory::factory()->create([
+            'product_id' => $physical->id, 'warehouse_id' => Warehouse::query()->where('code', 'MAIN')->sole()->id,
+            'available_quantity' => 1, 'reserved_quantity' => 0, 'average_cost' => '300.0000',
+        ]);
+        $ledger = app(InventoryAllocationService::class);
+        $ledger->ensureShadowCoverage($inventory, $owner);
+        $account = $ledger->employeeAccount($seller->employee->id);
+        $ledger->reconcile($inventory, $account, 1, $owner, 'Disposable own stock');
+        $order = $this->createOrder($seller, [new OrderItemData($physical->id, 1, '900.00'), $this->directItem(Supplier::factory()->create(), 'OWN-RESERVED')]);
+        $item = $order->items()->where('product_id', $physical->id)->sole();
+        $this->assertSame([$account->id => 1], $item->stock_source_snapshot['accounts']);
+        $refs = app(OrderService::class)->preallocateReservationReferences($order);
+        $reservation = DB::transaction(fn () => app(InventoryService::class)->reserveOrderItem(
+            $item->setRelation('order', $order), $seller, $refs['reservationReferences'][$item->id], $refs['movementReferences'][$item->id],
+            $refs['postingKeys'][$item->id], (string) Str::uuid(), exactAllocationSources: [$account->id => 1], authorizeExactSources: true,
+        ));
+        CompanyProfile::query()->create([
+            'id' => 1, 'company_name_en' => 'Disposable Company', 'company_name_ar' => 'Disposable Company',
+            'trn' => '100000000000001', 'address_en' => 'Dubai', 'legal_statement_en' => 'Test company.', 'updated_by_user_id' => $owner->id,
+        ]);
+        $invoice = app(WebSalesTaxInvoiceService::class)->generateOrFind($order, $owner);
+        $snapshot = $invoice->fresh()->getRawOriginal();
+        $key = (string) Str::uuid();
+        app(WebSalesService::class)->ship($order, $key, $owner);
+        app(WebSalesService::class)->ship($order->refresh(), $key, $owner);
+        $this->assertSame($reservation->id, $item->reservation()->sole()->id);
+        $this->assertSame(0, $inventory->refresh()->available_quantity);
+        $this->assertSame(0, $inventory->reserved_quantity);
+        $this->assertSame($snapshot, $invoice->fresh()->getRawOriginal());
+        $this->assertDatabaseCount('tax_invoices', 1);
+        $this->assertSame(1, $item->reservations()->count());
+    }
+
+    public function test_mixed_order_retains_selected_other_employee_source_for_one_and_twenty_units(): void
+    {
+        $owner = $this->user(EmployeeRole::Owner);
+        $holder = $this->user(EmployeeRole::Staff);
+        $ledger = app(InventoryAllocationService::class);
+        $account = $ledger->employeeAccount($holder->employee->id);
+        foreach ([[1, 1], [15, 20], [20, 1]] as [$quantity, $manualQuantity]) {
+            $physical = Product::factory()->create(['condition' => 'new']);
+            $inventory = ProductInventory::factory()->create([
+                'product_id' => $physical->id, 'warehouse_id' => Warehouse::query()->where('code', 'MAIN')->sole()->id,
+                'available_quantity' => $quantity + 2, 'reserved_quantity' => 0, 'average_cost' => '300.0000',
+            ]);
+            $ledger->ensureShadowCoverage($inventory, $owner);
+            $ledger->reconcile($inventory, $account, $quantity, $owner, 'Disposable selected source fixture');
+            $order = $this->createOrder($owner, [
+                new OrderItemData($physical->id, $quantity, '900.00', allocationSources: [$account->id => $quantity]),
+                $this->directItem(Supplier::factory()->create(), 'OTHER-'.$quantity, quantity: $manualQuantity),
+            ]);
+            $item = $order->items()->where('product_id', $physical->id)->sole();
+            $this->assertSame([$account->id => $quantity], $item->stock_source_snapshot['accounts']);
+            $this->actingAs($owner);
+            $this->assertStringContainsString($account->name, WebSalesOrderInfolist::stockSourceLabel($item));
+            $this->assertStringContainsString('Supplier direct', WebSalesOrderInfolist::stockSourceLabel($order->items()->where('product_id', '!=', $physical->id)->sole()));
+            $this->actingAs($holder);
+            $this->assertSame('Recorded source (restricted)', WebSalesOrderInfolist::stockSourceLabel($item));
+            $this->actingAs($owner);
+            $this->assertSame(0, $inventory->refresh()->reserved_quantity);
+            $key = (string) Str::uuid();
+            app(WebSalesService::class)->ship($order, $key, $owner);
+            app(WebSalesService::class)->ship($order->refresh(), $key, $owner);
+            $this->assertSame(2, $inventory->refresh()->available_quantity);
+            $this->assertSame(0, $inventory->reserved_quantity);
+            $this->assertSame($account->id, $item->reservation()->sole()->allocationLines()->sole()->account_id);
+            $this->assertSame('fulfilled', $item->reservation()->sole()->allocationLines()->sole()->status);
+            $this->assertSame(1, $order->fulfillment()->count());
+        }
+        $this->assertDatabaseCount('manual_sourcing_shipment_postings', 3);
+    }
+
+    public function test_mixed_selected_source_is_reauthorized_before_shipment_without_fallback(): void
+    {
+        $owner = $this->user(EmployeeRole::Owner);
+        $seller = $this->user(EmployeeRole::Admin);
+        $holder = $this->user(EmployeeRole::Staff);
+        $physical = Product::factory()->create(['condition' => 'new']);
+        $inventory = ProductInventory::factory()->create([
+            'product_id' => $physical->id, 'warehouse_id' => Warehouse::query()->where('code', 'MAIN')->sole()->id,
+            'available_quantity' => 3, 'reserved_quantity' => 0, 'average_cost' => '300.0000',
+        ]);
+        $ledger = app(InventoryAllocationService::class);
+        $ledger->ensureShadowCoverage($inventory, $owner);
+        $account = $ledger->employeeAccount($holder->employee->id);
+        $ledger->reconcile($inventory, $account, 1, $owner, 'Disposable authorized source');
+        $order = $this->createOrder($seller, [new OrderItemData($physical->id, 1, '900.00', allocationSources: [$account->id => 1]), $this->directItem(Supplier::factory()->create(), 'REVOKED')]);
+        app(EmployeePermissionOverrideService::class)->change($seller->employee,
+            InventoryPermission::ConsumeFromAllAllocations->value, EmployeePermissionEffect::Deny, 'Disposable permission revocation', $owner);
+        try {
+            app(WebSalesService::class)->ship($order, (string) Str::uuid(), $seller);
+            $this->fail('Revoked source consumption authority must block shipment.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('not authorized', $exception->errors()['items'][0]);
+        }
+        $this->assertSame(3, $inventory->refresh()->available_quantity);
+        $this->assertDatabaseCount('manual_sourcing_shipment_postings', 0);
+        $this->assertDatabaseCount('order_fulfillments', 0);
+    }
+
+    public function test_missing_historical_source_blocks_and_rolls_back_manual_shipment(): void
+    {
+        $owner = $this->user(EmployeeRole::Owner);
+        $physical = Product::factory()->create(['condition' => 'new']);
+        $inventory = ProductInventory::factory()->create([
+            'product_id' => $physical->id, 'warehouse_id' => Warehouse::query()->where('code', 'MAIN')->sole()->id,
+            'available_quantity' => 2, 'reserved_quantity' => 0,
+        ]);
+        $order = $this->createOrder($owner, [new OrderItemData($physical->id, 1, '900.00'), $this->directItem(Supplier::factory()->create(), 'MISSING')]);
+        DB::table('order_items')->where('order_id', $order->id)->update(['stock_source_snapshot' => null]);
+        try {
+            app(WebSalesService::class)->ship($order, (string) Str::uuid(), $owner);
+            $this->fail('Historical sources must not be guessed.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('reconciliation', $exception->errors()['items'][0]);
+        }
+        $this->assertSame(OrderStatus::PendingReview, $order->refresh()->status);
+        $this->assertSame(2, $inventory->refresh()->available_quantity);
+        $this->assertDatabaseCount('manual_sourcing_shipment_postings', 0);
+        $this->assertDatabaseCount('purchase_receipts', 0);
+        $this->assertDatabaseCount('order_fulfillments', 0);
+    }
+
+    public function test_mixed_renewed_stock_keeps_qc_gate_and_rolls_back_direct_posting(): void
+    {
+        $owner = $this->user(EmployeeRole::Owner);
+        $physical = Product::factory()->create(['condition' => 'renewed']);
+        $inventory = ProductInventory::factory()->create([
+            'product_id' => $physical->id, 'warehouse_id' => Warehouse::query()->where('code', 'MAIN')->sole()->id,
+            'available_quantity' => 2, 'reserved_quantity' => 0,
+        ]);
+        $order = $this->createOrder($owner, [new OrderItemData($physical->id, 1, '900.00'), $this->directItem(Supplier::factory()->create(), 'QC-BLOCKED')]);
+        try {
+            app(WebSalesService::class)->ship($order, (string) Str::uuid(), $owner);
+            $this->fail('Normal shipment must retain renewed QC requirements.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('qc', $exception->errors());
+        }
+        $this->assertSame(OrderStatus::PendingReview, $order->refresh()->status);
+        $this->assertSame(2, $inventory->refresh()->available_quantity);
+        $this->assertSame(0, $inventory->reserved_quantity);
+        $this->assertDatabaseCount('manual_sourcing_shipment_postings', 0);
+        $this->assertDatabaseCount('order_fulfillments', 0);
+    }
 
     public function test_manual_sourcing_shipment_is_atomic_idempotent_and_keeps_warehouse_balance_at_zero(): void
     {

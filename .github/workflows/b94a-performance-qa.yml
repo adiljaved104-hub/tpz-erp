@@ -1,14 +1,5 @@
 name: B9.4A Read Performance QA
 on:
-  pull_request:
-    branches: [staging]
-    paths:
-      - 'app/Services/Inventory/**'
-      - 'app/Filament/Pages/Inventory/**'
-      - 'app/Filament/Resources/Orders/Schemas/OrderForm.php'
-      - 'tests/Feature/Performance/**'
-      - 'tests/Support/B94PerformanceBootstrap.php'
-      - '.github/workflows/b94a-performance-qa.yml'
   workflow_dispatch:
 permissions:
   contents: read

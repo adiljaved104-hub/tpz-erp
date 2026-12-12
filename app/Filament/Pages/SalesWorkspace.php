@@ -30,6 +30,8 @@ use App\Filament\Resources\Orders\Schemas\OrderForm;
 use App\Filament\Resources\Quotations\QuotationResource;
 use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
+use App\Livewire\Workspaces\Records\EmbeddedViewOrder;
+use App\Livewire\Workspaces\Records\EmbeddedViewWebSalesOrder;
 use App\Models\InventoryReservation;
 use App\Models\Order;
 use App\Models\Quotation;
@@ -56,7 +58,9 @@ use App\Services\Orders\WebSalesReadService;
 use App\Services\Orders\WebSalesService;
 use App\Services\Qc\RenewedQcDispatchService;
 use App\Services\Quotations\QuotationService;
+use App\Support\NativeQuotationFormLayout;
 use App\Support\SalesOverviewCharts;
+use App\Support\WorkspaceCsvDownload;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -80,6 +84,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\WithPagination;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SalesWorkspace extends Page
 {
@@ -144,6 +149,43 @@ class SalesWorkspace extends Page
 
     public string $quotationStatus = '';
 
+    public string $quotationCustomer = '';
+
+    public function canExportSalesPage(): bool
+    {
+        return static::canAccess() && in_array($this->activeTab, ['orders', 'webSales'], true)
+            && app(OrderAuthorization::class)->allows(auth()->user(), OrderPermission::Export)
+            && ($this->activeTab === 'orders'
+                ? app(OrderAuthorization::class)->allows(auth()->user(), OrderPermission::View)
+                : app(WebSalesAuthorization::class)->allows(auth()->user(), WebSalesPermission::View));
+    }
+
+    public function exportSalesPage(): StreamedResponse
+    {
+        abort_unless($this->canExportSalesPage(), 403);
+        $web = $this->activeTab === 'webSales';
+        $data = $this->getViewData();
+        $values = $data[$web ? 'canSeeWebSalesValues' : 'canSeeOrderValues'];
+        $rows = collect($data[$web ? 'webSales' : 'orders']->items())
+            ->filter(fn ($record) => app(OrderAuthorization::class)->allows(auth()->user(), OrderPermission::Export, $record))
+            ->map(fn ($record) => [$record->reference, $record->order_date?->toDateString(), $record->status->value,
+                ...($values ? [($web
+                    ? app(WebSalesAuthorization::class)->allows(auth()->user(), WebSalesPermission::ViewRevenue, $record)
+                    : app(OrderAuthorization::class)->allows(auth()->user(), OrderPermission::ViewSellingPrice, $record)) ? $record->grand_total : null] : [])])->all();
+
+        return WorkspaceCsvDownload::make($web ? 'web-sales-current-page.csv' : 'sales-orders-current-page.csv',
+            ['Reference', 'Order Date', 'Status', ...($values ? ['Total (AED)'] : [])], $rows);
+    }
+
+    public function exportQuotationPage(): StreamedResponse
+    {
+        abort_unless(static::canAccess() && $this->activeTab === 'quotations' && QuotationResource::allowed(QuotationPermission::Export), 403);
+        $rows = collect($this->getViewData()['quotations']->items())->filter(fn ($record) => QuotationResource::canView($record) && QuotationResource::allowed(QuotationPermission::Export, $record))
+            ->map(fn ($record) => [$record->reference, $record->customer_name, $record->document_type?->label(), $record->quotation_date?->toDateString(), $record->valid_until?->toDateString(), $record->grand_total, $record->effectiveStatus()->label()])->all();
+
+        return WorkspaceCsvDownload::make('quotations-current-page.csv', ['Reference', 'Customer', 'Document Type', 'Date', 'Valid Until', 'Total (AED)', 'Status'], $rows);
+    }
+
     // Only an ID and a module type live in Livewire state. Every render
     // reloads the requested record through its existing responsibility-scoped
     // read service, so stale or tampered IDs cannot disclose data.
@@ -180,7 +222,7 @@ class SalesWorkspace extends Page
                 ->model(Quotation::class)
                 ->visible(fn (): bool => static::canAccess() && QuotationResource::canCreate())
                 ->authorize(fn (): bool => static::canAccess() && QuotationResource::canCreate())
-                ->schema(fn (Schema $schema): Schema => QuotationResource::form($schema))
+                ->schema(fn (Schema $schema): Schema => NativeQuotationFormLayout::configure(QuotationResource::form($schema)))
                 ->action(function (array $data): void {
                     abort_unless(static::canAccess() && QuotationResource::canCreate(), 403);
                     $quotation = app(QuotationService::class)->create($data, auth()->user());
@@ -531,8 +573,13 @@ class SalesWorkspace extends Page
 
         $quotations = collect();
         $quotationMetrics = [];
+        $quotationCustomers = [];
         if ($canQuotations && $this->activeTab === 'quotations') {
             $quotationQuery = QuotationResource::getEloquentQuery()->with('salesperson:id,name');
+            $quotationCustomers = (clone $quotationQuery)->reorder()->whereNotNull('customer_name')->distinct()->orderBy('customer_name')->limit(200)->pluck('customer_name')->all();
+            if (trim($this->quotationCustomer) !== '') {
+                $quotationQuery->where('customer_name', mb_substr($this->quotationCustomer, 0, 190));
+            }
             $this->applyOverviewDates($quotationQuery, 'quotation_date');
             $needle = mb_substr(trim($this->quotationSearch), 0, 200);
             if ($needle !== '') {
@@ -686,6 +733,7 @@ class SalesWorkspace extends Page
                         'activity_timestamp' => $order->updated_at?->timestamp ?? 0,
                         'source' => 'Sales Order',
                         'type' => 'orders',
+                        'can_edit' => EmbeddedViewOrder::canEditWorkspaceRecord($order),
                         'platform' => $order->platform?->name ?? 'Manual',
                         'product' => $order->items->first(),
                         'item_count' => $order->items->count(),
@@ -709,6 +757,7 @@ class SalesWorkspace extends Page
                         'activity_timestamp' => $order->updated_at?->timestamp ?? 0,
                         'source' => $order->web_sales_channel?->getLabel() ?? 'Web Sales',
                         'type' => 'webSales',
+                        'can_edit' => EmbeddedViewWebSalesOrder::canEditWorkspaceRecord($order),
                         'platform' => $order->platform?->name ?? $order->web_sales_channel?->getLabel() ?? 'Web Sales',
                         'product' => $order->items->first(),
                         'item_count' => $order->items->count(),
@@ -789,11 +838,13 @@ class SalesWorkspace extends Page
             'salesRecentUpdates' => $salesRecentUpdates,
             'quotations' => $quotations,
             'quotationMetrics' => $quotationMetrics,
+            'quotationCustomers' => $quotationCustomers,
             'orders' => $orders,
             'webSales' => $webSales,
             'canSeeOrderValues' => $canOrders && app(OrderAuthorization::class)->allows($user, OrderPermission::ViewSellingPrice),
             'canSeeWebSalesValues' => $canWebSales && app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::ViewRevenue),
             'extraModules' => $this->extraModules(),
+            'selectedExtra' => $selectedExtra,
             'links' => array_filter([
                 'orders' => $canOrders ? static::getUrl(['tab' => 'orders', 'from' => $this->from, 'to' => $this->to, 'status' => $this->status, 'search' => $this->search, 'platformFilter' => $this->platformFilter, 'handlerFilter' => $this->handlerFilter]) : null,
                 'createOrder' => OrderResource::canCreate() ? OrderResource::getUrl('create') : null,
@@ -841,11 +892,11 @@ class SalesWorkspace extends Page
         $this->openSalesRecord('orders', $id);
     }
 
-    public function openSalesRecord(string $type, int $id): void
+    public function openSalesRecord(string $type, int $id, bool $edit = false): void
     {
         abort_unless(in_array($type, ['orders', 'webSales'], true), 403);
         $this->closeOrderQuickView();
-        $this->openWorkspaceRecordDialog($type === 'orders' ? 'orders' : 'web-sales-orders', 'process', $id);
+        $this->openWorkspaceRecordDialog($type === 'orders' ? 'orders' : 'web-sales-orders', 'process', $id, edit: $edit);
     }
 
     #[On('sales-workspace-reservation-detail')]
@@ -1249,7 +1300,7 @@ class SalesWorkspace extends Page
 
     public function clearFilters(): void
     {
-        $this->reset(['status', 'search', 'customer', 'channel', 'from', 'to', 'platformFilter', 'handlerFilter', 'brandFilter', 'conditionFilter', 'qcFilter', 'quotationSearch', 'quotationType', 'quotationStatus']);
+        $this->reset(['status', 'search', 'customer', 'channel', 'from', 'to', 'platformFilter', 'handlerFilter', 'brandFilter', 'conditionFilter', 'qcFilter', 'quotationSearch', 'quotationType', 'quotationStatus', 'quotationCustomer']);
         $this->resetPage('sales-page');
         $this->resetPage('web-sales-page');
         $this->resetPage('quotation-page');
@@ -1257,7 +1308,7 @@ class SalesWorkspace extends Page
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['status', 'search', 'customer', 'channel', 'from', 'to', 'platformFilter', 'handlerFilter', 'brandFilter', 'conditionFilter', 'qcFilter', 'quotationSearch', 'quotationType', 'quotationStatus'], true)) {
+        if (in_array($property, ['status', 'search', 'customer', 'channel', 'from', 'to', 'platformFilter', 'handlerFilter', 'brandFilter', 'conditionFilter', 'qcFilter', 'quotationSearch', 'quotationType', 'quotationStatus', 'quotationCustomer'], true)) {
             $this->resetPage('sales-page');
             $this->resetPage('web-sales-page');
             $this->resetPage('quotation-page');

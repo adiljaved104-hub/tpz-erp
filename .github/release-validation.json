@@ -1,13 +1,29 @@
 {
   "version": 1,
-  "reason": "B9.4 isolated Laravel security dependency update. This declaration records the reviewed lockfile scope and does not authorize deployment.",
-  "validation": "Exact PHP 8.3 lockfile validation, advisory audit, 100 focused tests and current-base consolidated ERP CI. Verify production package platform, outbound client compatibility and protected release scopes before deployment.",
-  "recovery": "Keep the prior code-and-vendor pair and caches available, with a guarded recovery decision if verification fails. No schema, data, assets or workflow changes in this release.",
+  "reason": "Keep confirmed orders awaiting review when a stock adjustment involuntarily releases their reservation; preserve accepted Main operational hotfixes and all financial/source controls.",
+  "validation": "Reproduced full, partial and damage releases on the unchanged runtime; focused disposable adjustment, invoice immutability, rollback, replay and deliberate-release compatibility checks plus two-connection MySQL current-read proof; existing consolidated CI owner and locked Pint.",
+  "recovery": "Reviewed forward code recovery retaining any emitted immutable status/activity evidence; no inventory restoration, historical backfill, invoice modification, schema rollback or automatic database restore.",
   "files": {
-    "composer.lock": {
+    "app/Services/Inventory/InventoryAdjustmentService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "288b56aafe4934b1a92914b39f9536a567bacb138992cb30e2c8c3962532c4f5"
+      "sha256": "e758604e9cffc73ce7496c649de3cb76f22b2eefecf6e85b7b78143a7f1dd84f"
+    },
+    "app/Services/Inventory/InventoryService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2d7ce261d70034a3135f57206039e3712a47d1b9fb0e0b5eef8a31fe63759616"
+    },
+    "app/Services/Orders/OrderReservationShortfallService.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "fc4b1a44b23cb2a2af2f829a91d27aa290d681b578f2e8e5002a1f6236fce198"
+    },
+    "tests/Feature/Inventory/InventoryAdjustmentTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "f62d46ddd706a7653a6823bfb6af54f5c962af608bb080d533aeef16208d1ed2"
     }
-  }
+  },
+  "migrations": {}
 }

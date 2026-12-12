@@ -13,6 +13,8 @@ use App\Models\InventoryAllocationAccount;
 use App\Models\InventoryAllocationBalance;
 use App\Models\InventoryAllocationEvent;
 use App\Models\InventoryAllocationReservationLine;
+use App\Models\InventoryReservation;
+use App\Models\Order;
 use App\Models\ProductInventory;
 use App\Models\PurchaseReceiptItem;
 use App\Models\User;
@@ -97,6 +99,14 @@ class InventoryAdjustmentService
         unset($entry);
 
         return DB::transaction(function () use ($prepared, $actor, $group): array {
+            // Shipment locks the parent first. Use the same order before stock locks
+            // when an adjustment may involuntarily release an Order reservation.
+            $inventoryIds = array_map(fn (array $entry): int => $entry['inventory']->id,
+                array_filter($prepared, fn (array $entry): bool => in_array($entry['data']->type, ['saleable_decrease', 'mark_damaged'], true)));
+            $lockedOrderIds = $this->reservationOrderIds($inventoryIds);
+            if ($lockedOrderIds !== []) {
+                Order::query()->whereKey($lockedOrderIds)->orderBy('id')->lockForUpdate()->get();
+            }
             $posted = [];
             foreach ($prepared as $index => $entry) {
                 $data = $entry['data'];
@@ -105,6 +115,10 @@ class InventoryAdjustmentService
                 }
                 $inventory = ProductInventory::query()->lockForUpdate()->findOrFail($data->inventoryId);
                 $this->authorizeAdjustment($actor, $inventory, $data);
+                if (in_array($data->type, ['saleable_decrease', 'mark_damaged'], true)
+                    && array_diff($this->reservationOrderIds([$inventory->id], currentRead: true), $lockedOrderIds) !== []) {
+                    throw ValidationException::withMessages(["lines.{$index}" => 'Order reservations changed while preparing this adjustment. Reload and review again.']);
+                }
                 $receiptItem = $entry['receipt_item'];
                 $availableDelta = match ($data->type) {
                     'saleable_increase', 'restore_damaged' => $data->quantity,
@@ -251,6 +265,25 @@ class InventoryAdjustmentService
 
             return $posted;
         }, 5);
+    }
+
+    /** @return array<int, int> */
+    private function reservationOrderIds(array $inventoryIds, bool $currentRead = false): array
+    {
+        if ($inventoryIds === []) {
+            return [];
+        }
+
+        return InventoryReservation::query()
+            ->join('order_items as adjustment_order_items', 'adjustment_order_items.id', '=', 'inventory_reservations.order_item_id')
+            ->whereIn('inventory_reservations.product_inventory_id', $inventoryIds)
+            ->where('inventory_reservations.status', InventoryReservationStatus::Active->value)
+            // A locking read is required for the post-stock-lock recheck: MySQL
+            // REPEATABLE READ would otherwise reuse the initial planning snapshot.
+            ->when($currentRead, fn ($query) => $query->lockForUpdate())
+            ->orderBy('inventory_reservations.id')
+            ->get(['inventory_reservations.id', 'adjustment_order_items.order_id'])
+            ->pluck('order_id')->unique()->sort()->values()->all();
     }
 
     /** @return array{data:InventoryAdjustmentData,inventory:ProductInventory,receipt_item:?PurchaseReceiptItem} */

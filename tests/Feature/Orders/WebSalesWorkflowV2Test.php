@@ -119,7 +119,8 @@ class WebSalesWorkflowV2Test extends TestCase
         $nameResults = $field->getSearchResults('MSI Cyborg');
         $this->assertArrayHasKey($product->id, $nameResults);
         $this->assertSame(150, config('product_matching.candidate_limit'));
-        $this->assertArrayNotHasKey($product->id, app(ProductSearchOptions::class)->search(
+        // Literal SKU search must survive the cap, while selected source state remains valid.
+        $this->assertArrayHasKey($product->id, app(ProductSearchOptions::class)->search(
             $product->sku, ProductMatchContext::WebSales, $owner, $warehouse->id,
         ));
         $idempotencyKey = (string) Str::uuid();

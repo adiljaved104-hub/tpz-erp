@@ -99,6 +99,10 @@ class TaxInvoiceService
         }
         $data['title_mode'] ??= ProductTitleMode::Auto->value;
         $data['terms_profile'] ??= TaxInvoiceTermsProfile::Auto->value;
+        if (is_string($data['customer_trn'] ?? null)) {
+            $trn = trim($data['customer_trn']);
+            $data['customer_trn'] = $trn === '' ? null : $trn;
+        }
         $validated = validator($data, [
             'customer_name' => ['required', 'string', 'max:255'], 'customer_address' => ['required', 'string', 'max:2000'],
             'customer_trn' => ['nullable', 'string', 'regex:/^[0-9]{15}$/'],

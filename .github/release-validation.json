@@ -1,13 +1,28 @@
 {
   "version": 1,
-  "reason": "Owner-approved documentation-only Codex credit-efficiency policy, preserving every existing project safeguard.",
-  "validation": "Review the appended guidance and two-file scope; validate its exact protected-file hash and run normal mandatory PR CI without manual duplicate runs.",
-  "recovery": "Revert only the documentation policy and its release declaration through a normal protected PR; no application, database, dependency, credential or deployment change.",
+  "reason": "Repair recursive marketplace invoice action rendering and exact SKU candidate exclusion while preserving optional TRN, authorization, immutable invoices and stock ownership.",
+  "validation": "Reuse accepted operational and reservation evidence; focused disposable MySQL invoice/Livewire cases and SQLite stock/scope/search regressions, locked Pint and mandatory current-base consolidated ERP CI.",
+  "recovery": "Use a reviewed forward application correction retaining issued invoice snapshots, durable numbering and audit evidence; no database restore, historical invoice issuance, stock backfill or schema rollback.",
   "files": {
-    "AGENTS.md": {
+    "app/Services/Invoices/MarketplaceOrderInvoiceService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "b3afa4e099ee991fea0aa051d4e378a1595ef4de1f2a1c929e0b5a5e8cd69ec6"
+      "sha256": "76f6be11c01e0eeffcc43eb7576a53d579d43ab89d252a245581df6ecf9b8be3"
+    },
+    "app/Services/Invoices/TaxInvoiceService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "c9a82a8dbdcc4fe290078d496aa4db63bd37873561c9479cf6f2799d0f26763f"
+    },
+    "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "17dd7ec23240f4c124741e3d7028af0ca219ea0782437509da51d85347cfce9f"
+    },
+    "tests/Feature/ProductIntelligence/ProductSelectorIntegrationTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "4ff05c0177865193e6cbeea9f72977034f0721914e068d8aa9f387527c35dab0"
     }
   },
   "migrations": {}

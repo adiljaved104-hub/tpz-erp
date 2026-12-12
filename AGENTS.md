@@ -51,3 +51,13 @@
 - Use medium reasoning effort for routine tasks where selectable.
 - Keep progress updates and documentation concise and proportional to the task.
 - Credit savings never weaken security, authorization, inventory or accounting integrity, business rules, migration/protected-file validation, Owner approval requirements or deployment safeguards. All existing project rules remain in effect.
+
+## Risk-aware ERP development
+
+- This policy applies to every ERP improvement in all current and future Codex sessions. Production operational continuity is the highest priority. Preserve existing safeguards and prioritize active operational hotfixes and security remediation.
+- Evaluate advantages and disadvantages together. Identify material risks and implement proportionate mitigations as part of the change.
+- Consider production stability, performance, security, data integrity, scalability, maintainability and employee experience.
+- Prevent regressions with proportionate automated testing of affected behavior and critical business invariants. Reuse applicable successful evidence; always satisfy required CI gates.
+- Include recovery safeguards and post-deployment monitoring appropriate to the release risk, with clear success criteria and a response if checks fail. Documentation-only changes require no VPS deployment.
+- Before production deployment, disclose unresolved risks and their operational impact to the Owner, and obtain all required authorizations. Do not silently accept risks or weaken security, inventory, accounting, database or deployment protections.
+- Prefer the simplest justified implementation. Keep risk notes concise in the existing task or PR; avoid unnecessary architecture, documentation, duplicate builds and repeated unchanged tests.

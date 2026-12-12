@@ -7,7 +7,7 @@
     "app/Services/Invoices/MarketplaceOrderInvoiceService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "efc40c5cf4ffb57328c9edba811b39df03bb50fbf02d83facdf3435e79c4ab66"
+      "sha256": "107a0d1f5d995fe7b18b89db820ad8513df2b369f51040209087c04dab1d7beb"
     },
     "app/Services/Invoices/TaxInvoiceService.php": {
       "kind": "protected",
@@ -17,7 +17,7 @@
     "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "42c75ff9ded27fe89defd1e0aa87ffada7182c0e56f46a587c6b45e2abe9a083"
+      "sha256": "c7dadbbd8a1e771a9cd1423e6d528d6182d57280d191cc509ebb89ed42bf389d"
     },
     "tests/Feature/ProductIntelligence/ProductSelectorIntegrationTest.php": {
       "kind": "protected",

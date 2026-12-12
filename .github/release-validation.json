@@ -1,13 +1,48 @@
 {
   "version": 1,
-  "reason": "Owner-approved documentation-only Codex credit-efficiency policy, preserving every existing project safeguard.",
-  "validation": "Review the appended guidance and two-file scope; validate its exact protected-file hash and run normal mandatory PR CI without manual duplicate runs.",
-  "recovery": "Revert only the documentation policy and its release declaration through a normal protected PR; no application, database, dependency, credential or deployment change.",
+  "reason": "DRAFT OWNER DECISION: PR317 invoice/TRN/SKU/legacy-duplicate corrections and PR307 H3.1 UI on the currently deployed dependency set, plus approved AGENTS policy. Reservation PR311 is excluded pending its ordinary-order recovery review. Explicitly defer PR309's undeployed dependency update with its history preserved; Owner approval required.",
+  "validation": "All operational and UI source file blobs match accepted PR317 and PR307 heads; composer.lock exactly matches live baseline e41cc784 and all four dependency blobs are frozen. Reuse accepted source tests; normal mandatory CI must validate this revised tree. Build the final UI assets once for release, preserve authorization/invoice/stock invariants and require Owner browser acceptance before Main UI promotion.",
+  "recovery": "Requires explicit Owner approval of temporary source dependency deferral and exact release/window. Retain current actual vendor/dependency set and code/assets/cache recovery evidence. Use reviewed forward code recovery without changing issued records, restoring live databases, resetting protected branches or activating automation; reintroduce the accepted PR309 lock in a later separately validated protected security release.",
   "files": {
+    "app/Services/Invoices/MarketplaceOrderInvoiceService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "107a0d1f5d995fe7b18b89db820ad8513df2b369f51040209087c04dab1d7beb"
+    },
+    "app/Services/Invoices/TaxInvoiceService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "c1732d8bc866e5de8f9f6eb99a1b1801885f30fce762fbe7eb6d2331b597872b"
+    },
+    "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "c7dadbbd8a1e771a9cd1423e6d528d6182d57280d191cc509ebb89ed42bf389d"
+    },
+    "tests/Feature/ProductIntelligence/ProductSelectorIntegrationTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "4ff05c0177865193e6cbeea9f72977034f0721914e068d8aa9f387527c35dab0"
+    },
+    "tests/Feature/Orders/WebSalesWorkflowV2Test.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "a3380fc6ccc550979ee1483e5f6135a4056a62ceb4052536fb747b79ad7f770c"
+    },
+    "tests/Feature/Navigation/WorkspaceRecordDialogRuntimeTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "3e7cb25859a75171eb58c14cb6577b58146c3c7fcfbca971911089bff235eb8d"
+    },
+    "composer.lock": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "386eaa9cea6c6c05525ee3c9fbd5a0dbd14cc7fe5acbe823ae834b9cd9c690c3"
+    },
     "AGENTS.md": {
       "kind": "protected",
       "status": "M",
-      "sha256": "b3afa4e099ee991fea0aa051d4e378a1595ef4de1f2a1c929e0b5a5e8cd69ec6"
+      "sha256": "337b3ee04cc888f8cf6fe588ea9ffcdb528a717d6aa596b8f0bdc10644e4c64e"
     }
   },
   "migrations": {}

@@ -66,7 +66,7 @@ class OrderResource extends Resource
         }
 
         $query = app(OrderReadService::class)->standardOrders($user)
-            ->with(['platform:id,name,code', 'warehouse:id,name,code', 'handledBy:id,name'])
+            ->with(['platform:id,name,code,status,automatic_tax_invoice_enabled', 'warehouse:id,name,code', 'handledBy:id,name'])
             ->withCount(['customerReturns as returns_count', 'warrantyRepairs as warranty_cases_count'])
             ->withExists(['customerReturns as is_refunded' => fn ($returns) => $returns->whereHas('refund')]);
 

@@ -10,7 +10,7 @@ final class NativeQuotationFormLayout
 {
     public static function configure(Schema $schema): Schema
     {
-        $details = $customer = $notes = $remaining = [];
+        $details = $customer = $notes = $remaining = $totals = [];
         foreach ($schema->getComponents(withHidden: true) as $component) {
             if ($component instanceof Section && $component->getHeading() === 'Quotation Details') {
                 foreach ($component->getChildSchema()->getComponents(withHidden: true) as $field) {
@@ -23,8 +23,10 @@ final class NativeQuotationFormLayout
                         $details[] = $field;
                     }
                 }
+            } elseif ($component instanceof Section && $component->getHeading() === 'Totals') {
+                $totals[] = $component->heading('Quotation Summary')->columnSpan(1)->extraAttributes(['class' => 'tpz-record-summary']);
             } else {
-                $remaining[] = $component->columnSpan($component instanceof Section && $component->getHeading() === 'Totals' ? 1 : 'full');
+                $remaining[] = $component->columnSpanFull();
             }
         }
 
@@ -34,6 +36,7 @@ final class NativeQuotationFormLayout
             ...$remaining,
             Section::make('Notes / Terms')->icon('heroicon-o-document-text')->schema($notes)
                 ->description('Existing document terms and per-line discount / VAT rules remain unchanged.'),
+            ...$totals,
         ]);
     }
 }

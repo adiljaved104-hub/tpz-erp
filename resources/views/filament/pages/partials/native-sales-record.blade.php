@@ -4,7 +4,7 @@
             @php($this->hasActionsModalRendered = true)
             {{-- The original mounted Action owns validation, idempotency and saving.
                  Render its schema inline in this ONE drawer, never in an overlapping popup. --}}
-            <form wire:submit="callMountedAction" class="tpz-native-sales-edit">
+            <form wire:submit="callMountedAction" class="tpz-native-sales-edit" data-native-sales-editor>
                 <div class="tpz-native-sales-edit-notice">{{ $editAction->getModalDescription() }}</div>
                 @if($editAction->getName() === 'editWebSale')
                     <section class="tpz-native-sales-edit-context"><h3>Products — unchanged</h3>

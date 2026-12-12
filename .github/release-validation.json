@@ -1,13 +1,68 @@
 {
   "version": 1,
-  "reason": "Owner-approved documentation-only Codex credit-efficiency policy, preserving every existing project safeguard.",
-  "validation": "Review the appended guidance and two-file scope; validate its exact protected-file hash and run normal mandatory PR CI without manual duplicate runs.",
-  "recovery": "Revert only the documentation policy and its release declaration through a normal protected PR; no application, database, dependency, credential or deployment change.",
+  "reason": "DRAFT OWNER DECISION: consolidate PR317 invoice/TRN/SKU/duplicate protection, PR311 reservation correction and PR307 H3.1 UI. Explicitly defer PR309's undeployed dependency update by pinning the exact current live Staging composer.lock; preserve PR309 history and all security controls. Include approved AGENTS policy PR314.",
+  "validation": "Validate all component file blobs against accepted heads and the lock against live baseline e41cc784; reuse unchanged focused evidence and builds, then run mandatory exact-tree combined CI with the frozen dependencies. Rebuild assets only for this final UI tree. Verify live baseline/dependencies and scoped runtime before deployment; Owner browser acceptance required before Main UI promotion.",
+  "recovery": "Requires explicit Owner approval of temporary source dependency deferral and exact release/window. Retain current actual vendor/dependency set and code/assets/cache recovery evidence. Use reviewed forward code recovery without changing issued records, restoring live databases, resetting protected branches or activating automation; reintroduce the accepted PR309 lock in a later separately validated protected security release.",
   "files": {
+    "app/Services/Invoices/MarketplaceOrderInvoiceService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "107a0d1f5d995fe7b18b89db820ad8513df2b369f51040209087c04dab1d7beb"
+    },
+    "app/Services/Invoices/TaxInvoiceService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "c1732d8bc866e5de8f9f6eb99a1b1801885f30fce762fbe7eb6d2331b597872b"
+    },
+    "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "c7dadbbd8a1e771a9cd1423e6d528d6182d57280d191cc509ebb89ed42bf389d"
+    },
+    "tests/Feature/ProductIntelligence/ProductSelectorIntegrationTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "4ff05c0177865193e6cbeea9f72977034f0721914e068d8aa9f387527c35dab0"
+    },
+    "tests/Feature/Orders/WebSalesWorkflowV2Test.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "a3380fc6ccc550979ee1483e5f6135a4056a62ceb4052536fb747b79ad7f770c"
+    },
+    "app/Services/Inventory/InventoryAdjustmentService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "e758604e9cffc73ce7496c649de3cb76f22b2eefecf6e85b7b78143a7f1dd84f"
+    },
+    "app/Services/Inventory/InventoryService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2d7ce261d70034a3135f57206039e3712a47d1b9fb0e0b5eef8a31fe63759616"
+    },
+    "app/Services/Orders/OrderReservationShortfallService.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "fc4b1a44b23cb2a2af2f829a91d27aa290d681b578f2e8e5002a1f6236fce198"
+    },
+    "tests/Feature/Inventory/InventoryAdjustmentTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "f62d46ddd706a7653a6823bfb6af54f5c962af608bb080d533aeef16208d1ed2"
+    },
+    "tests/Feature/Navigation/WorkspaceRecordDialogRuntimeTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "3e7cb25859a75171eb58c14cb6577b58146c3c7fcfbca971911089bff235eb8d"
+    },
+    "composer.lock": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "386eaa9cea6c6c05525ee3c9fbd5a0dbd14cc7fe5acbe823ae834b9cd9c690c3"
+    },
     "AGENTS.md": {
       "kind": "protected",
       "status": "M",
-      "sha256": "b3afa4e099ee991fea0aa051d4e378a1595ef4de1f2a1c929e0b5a5e8cd69ec6"
+      "sha256": "337b3ee04cc888f8cf6fe588ea9ffcdb528a717d6aa596b8f0bdc10644e4c64e"
     }
   },
   "migrations": {}

@@ -126,6 +126,7 @@ class MarketplaceOrderInvoiceService
                 if ($state->tax_invoice_id !== null) {
                     throw ValidationException::withMessages(['invoice' => 'This Invoice was voided. Use the existing authorized correction workflow; do not automatically reissue it.']);
                 }
+                $this->assertNoUnlinkedIssuedInvoice($locked);
                 if ($metadata !== null) {
                     $this->saveMetadata($locked, $metadata, $actor);
                 }
@@ -176,8 +177,20 @@ class MarketplaceOrderInvoiceService
         });
     }
 
+    public function assertNoUnlinkedIssuedInvoice(Order $order): void
+    {
+        $references = array_values(array_filter([mb_strtolower(trim((string) $order->reference)), mb_strtolower(trim((string) $order->external_order_number))], fn (string $reference): bool => $reference !== ''));
+        if (TaxInvoice::query()->where('status', 'issued')->whereNull('source_order_id')->whereIn(DB::raw('LOWER(TRIM(order_reference))'), $references)->exists()) {
+            throw ValidationException::withMessages(['invoice' => 'An issued Tax Invoice already matches this Order or marketplace reference without a confirmed Order link. An authorized invoice review is required before another Invoice can be generated. Existing Invoices have not been changed.']);
+        }
+    }
+
     private function saveMetadata(Order $order, array $data, User $actor): void
     {
+        if (is_string($data['invoice_customer_trn'] ?? null)) {
+            $trn = trim($data['invoice_customer_trn']);
+            $data['invoice_customer_trn'] = $trn === '' ? null : $trn;
+        }
         $data = validator($data, [
             'invoice_customer_name' => 'required|string|max:255',
             'invoice_customer_address' => 'required|string|max:2000',

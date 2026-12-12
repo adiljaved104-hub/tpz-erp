@@ -49,6 +49,9 @@ class TaxInvoiceService
                 if ($existing && $existing->idempotency_key !== ($data['idempotency_key'] ?? null)) {
                     throw ValidationException::withMessages(['source_order_id' => 'This Order already has an issued Tax Invoice. Open its existing Invoice.']);
                 }
+                if (! $existing) {
+                    app(MarketplaceOrderInvoiceService::class)->assertNoUnlinkedIssuedInvoice($source);
+                }
 
                 return $this->issue($data, $actor, $reservedInvoiceNumber);
             });
@@ -99,6 +102,10 @@ class TaxInvoiceService
         }
         $data['title_mode'] ??= ProductTitleMode::Auto->value;
         $data['terms_profile'] ??= TaxInvoiceTermsProfile::Auto->value;
+        if (is_string($data['customer_trn'] ?? null)) {
+            $trn = trim($data['customer_trn']);
+            $data['customer_trn'] = $trn === '' ? null : $trn;
+        }
         $validated = validator($data, [
             'customer_name' => ['required', 'string', 'max:255'], 'customer_address' => ['required', 'string', 'max:2000'],
             'customer_trn' => ['nullable', 'string', 'regex:/^[0-9]{15}$/'],
@@ -201,6 +208,9 @@ class TaxInvoiceService
                 }
                 if ($managedSource && $sourceOrder->taxInvoices()->where('status', 'issued')->exists()) {
                     throw ValidationException::withMessages(['source_order_id' => 'This marketplace Order already has an issued Tax Invoice. Open its existing Invoice.']);
+                }
+                if ($managedSource) {
+                    app(MarketplaceOrderInvoiceService::class)->assertNoUnlinkedIssuedInvoice($sourceOrder);
                 }
                 $platformName = $orderAtIssue->marketplace_platform_id === null
                     ? null

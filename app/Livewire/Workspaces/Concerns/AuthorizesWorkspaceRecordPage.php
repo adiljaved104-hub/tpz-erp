@@ -45,7 +45,7 @@ trait AuthorizesWorkspaceRecordPage
         }
         $record = $this->record ?? null;
         abort_unless($record instanceof Model, 404);
-        $fresh = $resource::getEloquentQuery()->whereKey($record->getKey())->first();
+        $fresh = WorkspaceModules::recordQuery($module)->whereKey($record->getKey())->first();
         abort_unless($fresh && $resource::canView($fresh), 403);
         if ($operation === 'edit') {
             abort_unless($resource::canEdit($fresh), 403);
@@ -59,7 +59,9 @@ trait AuthorizesWorkspaceRecordPage
     protected function resolveRecord(int|string $key): Model
     {
         // Do not rely on a potentially less-scoped classic route binding.
-        return static::getResource()::getEloquentQuery()->whereKey($key)->firstOrFail();
+        [$module] = WorkspaceRecordPages::contextFor(static::class) ?? abort(404);
+
+        return WorkspaceModules::recordQuery($module)->whereKey($key)->firstOrFail();
     }
 
     public function getHeading(): string|Htmlable|null

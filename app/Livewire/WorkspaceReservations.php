@@ -40,6 +40,10 @@ class WorkspaceReservations extends Component
 
     public string $platform = '';
 
+    public string $dateFrom = '';
+
+    public string $dateTo = '';
+
     #[Locked]
     public ?int $convertReservationId = null;
 
@@ -89,8 +93,14 @@ class WorkspaceReservations extends Component
             invoiceMetadata: ['invoice_customer_name' => $this->convertInvoiceName, 'invoice_customer_address' => $this->convertInvoiceAddress, 'invoice_description' => $this->convertInvoiceTitle]);
         $this->convertReservationId = null;
         $this->dispatch('workspace-stock-changed');
+        $open = Action::make('openSalesOrder')->label('Open Sales Order');
+        if ($this->salesOnly && $this->includeIndependentSalesHolds) {
+            $open->dispatch('sales-workspace-linked-order', ['id' => $order->id]);
+        } else {
+            $open->url(OrderResource::getUrl('view', ['record' => $order]));
+        }
         Notification::make()->success()->title(($ship ? 'Converted and shipped: ' : 'Converted to ').$order->reference)
-            ->actions([Action::make('openSalesOrder')->label('Open Sales Order')->url(OrderResource::getUrl('view', ['record' => $order]))])->send();
+            ->actions([$open])->send();
     }
 
     public function cancelConvert(): void
@@ -100,13 +110,21 @@ class WorkspaceReservations extends Component
 
     public function applyFilters(): void
     {
-        $this->validate(['search' => ['string', 'max:200'], 'status' => ['in:,active,released,fulfilled'], 'location' => ['nullable', 'integer', 'min:1'], 'platform' => ['nullable', 'integer', 'min:1']]);
+        $this->validate(['search' => ['string', 'max:200'], 'status' => ['in:,active,released,fulfilled'], 'location' => ['nullable', 'integer', 'min:1'], 'platform' => ['nullable', 'integer', 'min:1'],
+            'dateFrom' => ['nullable', 'date_format:Y-m-d'], 'dateTo' => ['nullable', 'date_format:Y-m-d', ...($this->dateFrom !== '' ? ['after_or_equal:dateFrom'] : [])]]);
+        $this->resetPage('reservation-page');
+    }
+
+    public function selectStatus(string $status): void
+    {
+        abort_unless(in_array($status, ['', 'active', 'fulfilled', 'released'], true), 422);
+        $this->status = $status;
         $this->resetPage('reservation-page');
     }
 
     public function resetFilters(): void
     {
-        $this->reset('search', 'status', 'location', 'platform');
+        $this->reset('search', 'status', 'location', 'platform', 'dateFrom', 'dateTo');
         $this->resetPage('reservation-page');
     }
 
@@ -148,6 +166,8 @@ class WorkspaceReservations extends Component
             ->when($this->orderId !== null, fn ($q) => $q->whereHas('orderItem', fn ($q) => $q->where('order_id', $this->orderId)))
             ->when($this->salesOnly && ! $includeIndependent, fn ($q) => $q->whereHas('orderItem.order', fn ($q) => $q->whereNull('web_sales_channel')))
             ->when($filters && $this->status !== '', fn ($q) => $q->where('status', $this->status))
+            ->when($filters && preg_match('/^\d{4}-\d{2}-\d{2}$/', $this->dateFrom), fn ($q) => $q->whereDate('reserved_at', '>=', $this->dateFrom))
+            ->when($filters && preg_match('/^\d{4}-\d{2}-\d{2}$/', $this->dateTo), fn ($q) => $q->whereDate('reserved_at', '<=', $this->dateTo))
             ->when($filters && $this->location !== '', fn ($q) => $q->where('warehouse_id', $this->location))
             ->when($filters && $this->platform !== '', fn ($q) => $q->where(fn ($q) => $q->where('marketplace_platform_id', $this->platform)->orWhereHas('orderItem.order', fn ($q) => $q->where('marketplace_platform_id', $this->platform))))
             ->with([...OperationalProductDisplay::eagerLoads(), 'warehouse:id,name', 'orderItem.order', 'reservedBy:id,name', 'inventory'])
@@ -217,6 +237,9 @@ class WorkspaceReservations extends Component
         $releaseAllowed = $rows->getCollection()->mapWithKeys(fn ($row) => [$row->id => $this->canRelease($row)]);
 
         return view('livewire.workspace-reservations', [
+            'reservationCounts' => $this->salesOnly && $this->includeIndependentSalesHolds
+                ? $this->query(false)->reorder()->toBase()->selectRaw("COUNT(*) AS total, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status = 'fulfilled' THEN 1 ELSE 0 END) AS fulfilled, SUM(CASE WHEN status = 'released' THEN 1 ELSE 0 END) AS released")->first()
+                : null,
             'convertPending' => $this->convertReservationId ? $this->query(false)->findOrFail($this->convertReservationId) : null,
             'conversion' => app(ManualReservationOrderConversion::class),
             'locations' => $this->query(false)->get()->pluck('warehouse')->unique('id')->pluck('name', 'id'),

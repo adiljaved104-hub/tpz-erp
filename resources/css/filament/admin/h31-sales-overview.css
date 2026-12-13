@@ -69,7 +69,8 @@ html.tpz-native-workspace .tpz-reference-sales.tpz-sales-overview-final .tpz-ref
 .tpz-sales-overview-final .tpz-native-record-table .tpz-b74-product { line-height:1.2; }
 .tpz-sales-overview-final .tpz-native-record-table .tpz-product-display>:is(strong,span) { line-height:1.2; }
 .tpz-sales-overview-final .tpz-native-record-table .tpz-b74-product>div>small { font-size:10px; line-height:1.2; }
-html.tpz-native-workspace:has(.tpz-sales-overview-final) body:not(.tpz-accounting-body) .fi-sidebar .fi-sidebar-item.fi-active>.fi-sidebar-item-btn[href*="sales-workspace"] { background:#00c878 !important; background-color:#00c878 !important; color:#fff !important; }
+/* The Sales root persists across sub-tabs and native detail/edit drawers. */
+html.tpz-native-workspace:has(.tpz-reference-sales) body:not(.tpz-accounting-body) .fi-sidebar .fi-sidebar-item.fi-active>.fi-sidebar-item-btn[href*="sales-workspace"] { background:#00c878 !important; background-color:#00c878 !important; color:#fff !important; }
 html.tpz-native-workspace:has(.tpz-sales-overview-final) body:not(.tpz-accounting-body) :is(.fi-sidebar,.fi-sidebar-header,.fi-topbar) { background:linear-gradient(110deg,#062544,#073356); }
 html:has(.tpz-sales-overview-final) .fi-main { padding-top:0; }
 html:has(.tpz-sales-overview-final) .fi-page-header-main-ctn { padding-block:14px; }

@@ -20,6 +20,9 @@ root=/home/tpzadmin/.tpz-deployments
 helper=/usr/local/lib/tpz-staging-automation/Apply-TpzRelease.sh
 [[ -f "$helper" && ! -L "$helper" && "$(stat -c %U "$helper")" == root ]]
 [[ ! -w "$helper" && ! -w "$(dirname "$helper")" ]]
+# An isolated OS identity and installed acceptance evidence are prerequisites,
+# independently of GitHub flags. Never treat the shared Owner account as isolated.
+/usr/bin/python3 /usr/local/lib/tpz-staging-automation/commissioning-check.py
 upload=
 cleanup() { [[ -z "$upload" ]] || rm -f -- "$upload"; }
 trap cleanup EXIT
@@ -33,4 +36,8 @@ timeout 120 head -c 104857601 > "$upload"
 ln -- "$upload" "$root/$asset"
 rm -f -- "$upload"
 upload=$root/$asset
-TPZ_AUTOMATED_STAGING=true bash "$helper" staging "$target" "$baseline" tpz_erp_staging '' false "$asset" "$hash"
+# The installed bounded coordinator must acquire shared locks, validate runtime,
+# drain all scoped workers, exclude producers, verify recovery/health and hold on
+# failure. It runs Laravel/helper work as the isolated unprivileged Staging user.
+# No generic shell, arbitrary sudo or direct Main helper call is accepted here.
+sudo -n -- /usr/local/lib/tpz-staging-automation/Runtime-TpzStaging.py "$target" "$baseline" "$asset" "$hash"

@@ -9,7 +9,7 @@
                         {{-- All descriptions and configurations remain saved order snapshots. --}}
                         <x-products.operational-order-items :items="collect([$item])" :show-images="true" />
                         @if($item->upgradeSelection)<small class="block text-gray-500">{{ $item->upgradeSelection->description() }}</small>@endif
-                        @if($showStockSources && $item->reservation?->allocationLines->isNotEmpty())<small class="block text-gray-500">Stock consumption: {{ $item->reservation->allocationLines->map(fn ($line) => ($line->account?->name ?? 'Unavailable source').' × '.$line->quantity)->join(', ') }}</small>@endif
+                        @if($showStockSources)<small class="block text-gray-500">Stock source: {{ \App\Filament\Resources\WebSalesOrders\Schemas\WebSalesOrderInfolist::stockSourceLabel($item) }}</small>@endif
                     </td>
                     <td class="text-right">{{ number_format($item->ordered_quantity) }}</td>
                     @if($showPrices)<td class="text-right">{{ number_format((float) $item->selling_price, 2) }}</td><td class="text-right font-semibold">{{ number_format((float) $item->line_total, 2) }}</td>@endif

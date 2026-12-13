@@ -32,6 +32,8 @@ jobs:
           bash scripts/deployment/tests/staging-policy.test.sh
           bash scripts/deployment/tests/deployment-lock.test.sh
           bash scripts/deployment/tests/staging-receiver.test.sh
+          python3 -m unittest discover -s scripts/deployment/tests -p 'commissioning*.py' -v
+          node --test scripts/deployment/tests/main-review.test.cjs scripts/deployment/tests/release-status.test.cjs
           node --test scripts/deployment/tests/staging-review.test.cjs
           node --test scripts/deployment/tests/staging-assets.test.cjs
       - name: Classify scope (never an authorization decision)
@@ -141,6 +143,7 @@ jobs:
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/staging' &&
       vars.TPZ_STAGING_AUTODEPLOY == 'owner-approved-v1' &&
+      vars.TPZ_STAGING_COMMISSIONING == 'isolated-runtime-v1' &&
       needs.scope.outputs.eligible == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -213,11 +216,16 @@ jobs:
           printf '### Staging deployment: %s\n\nBaseline: `%s`\n\nTarget: `%s`\n\nInspect retained VPS RELEASE_EVIDENCE on failure. Do not blindly rerun. Browser acceptance is required before Main promotion.\n' "$RESULT" "$BASELINE" "$TARGET" >> "$GITHUB_STEP_SUMMARY"
 
   report:
+    permissions:
+      contents: read
     needs: [scope, validate, authorize, deploy]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
       - name: Validation and delivery report (includes blocked or skipped deployment)
         env:
           SCOPE: ${{ needs.scope.result }}
@@ -229,3 +237,20 @@ jobs:
           TARGET: ${{ github.sha }}
         run: |
           printf '### Staging delivery report\n\nTarget: `%s`\n\nBaseline: `%s`\n\nScope: %s (eligible: %s)\n\nRelevant CI: %s\n\nOwner authorization: %s\n\nDeployment: %s\n\nA skipped deployment is not a deployed release. See the runbook for activation and failure recovery.\n' "$TARGET" "$BASELINE" "$SCOPE" "$ELIGIBLE" "$VALIDATION" "$AUTHORIZATION" "$DEPLOYMENT" >> "$GITHUB_STEP_SUMMARY"
+      - name: Write sanitized release history for B9.6
+        env:
+          RELEASE_ENVIRONMENT: staging
+          SCOPE: ${{ needs.scope.result }}
+          VALIDATION: ${{ needs.validate.result }}
+          AUTHORIZATION: ${{ needs.authorize.result }}
+          DEPLOYMENT: ${{ needs.deploy.result }}
+          BASELINE: ${{ needs.scope.outputs.baseline }}
+          TARGET: ${{ github.sha }}
+        run: node scripts/deployment/release-status.cjs > release-status.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: release-status-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release-status.json
+          if-no-files-found: error
+          retention-days: 30

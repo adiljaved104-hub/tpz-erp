@@ -216,3 +216,59 @@ This review does not read back live secrets/variables, environment settings,
 effective rulesets, server state or SSH configuration. Those are explicitly
 outstanding commissioning evidence. No credential, flag, server setting,
 repository visibility, Staging release or Main release is changed by this plan.
+
+## December 13 commissioning continuation — delivery remains disabled
+
+Main PR316 was reported successfully deployed at `261eac185dad3b5f8642a3a9d441c345d7fdc8cb`,
+HTTP200, three workers running, default lease2100; Staging was unchanged. PR319 is
+already protected-integrated at `47de4300fb54b4956eaef2b61b31cb04677bff5a` and takes
+priority through its separately guarded manual release. No dependency/migration
+catch-up is needed between its accepted live Staging baseline and release tree.
+Keep the accepted dependency freeze and the reservation regression exclusion.
+Owner Sales Workspace browser acceptance precedes protected Main UI promotion.
+
+This revision reconciles #299 with PR319, preserving all application/assets,
+schema and four dependency files byte-for-byte. It does not commission anything.
+
+The earlier shared-`tpzadmin` forced-key proposal is insufficient for the required
+OS/runtime isolation. The receiver now requires `tpz-staging-deploy`, actual denial
+of Main traversal/read/write, and a root-controlled `commissioned.json`. Its
+`proofs` must contain every field in `commissioning-check.py`, all true, and its
+`installed_sha256` must match the installed receiver, apply helper, commissioning
+checker and `Runtime-TpzStaging.py`. Do not create this receipt merely to get past
+the gate. B9.4 must install/review the bounded runtime coordinator, prove helper,
+worker/FPM identity, permissions, source/origin, shared-lock participation and
+recovery compatibility, and record Owner activation approval. No account, ACL,
+sudo, FPM, credential or environment changes are executed by this revision.
+
+The runtime coordinator is an outstanding commissioning dependency, not a bundled
+or installed implementation here. Reuse the successfully executed supervised
+controller's PHP `-r`, private FastCGI required-capability/OPcache verification,
+all-connection drain, scheduler exclusion, configuration/runtime backups and
+failure holds when porting it; do not loosen checks or rerun unrelated suites.
+Never grant CI general sudo or use the old shared Owner identity to pass isolation.
+`TPZ_STAGING_COMMISSIONING=isolated-runtime-v1` is an additional activation latch;
+leave it and both existing enablement/governance flags disabled until acceptance. The receiver
+now invokes only the fixed installed runtime coordinator through bounded noninteractive
+sudo; that coordinator is not supplied or commissioned here. A root-owned helper
+file alone cannot substitute for per-release worker/producer/health orchestration.
+Prove that the dedicated identity has no other sudo operation, and that the
+coordinator refuses Main and arbitrary paths/commands. Preserve an active Main
+reservation through its approved end even after the deploy process releases locks.
+
+`release-status.json` is a versioned, sanitized GitHub artifact for future B9.6:
+commit/baseline, run identity, gate results, deployment outcome, no automatic retry,
+and browser acceptance tracked separately. It contains no raw command output,
+credentials, database data or absolute server paths. B9.6 UI/storage is separate
+application development, not introduced by this infrastructure PR.
+
+The new Main workflow is **authorization preparation only**, has no SSH/deployment
+steps or secrets, and is off unless explicitly enabled. Genuine first-line Owner
+receipts use `[main-owner-authorized] target=<sha> baseline=<sha> start=<ISO8601> end=<ISO8601>`;
+replace `authorized` with `revoked` to revoke. Latest genuine exact-range decision
+wins. Bot/App decisions, stale refs, unprotected/unmerged Main and inactive/unbounded
+windows are denied. Urgent releases need no midnight wait. A separate infrastructure-
+only protected Main PR, restricted Main receiver/identity, scoped runtime coordinator,
+environment gate, supervised pilot/recovery evidence and Owner activation approval
+remain prerequisites for actual Main automation. No deployment is implied by an
+authorization artifact, a skipped job, green checks or either feature flag.

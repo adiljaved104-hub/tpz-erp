@@ -41,6 +41,9 @@ class EmbeddedViewSalesReservation extends ViewInventoryReservation
                 } elseif ($entry instanceof TextEntry) {
                     $name = $entry->getName();
                     if (in_array($name, ['reference', 'status', 'reserved_at'], true)) {
+                        if ($name === 'reference') {
+                            $entry->extraAttributes(['class' => 'tpz-record-reference']);
+                        }
                         $identity[] = $entry;
                     } elseif (in_array($name, ['product.sku', 'quantity', 'selling_price'], true)) {
                         $items[] = $entry;
@@ -65,12 +68,12 @@ class EmbeddedViewSalesReservation extends ViewInventoryReservation
         }
 
         return $schema->columns(['default' => 1, 'lg' => 2])->components([
-            Section::make('Reservation')->schema($identity)->columns(['default' => 1, 'md' => 3])->columnSpanFull(),
+            Section::make('Reservation')->schema($identity)->columns(['default' => 2, 'md' => 3])->compact()->columnSpanFull()->extraAttributes(['class' => 'tpz-record-identity']),
             View::make('filament.pages.partials.native-reservation-metrics')->viewData(['reservation' => $record])->columnSpanFull(),
             Section::make('Customer Information')->icon('heroicon-o-user')->schema([
-                TextEntry::make('reservation_customer')->label('Customer')->state($invoice?->customer_name)->placeholder('Not recorded / unavailable'),
-                TextEntry::make('reservation_phone')->label('Phone / WhatsApp')->state($invoice?->customer_phone)->placeholder('Not recorded / unavailable'),
-                TextEntry::make('reservation_address')->label('Billing Address')->state($invoice?->customer_address)->placeholder('Not recorded / unavailable'),
+                TextEntry::make('reservation_customer')->label('Customer')->state($invoice?->customer_name)->placeholder('Not recorded / unavailable')->inlineLabel(),
+                TextEntry::make('reservation_phone')->label('Phone / WhatsApp')->state($invoice?->customer_phone)->placeholder('Not recorded / unavailable')->inlineLabel(),
+                TextEntry::make('reservation_address')->label('Billing Address')->state($invoice?->customer_address)->placeholder('Not recorded / unavailable')->inlineLabel(),
             ]),
             Section::make('Delivery & Order Information')->icon('heroicon-o-truck')->schema($information)->columns(2),
             Section::make('Reserved Items')->icon('heroicon-o-cube')->schema($items)->columns(3)->columnSpanFull(),

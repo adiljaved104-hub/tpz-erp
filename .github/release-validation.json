@@ -1,13 +1,18 @@
 {
   "version": 1,
-  "reason": "Reconcile disabled Staging delivery with protected Staging e0a6f712c1229094435cbcbdb4c75c43c90aa3a7; preserve accepted security lockfile, operational changes, immutable schema and H3 source unchanged.",
-  "validation": "Current-target and candidate release validation, mandatory consolidated ERP regression and submitted-commit Pint; retain deployment guard tests and exact integrated Staging validation before any separately approved commissioning.",
-  "recovery": "Keep delivery flags, secrets and server configuration disabled; revert only infrastructure by an Owner-authorized protected PR. No server operation, deployment, schema rollback or Main release is performed.",
+  "reason": "Reconcile disabled PR299 automation with protected PR319 while requiring an isolated Staging identity and installed runtime commissioning; prepare genuine exact-commit Main authorization and sanitized B9.6 release history without changing application or dependency files.",
+  "validation": "Run only affected identity, receipt, status and receiver tests plus normal mandatory CI; preserve accepted application/regression evidence and verify all application, resource, dependency and migration blobs equal protected Staging.",
+  "recovery": "Keep all deployment flags and credentials disabled. No server/account/sudo/environment changes or deployments are performed. Runtime coordinator installation, supervised pilot/recovery and separate Owner activation remain mandatory; use forward protected recovery, never automatic DB restoration.",
   "files": {
+    ".github/workflows/main-release-authorization.yml": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "0d3f1a7869fa4839fb955b618d37187cd94cc71832a688b8f67180927ec78c7b"
+    },
     ".github/workflows/staging-delivery.yml": {
       "kind": "protected",
       "status": "A",
-      "sha256": "04801fbf41776d4da717c7eb8cd862a9459df07093e455f79cacdf8a7a129f86"
+      "sha256": "695f204466213b0b5d40215741a5eb599f61e14c0d2791acef80cffcb7b85a32"
     },
     "scripts/deployment/Apply-TpzRelease.sh": {
       "kind": "protected",
@@ -17,7 +22,7 @@
     "scripts/deployment/Deploy-TpzStagingCI.sh": {
       "kind": "protected",
       "status": "A",
-      "sha256": "e67aa37ff5c593d4fb7c8b52fec06ada808bf7b512b47d48675aadd081f84a0b"
+      "sha256": "2c25107c66d1ca2aca91730d4da8c5fbc1f9534385833bc75e94f61727bc32ef"
     },
     "scripts/deployment/README.md": {
       "kind": "protected",
@@ -27,7 +32,22 @@
     "scripts/deployment/Receive-TpzStagingCI.sh": {
       "kind": "protected",
       "status": "A",
-      "sha256": "fda9c774c03987251fad5aa938edb3b9bcfedbd742b978ec2e3647d12177c1d9"
+      "sha256": "ada58c6fb0d48329e4bc4d95c8bc18d6051da1cbbb0df0a24f3e1a20eb6e09f7"
+    },
+    "scripts/deployment/commissioning-check.py": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "274b7422d04ff23ce7d3cc8557224bad7e22c9d09a46d59296be20fb61607ff6"
+    },
+    "scripts/deployment/main-review.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "f20a77aa0f2029a2156990230922f553d2b444a741b13962088a307529a4aa9c"
+    },
+    "scripts/deployment/release-status.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "7e03300e40e1bca73472b3d341f7424d88da27cb88da3d00101ff410e05344d1"
     },
     "scripts/deployment/staging-policy.sh": {
       "kind": "protected",
@@ -39,10 +59,25 @@
       "status": "A",
       "sha256": "0a6f78caa4e44f17a1aab92dac8850b62b1a325031d3e5d305a98ba8a0132669"
     },
+    "scripts/deployment/tests/commissioning_test.py": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "ba86246b5fa6887327987599960c83cc99d4d59a3799e0793767ea7481082d96"
+    },
     "scripts/deployment/tests/deployment-lock.test.sh": {
       "kind": "protected",
       "status": "A",
       "sha256": "bfb07b0e235bcb4750864e51e3711b551f946c0b2d5c9b9b80addbb6080055a2"
+    },
+    "scripts/deployment/tests/main-review.test.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "561837cc0cd12998b8d6f108fead6ae294499db99d2c4492abecc2ef3be8518a"
+    },
+    "scripts/deployment/tests/release-status.test.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "919ab980612b2509ae13e6124eccad4789a4007428f975bb8288c53a80a16e44"
     },
     "scripts/deployment/tests/staging-assets.test.cjs": {
       "kind": "protected",

@@ -21,7 +21,7 @@ tar -czf "$temp/$asset" -C public build
 hash=$(sha256sum "$temp/$asset" | cut -d ' ' -f 1)
 # The key's forced command accepts only this grammar and archive bytes. The
 # administrator-owned installed helper is updated only through Owner approval.
-ssh "${ssh_opts[@]}" -T tpzadmin@187.53.133.85 \
+ssh "${ssh_opts[@]}" -T tpz-staging-deploy@187.53.133.85 \
     "tpz-staging-deploy $TARGET $BASELINE $asset $hash" < "$temp/$asset"
 for endpoint in admin/login up; do
     [[ "$(curl --proto '=https' --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' "https://staging.tpzerp.cloud/$endpoint")" == 200 ]]

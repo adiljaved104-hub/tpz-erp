@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "reason": "Prepare accepted H3.1 Sales Workspace and native Sales document/record UI for protected Main promotion after Staging PR319 deployment and Owner browser acceptance. Preserve Main PR316 operational fixes and all unrelated Main behavior.",
-  "validation": "Reuse accepted Staging source evidence; mandatory Main CI validates this combined tree and explicitly executes the existing Sales UI tests in the owning workspace suite. Publish its one existing asset build with source-tree provenance; no extra manual application suites or builds.",
+  "reason": "Prepare accepted H3.1 Sales Workspace and native Sales document/record UI for protected Main promotion after Staging PR319 deployment and Owner browser acceptance. Preserve Main PR316 operational fixes and all unrelated Main behavior. Include the Owner's minor shared card-width and persistent green Sales-sidebar corrections from PR321 without redesigning accepted sections.",
+  "validation": "Reuse accepted Staging source evidence; mandatory Main CI validates this combined tree and explicitly executes the existing Sales UI tests in the owning workspace suite. Publish its one existing asset build with source-tree provenance; no extra manual application suites or builds. Reuse the two quick presentation guards (11 assertions); the existing owning SQLite step also runs them. Current-base Main CI is mandatory for this changed source tree.",
   "recovery": "No deployment is authorized by this draft. Require exact protected Main merge commit, live baseline, runtime/window clearance, code/assets/cache recovery and Owner authorization. Preserve dependencies, schema, issued invoices and reservation services; use reviewed forward recovery without automatic database rollback.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "6fb625b2bda4fb3fd3338f8b1190af15d6b14f136bdd2daabc9b98cb7d6f75bd"
+      "sha256": "c9ed210cf2080950a8d1391c46021e006b8f06c4f1f029a12e2f75e84dd1b411"
     },
     "tests/Feature/Navigation/SalesOverviewReferenceTest.php": {
       "kind": "protected",
@@ -23,6 +23,11 @@
       "kind": "protected",
       "status": "A",
       "sha256": "89879e6a7721f32f2486de45354e8e9b0161dfe05666b1dae3291d87dc3a7076"
+    },
+    "tests/Unit/NativeSalesVisualLayoutTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "a2aa25403ce6853efc876c6403d460c162a74c39612a42aeea4ed19626da6463"
     }
   },
   "migrations": {}

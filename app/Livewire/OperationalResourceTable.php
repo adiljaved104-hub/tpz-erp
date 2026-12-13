@@ -2,8 +2,11 @@
 
 namespace App\Livewire;
 
+use App\Enums\InvoicePermission;
+use App\Services\Authorization\InvoiceAuthorization;
 use App\Services\Products\OperationalProductDisplay;
 use App\Services\UserTimezoneResolver;
+use App\Support\WorkspaceCsvDownload;
 use App\Support\WorkspaceModules;
 use App\Support\WorkspaceRecordPages;
 use Carbon\CarbonImmutable;
@@ -22,12 +25,14 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Explicitly audited resource adapters; mutations use shared domain-backed actions only. */
 class OperationalResourceTable extends Component implements HasActions, HasSchemas, HasTable
@@ -76,6 +81,19 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
         return $resource;
     }
 
+    public function exportInvoicePage(): StreamedResponse
+    {
+        $resource = $this->resource();
+        $authorization = app(InvoiceAuthorization::class);
+        abort_unless($this->module === 'tax-invoices' && $authorization->allows(auth()->user(), InvoicePermission::Export), 403);
+        $records = $this->getTableRecords();
+        $records = $records instanceof Paginator ? collect($records->items()) : collect($records);
+        $rows = $records->filter(fn ($record) => $resource::canView($record) && $authorization->allows(auth()->user(), InvoicePermission::Export, $record))
+            ->map(fn ($record) => [$record->invoice_number, $record->order_reference, $record->customer_name, $record->invoice_date?->toDateString(), $record->grand_total, $record->payment_status, $record->status])->all();
+
+        return WorkspaceCsvDownload::make('tax-invoices-current-page.csv', ['Invoice', 'Order', 'Customer', 'Date', 'Total (AED)', 'Payment', 'Status'], $rows);
+    }
+
     public function table(Table $table): Table
     {
         $resource = $this->resource();
@@ -122,6 +140,14 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
             ], true)) || ($this->module === 'qc-inspections' && in_array($column->getName(), ['version', 'grade', 'completed_at'], true))) {
                 $column->toggleable(isToggledHiddenByDefault: true);
             }
+            if ($this->module === 'tax-invoices' && $column instanceof TextColumn) {
+                if (in_array($column->getName(), ['created_at', 'createdBy.name'], true)) {
+                    $column->toggleable(isToggledHiddenByDefault: true);
+                }
+                if (in_array($column->getName(), ['customer_name', 'order_reference'], true)) {
+                    $column->wrap();
+                }
+            }
             $columns[] = $column;
         }
         $table->columns($columns);
@@ -151,9 +177,9 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
             ->queryStringIdentifier($this->module)
             ->recordUrl(null)
             ->recordClasses(fn (Model $record): string => $this->createdRecordId === (int) $record->getKey() ? 'tpz-created-record' : '')
-            ->recordAction('view')
+            ->recordAction($this->module === 'tax-invoices' ? 'workspace_process' : 'view')
             ->recordActions([
-                ViewAction::make()->label('Quick View')->modalWidth('6xl')->visible($this->module !== 'expenses')
+                ViewAction::make()->label('Quick View')->modalWidth('6xl')->visible(! in_array($this->module, ['expenses', 'tax-invoices'], true))
                     // Infolists read the scoped record directly. Never serialize its
                     // raw attributes into browser-editable action form state.
                     ->fillForm(fn (): array => [])
@@ -164,7 +190,7 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
                     ...WorkspaceModules::recordActions($this->module),
                     ...$this->recordPageActions(),
                     Action::make('openOperationalRecord')->label('Open to Process')->icon('heroicon-o-arrow-top-right-on-square')
-                        ->visible($this->module !== 'expenses')
+                        ->visible(! in_array($this->module, ['expenses', 'tax-invoices'], true))
                         ->authorize(fn (Model $record): bool => ($this->resource())::canView($record))
                         ->url(fn (Model $record): string => ($this->resource())::getUrl(isset(($this->resource())::getPages()['view']) ? 'view' : 'index', ['record' => $record])),
                 ])->label('Actions')->button(),
@@ -185,10 +211,13 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
     {
         return Action::make('workspace_'.$operation)
             ->label(match ($operation) {
-                'create' => 'Create', 'edit' => 'Edit', 'receive' => 'Receive Stock', default => 'Process'
+                'create' => 'Create', 'edit' => 'Edit', 'receive' => 'Receive Stock', default => $this->module === 'tax-invoices' ? 'Details & Actions' : 'Process'
             })
+            ->slideOver($this->module === 'tax-invoices' && $operation === 'process')
             ->modalWidth('6xl')->extraModalWindowAttributes(['class' => 'tpz-operational-form-dialog'])
-            ->modalSubmitAction(false)->modalCancelAction(false)
+            ->modalSubmitAction(false)
+            ->modalCancelAction(fn (Action $action): Action|bool => $operation === 'process'
+                ? $action->label('Back to Workspace') : false)
             ->visible(fn (?Model $record): bool => $this->pageAllowed($operation, $record))
             ->authorize(fn (?Model $record): bool => $this->pageAllowed($operation, $record))
             ->modalContent(function (?Model $record) use ($operation): View {
@@ -322,6 +351,20 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
     {
         $this->resource();
 
-        return view('livewire.operational-resource-table');
+        $invoiceMetrics = null;
+        if ($this->module === 'tax-invoices') {
+            // Use the very same filtered, searched and authorized invoice query
+            // as the table. No separate finance scope or accounting calculation.
+            $invoiceQuery = $this->getFilteredTableQuery();
+            $invoiceMetrics = (clone $invoiceQuery)->reorder()->toBase()->select([])->selectRaw(
+                "COUNT(*) AS total, SUM(CASE WHEN status = 'issued' THEN 1 ELSE 0 END) AS issued, SUM(CASE WHEN status = 'issued' THEN grand_total ELSE 0 END) AS value"
+            )->first();
+            // Payment status is an immutable event projection, not a column or
+            // an accounting balance. Reuse the canonical filter relationship.
+            $invoiceMetrics->paid = (clone $invoiceQuery)->whereHas('latestPaymentEvent', fn ($query) => $query->where('status', 'paid'))->count();
+            $invoiceMetrics->unpaid = (clone $invoiceQuery)->whereHas('latestPaymentEvent', fn ($query) => $query->where('status', 'unpaid'))->count();
+        }
+
+        return view('livewire.operational-resource-table', compact('invoiceMetrics'));
     }
 }

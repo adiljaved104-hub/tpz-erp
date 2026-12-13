@@ -12,9 +12,11 @@ class MarketplaceOperationsSummaryService
     {
         return [
             'listings_monitored' => ProductMarketplaceListing::query()->where('monitor_enabled', true)->count(),
-            'latest_successful_check' => ProductMarketplaceListing::query()->max('last_successful_observation_at'),
+            'latest_successful_check' => ProductMarketplaceListing::query()->where('monitor_enabled', true)->max('last_successful_observation_at'),
             'featured_offer_held' => ProductMarketplaceListing::query()->where('monitor_enabled', true)->where('featured_offer_state', 'yes')->count(),
             'featured_offer_lost' => ProductMarketplaceListing::query()->where('monitor_enabled', true)->where('featured_offer_state', 'no')->count(),
+            'featured_offer_unknown' => ProductMarketplaceListing::query()->where('monitor_enabled', true)
+                ->where(fn ($query) => $query->whereNull('featured_offer_state')->orWhereNotIn('featured_offer_state', ['yes', 'no']))->count(),
             'featured_offer_regained' => MarketplaceOperationIncident::query()->where('incident_type', MarketplaceOperationIncident::FEATURED_OFFER_LOST)->whereNotNull('regained_at')->where('regained_at', '>=', now()->subDay())->count(),
             'active_stock_exposure' => MarketplaceOperationIncident::query()->where('incident_type', MarketplaceOperationIncident::STOCK_EXPOSURE)->whereNull('resolved_at')->count(),
             'unacknowledged' => MarketplaceOperationIncident::query()->whereNull('resolved_at')->whereHas('recipients', fn ($query) => $query->where('recipient_role', 'primary')->whereNull('acknowledged_at'))->count(),

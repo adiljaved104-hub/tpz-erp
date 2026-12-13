@@ -1,6 +1,16 @@
 <x-filament-panels::page>
 @once
 <style>
+.tpz-reference-sales .tpz-reference-sales-panels { align-items: start; }
+.tpz-reference-sales .tpz-reference-sales-panels > .tpz-native-list-panel { min-height: 0; height: auto; }
+.tpz-reference-sales .tpz-reference-records-panel { min-height: 0; }
+.tpz-sales-kpi-trend { display:flex; align-items:center; justify-content:space-between; gap:.4rem; grid-column:1 / -1; min-width:0; }
+.tpz-sales-kpi-trend .tpz-kpi-sparkline { width:4rem; height:1.6rem; flex:none; color:#258be8; }
+.tpz-sales-record-dialog { width: min(100%, 80rem); max-width: 80rem; }
+.tpz-sales-record-dialog .tpz-workspace-record-page { width: 100%; min-width: 0; }
+.tpz-sales-record-dialog .tpz-workspace-record-page .fi-page { max-width: none; width: 100%; }
+.tpz-sales-record-dialog .tpz-workspace-record-page .fi-main { max-width: none; width: 100%; }
+
 /* Tax Invoice popup only. Keep the Classic form and other workspace modals untouched. */
 .tpz-tax-invoice-modal .fi-modal-header { padding-block: .8rem; }
 .tpz-tax-invoice-modal .fi-modal-content { padding-block: .65rem; }
@@ -96,47 +106,37 @@
 @endonce
 
 
-    <div class="tpz-workspace tpz-reference-sales {{ $activeTab === 'overview' ? 'tpz-b74-overview-sales' : '' }}" x-data="{}" x-on:tpz-tax-invoice-reopen.window="setTimeout(() => $wire.mountAction('createWorkspaceTaxInvoice'), 250)">
+    <div class="tpz-workspace tpz-reference-sales {{ $activeTab === 'overview' ? 'tpz-b74-overview-sales tpz-sales-overview-final' : '' }}" x-data="{}" x-on:tpz-tax-invoice-reopen.window="setTimeout(() => $wire.mountAction('createWorkspaceTaxInvoice'), 250)">
         <header class="tpz-workspace-header tpz-workspace-header--plain flex flex-wrap items-start justify-between gap-4">
             <div>
-                <nav class="tpz-native-breadcrumb" aria-label="Breadcrumb"><span>Sales</span><span aria-hidden="true">/</span><span aria-current="page">Sales Workspace</span></nav>
-                <h1 class="tpz-workspace-title tpz-b74-icon-heading">@if($activeTab === 'overview')<x-filament::icon icon="heroicon-o-shopping-cart" class="size-7" />@endif Sales Workspace</h1>
-                <p class="tpz-workspace-subtitle">Orders, Web Sales and quotation work within your authorized scope.</p>
+                <nav class="tpz-native-breadcrumb" aria-label="Breadcrumb"><span>Sales</span><span aria-hidden="true">/</span><span aria-current="page">{{ $activeTab === 'overview' ? 'Sales Overview' : 'Sales Workspace' }}</span></nav>
+                <h1 class="tpz-workspace-title tpz-b74-icon-heading">{{ match($activeTab) { 'overview' => 'Sales Overview', 'webSales' => 'Web Sales', 'quotations' => 'Quotations & Proforma', 'reservations' => 'Reservations', 'extra' => $selectedExtra['label'] ?? 'Sales Workspace', default => 'Sales Workspace' } }}</h1>
+                <p class="tpz-workspace-subtitle">{{ match($activeTab) { 'overview' => 'At-a-glance sales performance, orders and key metrics within your authorized scope.', 'webSales' => 'Orders from web and direct sales channels, within your authorized scope.', 'quotations' => 'Create, manage and track quotations and proforma invoices for your customers.', 'reservations' => 'Manage stock reservations linked with Sales Orders.', default => 'Orders, Web Sales and quotation work within your authorized scope.' } }}</p>
             </div>
             <div class="tpz-workspace-context-actions flex flex-wrap gap-2" aria-label="Actions for selected sales section">
                 @if($activeTab === 'extra' && $activeExtraModule !== null && ($extraModules[$activeExtraModule]['url'] ?? '') === \App\Filament\Resources\TaxInvoices\TaxInvoiceResource::getUrl() && \App\Filament\Resources\TaxInvoices\TaxInvoiceResource::canCreate())
                     <x-filament::button type="button" wire:click="mountAction('createWorkspaceTaxInvoice')" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-plus')">Create Tax Invoice</x-filament::button>
-                    <x-filament::button tag="a" color="gray" :href="$extraModules[$activeExtraModule]['url']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-arrow-up-right')">All Tax Invoices</x-filament::button>
                 @elseif($activeTab === 'extra' && $activeExtraModule !== null && isset($extraModules[$activeExtraModule]))
                     <x-filament::button tag="a" :href="$extraModules[$activeExtraModule]['url']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-arrow-up-right')">
                         Open {{ $extraModules[$activeExtraModule]['label'] }}
                     </x-filament::button>
                 @elseif($activeTab === 'overview')
+                    @include('filament.pages.partials.sales-overview-date-control')
                     @if(isset($links['createOrder']))
-                        <x-filament::button type="button" wire:click="mountAction('createSalesOrder')" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-plus')">Create Sales Order</x-filament::button>
+                        <x-filament::button type="button" wire:click="mountAction('createSalesOrder')" icon="heroicon-o-plus">Create Sales Order</x-filament::button>
                     @endif
-                    @if($canReserveStock)
-                        <x-filament::button type="button" color="gray" x-on:click="$dispatch('tpz-open-reservation-picker')" icon="heroicon-o-bookmark">Create Reservation</x-filament::button>
-                    @elseif($canViewReservations)
-                        <x-filament::button type="button" color="gray" wire:click="setTab('reservations')" icon="heroicon-o-bookmark">Reservations</x-filament::button>
-                    @endif
-                    @if(\App\Filament\Resources\TaxInvoices\TaxInvoiceResource::canCreate())
-                        <x-filament::button type="button" color="gray" wire:click="mountAction('createWorkspaceTaxInvoice')" icon="heroicon-o-document-text">Create Invoice</x-filament::button>
-                    @endif
-                    @if(isset($links['dashboard']))
-                        <details class="tpz-reference-actions-menu">
-                            <summary>More Actions <span aria-hidden="true">⌄</span></summary>
-                            <div class="tpz-reference-actions-options">
-                                <a href="{{ $links['dashboard'] }}">Web Sales Dashboard</a>
-                            </div>
-                        </details>
-                    @endif
+                    <details class="tpz-reference-actions-menu">
+                        <summary>More Actions <span aria-hidden="true">⌄</span></summary>
+                        <div class="tpz-reference-actions-options">
+                            @if($canReserveStock)<button type="button" x-on:click="$dispatch('tpz-open-reservation-picker')">Create Reservation</button>@elseif($canViewReservations)<button type="button" wire:click="setTab('reservations')">Reservations</button>@endif
+                            @if(\App\Filament\Resources\Quotations\QuotationResource::canCreate())<button type="button" wire:click="mountAction('createWorkspaceQuotation')">Create Quotation / Proforma</button>@endif
+                            @if(\App\Filament\Resources\TaxInvoices\TaxInvoiceResource::canCreate())<button type="button" wire:click="mountAction('createWorkspaceTaxInvoice')">Create Invoice</button>@endif
+                            @if(isset($links['dashboard']))<a href="{{ $links['dashboard'] }}">Web Sales Dashboard</a>@endif
+                        </div>
+                    </details>
                 @elseif($activeTab === 'orders')
                     @if(isset($links['createOrder']))
                         <x-filament::button type="button" wire:click="mountAction('createSalesOrder')" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-plus')">Create Sales Order</x-filament::button>
-                    @endif
-                    @if(isset($links['orders']))
-                        <x-filament::button tag="a" color="gray" :href="$links['orders']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-shopping-bag')">All Sales Orders</x-filament::button>
                     @endif
                 @elseif($activeTab === 'webSales')
                     @if(isset($links['createWebSale']))
@@ -144,15 +144,10 @@
                     @endif
                     @if(isset($links['dashboard']))
                         <x-filament::button tag="a" color="gray" :href="$links['dashboard']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-chart-bar')">Web Sales Dashboard</x-filament::button>
-                    @elseif(isset($links['webSales']))
-                        <x-filament::button tag="a" color="gray" :href="$links['webSales']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-globe-alt')">All Web Sales</x-filament::button>
                     @endif
                 @elseif($activeTab === 'quotations')
                     @if(isset($links['createQuotation']))
                         <x-filament::button type="button" wire:click="mountAction('createWorkspaceQuotation')" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-plus')">Create Quotation / Proforma</x-filament::button>
-                    @endif
-                    @if(isset($links['quotations']))
-                        <x-filament::button tag="a" color="gray" :href="$links['quotations']" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-document-text')">All Quotations</x-filament::button>
                     @endif
                 @endif
             </div>
@@ -175,58 +170,57 @@
         </nav>
 
         @if($activeTab === 'overview')
-            <section class="tpz-unified-overview-panel">
-                <div class="tpz-unified-section-title">
-                    <h2>Operational Overview</h2>
-                    <div class="tpz-b74-period-controls" aria-label="Sales overview date range">
-                        @foreach(['today' => 'Today', 'week' => 'Week', 'month' => 'Month', 'all' => 'All'] as $period => $label)
-                            <x-filament::button size="sm" color="gray" type="button" wire:click="setOverviewPeriod('{{ $period }}')">{{ $label }}</x-filament::button>
-                        @endforeach
-                        <label>From <input type="date" wire:model.live="from" aria-label="Sales overview from date" /></label>
-                        <label>To <input type="date" wire:model.live="to" aria-label="Sales overview to date" /></label>
-                    </div>
-                </div>
-                <div class="tpz-native-overview-metrics tpz-native-overview-metrics--primary">
-                    @php
-                        $salesMetrics = [
-                        ['key' => 'orders', 'label' => 'Sales Orders', 'icon' => 'heroicon-o-shopping-bag', 'tone' => 'blue', 'url' => $links['orders'] ?? null],
-                        ['key' => 'webSales', 'label' => 'Web Sales', 'icon' => 'heroicon-o-globe-alt', 'tone' => 'green', 'url' => $links['webSales'] ?? null],
-                        ['key' => 'reservations', 'label' => 'Active Sales Reservations', 'icon' => 'heroicon-o-bookmark', 'tone' => 'violet', 'url' => null],
-                        ['key' => 'quotations', 'label' => 'Quotations', 'icon' => 'heroicon-o-document-text', 'tone' => 'amber', 'url' => $links['quotations'] ?? null],
-                        ['key' => 'taxInvoices', 'label' => 'Tax Invoices', 'icon' => 'heroicon-o-receipt-percent', 'tone' => 'violet', 'url' => \App\Filament\Resources\TaxInvoices\TaxInvoiceResource::canViewAny() ? \App\Filament\Resources\TaxInvoices\TaxInvoiceResource::getUrl() : null],
-                        ];
-                    @endphp
-                    @foreach($salesMetrics as $metric)
-                        @if($metric['key'] === 'reservations' && isset($salesCounts['reservations']))
-                            <button type="button" wire:click="setTab('reservations')" class="tpz-native-overview-metric tpz-native-overview-metric--violet text-left" title="Current active Sales reservation records; not limited by order date">
-                                <span class="tpz-native-overview-icon"><x-filament::icon icon="heroicon-o-bookmark" class="size-5" /></span>
-                                <span class="tpz-native-overview-label">Active Sales Reservations</span>
-                                <strong>{{ number_format($salesCounts['reservations']) }}</strong>
-                            </button>
-                        @elseif(isset($salesCounts[$metric['key']]) && $metric['url'])
-                            <a href="{{ $metric['url'] }}" class="tpz-native-overview-metric tpz-native-overview-metric--{{ $metric['tone'] }}">
-                                <span class="tpz-native-overview-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve($metric['icon'])" class="size-5" /></span>
-                                <span class="tpz-native-overview-label">{{ $metric['label'] }}</span>
-                                <strong>{{ number_format($salesCounts[$metric['key']]) }}</strong>
-                                @if(isset($salesTrends[$metric['key']]))<small class="text-xs text-gray-600 dark:text-gray-300">{{ $salesTrends[$metric['key']] }} vs previous period</small>@endif
-                            </a>
-                        @endif
-                    @endforeach
-                    @if($overviewSalesValue !== null)
-                        <div class="tpz-native-overview-metric tpz-native-overview-metric--blue" title="Fulfilled standard Sales Orders and Web Sales only; filtered by order date">
-                            <span class="tpz-native-overview-icon"><x-filament::icon icon="heroicon-o-currency-dollar" class="size-5" /></span>
-                            <span class="tpz-native-overview-label">Fulfilled Sales Value</span>
-                            <strong>AED {{ number_format((float) $overviewSalesValue, 2) }}</strong>
-                            @if(isset($salesTrends['value']))<small class="text-xs text-gray-600 dark:text-gray-300">{{ $salesTrends['value'] }} vs previous period</small>@endif
-                        </div>
-                    @endif
-                </div>
-                @unless($overviewDatesValid)<p class="text-sm text-danger-600">Enter a valid date range.</p>@endunless
-                <p class="text-xs text-gray-500 dark:text-gray-400">Date range applies to sales, quotations and invoice dates. Trends compare the immediately preceding period of equal length. Active reservations are a current stock snapshot.</p>
-            </section>
+            @include('filament.pages.partials.sales-overview-metrics')
         @endif
 
         @if($activeTab === 'overview')
+            @include('filament.pages.partials.sales-overview-charts')
+            <section class="tpz-native-list-panel tpz-reference-records-panel" aria-label="Recent Sales Updates">
+                    <div class="tpz-native-panel-title">
+                        <span class="tpz-native-overview-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-document-text')" class="size-5" /></span>
+                        <h2>Recent Sales Orders</h2>
+                        @if(isset($links['orders']))<a class="tpz-reference-panel-view" href="{{ $links['orders'] }}">View Sales Orders →</a>@endif
+                    </div>
+                    <details class="tpz-sales-recent-filters"><summary>Search &amp; filters</summary>
+                    <div class="tpz-b74-period-controls">
+                        <label>Search <x-filament::input.wrapper><x-filament::input type="search" wire:model.live.debounce.350ms="search" placeholder="Order ID, SKU or product" aria-label="Search recent sales" /></x-filament::input.wrapper></label>
+                        <label>Status <x-filament::input.wrapper><x-filament::input.select wire:model.live="status" aria-label="Filter recent sales status"><option value="all">All statuses</option>@foreach(\App\Enums\OrderStatus::cases() as $orderStatus)<option value="{{ $orderStatus->value }}">{{ $orderStatus->getLabel() }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
+                    </div>
+                    </details>
+                    <div class="tpz-native-record-table-wrap">
+                        <table class="tpz-native-record-table">
+                            <thead><tr><th>Order #</th><th>Platform</th><th>Product</th><th>Handled By</th><th>Order Date</th><th>Items / Units</th>@if($canSeeOverviewAmounts)<th>Total (AED)</th>@endif<th>Status</th><th>Actions</th></tr></thead>
+                            <tbody>
+                                @foreach($salesRecentUpdates as $update)
+                                    <tr wire:key="sales-overview-update-{{ $loop->index }}">
+                                        <td><button type="button" class="text-left font-semibold text-primary-600 hover:underline" wire:click="openSalesRecord('{{ $update['type'] }}', {{ $update['id'] }})">{{ $update['reference'] }}</button></td>
+                                        <td><x-platform-badge :label="$update['platform']" /></td>
+                                        <td>
+                                            @if($update['product'])
+                                                <div class="tpz-b74-product">
+                                                    <span class="tpz-b74-image-fallback tpz-b74-image-fallback--option" aria-hidden="true"><x-filament::icon icon="heroicon-o-photo" class="size-5" />@if($update['product']->product_id)<img src="{{ route('product-images.show', $update['product']->product_id) }}" alt="" width="52" height="40" loading="lazy" onerror="this.style.display='none'" />@endif</span>
+                                                    <div><x-products.operational-snapshot :original-title="$update['product']->product_name ?: 'Product'" /><small>{{ $update['product']->sku }}</small>@if($update['item_count'] > 1)<small class="block">+{{ $update['item_count'] - 1 }} more line(s)</small>@endif</div>
+                                                </div>
+                                            @else
+                                                —
+                                            @endif
+                                        </td>
+                                        <td>{{ $update['handler'] ?? '—' }}</td>
+                                        <td>{{ $update['date'] }}</td>
+                                        <td>{{ $update['item_count'] }} / {{ number_format($update['units']) }}</td>
+                                        @if($canSeeOverviewAmounts)<td class="text-right font-semibold">{{ $update['amount'] !== null ? number_format((float) $update['amount'], 2) : '—' }}</td>@endif
+                                        <td><span class="tpz-reference-status-badge tpz-reference-status-badge--{{ \App\Support\WorkspaceVisuals::recordTone($update['status']) }}">{{ $update['status'] }}</span></td>
+                                        <td>@include('filament.pages.partials.native-sales-row-actions', ['type' => $update['type'], 'id' => $update['id'], 'reference' => $update['reference'], 'canEdit' => $update['can_edit'] ?? false])</td>
+                                    </tr>
+                                @endforeach
+                                @if($salesRecentUpdates->isEmpty())
+                                    <tr><td colspan="{{ $canSeeOverviewAmounts ? 9 : 8 }}" class="tpz-native-no-preview">No recent authorized sales records.</td></tr>
+                                @endif
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            <details class="tpz-sales-operational-details"><summary>Operational queues &amp; recent activity <span>{{ $salesAttention->sum('count') }} attention items</span></summary>
             <div class="tpz-native-overview-columns tpz-reference-sales-panels">
                     <section class="tpz-native-list-panel" aria-label="Sales Needs Attention" x-data="{ expanded: true }">
                             <div class="tpz-native-panel-title">
@@ -261,11 +255,15 @@
                             </div>
                             <div class="tpz-native-recent-list">
                                 @foreach($salesActivity as $update)
-                                    <a href="{{ $update['url'] }}" wire:key="recent-sales-{{ $loop->index }}">
-                                        <span class="tpz-native-overview-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-shopping-bag')" class="size-4" /></span>
+                                    <a href="{{ $update['url'] }}" @if(in_array($update['type'] ?? null, ['orders', 'webSales'], true)) wire:click.prevent="openSalesRecord('{{ $update['type'] }}', {{ $update['id'] }})" @elseif(($update['type'] ?? null) === 'reservations') wire:click.prevent="openReservationDetails({{ $update['id'] }})" @elseif(($update['type'] ?? null) === 'quotations') wire:click.prevent="openWorkspaceRecordDialog('quotations', 'process', {{ $update['id'] }})" @endif wire:key="recent-sales-{{ $loop->index }}">
+                                        @if($update['product'] ?? null)
+                                            <span class="tpz-b74-image-fallback tpz-b74-image-fallback--option shrink-0" aria-hidden="true"><x-filament::icon icon="heroicon-o-photo" class="size-5" />@if($update['product']->product_id)<img src="{{ route('product-images.show', $update['product']->product_id) }}" alt="" width="52" height="40" loading="lazy" onerror="this.style.display='none'" />@endif</span>
+                                        @else
+                                            <span class="tpz-native-overview-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve($update['icon'])" class="size-4" /></span>
+                                        @endif
                                         <span class="tpz-reference-movement-label">
                                             <strong>{{ $update['reference'] }} · {{ $update['status'] }}</strong>
-                                            <small>{{ $update['source'] }}@if($update['detail'] !== '') · {{ $update['detail'] }}@endif</small>
+                                            <small>{{ $update['platform'] ?? $update['source'] }}@if($update['detail'] !== '') · {{ $update['detail'] }}@endif @if(isset($update['handler'])) · Handled By: {{ $update['handler'] }}@endif</small>
                                         </span>
                                         <small>{{ $update['date'] }}</small>
                                     </a>
@@ -277,53 +275,18 @@
                         </section>
                 </div>
 
-            <section class="tpz-native-list-panel tpz-reference-records-panel" aria-label="Recent Sales Updates">
-                    <div class="tpz-native-panel-title">
-                        <span class="tpz-native-overview-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-document-text')" class="size-5" /></span>
-                        <h2>Recent Sales Orders</h2>
-                        @if(isset($links['orders']))<a class="tpz-reference-panel-view" href="{{ $links['orders'] }}">View Sales Orders →</a>@endif
-                    </div>
-                    <div class="tpz-b74-period-controls">
-                        <label>Search <x-filament::input.wrapper><x-filament::input type="search" wire:model.live.debounce.350ms="search" placeholder="Order ID, SKU or product" aria-label="Search recent sales" /></x-filament::input.wrapper></label>
-                        <label>Status <x-filament::input.wrapper><x-filament::input.select wire:model.live="status" aria-label="Filter recent sales status"><option value="all">All statuses</option>@foreach(\App\Enums\OrderStatus::cases() as $orderStatus)<option value="{{ $orderStatus->value }}">{{ $orderStatus->getLabel() }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
-                    </div>
-                    <div class="tpz-native-record-table-wrap">
-                        <table class="tpz-native-record-table">
-                            <thead><tr><th>Reference</th><th>Product</th><th>External Order ID</th><th>Platform / Channel</th><th>Customer</th><th>Units</th>@if($canSeeOverviewAmounts)<th>Amount</th>@endif<th>Status</th><th>Order Date</th><th>Action</th></tr></thead>
-                            <tbody>
-                                @foreach($salesRecentUpdates as $update)
-                                    <tr wire:key="sales-overview-update-{{ $loop->index }}">
-                                        <td><strong>{{ $update['reference'] }}</strong></td>
-                                        <td>
-                                            @if($update['product'])
-                                                <div class="tpz-b74-product">
-                                                    <span class="tpz-b74-image-fallback tpz-b74-image-fallback--option" aria-hidden="true"><x-filament::icon icon="heroicon-o-photo" class="size-5" />@if($update['product']->product_id)<img src="{{ route('product-images.show', $update['product']->product_id) }}" alt="" width="52" height="40" loading="lazy" onerror="this.style.display='none'" />@endif</span>
-                                                    <div><x-products.operational-snapshot :original-title="$update['product']->product_name ?: 'Product'" /><small>{{ $update['product']->sku }}</small>@if($update['item_count'] > 1)<small class="block">+{{ $update['item_count'] - 1 }} more line(s)</small>@endif</div>
-                                                </div>
-                                            @else
-                                                —
-                                            @endif
-                                        </td>
-                                        <td title="{{ $update['external_order_id'] }}" class="max-w-48 break-all">{{ $update['external_order_id'] }}</td>
-                                        <td><x-platform-badge :label="$update['platform']" /></td>
-                                        <td>{{ $update['customer'] }}</td>
-                                        <td>{{ number_format($update['units']) }}</td>
-                                        @if($canSeeOverviewAmounts)<td>{{ $update['amount'] !== null ? 'AED '.number_format((float) $update['amount'], 2) : '—' }}</td>@endif
-                                        <td><span class="tpz-reference-status-badge tpz-reference-status-badge--{{ \App\Support\WorkspaceVisuals::recordTone($update['status']) }}">{{ $update['status'] }}</span></td>
-                                        <td>{{ $update['date'] }}</td>
-                                        <td><a href="{{ $update['url'] }}">View →</a></td>
-                                    </tr>
-                                @endforeach
-                                @if($salesRecentUpdates->isEmpty())
-                                    <tr><td colspan="{{ $canSeeOverviewAmounts ? 10 : 9 }}" class="tpz-native-no-preview">No recent authorized sales records.</td></tr>
-                                @endif
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
+            </details>
         @endif
 
         @if($activeTab === 'quotations')
+            <div class="tpz-native-overview-metrics tpz-native-overview-metrics--primary" aria-label="Filtered quotation lifecycle counts">
+                @foreach($quotationMetrics as $metric)
+                    <button type="button" wire:click="$set('quotationStatus', '{{ $metric['filter'] }}')" class="tpz-native-overview-metric tpz-native-overview-metric--{{ $metric['tone'] }} text-left">
+                        <span class="tpz-native-overview-icon"><x-filament::icon icon="heroicon-o-document-text" class="size-5" /></span>
+                        <span class="tpz-native-overview-label">{{ $metric['label'] }}</span><strong>{{ $metric['value'] }}</strong>
+                    </button>
+                @endforeach
+            </div>
             <div class="tpz-native-subtab-summary">
                 <span class="tpz-native-overview-icon">
                     <x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve(match($activeTab) {
@@ -348,6 +311,14 @@
         @endif
 
         @if(in_array($activeTab, ['orders', 'webSales'], true))
+        <div class="tpz-native-overview-metrics tpz-native-overview-metrics--primary" aria-label="Filtered Sales metrics">
+            @foreach($salesModuleMetrics as $metric)
+                <button type="button" wire:click="$set('status', '{{ $metric['filter'] }}')" class="tpz-native-overview-metric tpz-native-overview-metric--{{ $metric['tone'] }} text-left">
+                    <span class="tpz-native-overview-icon"><x-filament::icon :icon="match($metric['filter']) {'fulfilled' => 'heroicon-o-check-circle', 'pending' => 'heroicon-o-clock', 'cancelled' => 'heroicon-o-x-circle', 'returns' => 'heroicon-o-arrow-uturn-left', default => 'heroicon-o-shopping-bag'}" class="size-5" /></span>
+                    <span class="tpz-native-overview-label">{{ $metric['label'] }}</span><strong>{{ $metric['value'] }}</strong>
+                </button>
+            @endforeach
+        </div>
         <x-filament::section>
             <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -372,6 +343,8 @@
                 <x-filament::input.wrapper>
                     <x-filament::input.select wire:model.live="status" aria-label="Order status">
                         <option value="all">All statuses</option>
+                        @if($activeTab === 'webSales')<option value="shipped">Shipped</option><option value="delivered">Delivered</option>@endif
+                        <option value="pending">Pending / Reserved</option><option value="returns">Orders with Returns</option>
                         @foreach(\App\Enums\OrderStatus::cases() as $orderStatus)
                             <option value="{{ $orderStatus->value }}">{{ $orderStatus->getLabel() }}</option>
                         @endforeach
@@ -398,28 +371,29 @@
             <x-filament::section>
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">Sales Orders</h2>
-                    <a class="text-sm font-medium text-primary-600 hover:underline dark:text-primary-400" href="{{ $links['orders'] }}">Open full module →</a>
+                    @if($this->canExportSalesPage())<x-filament::button type="button" color="gray" size="sm" icon="heroicon-o-arrow-down-tray" wire:click="exportSalesPage">Export current page CSV</x-filament::button>@endif
                 </div>
                 <x-workspace-table-controls name="sales-orders" />
                 <div class="overflow-x-auto">
                     <table class="tpz-workspace-table tpz-b61-sales-table">
-                        <thead><tr><th>Reference</th><th>External Order ID</th><th>Product Name</th><th>Order date</th><th>Source</th><th class="text-right">Items / Units</th>@if($canSeeOrderValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Tax Invoice</th><th>Action</th></tr></thead>
+                        <thead><tr><th>Reference</th><th>External Order ID</th><th>Product Name</th><th>Platform</th><th>Handled By</th><th>Order date</th><th class="text-right">Items / Units</th>@if($canSeeOrderValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Tax Invoice</th><th>Action</th></tr></thead>
                         <tbody>
                             @forelse($orders as $order)
                                 <tr wire:key="sales-order-{{ $order->id }}" class="{{ $createdRecordId === (int) $order->id ? 'tpz-created-record' : '' }}">
-                                    <td class="tpz-b61-reference font-semibold text-gray-950 dark:text-white">{{ $order->reference }}</td>
+                                    <td class="tpz-b61-reference font-semibold"><button type="button" class="text-left text-primary-600 hover:underline" wire:click="openSalesRecord('orders', {{ $order->id }})">{{ $order->reference }}</button></td>
                                     <td class="tpz-b61-external text-xs text-gray-700 dark:text-gray-300" title="{{ $order->external_order_number }}">{{ $order->external_order_number ?: "—" }}</td>
-                                    <td class="max-w-xs"><button type="button" class="text-left" wire:click="openOrderQuickView('orders', {{ $order->id }})" aria-label="View products for {{ $order->reference }}"><x-products.operational-order-items :items="$order->items" /></button></td>
+                                    <td class="max-w-xs"><button type="button" class="text-left" wire:click="openSalesRecord('orders', {{ $order->id }})" aria-label="View products for {{ $order->reference }}"><x-products.operational-order-items :items="$order->items" :show-images="true" /></button></td>
+                                    <td><x-platform-badge :label="$order->platform?->name ?? '—'" /></td>
+                                    <td>{{ $order->handledBy?->name ?? '—' }}</td>
                                     <td>{{ $order->order_date?->format('d M Y') ?? '—' }}</td>
-                                    <td>{{ $order->source ? str($order->source->value)->headline() : '—' }}</td>
                                     <td class="text-right tabular-nums">{{ number_format($order->items_count ?? 0) }} / {{ number_format($order->total_units ?? 0) }}</td>
                                     @if($canSeeOrderValues)<td class="text-right font-semibold tabular-nums">{{ number_format((float) ($order->grand_total ?? 0), 2) }}</td>@endif
                                     <td class="tpz-b61-status"><x-filament::badge :color="$order->status?->getColor() ?? 'gray'">{{ $order->status?->getLabel() ?? 'Unknown' }}</x-filament::badge></td>
                                     <td class="tpz-b61-tax">@include('filament.orders.marketplace-invoice-status', ['order' => $order])</td>
-                                    <td class="tpz-b61-action"><x-filament::button type="button" size="xs" color="gray" wire:click="openOrderQuickView('orders', {{ $order->id }})">Quick View</x-filament::button></td>
+                                    <td class="tpz-b61-action">@include('filament.pages.partials.native-sales-row-actions', ['type' => 'orders', 'id' => $order->id, 'reference' => $order->reference, 'canEdit' => \App\Livewire\Workspaces\Records\EmbeddedViewOrder::canEditWorkspaceRecord($order)])</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="{{ $canSeeOrderValues ? 10 : 9 }}" class="py-8 text-center text-sm text-gray-500">No Sales Orders match these filters.</td></tr>
+                                <tr><td colspan="{{ $canSeeOrderValues ? 11 : 10 }}" class="py-8 text-center text-sm text-gray-500">No Sales Orders match these filters.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -434,27 +408,28 @@
             <x-filament::section>
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base font-semibold text-gray-950 dark:text-white">Web Sales Orders</h2>
-                    <a class="text-sm font-medium text-primary-600 hover:underline dark:text-primary-400" href="{{ $links['webSales'] }}">Open full module →</a>
+                    @if($this->canExportSalesPage())<x-filament::button type="button" color="gray" size="sm" icon="heroicon-o-arrow-down-tray" wire:click="exportSalesPage">Export current page CSV</x-filament::button>@endif
                 </div>
                 <x-workspace-table-controls name="web-sales" />
                 <div class="overflow-x-auto">
                     <table class="tpz-workspace-table">
-                        <thead><tr><th>Reference</th><th>Customer</th><th>Product</th><th>Channel</th><th>Order date</th><th class="text-right">Units</th>@if($canSeeWebSalesValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Action</th></tr></thead>
+                        <thead><tr><th>Reference</th><th>Customer</th><th>Product</th><th>Channel</th><th>Handled By</th><th>Order date</th><th class="text-right">Units</th>@if($canSeeWebSalesValues)<th class="text-right">Order total (AED)</th>@endif<th>Status</th><th>Action</th></tr></thead>
                         <tbody>
                             @forelse($webSales as $order)
                                 <tr wire:key="web-sales-order-{{ $order->id }}" class="{{ $createdRecordId === (int) $order->id ? 'tpz-created-record' : '' }}">
-                                    <td class="font-semibold text-gray-950 dark:text-white">{{ $order->reference }}</td>
+                                    <td class="font-semibold"><button type="button" class="text-left text-primary-600 hover:underline" wire:click="openSalesRecord('webSales', {{ $order->id }})">{{ $order->reference }}</button></td>
                                     <td>{{ $order->customer_name ?? '—' }}</td>
-                                    <td class="max-w-xs"><button type="button" class="text-left" wire:click="openOrderQuickView('webSales', {{ $order->id }})" aria-label="View products for {{ $order->reference }}"><x-products.operational-order-items :items="$order->items" /></button></td>
+                                    <td class="max-w-xs"><button type="button" class="text-left" wire:click="openSalesRecord('webSales', {{ $order->id }})" aria-label="View products for {{ $order->reference }}"><x-products.operational-order-items :items="$order->items" :show-images="true" /></button></td>
                                     <td><x-platform-badge :label="$order->web_sales_channel?->getLabel() ?? '—'" /></td>
+                                    <td>{{ $order->handledBy?->name ?? '—' }}</td>
                                     <td>{{ $order->order_date?->format('d M Y') ?? '—' }}</td>
                                     <td class="text-right tabular-nums">{{ number_format($order->units ?? 0) }}</td>
                                     @if($canSeeWebSalesValues)<td class="text-right font-semibold tabular-nums">{{ number_format((float) ($order->grand_total ?? 0), 2) }}</td>@endif
                                     <td><x-filament::badge :color="$order->status?->getColor() ?? 'gray'">{{ $order->status?->getLabel() ?? 'Unknown' }}</x-filament::badge></td>
-                                    <td><x-filament::button type="button" size="xs" color="gray" wire:click="openOrderQuickView('webSales', {{ $order->id }})">Quick View</x-filament::button></td>
+                                    <td>@include('filament.pages.partials.native-sales-row-actions', ['type' => 'webSales', 'id' => $order->id, 'reference' => $order->reference, 'canEdit' => \App\Livewire\Workspaces\Records\EmbeddedViewWebSalesOrder::canEditWorkspaceRecord($order)])</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="{{ $canSeeWebSalesValues ? 9 : 8 }}" class="py-8 text-center text-sm text-gray-500">No Web Sales Orders match these filters.</td></tr>
+                                <tr><td colspan="{{ $canSeeWebSalesValues ? 10 : 9 }}" class="py-8 text-center text-sm text-gray-500">No Web Sales Orders match these filters.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -468,30 +443,45 @@
         @if($activeTab === 'quotations' && isset($links['quotations']))
             <x-filament::section>
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-                    <h2 class="text-base font-semibold text-gray-950 dark:text-white">Quotations</h2>
-                    <x-filament::button tag="a" :href="$links['quotations']" size="sm" color="gray">Open full module</x-filament::button>
+                    <h2 class="text-base font-semibold text-gray-950 dark:text-white">Quotations &amp; Proforma</h2>
+                    @if(\App\Filament\Resources\Quotations\QuotationResource::allowed(\App\Enums\QuotationPermission::Export))<x-filament::button type="button" color="gray" size="sm" icon="heroicon-o-arrow-down-tray" wire:click="exportQuotationPage">Export current page CSV</x-filament::button>@endif
                 </div>
+                <div class="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                    <label class="text-xs">Search<x-filament::input.wrapper><x-filament::input type="search" wire:model.live.debounce.350ms="quotationSearch" placeholder="Reference, customer, product or SKU" /></x-filament::input.wrapper></label>
+                    <label class="text-xs">Document type<x-filament::input.wrapper><x-filament::input.select wire:model.live="quotationType"><option value="">All types</option>@foreach(\App\Enums\QuotationDocumentType::cases() as $type)<option value="{{ $type->value }}">{{ $type->label() }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
+                    <label class="text-xs">Status<x-filament::input.wrapper><x-filament::input.select wire:model.live="quotationStatus"><option value="">All statuses</option>@foreach(\App\Enums\QuotationStatus::cases() as $quoteStatus)<option value="{{ $quoteStatus->value }}">{{ $quoteStatus->label() }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
+                    <label class="text-xs">Customer<x-filament::input.wrapper><x-filament::input.select wire:model.live="quotationCustomer"><option value="">All Customers</option>@foreach($quotationCustomers as $name)<option value="{{ $name }}">{{ $name }}</option>@endforeach</x-filament::input.select></x-filament::input.wrapper></label>
+                    <label class="text-xs">From<x-filament::input.wrapper><x-filament::input type="date" wire:model.live="from" /></x-filament::input.wrapper></label>
+                    <label class="text-xs">To<x-filament::input.wrapper><x-filament::input type="date" wire:model.live="to" /></x-filament::input.wrapper></label>
+                    <div><x-filament::button type="button" size="sm" color="gray" wire:click="clearFilters">Clear filters</x-filament::button></div>
+                </div>
+                <x-workspace-table-controls name="quotations" />
                 <div class="overflow-x-auto">
                     <table class="tpz-workspace-table">
-                        <thead><tr><th>Reference</th><th>Created</th><th>Status</th><th>Action</th></tr></thead>
+                        <thead><tr><th>Reference</th><th>Type</th><th>Customer</th><th>Salesperson</th><th>Quotation Date</th><th>Valid Until</th><th>Total (AED)</th><th>Status</th><th>Action</th></tr></thead>
                         <tbody>
                             @forelse($quotations as $quotation)
                                 <tr wire:key="workspace-quotation-{{ $quotation->getKey() }}">
                                     <td class="font-semibold">{{ $quotation->reference ?? '—' }}</td>
-                                    <td>{{ $quotation->created_at?->format('d M Y') ?? '—' }}</td>
-                                    <td>{{ str($quotation->status?->value ?? $quotation->status ?? 'Unknown')->headline() }}</td>
+                                    <td><x-filament::badge :color="$quotation->document_type?->value === 'proforma' ? 'info' : 'primary'">{{ $quotation->document_type?->label() ?? '—' }}</x-filament::badge></td>
+                                    <td>{{ $quotation->customer_name ?? '—' }}</td>
+                                    <td>{{ $quotation->salesperson?->name ?? '—' }}</td>
+                                    <td>{{ $quotation->quotation_date?->format('d M Y') ?? '—' }}</td>
+                                    <td>{{ $quotation->valid_until?->format('d M Y') ?? '—' }}</td>
+                                    <td class="tabular-nums">{{ number_format((float) $quotation->grand_total, 2) }}</td>
+                                    <td><x-filament::badge :color="match($quotation->effectiveStatus()->value) { 'accepted', 'converted' => 'success', 'expired' => 'warning', 'cancelled', 'rejected' => 'danger', default => 'gray' }">{{ $quotation->effectiveStatus()->label() }}</x-filament::badge></td>
                                     <td>
                                         @if(\App\Filament\Resources\Quotations\QuotationResource::canView($quotation))
-                                            <x-filament::button size="xs" color="gray" wire:click="openWorkspaceRecordDialog('quotations', 'process', {{ $quotation->id }})">Quick View / Process</x-filament::button>
+
                                             @if(\App\Filament\Resources\Quotations\QuotationResource::canEdit($quotation))
                                                 <x-filament::button size="xs" color="gray" wire:click="openWorkspaceRecordDialog('quotations', 'edit', {{ $quotation->id }})">Edit</x-filament::button>
                                             @endif
-                                            <x-filament::button tag="a" size="xs" color="gray" :href="\App\Filament\Resources\Quotations\QuotationResource::getUrl('view', ['record' => $quotation])">View</x-filament::button>
+                                            <x-filament::button type="button" size="xs" color="gray" wire:click="openWorkspaceRecordDialog('quotations', 'process', {{ $quotation->id }})">View</x-filament::button>
                                         @endif
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4" class="py-8 text-center text-gray-500">No quotations in your authorized scope.</td></tr>
+                                <tr><td colspan="9" class="py-8 text-center text-gray-500">No quotations in your authorized scope.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -507,11 +497,13 @@
         @if($activeTab === 'overview' && $canReserveStock)
             <div x-data="{ open: false }" x-on:tpz-open-reservation-picker.window="open = true" x-on:keydown.escape.window="if (open) open = false">
                 <template x-if="open">
-                    <div role="dialog" aria-modal="true" aria-label="Create Reservation" class="fixed inset-0 z-40 flex items-center justify-center bg-gray-950/60 p-4">
-                        <div class="w-full max-w-6xl max-h-[85vh] overflow-auto rounded-xl bg-white p-4 shadow-xl dark:bg-gray-900">
-                            <div class="flex items-center justify-between gap-4 mb-4"><h2 class="text-lg font-semibold">Create Reservation · Select stock</h2><x-filament::button color="gray" x-on:click="open = false">Close</x-filament::button></div>
+                    <div role="dialog" aria-modal="true" aria-label="Create Reservation" class="fixed inset-0 z-40 flex items-center justify-center bg-gray-950/60 p-4" x-data x-trap.noscroll="true">
+                        <div class="tpz-operational-form-dialog rounded-xl bg-white p-4 shadow-xl dark:bg-gray-900">
+                            <div class="tpz-dialog-header flex items-center justify-between gap-4 mb-4"><h2 class="text-lg font-semibold">Create Reservation · Select stock</h2><x-filament::button color="gray" x-on:click="open = false">Close</x-filament::button></div>
+                            <div class="tpz-dialog-body">
                             <p class="mb-3 text-sm text-gray-500">Choose an authorized product and location, then use Reserve stock. No Sales Order is created by reserving.</p>
                             @livewire(\App\Livewire\WorkspaceStockTable::class, ['mode' => 'unified'], key('sales-reservation-stock-picker'))
+                            </div>
                         </div>
                     </div>
                 </template>
@@ -526,7 +518,7 @@
         @endif
     </div>
 
-    @if($quickViewOrder)
+    @if($quickViewOrder && empty($this->mountedActions))
         <div class="fixed inset-0 z-[100] flex justify-end" wire:key="sales-quick-view-panel" x-data x-trap.noscroll="true" x-on:keydown.escape.window="$wire.closeOrderQuickView()">
             <button type="button" class="absolute inset-0 bg-gray-950/60" wire:click="closeOrderQuickView" aria-label="Close order quick view"></button>
             <aside role="dialog" aria-modal="true" aria-labelledby="sales-quick-view-title"
@@ -536,7 +528,7 @@
                         <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Read-only {{ $quickViewOrder['type'] === 'webSales' ? 'Web Sale' : 'Sales Order' }} · Quick View</p>
                         <h2 id="sales-quick-view-title" class="mt-1 text-lg font-bold text-gray-950 dark:text-white">{{ $quickViewOrder['reference'] }}</h2>
                     </div>
-                    <x-filament::button color="gray" size="sm" wire:click="closeOrderQuickView">Close</x-filament::button>
+                    <x-filament::button type="button" color="gray" size="sm" wire:click="closeOrderQuickView">Close</x-filament::button>
                 </div>
                 <dl class="mt-5 grid grid-cols-2 gap-4 text-sm">
                     @if($quickViewOrder['marketplaceInvoice'] ?? null)
@@ -588,7 +580,7 @@
                     <div class="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/30">
                         @if($confirmQuickViewReserve)
                             <p class="font-semibold">Confirm reservation of this Draft Sales Order?</p>
-                            <p class="mt-1">This reserves inventory using existing allocation rules. To choose exact stock allocation sources, open the full order first. Eligible complete reservations can be released through the authorized Release control.</p>
+                            <p class="mt-1">This reserves inventory using existing allocation rules. To choose exact stock allocation sources, use Details &amp; Actions. Eligible complete reservations can be released through the authorized Release control.</p>
                             <div class="mt-3 flex flex-wrap gap-2">
                                 <x-filament::button color="success" size="sm" wire:click="reserveQuickViewDraft" wire:loading.attr="disabled" wire:target="reserveQuickViewDraft">Confirm &amp; Reserve</x-filament::button>
                                 <x-filament::button color="gray" size="sm" wire:click="$set('confirmQuickViewReserve', false)">Cancel</x-filament::button>
@@ -633,7 +625,7 @@
                                 @if($quickViewOrder['canShip'])
                                     <x-filament::button color="success" size="sm" wire:click="prepareQuickViewWebSale('ship')">Mark Shipped</x-filament::button>
                                 @elseif($quickViewOrder['showQcWarning'])
-                                    <p class="text-amber-800 dark:text-amber-200">Shipment requires current QC readiness and QC Dispatch Ship permission. Open the full order to complete QC.</p>
+                                    <p class="text-amber-800 dark:text-amber-200">Shipment requires current QC readiness and QC Dispatch Ship permission. Use Details &amp; Actions to complete QC.</p>
                                 @endif
                                 @if($quickViewOrder['canCancel'])
                                     <x-filament::button color="danger" size="sm" wire:click="prepareQuickViewWebSale('cancel')">Cancel Order</x-filament::button>
@@ -649,8 +641,8 @@
                     </div>
                 @endif
                 <div class="mt-auto flex flex-wrap justify-end gap-3 border-t border-gray-200 pt-5 dark:border-gray-700">
-                    <x-filament::button color="gray" wire:click="closeOrderQuickView">Back to workspace</x-filament::button>
-                    <x-filament::button tag="a" :href="$quickViewOrder['url']">Open full order</x-filament::button>
+                    <x-filament::button type="button" color="gray" wire:click="closeOrderQuickView">Back to workspace</x-filament::button>
+                    <x-filament::button type="button" wire:click="openSelectedOrderDetails">Details &amp; Actions</x-filament::button>
                 </div>
             </aside>
         </div>

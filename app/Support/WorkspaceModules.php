@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Enums\InventoryPermission;
+use App\Enums\OrderPermission;
 use App\Filament\Actions\CustomerReturnOperationalActions;
 use App\Filament\Actions\SupplierOperationalActions;
 use App\Filament\Pages\FinanceWorkspace;
@@ -33,7 +35,13 @@ use App\Filament\Resources\Suppliers\SupplierResource;
 use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use App\Filament\Resources\Teams\TeamResource;
 use App\Filament\Resources\WarrantyRepairs\WarrantyRepairResource;
+use App\Filament\Resources\WebSalesOrders\WebSalesOrderResource;
+use App\Models\User;
+use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Authorization\OrderAuthorization;
+use App\Services\Inventory\InventoryReadService;
 use Filament\Actions\Action;
+use Illuminate\Database\Eloquent\Builder;
 
 /** Presentation adapter registry only. Existing Resources/policies/services authorize every operation. */
 final class WorkspaceModules
@@ -41,7 +49,9 @@ final class WorkspaceModules
     private const MODULES = [
         'product-inventories' => [ProductInventoryResource::class, InventoryWorkspace::class],
         'inventory-reservations' => [InventoryReservationResource::class, FinanceWorkspace::class],
+        'sales-reservations' => [InventoryReservationResource::class, SalesWorkspace::class],
         'orders' => [OrderResource::class, SalesWorkspace::class],
+        'web-sales-orders' => [WebSalesOrderResource::class, SalesWorkspace::class],
         'customer-returns' => [CustomerReturnResource::class, ReturnsQcWorkspace::class],
         'qc-inspections' => [QcInspectionResource::class, ReturnsQcWorkspace::class],
         'purchase-receipts' => [PurchaseReceiptResource::class, PurchasingWorkspace::class],
@@ -72,6 +82,22 @@ final class WorkspaceModules
     public static function workspaceFor(string $module): ?string
     {
         return self::MODULES[$module][1] ?? null;
+    }
+
+    public static function recordQuery(string $module): Builder
+    {
+        $resource = self::resourceFor($module);
+        abort_unless($resource && $resource::canViewAny(), 403);
+        if ($module === 'sales-reservations') {
+            $user = auth()->user();
+            abort_unless($user instanceof User, 403);
+            app(OrderAuthorization::class)->authorize($user, OrderPermission::View);
+            app(InventoryAuthorization::class)->authorize($user, InventoryPermission::View);
+
+            return app(InventoryReadService::class)->salesReservations($user);
+        }
+
+        return $resource::getEloquentQuery();
     }
 
     public static function moduleForResource(string $resource): ?string

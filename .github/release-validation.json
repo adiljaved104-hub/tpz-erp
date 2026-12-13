@@ -1,33 +1,33 @@
 {
   "version": 1,
-  "reason": "Repair recursive invoice actions, partial eligibility projections, optional TRN snapshots and exact SKU exclusion; prevent duplicate issuance for unlinked issued-reference conflicts without guessing associations.",
-  "validation": "Reuse accepted operational and reservation evidence; focused disposable MySQL invoice/Livewire cases and SQLite stock/scope/search regressions, locked Pint and mandatory current-base consolidated ERP CI.",
-  "recovery": "Use a reviewed forward application correction retaining issued invoice snapshots, durable numbering and audit evidence; no database restore, historical invoice issuance, stock backfill or schema rollback.",
+  "reason": "Prepare accepted H3.1 Sales Workspace and native Sales document/record UI for protected Main promotion after Staging PR319 deployment and Owner browser acceptance. Preserve Main PR316 operational fixes and all unrelated Main behavior. Include the Owner's minor shared card-width and persistent green Sales-sidebar corrections from PR321 without redesigning accepted sections.",
+  "validation": "Reuse accepted Staging source evidence; mandatory Main CI validates this combined tree and explicitly executes the existing Sales UI tests in the owning workspace suite. Publish its one existing asset build with source-tree provenance; no extra manual application suites or builds. Reuse the two quick presentation guards (11 assertions); the existing owning SQLite step also runs them. Current-base Main CI is mandatory for this changed source tree.",
+  "recovery": "No deployment is authorized by this draft. Require exact protected Main merge commit, live baseline, runtime/window clearance, code/assets/cache recovery and Owner authorization. Preserve dependencies, schema, issued invoices and reservation services; use reviewed forward recovery without automatic database rollback.",
   "files": {
-    "app/Services/Invoices/MarketplaceOrderInvoiceService.php": {
+    ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "107a0d1f5d995fe7b18b89db820ad8513df2b369f51040209087c04dab1d7beb"
+      "sha256": "c9ed210cf2080950a8d1391c46021e006b8f06c4f1f029a12e2f75e84dd1b411"
     },
-    "app/Services/Invoices/TaxInvoiceService.php": {
+    "tests/Feature/Navigation/SalesOverviewReferenceTest.php": {
       "kind": "protected",
-      "status": "M",
-      "sha256": "c1732d8bc866e5de8f9f6eb99a1b1801885f30fce762fbe7eb6d2331b597872b"
+      "status": "A",
+      "sha256": "65c2ffa12b96c1cb2501fef21f48e09b527eb435eae657130b1360b99329e80b"
     },
-    "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
+    "tests/Feature/Navigation/WorkspaceRecordDialogRuntimeTest.php": {
       "kind": "protected",
-      "status": "M",
-      "sha256": "bb4a6c50ed10fe973700a3ecb4f3216ee05835631128b15572a615e24d104c52"
+      "status": "A",
+      "sha256": "3e7cb25859a75171eb58c14cb6577b58146c3c7fcfbca971911089bff235eb8d"
     },
-    "tests/Feature/ProductIntelligence/ProductSelectorIntegrationTest.php": {
+    "tests/Unit/WorkspaceCsvDownloadTest.php": {
       "kind": "protected",
-      "status": "M",
-      "sha256": "4ff05c0177865193e6cbeea9f72977034f0721914e068d8aa9f387527c35dab0"
+      "status": "A",
+      "sha256": "89879e6a7721f32f2486de45354e8e9b0161dfe05666b1dae3291d87dc3a7076"
     },
-    "tests/Feature/Orders/WebSalesWorkflowV2Test.php": {
+    "tests/Unit/NativeSalesVisualLayoutTest.php": {
       "kind": "protected",
-      "status": "M",
-      "sha256": "a3380fc6ccc550979ee1483e5f6135a4056a62ceb4052536fb747b79ad7f770c"
+      "status": "A",
+      "sha256": "a2aa25403ce6853efc876c6403d460c162a74c39612a42aeea4ed19626da6463"
     }
   },
   "migrations": {}

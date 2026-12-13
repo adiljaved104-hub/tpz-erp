@@ -11,6 +11,8 @@ final class WorkspaceRecordPages
         Records\EmbeddedCreateCustomerReturn::class => ['customer-returns', 'create'],
         Records\EmbeddedCreateStockRequest::class => ['stock-requests', 'create'],
         Records\EmbeddedCreateOrder::class => ['orders', 'create'],
+        Records\EmbeddedViewOrder::class => ['orders', 'process'],
+        Records\EmbeddedViewWebSalesOrder::class => ['web-sales-orders', 'process'],
         Records\EmbeddedCreateComponent::class => ['components', 'create'],
         Records\EmbeddedEditComponent::class => ['components', 'edit'],
         Records\EmbeddedCreateExpense::class => ['expenses', 'create'],
@@ -45,6 +47,9 @@ final class WorkspaceRecordPages
         Records\EmbeddedEditTeam::class => ['teams', 'edit'],
         Records\EmbeddedEditQuotation::class => ['quotations', 'edit'],
         Records\EmbeddedViewQuotation::class => ['quotations', 'process'],
+        Records\EmbeddedViewSalesReservation::class => ['sales-reservations', 'process'],
+        Records\EmbeddedViewInventoryReservation::class => ['inventory-reservations', 'process'],
+        Records\EmbeddedViewTaxInvoice::class => ['tax-invoices', 'process'],
     ];
 
     public static function contextFor(string $component): ?array

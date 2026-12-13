@@ -78,12 +78,36 @@ jobs:
           php artisan view:cache
           npm run build
       - name: B7.7 entry points, dates, confirmation, invoices and scopes (MySQL)
-        run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b77-workspaces-mysql.xml tests/Feature/Dashboard/DashboardB77Test.php tests/Feature/Dashboard/KpiSparklinePresentationTest.php tests/Feature/Dashboard/InventoryHistoryTest.php tests/Feature/Dashboard/InventoryHistoryReadTest.php tests/Feature/Dashboard/DashboardB74Test.php tests/Feature/Navigation/NativeWorkspacesTest.php tests/Feature/Navigation/WorkspaceB7AdaptersTest.php tests/Feature/Orders/OrderFilamentTest.php
+        run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b77-workspaces-mysql.xml tests/Feature/Dashboard/DashboardB77Test.php tests/Feature/Dashboard/KpiSparklinePresentationTest.php tests/Feature/Dashboard/InventoryHistoryTest.php tests/Feature/Dashboard/InventoryHistoryReadTest.php tests/Feature/Dashboard/DashboardB74Test.php tests/Feature/Navigation/NativeWorkspacesTest.php tests/Feature/Navigation/WorkspaceB7AdaptersTest.php tests/Feature/Orders/OrderFilamentTest.php tests/Feature/Navigation/SalesOverviewReferenceTest.php tests/Feature/Navigation/WorkspaceRecordDialogRuntimeTest.php tests/Unit/WorkspaceCsvDownloadTest.php
       - name: B7.7 SQLite compatibility
         env:
           DB_CONNECTION: sqlite
           DB_DATABASE: ':memory:'
-        run: vendor/bin/phpunit --fail-on-empty-test-suite --log-junit b77-workspaces-sqlite.xml tests/Feature/Dashboard/DashboardB77Test.php tests/Feature/Dashboard/KpiSparklinePresentationTest.php tests/Feature/Dashboard/InventoryHistoryTest.php tests/Feature/Dashboard/InventoryHistoryReadTest.php tests/Feature/Dashboard/DashboardB74Test.php
+        run: vendor/bin/phpunit --fail-on-empty-test-suite --log-junit b77-workspaces-sqlite.xml tests/Feature/Dashboard/DashboardB77Test.php tests/Feature/Dashboard/KpiSparklinePresentationTest.php tests/Feature/Dashboard/InventoryHistoryTest.php tests/Feature/Dashboard/InventoryHistoryReadTest.php tests/Feature/Dashboard/DashboardB74Test.php tests/Unit/NativeSalesVisualLayoutTest.php
+      - name: Record Main Sales UI asset provenance
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
+        env:
+          CANDIDATE_HEAD: ${{ github.event.pull_request.head.sha }}
+          TARGET_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 - <<'PYMETA'
+          import hashlib, json, os, pathlib, subprocess
+          build=pathlib.Path('public/build')
+          files={str(p.relative_to(build)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(build.rglob('*')) if p.is_file()}
+          record={'version':1,'candidate_head':os.environ['CANDIDATE_HEAD'],'target_base':os.environ['TARGET_BASE'],
+                  'validated_commit':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),
+                  'source_tree':subprocess.check_output(['git','rev-parse','HEAD^{tree}'],text=True).strip(),
+                  'run_id':os.environ['GITHUB_RUN_ID'],'files':files,'authorization':'requires final protected merge tree identity and exact Owner release authorization'}
+          (build/'.tpz-asset-provenance.json').write_text(json.dumps(record,indent=2)+'\n')
+          PYMETA
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
+        with:
+          name: main-sales-ui-assets-${{ github.event.pull_request.head.sha }}
+          path: public/build/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:

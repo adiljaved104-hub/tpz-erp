@@ -77,7 +77,7 @@
     "tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "676eb1cfa880595b9d5f9751c20d72b97cd960da91bb852528d4c73351225179"
+      "sha256": "567d4007860582f0e17bb4be85cd2724daee06d5af4c44a3f342867401f2a109"
     },
     "tests/Feature/ServiceCases/ServiceCaseResponsibilityOwnershipTest.php": {
       "kind": "protected",

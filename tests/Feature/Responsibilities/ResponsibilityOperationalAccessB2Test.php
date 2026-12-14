@@ -466,7 +466,7 @@ class ResponsibilityOperationalAccessB2Test extends TestCase
     {
         $f = $this->responsibilityFoundation();
         $this->recordDamagedScopeRows($f['inventory'], $f['owner']);
-        foreach ([['effective_at' => now()->addDay()], ['ended_at' => now()], ['status' => 'inactive']] as $state) {
+        foreach ([['effective_at' => now()->addDay()], ['ended_at' => now()], ['status' => 'inactive', 'active_fingerprint' => null, 'ended_at' => now()]] as $state) {
             $user = $this->responsibilityUser(EmployeeRole::Staff);
             $this->damagedScopeAssignment($user, ['brands' => $f['brand']->id], $state);
             $this->assertFalse(app(DamagedItemsQueueService::class)->query($user)->exists());

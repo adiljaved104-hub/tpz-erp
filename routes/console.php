@@ -5,6 +5,7 @@ use App\Services\Backups\BackupSettingsService;
 use App\Services\Marketplace\MarketplaceMonitoringSettingsService;
 use App\Services\Returns\CustomerReturnExceptionHoldService;
 use App\Services\Returns\CustomerReturnVideoUploadService;
+use App\Services\Weather\HeaderWeatherCredentials;
 use App\Services\Weather\HeaderWeatherSettings;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -19,7 +20,7 @@ Schedule::command('weather:refresh-header')->everyFiveMinutes()
     ->name('header-weather-cache')->withoutOverlapping(2)->runInBackground()
     ->when(fn (): bool => app(HeaderWeatherSettings::class)->effective()['enabled']
         && app(HeaderWeatherSettings::class)->effective()['provider_approved']
-        && filled(config('header_weather.api_key')));
+        && app(HeaderWeatherCredentials::class)->configured());
 
 Artisan::command('returns:prune-video-uploads', function (CustomerReturnVideoUploadService $uploads) {
     $this->info('Expired temporary return video uploads removed: '.$uploads->pruneExpired());

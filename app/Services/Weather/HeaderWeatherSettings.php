@@ -47,7 +47,7 @@ class HeaderWeatherSettings
         if ($valid['enabled'] && ! $valid['provider_approved']) {
             throw ValidationException::withMessages(['provider_approved' => 'Owner approval of WeatherAPI use is required.']);
         }
-        if ($valid['enabled'] && ! filled(config('header_weather.api_key'))) {
+        if ($valid['enabled'] && ! app(HeaderWeatherCredentials::class)->configured()) {
             throw ValidationException::withMessages(['enabled' => 'Configure the WeatherAPI key server-side before enabling.']);
         }
         DB::transaction(function () use ($valid, $actor): void {

@@ -8,8 +8,10 @@ class HeaderWeatherSetting extends Model
 {
     protected $guarded = [];
 
+    protected $hidden = ['api_key_encrypted'];
+
     protected function casts(): array
     {
-        return ['enabled' => 'boolean', 'provider_approved' => 'boolean', 'offices' => 'array'];
+        return ['enabled' => 'boolean', 'provider_approved' => 'boolean', 'offices' => 'array', 'api_key_encrypted' => 'encrypted'];
     }
 }

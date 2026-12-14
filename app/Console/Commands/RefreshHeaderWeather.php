@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\UserUiPreference;
 use App\Services\Preferences\UserUiPreferenceService;
 use App\Services\Weather\HeaderWeather;
+use App\Services\Weather\HeaderWeatherCredentials;
 use App\Services\Weather\HeaderWeatherSettings;
 use Illuminate\Console\Command;
 
@@ -17,7 +18,7 @@ class RefreshHeaderWeather extends Command
     public function handle(HeaderWeather $weather): int
     {
         $settings = app(HeaderWeatherSettings::class)->effective();
-        if (! $settings['enabled'] || ! $settings['provider_approved'] || ! filled(config('header_weather.api_key'))) {
+        if (! $settings['enabled'] || ! $settings['provider_approved'] || ! app(HeaderWeatherCredentials::class)->configured()) {
             return self::SUCCESS;
         }
         $needed = [];

@@ -10,11 +10,14 @@ use App\Models\HeaderWeatherSetting;
 use App\Models\User;
 use App\Services\Preferences\UserUiPreferenceService;
 use App\Services\Weather\HeaderWeather;
+use App\Services\Weather\HeaderWeatherCredentials;
 use App\Services\Weather\HeaderWeatherSettings;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -70,6 +73,7 @@ class HeaderWeatherTest extends TestCase
             $table->timestamps();
         });
         (require database_path('migrations/2026_12_14_120000_create_header_weather_settings_table.php'))->up();
+        (require database_path('migrations/2026_12_14_210000_add_encrypted_api_key_to_header_weather_settings.php'))->up();
     }
 
     private function user(EmployeeRole $role = EmployeeRole::Staff): User
@@ -284,6 +288,120 @@ class HeaderWeatherTest extends TestCase
         $this->assertStringNotContainsString('test-server-only-key', $header);
         Livewire::actingAs($user)->test(HeaderWeatherPreferences::class)
             ->assertSee('Weather information notice')->assertSee('emergency planning');
+        Http::assertNothingSent();
+    }
+
+    public function test_owner_key_is_encrypted_hidden_write_only_and_audited_without_its_contents(): void
+    {
+        $owner = $this->user(EmployeeRole::Owner);
+        $key = 'owner-weather-key-1234567890';
+        $credentials = app(HeaderWeatherCredentials::class);
+        $page = Livewire::actingAs($owner)->test(OwnerPage::class)->call('saveApiKey', $key);
+        $raw = DB::table('header_weather_settings')->value('api_key_encrypted');
+        $this->assertNotSame($key, $raw);
+        $this->assertSame($key, $credentials->key());
+        $this->assertArrayNotHasKey('api_key_encrypted', HeaderWeatherSetting::query()->find(1)->toArray());
+        $this->assertStringNotContainsString($key, $page->html());
+        $this->assertStringNotContainsString($key, json_encode($page->snapshot));
+        $this->assertStringNotContainsString($key, json_encode($page->effects));
+        $this->assertStringNotContainsString($key, json_encode(DB::table('activity_logs')->get()));
+        $this->assertFalse(app(HeaderWeatherSettings::class)->effective()['enabled']);
+        $this->assertSame('Not Tested', $credentials->status());
+        $page->call('saveApiKey', 'replacement-weather-key-0987654321');
+        $this->assertSame('replacement-weather-key-0987654321', $credentials->key());
+        $page->call('removeApiKey');
+        $this->assertNull(DB::table('header_weather_settings')->value('api_key_encrypted'));
+        $this->assertSame('test-server-only-key', $credentials->key());
+        config(['header_weather.api_key' => null]);
+        $this->assertSame('Not Configured', $credentials->status());
+        Http::assertNothingSent();
+    }
+
+    public function test_key_management_rechecks_owner_authorization_and_invalid_input_is_not_echoed(): void
+    {
+        $staff = $this->user();
+        $credentials = app(HeaderWeatherCredentials::class);
+        foreach (['save', 'remove', 'test'] as $action) {
+            try {
+                match ($action) {
+                    'save' => $credentials->save($staff, 'unauthorized-weather-key-123456'),
+                    'remove' => $credentials->remove($staff),
+                    'test' => app(HeaderWeather::class)->testConnection($staff),
+                };
+                $this->fail('Non-Owner action accepted.');
+            } catch (HttpException $e) {
+                $this->assertSame(403, $e->getStatusCode());
+            }
+        }
+        $owner = $this->user(EmployeeRole::Owner);
+        $page = Livewire::actingAs($owner)->test(OwnerPage::class)->call('saveApiKey', "invalid-sensitive-key\nsecret");
+        $this->assertStringNotContainsString('invalid-sensitive-key', $page->html());
+        $this->assertStringNotContainsString('invalid-sensitive-key', json_encode($page->snapshot));
+        $this->assertFalse($credentials->hasSavedKey());
+        Http::assertNothingSent();
+    }
+
+    public function test_saved_key_drives_owner_test_and_scheduler_with_shared_backoff_and_sanitized_status(): void
+    {
+        $this->freezeTime();
+        $owner = $this->user(EmployeeRole::Owner);
+        $credentials = app(HeaderWeatherCredentials::class);
+        $key = 'saved-provider-weather-key-123456';
+        $credentials->save($owner, $key);
+        Http::fake(['*' => Http::response(['current' => ['last_updated_epoch' => now()->timestamp, 'condition' => ['code' => 1000], 'is_day' => 0]])]);
+        $weather = app(HeaderWeather::class);
+        $this->assertSame('Connected', $weather->testConnection($owner));
+        $this->assertSame('Connected', $weather->testConnection($owner));
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request['key'] === $key && array_keys($request->data()) === ['key', 'q']);
+        $this->assertFalse(app(HeaderWeatherSettings::class)->effective()['enabled']);
+        app(HeaderWeatherSettings::class)->save($owner, ['enabled' => true, 'provider_approved' => true, 'offices' => config('header_weather.offices')]);
+        $this->selectOffice($owner, 'islamabad');
+        $this->artisan('weather:refresh-header')->assertSuccessful();
+        Http::assertSentCount(1);
+        $this->assertSame('clear-night', $weather->state($owner)['condition']);
+        $this->assertStringNotContainsString($key, json_encode($weather->state($owner)));
+        $this->travel(31)->minutes();
+        Http::fake(['*' => Http::response(['error' => ['message' => $key]], 401)]);
+        $this->assertSame('Failed', $weather->testConnection($owner));
+        $this->assertStringNotContainsString($key, json_encode(DB::table('activity_logs')->get()));
+    }
+
+    public function test_provider_exceptions_are_sanitized_and_never_logged_or_returned(): void
+    {
+        $owner = $this->user(EmployeeRole::Owner);
+        $key = 'provider-exception-secret-123456';
+        app(HeaderWeatherCredentials::class)->save($owner, $key);
+        Log::spy();
+        Http::fake(fn () => throw new ConnectionException($key));
+        $page = Livewire::actingAs($owner)->test(OwnerPage::class)->call('testConnection');
+        $this->assertSame('Failed', app(HeaderWeatherCredentials::class)->status());
+        $this->assertStringNotContainsString($key, $page->html());
+        $this->assertStringNotContainsString($key, json_encode([$page->snapshot, $page->effects]));
+        foreach (['debug', 'info', 'warning', 'error'] as $method) {
+            Log::shouldNotHaveReceived($method);
+        }
+    }
+
+    public function test_corrupt_saved_key_fails_closed_and_migration_retains_saved_credentials(): void
+    {
+        $owner = $this->user(EmployeeRole::Owner);
+        $credentials = app(HeaderWeatherCredentials::class);
+        $credentials->save($owner, 'weather-key-for-retention-123456');
+        DB::table('header_weather_settings')->where('id', 1)->update(['api_key_encrypted' => 'unreadable-ciphertext']);
+        $this->assertNull($credentials->key());
+        $migration = require database_path('migrations/2026_12_14_210000_add_encrypted_api_key_to_header_weather_settings.php');
+        try {
+            $migration->down();
+            $this->fail('Saved credential must prevent destructive rollback.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('Retain saved weather credentials', $e->getMessage());
+        }
+        $credentials->remove($owner);
+        $migration->down();
+        $this->assertFalse(Schema::hasColumn('header_weather_settings', 'api_key_encrypted'));
+        $migration->up();
+        $this->assertTrue(Schema::hasColumn('header_weather_settings', 'api_key_encrypted'));
         Http::assertNothingSent();
     }
 

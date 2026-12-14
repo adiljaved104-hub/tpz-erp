@@ -1,50 +1,19 @@
 {
   "version": 1,
-  "reason": "Promote only accepted and deployed PR323 stock-request changes onto current protected Main, preserving its latest Sales Workspace UI, additional execution regression tests and all unrelated functionality. Reservation PR310/311/318 and deployment automation remain excluded.",
-  "validation": "Reuse PR323 accepted source, 46 MySQL cases / 253 assertions, completed CI/Pint and verified Staging deployment. Application files match Staging except a preserved Main workspace comment. No completed local tests or builds repeated. Required current-Main PR gates remain mandatory; source/scope search assessment and read-only host readiness are documented.",
-  "recovery": "Owner authorizes the exact protected merge SHA and exclusive window before any Main deployment. Existing guarded helper requires a verified fresh Main database-only backup before one additive migration, with supervised Main-only producer/worker drain, paired code/build/cache recovery evidence and unchanged Staging. Retain schema/history and recover forward; no automated database restore or migration rollback.",
+  "reason": "Owner-approved centralized project continuity, permanent AGENTS checkpoint governance and read-only metadata tooling. No application, infrastructure or deployment changes.",
+  "validation": "Nine offline knowledge/collector tests and central link/schema integrity passed for both branch proposals. Required hosted protected gates apply; reuse existing application validation.",
+  "recovery": "Documentation/tooling only; no VPS deployment, migrations, dependencies or built assets. Revert via protected PR if needed; coordinate merges around exact-commit operational releases.",
   "files": {
-    ".github/workflows/stock-request-cards-staging-qa.yml": {
+    "AGENTS.md": {
       "kind": "protected",
       "status": "M",
-      "sha256": "8342a1101d05c67e15ff1d84c1689195ab7cf7bc8e3759f634bc920a88f9485f"
+      "sha256": "2d2704595692643400765cd2a0b55fd7cb7a3caa066a0cf15968dc011cff1aa4"
     },
-    "app/Services/Inventory/StockRequestExecutionService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "12d290e9084471d8ac8808572aab6a619757fea313defd4aa56f86b3312783c0"
-    },
-    "app/Services/Inventory/StockRequestOrderService.php": {
+    ".github/workflows/project-knowledge.yml": {
       "kind": "protected",
       "status": "A",
-      "sha256": "c5136d0d4a0a5e5ac7e2eb95e223fbead3e84d3e8633825f818bd960a15fd27d"
-    },
-    "app/Services/Inventory/StockRequestService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "4113ff004115c1da8f7c0fb00ea28a6d7412b864ca9b5f6a1fb40c150c6ecdb4"
-    },
-    "database/migrations/2026_12_13_180000_add_marketplace_identity_to_stock_requests.php": {
-      "kind": "migration",
-      "status": "A",
-      "sha256": "0b5b4f044264d0b314fb39f8a5f7a625fc72b6df12c3f94a5a5b24a91752d35b"
-    },
-    "tests/Feature/Inventory/StockRequestFoundationTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "e755d8c1db95a073021bc7392df7023cbe8fcff33fe34edf9508ddc8287d6e72"
-    },
-    "tests/Feature/Inventory/StockRequestMarketplaceOrderTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "fdba1cd8adbcc2de6b717c9c4d011bc6df1ff78f79c79ddf77370ddc1b4b1fa2"
+      "sha256": "3425f0e1ca10abbcc47c98e49041865b01086669fc95e9dd493c504800b16fe2"
     }
   },
-  "migrations": {
-    "database/migrations/2026_12_13_180000_add_marketplace_identity_to_stock_requests.php": {
-      "upgrade": "Apply the exact additive migration already deployed on Staging: four nullable stock-request identity/request-key columns, FK and unique guard. No backfill, stock posting or dependency change.",
-      "compatibility": "Existing requests retain null new fields; the accepted existing-order and permanent-transfer workflows remain. Main-specific UI, operational services and additional duplicate-execution cases are preserved.",
-      "recovery": "Retain the additive columns, identity claims, approvals and executions. Use reviewed forward code recovery with private paired runtime evidence. Never drop populated history, replay transfers or restore Main automatically."
-    }
-  }
+  "migrations": {}
 }

@@ -1,4 +1,6 @@
-# TPZ ERP Project Context and Roadmap
+# TPZ ERP Approved Context and Original Planning Baseline
+
+Current development progress, release state and session handovers live in the [central knowledge base](docs/project/README.md) and [master roadmap](docs/project/roadmap.md). This document retains approved business context and the original planning baseline; its planning descriptions do not establish current deployment status.
 
 ## Document Purpose
 

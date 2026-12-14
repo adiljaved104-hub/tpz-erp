@@ -174,7 +174,7 @@ class InventoryWorkspace extends Page
                     abort_unless(static::canAccess() && StockRequestResource::canCreate() && $this->stockRequestSubmissionKey !== null, 403);
                     $actor = auth()->user();
                     $purpose = StockRequestPurpose::from($data['purpose']);
-                    $orderId = $purpose === StockRequestPurpose::ForOrder ? (int) ($data['order_id'] ?? 0) : null;
+                    $orderId = $purpose === StockRequestPurpose::ForOrder && ($data['order_context'] ?? 'existing') === 'existing' ? (int) ($data['order_id'] ?? 0) : null;
                     $service = app(StockRequestService::class);
                     if ($orderId !== null && $service->requestableOrder($actor, $orderId) === null) {
                         throw ValidationException::withMessages(['order_id' => 'Select an Order in your authorized scope.']);
@@ -184,11 +184,13 @@ class InventoryWorkspace extends Page
                         $purpose,
                         $orderId,
                         array_map(
-                            fn (array $item): StockRequestItemData => new StockRequestItemData((int) $item['product_inventory_id'], (int) $item['quantity']),
+                            fn (array $item): StockRequestItemData => new StockRequestItemData((int) $item['product_inventory_id'], (int) $item['quantity'], empty($item['sources']) ? null : array_values($item['sources'])),
                             array_values($data['items']),
                         ),
                         $data['reason'],
                         $this->stockRequestSubmissionKey,
+                        isset($data['marketplace_platform_id']) ? (int) $data['marketplace_platform_id'] : null,
+                        $data['marketplace_order_number'] ?? null,
                     ), $actor);
 
                     if (StockRequestResource::canViewAny()) {

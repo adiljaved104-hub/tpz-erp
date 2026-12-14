@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\StockRequests;
 
 use App\Enums\InventoryPermission;
+use App\Filament\Resources\StockRequests\Pages\CreateStockRequest;
 use App\Filament\Resources\StockRequests\Pages\CreateStockRequestGrid;
 use App\Filament\Resources\StockRequests\Pages\ListStockRequests;
 use App\Filament\Resources\StockRequests\Pages\ViewStockRequest;
@@ -84,6 +85,7 @@ class StockRequestResource extends Resource
         return [
             'index' => ListStockRequests::route('/'),
             'create' => CreateStockRequestGrid::route('/create'),
+            'create-for-order' => CreateStockRequest::route('/create-for-order'),
             'view' => ViewStockRequest::route('/{record}'),
         ];
     }

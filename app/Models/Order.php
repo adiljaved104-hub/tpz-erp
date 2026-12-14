@@ -7,6 +7,7 @@ use App\Enums\OrderStatus;
 use App\Enums\WebSalesChannel;
 use App\Enums\WebSalesDeliveryType;
 use App\Exceptions\ImmutableOrderException;
+use App\Services\Inventory\StockRequestOrderService;
 use App\Services\Invoices\MarketplaceOrderInvoiceService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -39,6 +40,12 @@ class Order extends Model
 
     protected static function booted(): void
     {
+        static::saved(function (Order $order): void {
+            if ($order->marketplace_platform_id !== null && filled($order->external_order_number)) {
+                $id = $order->id;
+                DB::afterCommit(fn () => app(StockRequestOrderService::class)->reconcile($id));
+            }
+        });
         static::updated(function (Order $order): void {
             if ($order->wasChanged('status') && $order->status === OrderStatus::Fulfilled) {
                 $id = $order->id;

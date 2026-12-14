@@ -12,6 +12,8 @@ use App\Services\Preferences\UserUiPreferenceService;
 use App\Services\Weather\HeaderWeather;
 use App\Services\Weather\HeaderWeatherCredentials;
 use App\Services\Weather\HeaderWeatherSettings;
+use GuzzleHttp\Psr7\FnStream;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
@@ -381,6 +383,76 @@ class HeaderWeatherTest extends TestCase
         foreach (['debug', 'info', 'warning', 'error'] as $method) {
             Log::shouldNotHaveReceived($method);
         }
+    }
+
+    public function test_fragmented_valid_provider_response_is_read_to_eof_within_the_existing_cap(): void
+    {
+        $owner = $this->user(EmployeeRole::Owner);
+        $payload = json_encode(['current' => ['last_updated_epoch' => now()->timestamp, 'condition' => ['code' => 1000], 'is_day' => 0]]);
+        $source = Utils::streamFor($payload);
+        $closed = false;
+        $body = FnStream::decorate($source, [
+            'read' => fn ($length) => $source->read(min(16, $length)),
+            'close' => function () use ($source, &$closed): void {
+                $closed = true;
+                $source->close();
+            },
+        ]);
+        Http::fake(['*' => Http::response($body)]);
+        $this->assertSame('Connected', app(HeaderWeather::class)->testConnection($owner));
+        $this->assertTrue($closed);
+        Http::assertSentCount(1);
+        app(HeaderWeather::class)->testConnection($owner);
+        Http::assertSentCount(1);
+    }
+
+    public function test_fragmented_oversize_or_nonprogressing_provider_stream_is_closed_and_rejected(): void
+    {
+        $owner = $this->user(EmployeeRole::Owner);
+        foreach (['oversize', 'empty'] as $mode) {
+            Cache::flush();
+            $source = Utils::streamFor(str_repeat('x', 70000));
+            $read = 0;
+            $closed = false;
+            $body = FnStream::decorate($source, [
+                'read' => function ($length) use ($source, $mode, &$read) {
+                    $chunk = $mode === 'empty' ? '' : $source->read(min(31, $length));
+                    $read += strlen($chunk);
+
+                    return $chunk;
+                },
+                'close' => function () use ($source, &$closed): void {
+                    $closed = true;
+                    $source->close();
+                },
+            ]);
+            Http::fake(['*' => Http::response($body)]);
+            $this->assertSame('Failed', app(HeaderWeather::class)->testConnection($owner));
+            $this->assertTrue($closed);
+            $this->assertLessThanOrEqual(65537, $read);
+        }
+    }
+
+    public function test_provider_stream_cannot_extend_the_total_request_deadline(): void
+    {
+        $owner = $this->user(EmployeeRole::Owner);
+        $payload = json_encode(['current' => ['last_updated_epoch' => now()->timestamp, 'condition' => ['code' => 1000], 'is_day' => 1]]);
+        $source = Utils::streamFor($payload);
+        $closed = false;
+        $body = FnStream::decorate($source, [
+            'read' => function ($length) use ($source) {
+                usleep(3_100_000); // Mock stream only; no provider/network request.
+
+                return $source->read($length);
+            },
+            'close' => function () use ($source, &$closed): void {
+                $closed = true;
+                $source->close();
+            },
+        ]);
+        Http::fake(['*' => Http::response($body)]);
+        $this->assertSame('Failed', app(HeaderWeather::class)->testConnection($owner));
+        $this->assertTrue($closed);
     }
 
     public function test_corrupt_saved_key_fails_closed_and_migration_retains_saved_credentials(): void

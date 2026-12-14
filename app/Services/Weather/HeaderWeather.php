@@ -106,6 +106,7 @@ class HeaderWeather
                 return; // Atomic coalescing and failure backoff; no retries or stampede.
             }
             $attempted = true;
+            $deadline = hrtime(true) + 3_000_000_000;
             $response = Http::acceptJson()->connectTimeout(1)->timeout(3)->withoutRedirecting()
                 ->withOptions(['stream' => true, 'read_timeout' => 2])
                 ->get('https://api.weatherapi.com/v1/current.json', [
@@ -116,7 +117,19 @@ class HeaderWeather
             }
             $body = $response->toPsrResponse()->getBody();
             try {
-                $raw = $body->read(65537);
+                $raw = '';
+                // PSR-7 read() returns up to the requested length, not necessarily
+                // the whole JSON document. Bound total bytes and elapsed time.
+                while (! $body->eof() && strlen($raw) <= 65536) {
+                    if (hrtime(true) >= $deadline) {
+                        return;
+                    }
+                    $chunk = $body->read(65537 - strlen($raw));
+                    if (hrtime(true) >= $deadline || ($chunk === '' && ! $body->eof())) {
+                        return;
+                    }
+                    $raw .= $chunk;
+                }
             } finally {
                 $body->close();
             }

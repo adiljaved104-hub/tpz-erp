@@ -4,26 +4,35 @@
     {
       "id": "project-continuity-20261214",
       "scope": "Repository knowledge and permanent session governance only",
-      "status": "active",
+      "status": "handoff",
       "completed_work": [
-        "Reviewed existing canonical specifications and release/module records",
-        "Prepared central index, evidence states and read-only collector"
+        "Central knowledge index and linked roadmap, status, decisions/rules, release/issues, handover and architecture records implemented",
+        "Permanent AGENTS checkpoint governance proposed independently for Main and Staging; original policies preserved",
+        "Bounded read-only collector/workflow and nine offline tests implemented",
+        "Protected documentation PR330 (Staging) and PR331 (Main) opened"
       ],
-      "current_task": "Validate documentation/collector and prepare separate protected Main/Staging PRs; do not interrupt releases",
+      "current_task": "Prepared protected documentation integration; await required hosted gates and operational release exclusion handback",
       "decisions": [
         "GOV-CONTINUITY-20261214"
       ],
-      "prs": [],
+      "prs": [
+        330,
+        331
+      ],
       "branches": [
         "codex/project-continuity-staging-20261214",
         "codex/project-continuity-main-20261214"
       ],
       "commits": {
         "main_start": "53c71b6c8782f0e544c139c60438ef4cab0d7186",
-        "staging_start": "816af917167674f54b59c2d7fab4e9be8a115c1e"
+        "staging_start": "816af917167674f54b59c2d7fab4e9be8a115c1e",
+        "staging_implementation": "6f260c88ef0b60f64b19c43801ddf0bdb8b051aa",
+        "main_implementation": "292aa54466f9195a62f6659c3423d8b4f15638f5"
       },
       "validation": [
-        "Offline collector/link/schema checks pending; normal hosted required gates still apply"
+        "Nine offline tests PASS on implementation content",
+        "Central link/schema integrity PASS on both branch proposals",
+        "Required hosted gates pending; no repeated application testing/builds"
       ],
       "deployment": [
         "No VPS deployment required or performed"
@@ -32,10 +41,11 @@
         "Active release windows/other-session handback not inferred from GitHub"
       ],
       "next_steps": [
-        "Record PRs/exact validated work commits",
-        "Merge only after required gates and conflicting release handback"
+        "Confirm release windows are clear before moving protected refs",
+        "Satisfy required protected gates on exact PR heads and integrate PR330/331 without bypass",
+        "After integration use docs/project/README.md for session entry; return priority to existing deployment automation"
       ],
-      "updated_at": "2026-12-14T12:25:18+00:00"
+      "updated_at": "2026-12-14T12:28:42.253Z"
     },
     {
       "id": "deployment-automation",

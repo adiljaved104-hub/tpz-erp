@@ -3,9 +3,11 @@
 namespace App\Filament\Resources\StockRequests\Schemas;
 
 use App\Enums\StockRequestPurpose;
+use App\Models\MarketplacePlatform;
 use App\Models\Order;
 use App\Models\ProductInventory;
 use App\Models\User;
+use App\Services\Inventory\StockRequestOrderService;
 use App\Services\Inventory\StockRequestService;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
@@ -25,7 +27,6 @@ class StockRequestForm
     {
         return $schema->components(self::components());
     }
-
 
     /**
      * A compact, searchable request grid for the native Inventory Workspace.
@@ -114,6 +115,7 @@ class StockRequestForm
                             TableColumn::make('Product / SKU / Warehouse'),
                             TableColumn::make('Request Qty'),
                             TableColumn::make('Available Sources'),
+                            TableColumn::make('Choose Sources'),
                         ])
                         ->schema([
                             Select::make('product_inventory_id')
@@ -161,6 +163,7 @@ class StockRequestForm
                                         .' · System: '.$availability['system_unassigned']
                                         .($holders === '' ? '' : ' · '.$holders);
                                 }),
+                            self::sourceSelector(),
                         ]),
                 ]),
         ];
@@ -180,11 +183,39 @@ class StockRequestForm
                     })->columnSpanFull(),
                 Select::make('purpose')
                     ->options(collect(StockRequestPurpose::cases())->mapWithKeys(fn (StockRequestPurpose $purpose): array => [$purpose->value => $purpose->getLabel()])->all())
-                    ->required()->live()->default(StockRequestPurpose::ForOrder->value),
-                Select::make('order_id')->label('Order')
+                    ->required()->live()->default(StockRequestPurpose::ForOrder->value)
+                    ->afterStateUpdated(function (Set $set): void {
+                        $set('order_id', null);
+                        $set('marketplace_platform_id', null);
+                        $set('marketplace_order_number', null);
+                        $set('items', []);
+                    }),
+                Select::make('order_context')->label('Order Type')
+                    ->options(['existing' => 'Existing Sales Order', 'marketplace' => 'New Marketplace Order'])
+                    ->default('existing')->required()->live()
                     ->visible(fn (Get $get): bool => $get('purpose') === StockRequestPurpose::ForOrder->value)
-                    ->required(fn (Get $get): bool => $get('purpose') === StockRequestPurpose::ForOrder->value)
-                    ->searchable()
+                    ->afterStateUpdated(function (Set $set): void {
+                        $set('order_id', null);
+                        $set('marketplace_platform_id', null);
+                        $set('marketplace_order_number', null);
+                        $set('items', []);
+                    }),
+                Select::make('marketplace_platform_id')->label('Marketplace')
+                    ->options(fn (): array => MarketplacePlatform::query()->active()->orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable()->required()->live()
+                    ->visible(fn (Get $get): bool => $get('purpose') === StockRequestPurpose::ForOrder->value && $get('order_context') === 'marketplace')
+                    ->afterStateUpdated(fn (Set $set) => $set('items', [])),
+                TextInput::make('marketplace_order_number')->label('Marketplace Order ID')->required()->maxLength(255)
+                    ->visible(fn (Get $get): bool => $get('purpose') === StockRequestPurpose::ForOrder->value && $get('order_context') === 'marketplace')
+                    ->helperText('Use the exact order reference. Case and surrounding spaces are ignored for duplicate detection. All sources must be approved before stock is transferred. Creating the Sales Order still requires available stock.'),
+                Select::make('order_id')->label('Order')
+                    ->visible(fn (Get $get): bool => $get('purpose') === StockRequestPurpose::ForOrder->value && ($get('order_context') ?? 'existing') === 'existing')
+                    ->required(fn (Get $get): bool => $get('purpose') === StockRequestPurpose::ForOrder->value && ($get('order_context') ?? 'existing') === 'existing')
+                    ->searchable()->live()
+                    ->afterStateUpdated(function ($state, Set $set): void {
+                        $order = app(StockRequestService::class)->requestableOrder(auth()->user(), (int) $state);
+                        $set('items', $order === null ? [] : app(StockRequestOrderService::class)->outstandingItems(auth()->user(), $order));
+                    })
                     ->getSearchResultsUsing(fn (string $search): array => app(StockRequestService::class)->searchOrders(auth()->user(), $search)
                         ->mapWithKeys(fn (Order $order): array => [$order->id => trim("{$order->reference} · {$order->external_order_number}", ' ·')])->all())
                     ->getOptionLabelUsing(function ($value): ?string {
@@ -228,8 +259,32 @@ class StockRequestForm
 
                         return ($holders === '' ? 'Employee/Team sources: none' : $holders)." · System / Unassigned: {$availability['system_unassigned']} · Total requestable: {$availability['requestable_available']}";
                     })->columnSpanFull(),
+                    self::sourceSelector()->columnSpanFull(),
                 ]),
             ]),
         ];
+    }
+
+    private static function sourceSelector(): Repeater
+    {
+        return Repeater::make('sources')->label('Choose Stock Sources')->defaultItems(0)->maxItems(100)
+            ->addActionLabel('Add Stock Source')->columns(2)
+            ->helperText('Leave empty for automatic sources, or choose sources whose quantities total the requested quantity. Source-holder and Owner approvals still apply.')
+            ->schema([
+                Select::make('account_id')->label('Source')->required()->distinct()->options(function (Get $get): array {
+                    $inventoryId = (int) $get('../../product_inventory_id');
+                    if ($inventoryId < 1) {
+                        return [];
+                    }
+                    $availability = app(StockRequestService::class)->sourceAvailability(auth()->user(), $inventoryId);
+                    $options = $availability['holders']->mapWithKeys(fn ($holder) => [$holder['account_id'] => $holder['label'].' · Available: '.$holder['available_quantity']])->all();
+                    if ($availability['system_account_id'] !== null) {
+                        $options[$availability['system_account_id']] = 'System / Unassigned · Available: '.$availability['system_unassigned'];
+                    }
+
+                    return $options;
+                }),
+                TextInput::make('quantity')->required()->integer()->numeric()->minValue(1),
+            ]);
     }
 }

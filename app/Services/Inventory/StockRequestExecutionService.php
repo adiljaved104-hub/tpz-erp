@@ -68,7 +68,7 @@ class StockRequestExecutionService
         }
         Validator::make(['idempotency_key' => $idempotencyKey], ['idempotency_key' => ['required', 'uuid']])->validate();
 
-        $execution = $request->purpose === StockRequestPurpose::ForOrder
+        $execution = $request->purpose === StockRequestPurpose::ForOrder && $request->marketplace_identity_hash === null
             ? $this->executeForOrder($request, $idempotencyKey, $actor)
             : $this->executePermanentTransfer($request, $idempotencyKey, $actor);
         // The transfer is committed. A notification transport failure must not
@@ -165,9 +165,11 @@ class StockRequestExecutionService
         $this->authorizeWholeRequest($actor, $request);
 
         return $request->sourceLines()->with(['item', 'account'])->orderBy('id')->get()
-            ->map(fn (StockRequestSourceLine $line): string => $request->purpose === StockRequestPurpose::ForOrder
+            ->map(fn (StockRequestSourceLine $line): string => $request->marketplace_identity_hash !== null
+                ? "Transfer {$line->proposed_quantity} × {$line->item->sku} from {$line->source_label} to {$request->requester?->name} for marketplace order {$request->marketplace_order_number}. Linking the Sales Order will not move stock."
+                : ($request->purpose === StockRequestPurpose::ForOrder
                 ? "Reserve {$line->proposed_quantity} × {$line->item->sku} from {$line->source_label} for Order {$request->order?->reference}"
-                : "Transfer {$line->approved_quantity}/{$line->proposed_quantity} approved, {$line->transferred_quantity} transferred, ".max(0, (int) $line->approved_quantity - (int) $line->transferred_quantity)." remaining × {$line->item->sku} from {$line->source_label} to {$request->requester?->name}")
+                : "Transfer {$line->approved_quantity}/{$line->proposed_quantity} approved, {$line->transferred_quantity} transferred, ".max(0, (int) $line->approved_quantity - (int) $line->transferred_quantity)." remaining × {$line->item->sku} from {$line->source_label} to {$request->requester?->name}"))
             ->all();
     }
 
@@ -234,11 +236,14 @@ class StockRequestExecutionService
     {
         return DB::transaction(function () use ($request, $idempotencyKey, $actor, $ownerOverride): StockRequestExecution {
             $locked = $this->lockContext($request, $actor);
-            abort_unless($locked->purpose === StockRequestPurpose::PermanentTransfer, 403);
+            abort_unless($locked->purpose === StockRequestPurpose::PermanentTransfer || $locked->marketplace_identity_hash !== null, 403);
             $actor = User::with('employee')->findOrFail($actor->id);
             $this->authorizeWholeRequest($actor, $locked);
             if ($existing = $this->existingExecution($locked, $idempotencyKey, $actor, exactOnly: $ownerOverride)) {
                 return $existing;
+            }
+            if ($locked->marketplace_identity_hash !== null) {
+                app(StockRequestOrderService::class)->assertPreOrderCanTransfer($locked);
             }
             $this->requests->assertRequesterStillEligible($locked);
             if ($locked->status !== StockRequestStatus::Approved && $locked->status !== StockRequestStatus::PartiallyApproved) {
@@ -251,9 +256,10 @@ class StockRequestExecutionService
                 throw ValidationException::withMessages(['execution' => 'The requester is no longer an active employee with a login account.']);
             }
             $destination = $this->allocations->employeeAccount($locked->requested_by_employee_id);
+            $executionType = $locked->marketplace_identity_hash === null ? 'permanent_transfer' : 'marketplace_order_transfer';
             $execution ??= StockRequestExecution::query()->create([
                 'stock_request_id' => $locked->id, 'executed_by_user_id' => $actor->id,
-                'order_id' => null, 'execution_type' => 'permanent_transfer',
+                'order_id' => null, 'execution_type' => $executionType,
                 'idempotency_key' => $idempotencyKey, 'executed_at' => now(),
             ]);
             $operationKeyUsed = false;
@@ -267,15 +273,20 @@ class StockRequestExecutionService
                     if ($quantity < 1) {
                         continue;
                     }
-                    $this->allocations->transferExact($item->inventory, $source->account, $destination, $quantity, $actor, $locked);
+                    if ($locked->marketplace_identity_hash !== null) {
+                        $this->allocations->transferExact($item->inventory, $source->account, $destination, $quantity, $actor, $locked,
+                            'stock_request_marketplace_transfer', 'Fully approved stock transfer for a new marketplace order');
+                    } else {
+                        $this->allocations->transferExact($item->inventory, $source->account, $destination, $quantity, $actor, $locked);
+                    }
                     $source->forceFill(['transferred_quantity' => (int) $source->transferred_quantity + $quantity])->save();
-                    $this->createExecutionLine($execution, $item, $source, $quantity, null, $destination->id, 'permanent_transfer', $operationKeyUsed ? null : $idempotencyKey);
+                    $this->createExecutionLine($execution, $item, $source, $quantity, null, $destination->id, $executionType, $operationKeyUsed ? null : $idempotencyKey);
                     $operationKeyUsed = true;
                 }
             }
             $allTransferred = $locked->items()->with('sourceLines')->get()->every(fn (StockRequestItem $item): bool => (int) $item->sourceLines->sum('transferred_quantity') >= $item->quantity);
             $locked->forceFill(['status' => $allTransferred ? StockRequestStatus::Completed : StockRequestStatus::PartiallyApproved])->save();
-            $this->activity->log('stock_request.completed', $actor, $locked, ['execution_id' => $execution->id, 'execution_type' => 'permanent_transfer']);
+            $this->activity->log('stock_request.completed', $actor, $locked, ['execution_id' => $execution->id, 'execution_type' => $executionType]);
 
             return $this->executionDetails($execution, $locked, $actor);
         }, 5);

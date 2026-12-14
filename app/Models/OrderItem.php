@@ -4,11 +4,13 @@ namespace App\Models;
 
 use App\Enums\OrderStatus;
 use App\Exceptions\ImmutableOrderException;
+use App\Services\Inventory\StockRequestOrderService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class OrderItem extends Model
@@ -31,6 +33,15 @@ class OrderItem extends Model
 
     protected static function booted(): void
     {
+        static::saved(function (self $item): void {
+            // Service writes schedule one callback on the parent Order. Only
+            // standalone import writes need an item-level completion check.
+            if (DB::transactionLevel() > 0 || $item->order?->marketplace_platform_id === null) {
+                return;
+            }
+            $orderId = $item->order_id;
+            DB::afterCommit(fn () => app(StockRequestOrderService::class)->reconcile($orderId));
+        });
         static::creating(function (self $item): void {
             $item->line_key ??= (string) Str::uuid();
             $item->line_number ??= ((int) self::query()->where('order_id', $item->order_id)->max('line_number')) + 1;

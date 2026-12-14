@@ -13,5 +13,7 @@ final readonly class CreateStockRequestData
         public array $items,
         public string $reason,
         public string $idempotencyKey,
+        public ?int $marketplacePlatformId = null,
+        public ?string $marketplaceOrderNumber = null,
     ) {}
 }

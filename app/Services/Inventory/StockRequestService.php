@@ -6,11 +6,13 @@ use App\DTOs\StockRequests\CreateStockRequestData;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryPermission;
 use App\Enums\OrderPermission;
+use App\Enums\OrderStatus;
 use App\Enums\StockRequestPurpose;
 use App\Enums\StockRequestStatus;
 use App\Models\ActivityLog;
 use App\Models\InventoryAllocationAccount;
 use App\Models\InventoryAllocationBalance;
+use App\Models\MarketplacePlatform;
 use App\Models\Order;
 use App\Models\ProductInventory;
 use App\Models\StockRequest;
@@ -28,6 +30,7 @@ use App\Services\Responsibilities\ResponsibilityProductScopeService;
 use App\Services\Search\SearchQuery;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -52,24 +55,32 @@ class StockRequestService
         $validated = Validator::make([
             'purpose' => $data->purpose->value,
             'order_id' => $data->orderId,
+            'marketplace_platform_id' => $data->marketplacePlatformId,
+            'marketplace_order_number' => $data->marketplaceOrderNumber === null ? null : trim($data->marketplaceOrderNumber),
             'reason' => trim($data->reason),
             'idempotency_key' => $data->idempotencyKey,
             'items' => collect($data->items)->map(fn ($item): array => [
                 'product_inventory_id' => $item->productInventoryId,
                 'quantity' => $item->quantity,
+                'sources' => $item->sources,
             ])->all(),
         ], [
             'purpose' => ['required', Rule::enum(StockRequestPurpose::class)],
             'order_id' => [
-                Rule::requiredIf($data->purpose === StockRequestPurpose::ForOrder),
+                Rule::requiredIf($data->purpose === StockRequestPurpose::ForOrder && $data->marketplacePlatformId === null),
                 Rule::prohibitedIf($data->purpose !== StockRequestPurpose::ForOrder),
                 'nullable', 'integer', 'exists:orders,id',
             ],
+            'marketplace_platform_id' => [Rule::requiredIf($data->marketplaceOrderNumber !== null), Rule::prohibitedIf($data->purpose !== StockRequestPurpose::ForOrder || $data->orderId !== null), 'nullable', 'integer', 'exists:marketplace_platforms,id'],
+            'marketplace_order_number' => [Rule::requiredIf($data->marketplacePlatformId !== null), Rule::prohibitedIf($data->purpose !== StockRequestPurpose::ForOrder || $data->orderId !== null), 'nullable', 'string', 'max:255'],
             'reason' => ['required', 'string', 'min:5', 'max:2000'],
             'idempotency_key' => ['required', 'uuid'],
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.product_inventory_id' => ['required', 'integer', 'distinct', 'exists:product_inventories,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
+            'items.*.sources' => ['nullable', 'array', 'min:1', 'max:100'],
+            'items.*.sources.*.account_id' => ['required', 'integer'],
+            'items.*.sources.*.quantity' => ['required', 'integer', 'min:1'],
         ], [
             'order_id.required' => 'Please select the Order this stock is required for.',
             'order_id.prohibited' => 'An Order can only be selected when the purpose is For Order.',
@@ -112,88 +123,171 @@ class StockRequestService
 
         $reference = $this->references->nextStockRequestReference();
 
-        $request = DB::transaction(function () use ($validated, $actor, $employee, $reference, $inventoryIds): StockRequest {
-            $inventories = ProductInventory::query()
-                ->with(['product', 'warehouse'])
-                ->whereKey($inventoryIds)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
+        try {
+            $request = DB::transaction(function () use ($validated, $actor, $employee, $reference, $inventoryIds): StockRequest {
+                $orderService = app(StockRequestOrderService::class);
+                $order = $validated['order_id'] === null ? null : Order::query()->lockForUpdate()->findOrFail($validated['order_id']);
+                $identity = null;
+                $key = null;
+                if ($validated['marketplace_platform_id'] !== null) {
+                    $platform = MarketplacePlatform::query()->lockForUpdate()->findOrFail($validated['marketplace_platform_id']);
+                    if (! $platform->status) {
+                        throw ValidationException::withMessages(['marketplace_platform_id' => 'Select an active marketplace.']);
+                    }
+                    $identity = $orderService->identity($platform->id, $validated['marketplace_order_number']);
+                    $key = $identity;
+                    if (Order::query()->where('marketplace_platform_id', $platform->id)->whereRaw('LOWER(TRIM(external_order_number)) = ?', [mb_strtolower($validated['marketplace_order_number'])])->lockForUpdate()->first(['id']) !== null) {
+                        throw ValidationException::withMessages(['marketplace_order_number' => 'This reference already has a Sales Order. Select the authorized existing order or ask the Owner to review it.']);
+                    }
+                } elseif ($order !== null) {
+                    $this->orderAuthorization->authorize($actor, OrderPermission::View, $order);
+                    $orderService->assertOpen($order);
+                    $key = $order->marketplace_platform_id !== null && filled($order->external_order_number)
+                        ? $orderService->identity($order->marketplace_platform_id, $order->external_order_number) : 'order:'.$order->id;
+                }
+                if ($key !== null && (StockRequest::query()->where('order_request_key', $key)->exists()
+                    || ($order !== null && StockRequest::query()->where('order_id', $order->id)->whereNotIn('status', [StockRequestStatus::Rejected->value])->exists()))) {
+                    throw ValidationException::withMessages(['order_id' => 'A stock request already covers this order. Review or close its outstanding work before requesting again.']);
+                }
+                $inventories = ProductInventory::query()
+                    ->with(['product', 'warehouse'])
+                    ->whereKey($inventoryIds)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
 
-            $request = StockRequest::query()->create([
-                'reference' => $reference,
-                'purpose' => $validated['purpose'],
-                'status' => StockRequestStatus::Pending,
-                'order_id' => $validated['order_id'],
-                'requested_by_employee_id' => $employee->id,
-                'created_by_user_id' => $actor->id,
-                'reason' => $validated['reason'],
-                'idempotency_key' => $validated['idempotency_key'],
-            ]);
-
-            foreach ($validated['items'] as $index => $item) {
-                $inventory = $inventories->get($item['product_inventory_id']);
-                $availability = $this->sourceAvailability($actor, (int) $inventory->id, true);
-                $requested = (int) $item['quantity'];
-                if ($requested > $availability['requestable_available']) {
-                    $available = $availability['requestable_available'];
-                    $units = $available === 1 ? 'unit is' : 'units are';
-                    throw ValidationException::withMessages([
-                        "items.{$index}.quantity" => "{$inventory->product->sku} — Only {$available} {$units} currently available across Employee/Team and System / Unassigned sources.",
-                    ]);
+                if ($validated['marketplace_platform_id'] !== null) {
+                    if ($inventories->pluck('warehouse_id')->unique()->count() !== 1) {
+                        throw ValidationException::withMessages(['items' => 'All products for one marketplace order must use the same fulfillment warehouse.']);
+                    }
+                    foreach ($inventories as $inventory) {
+                        if (! app(OrderResponsibilityScopeService::class)->canAccessProduct($actor, $inventory->product_id, $validated['marketplace_platform_id'], $inventory->warehouse_id)) {
+                            throw new AuthorizationException('Current product and marketplace responsibility is required.');
+                        }
+                    }
+                }
+                if ($order !== null) {
+                    $expected = collect($orderService->outstandingItems($actor, $order))->keyBy('product_inventory_id')->map(fn ($item) => $item['quantity'])->sortKeys()->all();
+                    $submitted = collect($validated['items'])->keyBy('product_inventory_id')->map(fn ($item) => (int) $item['quantity'])->sortKeys()->all();
+                    if ($expected !== $submitted) {
+                        throw ValidationException::withMessages(['items' => 'Products and quantities must match the outstanding unreserved Sales Order. Select the order again to refresh them.']);
+                    }
                 }
 
-                $remaining = $requested;
-                $proposed = $availability['holders']->map(function (array $holder) use (&$remaining): array {
-                    $quantity = min($remaining, $holder['available_quantity']);
-                    $remaining -= $quantity;
-
-                    return $holder + ['proposed_quantity' => $quantity];
-                })->filter(fn (array $holder): bool => $holder['proposed_quantity'] > 0)->values()->all();
-
-                $requestItem = $request->items()->create([
-                    'product_inventory_id' => $inventory->id,
-                    'sku' => $inventory->product->sku,
-                    'product_name' => $inventory->product->name,
-                    'warehouse_name' => $inventory->warehouse->name,
-                    'quantity' => $requested,
-                    'proposed_sources' => $proposed,
-                    'system_unassigned_quantity' => $availability['system_unassigned'],
+                $request = StockRequest::query()->create([
+                    'reference' => $reference,
+                    'purpose' => $validated['purpose'],
+                    'status' => StockRequestStatus::Pending,
+                    'order_id' => $validated['order_id'],
+                    'marketplace_platform_id' => $validated['marketplace_platform_id'],
+                    'marketplace_order_number' => $validated['marketplace_order_number'],
+                    'marketplace_identity_hash' => $identity,
+                    'order_request_key' => $key,
+                    'requested_by_employee_id' => $employee->id,
+                    'created_by_user_id' => $actor->id,
+                    'reason' => $validated['reason'],
+                    'idempotency_key' => $validated['idempotency_key'],
                 ]);
 
-                foreach ($proposed as $source) {
-                    $requestItem->sourceLines()->create([
-                        'stock_request_id' => $request->id,
-                        'inventory_allocation_account_id' => $source['account_id'],
-                        'source_type' => $source['type'],
-                        'source_label' => $source['label'],
-                        'proposed_quantity' => $source['proposed_quantity'],
+                foreach ($validated['items'] as $index => $item) {
+                    $inventory = $inventories->get($item['product_inventory_id']);
+                    $availability = $this->sourceAvailability($actor, (int) $inventory->id, true);
+                    if ($identity !== null) {
+                        $ownAccountId = InventoryAllocationAccount::query()->where('employee_id', $employee->id)->value('id');
+                        $availability['holders'] = $availability['holders']->reject(fn ($holder) => $holder['account_id'] === $ownAccountId)->values();
+                        $availability['requestable_available'] = (int) $availability['holders']->sum('available_quantity') + $availability['system_unassigned'];
+                    }
+                    $requested = (int) $item['quantity'];
+                    if ($requested > $availability['requestable_available']) {
+                        $available = $availability['requestable_available'];
+                        $units = $available === 1 ? 'unit is' : 'units are';
+                        throw ValidationException::withMessages([
+                            "items.{$index}.quantity" => "{$inventory->product->sku} — Only {$available} {$units} currently available across Employee/Team and System / Unassigned sources.",
+                        ]);
+                    }
+
+                    $remaining = $requested;
+                    $proposed = $availability['holders']->map(function (array $holder) use (&$remaining): array {
+                        $quantity = min($remaining, $holder['available_quantity']);
+                        $remaining -= $quantity;
+
+                        return $holder + ['proposed_quantity' => $quantity];
+                    })->filter(fn (array $holder): bool => $holder['proposed_quantity'] > 0)->values()->all();
+
+                    if ($item['sources'] !== null) {
+                        $availableSources = $availability['holders']->keyBy('account_id');
+                        if ($availability['system_account_id'] !== null) {
+                            $availableSources->put($availability['system_account_id'], ['account_id' => $availability['system_account_id'], 'type' => 'system', 'label' => 'System / Unassigned Stock', 'available_quantity' => $availability['system_unassigned']]);
+                        }
+                        $selected = collect($item['sources']);
+                        if ($selected->pluck('account_id')->unique()->count() !== $selected->count() || (int) $selected->sum('quantity') !== $requested) {
+                            throw ValidationException::withMessages(["items.{$index}.sources" => 'Choose each stock source once, with quantities totaling the requested quantity.']);
+                        }
+                        $proposed = $selected->map(function (array $source) use ($availableSources, $index): array {
+                            $available = $availableSources->get($source['account_id']);
+                            if ($available === null || $source['quantity'] > $available['available_quantity']) {
+                                throw ValidationException::withMessages(["items.{$index}.sources" => 'A selected source is unavailable or does not have the requested quantity.']);
+                            }
+
+                            return $available + ['proposed_quantity' => (int) $source['quantity']];
+                        })->all();
+                        $remaining = 0;
+                    }
+
+                    $requestItem = $request->items()->create([
+                        'product_inventory_id' => $inventory->id,
+                        'sku' => $inventory->product->sku,
+                        'product_name' => $inventory->product->name,
+                        'warehouse_name' => $inventory->warehouse->name,
+                        'quantity' => $requested,
+                        'proposed_sources' => $proposed,
+                        'system_unassigned_quantity' => $availability['system_unassigned'],
                     ]);
+
+                    foreach ($proposed as $source) {
+                        $requestItem->sourceLines()->create([
+                            'stock_request_id' => $request->id,
+                            'inventory_allocation_account_id' => $source['account_id'],
+                            'source_type' => $source['type'],
+                            'source_label' => $source['label'],
+                            'proposed_quantity' => $source['proposed_quantity'],
+                        ]);
+                    }
+
+                    if ($remaining > 0) {
+                        $requestItem->sourceLines()->create([
+                            'stock_request_id' => $request->id,
+                            'inventory_allocation_account_id' => $availability['system_account_id'],
+                            'source_type' => 'system',
+                            'source_label' => 'System / Unassigned Stock',
+                            'proposed_quantity' => $remaining,
+                        ]);
+                    }
                 }
 
-                if ($remaining > 0) {
-                    $requestItem->sourceLines()->create([
-                        'stock_request_id' => $request->id,
-                        'inventory_allocation_account_id' => $availability['system_account_id'],
-                        'source_type' => 'system',
-                        'source_label' => 'System / Unassigned Stock',
-                        'proposed_quantity' => $remaining,
-                    ]);
-                }
+                $this->activity->log('stock_request.created', $actor, $request, [
+                    'request_reference' => $request->reference,
+                    'purpose' => $request->purpose->value,
+                    'order_id' => $request->order_id,
+                    'marketplace_reference_recorded' => $identity !== null,
+                    'requested_by_employee_id' => $employee->id,
+                    'product_inventory_ids' => $inventoryIds->all(),
+                    'reason_recorded' => true,
+                ]);
+
+                return $request->load(['items.sourceLines', 'requester', 'order']);
+            }, 5);
+        } catch (UniqueConstraintViolationException $exception) {
+            $existing = StockRequest::query()->where('idempotency_key', $validated['idempotency_key'])->first();
+            if ($existing !== null && $existing->created_by_user_id === $actor->id && $this->canView($actor, $existing)) {
+                return $existing;
             }
-
-            $this->activity->log('stock_request.created', $actor, $request, [
-                'request_reference' => $request->reference,
-                'purpose' => $request->purpose->value,
-                'order_id' => $request->order_id,
-                'requested_by_employee_id' => $employee->id,
-                'product_inventory_ids' => $inventoryIds->all(),
-                'reason_recorded' => true,
-            ]);
-
-            return $request->load(['items.sourceLines', 'requester', 'order']);
-        }, 5);
+            throw ValidationException::withMessages(['order_id' => 'This order or submission already has a Stock Request. Review the existing request.']);
+        }
+        if ($request->marketplace_identity_hash !== null) {
+            DB::afterCommit(fn () => app(StockRequestOrderService::class)->reconcileRequest($request->id));
+        }
         $this->notifications->created($request);
 
         return $request;
@@ -337,7 +431,7 @@ class StockRequestService
             }
             abort_unless($this->canCloseOutstanding($actor, $locked), 403);
             $lines = $locked->sourceLines()->orderBy('id')->lockForUpdate()->get();
-            $locked->forceFill(['status' => StockRequestStatus::Rejected])->save();
+            $locked->forceFill(['status' => StockRequestStatus::Rejected, 'order_request_key' => null])->save();
             $this->activity->log('stock_request.outstanding_closed', $actor, $locked, [
                 'operation_key' => $operationKey, 'reason' => trim($reason),
                 'transferred_quantity_preserved' => (int) $lines->sum('transferred_quantity'),
@@ -355,6 +449,20 @@ class StockRequestService
         $user = $request->requester?->user;
         if (! $user instanceof User || $user->employee?->status !== true || $this->isClosed($request)) {
             return false;
+        }
+        if ($request->order_id !== null && in_array($request->order?->status, [OrderStatus::Cancelled, OrderStatus::Fulfilled], true)) {
+            return false;
+        }
+        if ($request->marketplace_platform_id !== null) {
+            if ($request->order_id !== null && ! app(StockRequestOrderService::class)->matches($request, $request->order)) {
+                return false;
+            }
+            if (! $request->marketplace?->status || $request->items()->with('inventory')->get()->contains(fn ($item) => ! app(OrderResponsibilityScopeService::class)->canAccessProduct($user, $item->inventory->product_id, $request->marketplace_platform_id, $item->inventory->warehouse_id))) {
+                return false;
+            }
+            if ($request->order_id === null && Order::query()->where('marketplace_platform_id', $request->marketplace_platform_id)->whereRaw('LOWER(TRIM(external_order_number)) = ?', [mb_strtolower(trim($request->marketplace_order_number))])->exists()) {
+                return false;
+            }
         }
         $ids = $this->responsibilities->stockRequestInventoryIds($user);
 
@@ -395,6 +503,7 @@ class StockRequestService
         }
 
         return $this->orders->orders($actor)
+            ->where('status', OrderStatus::Draft->value)->whereDoesntHave('items.reservations')
             ->where(fn (Builder $query): Builder => $query->where('reference', 'like', "%{$search}%")->orWhere('external_order_number', 'like', "%{$search}%"))
             ->orderByDesc('id')->limit(20)->get();
     }

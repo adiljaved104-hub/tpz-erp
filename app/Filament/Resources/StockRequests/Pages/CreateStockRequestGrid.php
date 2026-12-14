@@ -15,6 +15,7 @@ use App\Services\Inventory\StockRequestColumnRegistry;
 use App\Services\Inventory\StockRequestService;
 use App\Services\Responsibilities\ResponsibilityProductScopeService;
 use App\Services\Search\SearchQuery;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -84,6 +85,12 @@ class CreateStockRequestGrid extends Page
     public function getTitle(): string
     {
         return 'Request Stock';
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [Action::make('requestForOrder')->label('Request Stock For Order')
+            ->url(StockRequestResource::getUrl('create-for-order'))];
     }
 
     public function updatedSearch(): void

@@ -90,6 +90,10 @@
         <div class="tpz-sr-meta-item"><div class="tpz-sr-label">Reason</div><div class="tpz-sr-value">{{ $request->reason ?: '—' }}</div></div>
         <div class="tpz-sr-meta-item"><div class="tpz-sr-label">Status</div><span class="tpz-sr-badge tpz-sr-badge--{{ $request->status?->value === 'rejected' ? 'rejected' : ($request->status?->value === 'approved' ? 'approved' : '') }}">{{ $request->status?->getLabel() ?? 'Unknown' }}</span></div>
         @if($request->order)<div class="tpz-sr-meta-item"><div class="tpz-sr-label">Order</div><div class="tpz-sr-value">{{ $request->order->reference }}</div></div>@endif
+        @if($request->marketplace_identity_hash)
+            <div class="tpz-sr-meta-item"><div class="tpz-sr-label">Marketplace Order</div><div class="tpz-sr-value">{{ $request->marketplace?->name }} · {{ $request->marketplace_order_number }}</div></div>
+            @unless($request->order)<div class="tpz-sr-meta-item"><div class="tpz-sr-label">Sales Order</div><div class="tpz-sr-value">Awaiting matching Sales Order. Approved stock is transferred once; linking does not move stock.</div></div>@endunless
+        @endif
     </section>
 
     <div class="tpz-sr-kpis" aria-label="Stock request quantity summary">

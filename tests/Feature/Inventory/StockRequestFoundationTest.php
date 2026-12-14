@@ -79,6 +79,11 @@ class StockRequestFoundationTest extends TestCase
         $f = $this->responsibilityFoundation(5);
         $this->allocateToEmployee($f['inventory'], $f['employee']->id, 5, $f['owner']);
         $order = $this->order($f['owner'], $f['inventory']->warehouse);
+        $order->items()->create([
+            'product_id' => $f['product']->id, 'product_name' => $f['product']->name, 'sku' => $f['product']->sku,
+            'ordered_quantity' => 1, 'selling_price' => 100, 'discount_total' => 0,
+            'vat_rate' => 0, 'vat_amount' => 0, 'line_total' => 100,
+        ]);
 
         try {
             $this->createRequest($f['owner'], StockRequestPurpose::ForOrder, [new StockRequestItemData($f['inventory']->id, 1)]);

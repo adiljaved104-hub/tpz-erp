@@ -1,19 +1,50 @@
 {
   "version": 1,
-  "reason": "Correct shared native Sales card shrink-wrapping and duplicate wrapper borders, and retain the existing green Sales sidebar state across all tabs and record drawers. No accepted section redesign or business logic changes.",
-  "validation": "Reuse accepted PR319/PR320 application and review evidence. Two local presentation guards pass (11 assertions), locked Pint passes; existing mandatory workspace CI now owns those two quick guards alongside current-base native runtime and consolidated regression gates. Browser initialization currently fails; post-deploy visual verification remains required.",
-  "recovery": "Use the existing reviewed code/assets/cache recovery process and coordinated deployment window. This release has no migrations, dependency changes, inventory or accounting mutations; preserve operational fixes and invoice templates. No protected reset or implicit database restore.",
+  "reason": "Allow authorized stock requests before marketplace Sales Order creation while retaining source approvals, exact-once transfers, normal Sales stock validation and isolated Staging scope. Excludes held reservation PR310/311/318 and Main Sales UI work.",
+  "validation": "Focused SQLite service and Livewire validation, existing stock request approval/execution regressions, required locked Pint and current-base release/regression CI. Existing generic stock-grid search failure reproduced against unchanged Staging service and remains outside this change. Operational Staging validation follows protected integration and guarded release.",
+  "recovery": "Use coordinated Staging-only release and verified database-only backup for one additive migration. Retain new nullable columns and all approval/execution/audit rows during reviewed forward code recovery. Never reset a protected branch, restore automatically or replay inventory transfers.",
   "files": {
-    ".github/workflows/b77-workspaces-qa.yml": {
+    ".github/workflows/stock-request-cards-staging-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "36898a9a259446cac9c1343c189e1c389d5655ffd7a5122da86bb916b42aa958"
+      "sha256": "8342a1101d05c67e15ff1d84c1689195ab7cf7bc8e3759f634bc920a88f9485f"
     },
-    "tests/Unit/NativeSalesVisualLayoutTest.php": {
+    "app/Services/Inventory/StockRequestExecutionService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "12d290e9084471d8ac8808572aab6a619757fea313defd4aa56f86b3312783c0"
+    },
+    "app/Services/Inventory/StockRequestOrderService.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "a2aa25403ce6853efc876c6403d460c162a74c39612a42aeea4ed19626da6463"
+      "sha256": "c5136d0d4a0a5e5ac7e2eb95e223fbead3e84d3e8633825f818bd960a15fd27d"
+    },
+    "app/Services/Inventory/StockRequestService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "4113ff004115c1da8f7c0fb00ea28a6d7412b864ca9b5f6a1fb40c150c6ecdb4"
+    },
+    "database/migrations/2026_12_13_180000_add_marketplace_identity_to_stock_requests.php": {
+      "kind": "migration",
+      "status": "A",
+      "sha256": "0b5b4f044264d0b314fb39f8a5f7a625fc72b6df12c3f94a5a5b24a91752d35b"
+    },
+    "tests/Feature/Inventory/StockRequestFoundationTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "e755d8c1db95a073021bc7392df7023cbe8fcff33fe34edf9508ddc8287d6e72"
+    },
+    "tests/Feature/Inventory/StockRequestMarketplaceOrderTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "fdba1cd8adbcc2de6b717c9c4d011bc6df1ff78f79c79ddf77370ddc1b4b1fa2"
     }
   },
-  "migrations": {}
+  "migrations": {
+    "database/migrations/2026_12_13_180000_add_marketplace_identity_to_stock_requests.php": {
+      "upgrade": "Add nullable marketplace identity fields and a nullable unique request key to stock_requests. No backfill or changes to existing inventory quantities or Sales validation.",
+      "compatibility": "Old records have null marketplace fields. Original existing-order and permanent-transfer workflows remain supported with stronger order demand checks. No dependency or environment changes.",
+      "recovery": "Retain the additive columns and request identity/execution history. Recover application code through the reviewed release process; no automatic database rollback or stock reversal."
+    }
+  }
 }

@@ -34,9 +34,12 @@ class CreateStockRequest extends CreateRecord
                 items: collect($data['items'])->map(fn (array $item): StockRequestItemData => new StockRequestItemData(
                     productInventoryId: (int) $item['product_inventory_id'],
                     quantity: (int) $item['quantity'],
+                    sources: empty($item['sources']) ? null : array_values($item['sources']),
                 ))->all(),
                 reason: (string) $data['reason'],
                 idempotencyKey: $this->idempotencyKey,
+                marketplacePlatformId: isset($data['marketplace_platform_id']) ? (int) $data['marketplace_platform_id'] : null,
+                marketplaceOrderNumber: $data['marketplace_order_number'] ?? null,
             ), auth()->user());
         } catch (ValidationException|AuthorizationException $exception) {
             throw $exception;

@@ -26,6 +26,7 @@ class StockRequestsTable
             TextColumn::make('reference')->searchable()->sortable()->url(fn (StockRequest $record): string => StockRequestResource::getUrl('view', ['record' => $record])),
             TextColumn::make('purpose')->badge()->toggleable(),
             TextColumn::make('order.reference')->label('Order')->placeholder('—')->searchable()->toggleable(),
+            TextColumn::make('marketplace_order_number')->label('Marketplace Order ID')->searchable()->toggleable(),
             TextColumn::make('requester.name')->label('Requested By')->searchable()->toggleable(),
             TextColumn::make('items_count')->label('Products')->state(fn (StockRequest $record): int => app(StockRequestService::class)->visibleItems(auth()->user(), $record)->count())->numeric()->toggleable(),
             TextColumn::make('requested_products')->label('Requested Products')

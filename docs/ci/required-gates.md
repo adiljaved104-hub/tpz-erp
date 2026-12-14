@@ -1,8 +1,13 @@
 # Permanent ERP CI and release-boundary audit checks
 
-This is an infrastructure proposal for review. It does not merge PR #297,
-change branch protection, activate accounting posting, modify a server, change a
-deployment helper, or authorize any release.
+PR #300 is integrated into Staging at
+`c50e0151aece793e0b6ef09c7a26c9357561dc06`. This document records its permanent
+CI contract and historical review evidence. It does not authorize an application
+release, server change or deployment automation. PR #299 commissioning is covered
+by the [activation plan](../deployment/staging-activation-plan.md). The Owner-approved #299 branch reconciliation targets current protected Staging
+`e0a6f712c1229094435cbcbdb4c75c43c90aa3a7` (#309), preserving accepted #305
+operational coverage/schema and #306 source unchanged. Branch integration is not
+a deployment or commissioning authorization.
 
 ## Why the old checks recur
 
@@ -115,7 +120,7 @@ with zero collaborators. The unavailable non-author approval prerequisite is
 explicitly replaced by [single-owner-governance.md](single-owner-governance.md).
 AI-assisted review is advisory, never an independent human approval.
 
-Staging ruleset `29263621` is now Active for exactly `refs/heads/staging`, with
+Staging ruleset `29266699` is recorded as Active for exactly `refs/heads/staging`, with
 no bypass actors; mandatory PRs, all three app-bound required checks, current-base
 validation, conversation resolution, force-push and deletion protection remain.
 Human approval count is zero; Code Owner/last-pusher-independent approval are off.
@@ -123,14 +128,15 @@ CODEOWNERS names the real Owner for routing only. Sensitive infrastructure,
 security, database, accounting and Main release changes still require explicit
 Owner authorization of their exact candidate/scope. Do not invent approvals.
 
-Review #300's exact delta/declaration and use its normal current-candidate checks.
-After explicit Owner authorization, merge normally, retain the actual integrated
-SHA/tree and notify B9.3 Session 4 to reconcile #297 without history rewriting.
-Main receives only separately approved infrastructure files and validation;
-Staging/H3 history must not be imported as an application promotion.
+PR #300's authorized normal integration and resulting SHA are recorded above.
+Future infrastructure changes require their own exact delta/declaration and
+normal current-candidate checks. Re-read effective rules at commissioning rather
+than treating a recorded ruleset ID as proof of current enforcement. Main receives
+only separately approved infrastructure files and validation; Staging/H3 history
+must not be imported as an application promotion.
 
-#299 must explicitly replace its unusable non-author classifier with the
-single-owner exact-head authorization/ revocation policy, not delete the gate.
+The reconciled #299 proposal explicitly replaces its unusable non-author
+classifier with the single-owner exact-head authorization/revocation policy.
 Its low-risk exclusions, exact integrated-commit validation/build, restricted
 credentials and all server safeguards remain. No credential, server, visibility
 or Main deployment activation is included in this governance change.
@@ -160,24 +166,27 @@ functional test was excluded, marked advisory or made non-blocking.
 
 ## Coordination with disabled Staging delivery PR #299
 
-PR #299 (`a778099bc4dd9bd7f1ab57a8c1119b5a52908f0f`) owns
+PR #299 owns
 `.github/workflows/staging-delivery.yml`, the low-risk deployment classifier,
-risk-authorization policy, restricted receiver and server locking. The original non-author prerequisite is superseded by the explicit single-owner policy. This PR does not
-change those files, reviewers, credentials or activation variable. A hashed
+risk-authorization policy, restricted receiver and server locking. The original non-author prerequisite is superseded by the explicit single-owner policy. PR #300 does not
+change that authorization implementation, credentials or activation variable. A hashed
 release declaration here must **never** make a schema/accounting/security change
 eligible for automatic low-risk delivery there.
 
-After separate approval of both infrastructure proposals, reconcile overlapping
-PR regression ownership using the table above. Preserve #299's exact integrated
+The reconciled #299 branch incorporates integrated #300 without changing ERP CI,
+its called suites, the target validator, CODEOWNERS or Pint. Its redundant
+pre-merge application pass has been removed; the table above owns that coverage.
+Preserve #299's exact integrated
 Staging commit validation, verified asset build/provenance, fresh exact-head Owner authorization,
 excluded-path policy and deployment guard tests. A successful older PR check is
 not a substitute for its exact integrated commit validation. Reuse an asset or
 suite result only when its commit/tree, target baseline, environment and test
 contract match; otherwise run the necessary integrated check once. Avoid adding
-another full regression pass merely to duplicate a job name. Integrating those
-proposals and commissioning the server remain separately reviewed work.
+another full regression pass merely to duplicate a job name. PR #299 integration
+and server commissioning still require their own Owner decisions; #300's
+integration is already recorded above.
 
-## Current Staging integration checkpoint
+## Historical checkpoint before PR #300 integration
 
 Staging advanced during review to `e46f1b7e6c3725b53fdae4dd65f3739eb78f1281`
 via approved H3.1 PR #302. This CI branch incorporates that target through a

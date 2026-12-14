@@ -8,7 +8,7 @@ to the actual Owner; it does not create segregation of duties.
 
 ## Enforced Staging rules
 
-Ruleset `staging`, ID `29263621`, targets exactly `refs/heads/staging`, is Active,
+Ruleset `staging`, ID `29266699`, targets exactly `refs/heads/staging`, is Active,
 and has no bypass actors (including no administrator or automation exception).
 Require a pull request, current-base status checks and resolved review threads.
 Block force pushes and branch deletion. Retain these exact contexts from GitHub
@@ -113,3 +113,13 @@ real collaborator becomes available; never add a fictitious reviewer.
 Repository visibility remains public. Any private transition needs separate
 Owner approval, verified GitHub Pro-or-better protection/environment support,
 actions budget and authenticated deployment access, coordinated with B9.4.
+
+## Verified Staging CI integration
+
+PR #300 was normally merged into protected Staging at
+`c50e0151aece793e0b6ef09c7a26c9357561dc06`; Session 4 was notified on #297.
+Ruleset `29266699` replaces the absent earlier ID with the identical authorized
+policy. #299 now inherits this CI architecture through a normal merge. Only its
+redundant pre-merge eligible-PR regression pass is removed; exact integrated
+Staging validation and every authorization/server guard remain. Main CI is
+separate PR #303; every Main deployment still requires explicit Owner approval.

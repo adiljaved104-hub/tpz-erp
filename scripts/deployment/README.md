@@ -1,5 +1,7 @@
 # TPZ ERP release workflow
 
+The proposed disabled-by-default GitHub Staging delivery path, risk review contract, credential installation, validation strategy and recovery procedures are documented in [staging-automation.md](../../docs/deployment/staging-automation.md). Activation requires explicit Owner approval. Updated manual and CI helpers share a per-environment deployment lock.
+
 This is a reusable deployment helper, not an approval mechanism. Run it only for a release already approved for the named environment. Keep Main/UAT promotion separate from Staging approval. Do not create a new PowerShell wrapper for each release.
 
 The Windows PowerShell helper verifies a clean local worktree at the exact approved commit, optionally builds and uploads frontend assets, then uses the existing SSH key with strict host-key checking. It requires that exact key to be unlocked in the existing Windows OpenSSH agent before starting, so an unattended deployment fails early instead of repeatedly prompting. The server script verifies the VPS, Git origin, target branch, current baseline, database identity and exact pending migration filenames before changing code or schema. It uses `git merge --ff-only`; it never force-pushes, resets, seeds, refreshes, truncates or rolls back a database.

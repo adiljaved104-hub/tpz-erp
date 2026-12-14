@@ -110,8 +110,14 @@ verify_cache_tree() {
 }
 
 deployment_exit() {
-    local original_code=$1 original_stage=$step recovery=NOT_NEEDED state=UNKNOWN recovery_log=/dev/null
+    local original_code=$1 original_stage=$step recovery=NOT_NEEDED state=UNKNOWN recovery_log=/dev/null result=FAILED
     trap - EXIT
+    set +e
+    (( original_code == 0 )) && result=SUCCESS
+    if [[ -n "$run" && -d "$run" ]]; then
+        printf 'DEPLOYMENT=%s\nEXIT_CODE=%s\nSTOPPED_STAGE=%s\nBASELINE=%s\nTARGET=%s\nFINISHED_AT=%s\n' \
+            "$result" "$original_code" "$original_stage" "$baseline" "${approved:-UNKNOWN}" "$(date -u +%FT%TZ)" > "$run/result"
+    fi
     if (( original_code == 0 )); then
         return 0
     fi
@@ -177,8 +183,20 @@ else
 fi
 [[ -d "$app" && ! -L "$app" && "$(realpath "$app")" == "$app" ]]
 [[ -d /home/tpzadmin/.tpz-deployments && ! -L /home/tpzadmin/.tpz-deployments ]]
+# Shared by CI and the existing manual wrapper. Never unlink a lock file:
+# replacing its inode would let another process bypass an active lock.
+step=deployment_lock
+command -v flock >/dev/null
+lock=/home/tpzadmin/.tpz-deployments/$environment.lock
+[[ ! -L "$lock" ]]
+exec 9>>"$lock"
+flock -n 9 || { printf 'DEPLOYMENT_LOCK=BUSY\n' >&2; exit 75; }
+printf 'DEPLOYMENT_LOCK=ACQUIRED\n'
 run=$(mktemp -d "/home/tpzadmin/.tpz-deployments/${environment}-${approved:0:8}-XXXXXXXX")
 chmod 0700 "$run"
+printf 'BASELINE=%s\nTARGET=%s\nSTARTED_AT=%s\n' "$baseline" "$approved" "$(date -u +%FT%TZ)" > "$run/release"
+printf 'RELEASE_EVIDENCE=%s\n' "$run"
+step=worktree_preflight
 cd "$app"
 [[ "$(git branch --show-current)" == "$branch" ]]
 [[ "$(git rev-parse HEAD)" == "$baseline" ]]
@@ -216,6 +234,14 @@ GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=yes -o BatchMode=yes' git fetch --
 [[ "$(git rev-parse "refs/remotes/origin/$branch")" == "$approved" ]]
 git merge-base --is-ancestor "$baseline" "$approved"
 git diff --quiet "$baseline" "$approved" -- composer.json composer.lock
+if [[ "${TPZ_AUTOMATED_STAGING:-false}" == true ]]; then
+    [[ "$environment" == staging && "$expected_csv" == '' && "$data_change" == false ]]
+    # Evaluate the entire server-baseline delta, not merely the last PR.
+    git show "$approved:scripts/deployment/staging-policy.sh" | bash -s -- "$baseline" "$approved"
+fi
+if ! git diff --quiet "$baseline" "$approved" -- resources/css resources/js resources/views vite.config.js package.json package-lock.json; then
+    [[ "$uploaded_asset" != NONE ]]
+fi
 printf 'REMOTE_STATUS=VERIFIED\nPREVIOUS_COMMIT=%s\nDEPLOY_COMMIT=%s\n' "$baseline" "$approved"
 
 step=database_and_migration_preflight
@@ -278,6 +304,8 @@ if [[ "$uploaded_asset" != NONE ]]; then
     mv -- "$asset" "$run/frontend.tar.gz"
     mkdir -m 0700 "$run/frontend"
     tar -tzf "$run/frontend.tar.gz" >"$run/frontend-files.txt"
+    # Reject symbolic/hard links and device entries before extraction.
+    tar -tvzf "$run/frontend.tar.gz" | awk 'substr($0,1,1) != "-" && substr($0,1,1) != "d" {bad=1} END {exit bad}'
     while IFS= read -r entry; do
         [[ "$entry" == build || "$entry" == build/* ]]
         [[ "$entry" != *..* && "$entry" != /* ]]
@@ -391,9 +419,60 @@ php artisan up --no-interaction >"$run/online.log" 2>&1
 [[ "$(maintenance_state)" == INACTIVE ]]
 http_code=$(curl --silent --show-error --location --max-time 30 --output /dev/null --write-out '%{http_code}' "$url/admin/login")
 [[ "$http_code" == 200 ]]
+[[ "$(curl --proto '=https' --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' "$url/up")" == 200 ]]
+step=application_health
+php /dev/stdin "$expected_db" >"$run/application-health.log" <<'PHP'
+<?php
+
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
+
+require getcwd().'/vendor/autoload.php';
+$app = require getcwd().'/bootstrap/app.php';
+$app->make(Kernel::class)->bootstrap();
+$db = DB::connection();
+if ($app->isDownForMaintenance() || $db->getDriverName() !== 'mysql'
+    || $db->selectOne('SELECT DATABASE() AS name')->name !== $argv[1]
+    || (int) $db->selectOne('SELECT 1 AS ok')->ok !== 1) {
+    exit(1);
+}
+echo "APPLICATION_HEALTH=PASS\n";
+PHP
+if [[ "$uploaded_asset" != NONE ]]; then
+    step=asset_health
+    # Validate every manifest reference locally and through the public server.
+    php /dev/stdin >"$run/asset-paths" <<'PHP'
+<?php
+
+$manifest = json_decode(file_get_contents('public/build/manifest.json'), true, 512, JSON_THROW_ON_ERROR);
+if (! is_array($manifest) || $manifest === []) {
+    exit(1);
+}
+$files = [];
+foreach ($manifest as $entry) {
+    foreach (array_merge([$entry['file'] ?? ''], $entry['css'] ?? [], $entry['assets'] ?? []) as $file) {
+        if (! is_string($file) || ! preg_match('~^assets/[A-Za-z0-9_./-]+$~D', $file)
+            || str_contains($file, '..') || ! is_file('public/build/'.$file)
+            || is_link('public/build/'.$file)) {
+            exit(1);
+        }
+        $files[$file] = true;
+    }
+}
+foreach (array_keys($files) as $file) {
+    echo $file, "\n";
+}
+PHP
+    while IFS= read -r asset_path; do
+        [[ "$(curl --proto '=https' --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' "$url/build/$asset_path")" == 200 ]]
+    done < "$run/asset-paths"
+    printf 'FRONTEND_HTTP_HEALTH=PASS\n'
+fi
+printf 'APPLICATION_HEALTH=PASS\n'
 printf 'LOGIN_HTTP_STATUS=%s\nWWW_DATA_HTTP_READABILITY=PASS\n' "$http_code"
 verify_cache_tree bootstrap/cache
 verify_cache_tree storage/framework/views
 [[ "$env_sha_before" == "$(sha256sum .env | cut -d ' ' -f 1)" ]]
 [[ -z "$(git status --porcelain --untracked-files=normal)" ]]
+step=complete
 printf 'DEPLOYMENT=SUCCESS\nDEPLOYED_COMMIT=%s\nBACKUP_LOCATION=%s\nMIGRATIONS_EXECUTED=%s\nPERMISSIONS_STATUS=PASS\nMAINTENANCE_STATUS=INACTIVE\nMAINTENANCE_RECOVERY=NOT_NEEDED\nWORKTREE_STATUS=CLEAN\nSTOPPED_STAGE=NONE\n' "$approved" "$backup_path" "${#pending[@]}"

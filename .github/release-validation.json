@@ -1,18 +1,108 @@
 {
   "version": 1,
-  "reason": "Correct shared native Sales card shrink-wrapping and duplicate wrapper borders, and retain the existing green Sales sidebar state across all tabs and record drawers. No accepted section redesign or business logic changes.",
-  "validation": "Reuse accepted PR319/PR320 application and review evidence. Two local presentation guards pass (11 assertions), locked Pint passes; existing mandatory workspace CI now owns those two quick guards alongside current-base native runtime and consolidated regression gates. Browser initialization currently fails; post-deploy visual verification remains required.",
-  "recovery": "Use the existing reviewed code/assets/cache recovery process and coordinated deployment window. This release has no migrations, dependency changes, inventory or accounting mutations; preserve operational fixes and invoice templates. No protected reset or implicit database restore.",
+  "reason": "Reconcile disabled PR299 automation with Owner-accepted Staging PR321 and Main PR320; preserve application and dependency bytes while resuming isolated unattended deployment commissioning.",
+  "validation": "Reuse successful PR299 identity, receipt, authorization and receiver checks. This target reconciliation requires exact target/candidate release policy and normal mandatory hosted CI only; no unchanged local application tests or asset builds.",
+  "recovery": "Keep all deployment flags and credentials disabled. No server/account/sudo/environment changes or deployments are performed. Runtime coordinator installation, supervised pilot/recovery and separate Owner activation remain mandatory; use forward protected recovery, never automatic DB restoration.",
   "files": {
-    ".github/workflows/b77-workspaces-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "36898a9a259446cac9c1343c189e1c389d5655ffd7a5122da86bb916b42aa958"
-    },
-    "tests/Unit/NativeSalesVisualLayoutTest.php": {
+    ".github/workflows/main-release-authorization.yml": {
       "kind": "protected",
       "status": "A",
-      "sha256": "a2aa25403ce6853efc876c6403d460c162a74c39612a42aeea4ed19626da6463"
+      "sha256": "0d3f1a7869fa4839fb955b618d37187cd94cc71832a688b8f67180927ec78c7b"
+    },
+    ".github/workflows/staging-delivery.yml": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "695f204466213b0b5d40215741a5eb599f61e14c0d2791acef80cffcb7b85a32"
+    },
+    "scripts/deployment/Apply-TpzRelease.sh": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "260461568a611f9b1ab0c105442bb95bf5476574add25d89e1963fe7bdcd1404"
+    },
+    "scripts/deployment/Deploy-TpzStagingCI.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "2c25107c66d1ca2aca91730d4da8c5fbc1f9534385833bc75e94f61727bc32ef"
+    },
+    "scripts/deployment/README.md": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2e283ec07a8744860e448dfbb29bbdfbc895fe29b05eaff18bc3dc75e2fb4831"
+    },
+    "scripts/deployment/Receive-TpzStagingCI.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "ada58c6fb0d48329e4bc4d95c8bc18d6051da1cbbb0df0a24f3e1a20eb6e09f7"
+    },
+    "scripts/deployment/commissioning-check.py": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "274b7422d04ff23ce7d3cc8557224bad7e22c9d09a46d59296be20fb61607ff6"
+    },
+    "scripts/deployment/main-review.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "f20a77aa0f2029a2156990230922f553d2b444a741b13962088a307529a4aa9c"
+    },
+    "scripts/deployment/release-status.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "7e03300e40e1bca73472b3d341f7424d88da27cb88da3d00101ff410e05344d1"
+    },
+    "scripts/deployment/staging-policy.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "9dfa62d7d38d2e521bde076909da9d21d16fe82a8287a6f8973e9f4032fee9af"
+    },
+    "scripts/deployment/staging-review.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "0a6f78caa4e44f17a1aab92dac8850b62b1a325031d3e5d305a98ba8a0132669"
+    },
+    "scripts/deployment/tests/commissioning_test.py": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "ba86246b5fa6887327987599960c83cc99d4d59a3799e0793767ea7481082d96"
+    },
+    "scripts/deployment/tests/deployment-lock.test.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "bfb07b0e235bcb4750864e51e3711b551f946c0b2d5c9b9b80addbb6080055a2"
+    },
+    "scripts/deployment/tests/main-review.test.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "561837cc0cd12998b8d6f108fead6ae294499db99d2c4492abecc2ef3be8518a"
+    },
+    "scripts/deployment/tests/release-status.test.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "919ab980612b2509ae13e6124eccad4789a4007428f975bb8288c53a80a16e44"
+    },
+    "scripts/deployment/tests/staging-assets.test.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "8105ccd9c0d87684c42980a5809e30636c5099e526e69676e9e98f3441f295b6"
+    },
+    "scripts/deployment/tests/staging-policy.test.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "d211d532b6a55e07f29f75ecaf273abfd0d354087c99b97c73a764c2e359933d"
+    },
+    "scripts/deployment/tests/staging-receiver.test.sh": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "519f2a48768cfb32da024e5de2e445f892e83a86176302b52cd95bcaea2e956d"
+    },
+    "scripts/deployment/tests/staging-review.test.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "a13b774f8c6806645bac21e02dad30ace3fa1db730acec504f9763c368f1d470"
+    },
+    "scripts/deployment/verify-assets.cjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "37d027b24e52ef29c960474b2f4b8bec9d294ea5745e0605ad38c3a13403bb6f"
     }
   },
   "migrations": {}

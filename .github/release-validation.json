@@ -17,12 +17,12 @@
     "app/Services/Inventory/StockRequestOrderService.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "32e21406d1db9f5123eec90976359e8d3da9cc569e5b39feec581174a3d66a56"
+      "sha256": "fe6c2a926464b51b4868c1bf49f8cb10365c50e26e32d088fcfc5995e6c01767"
     },
     "app/Services/Inventory/StockRequestService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "a1938f5279f2e8205ec5e90186d664a2e8b36a4e7e45325fe324a4a33681cba8"
+      "sha256": "4113ff004115c1da8f7c0fb00ea28a6d7412b864ca9b5f6a1fb40c150c6ecdb4"
     },
     "database/migrations/2026_12_13_180000_add_marketplace_identity_to_stock_requests.php": {
       "kind": "migration",

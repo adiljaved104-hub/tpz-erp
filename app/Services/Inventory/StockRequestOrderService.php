@@ -103,7 +103,8 @@ class StockRequestOrderService
                 }
                 // Reject ambiguous legacy references; never choose an arbitrary order.
                 $candidates = Order::query()->where('marketplace_platform_id', $order->marketplace_platform_id)
-                    ->whereRaw('LOWER(TRIM(external_order_number)) = ?', [mb_strtolower(trim($order->external_order_number))])->count();
+                    ->whereRaw('LOWER(TRIM(external_order_number)) = ?', [mb_strtolower(trim($order->external_order_number))])
+                    ->orderBy('id')->lockForUpdate()->pluck('id')->count();
                 if ($candidates !== 1) {
                     $this->flagForReview($request, $order, 'Multiple legacy Sales Orders share this marketplace reference.');
 
@@ -131,9 +132,12 @@ class StockRequestOrderService
     public function assertPreOrderCanTransfer(StockRequest $request): void
     {
         $platform = MarketplacePlatform::query()->lockForUpdate()->findOrFail($request->marketplace_platform_id);
+        // Authorization reads may already have opened a REPEATABLE READ
+        // snapshot. Use a current locking read after taking the platform lock.
         if (! $platform->status || $request->order_id !== null || Order::query()
             ->where('marketplace_platform_id', $platform->id)
-            ->whereRaw('LOWER(TRIM(external_order_number)) = ?', [mb_strtolower(trim($request->marketplace_order_number))])->exists()) {
+            ->whereRaw('LOWER(TRIM(external_order_number)) = ?', [mb_strtolower(trim($request->marketplace_order_number))])
+            ->lockForUpdate()->first(['id']) !== null) {
             throw ValidationException::withMessages(['execution' => 'This marketplace reference already has a Sales Order or is inactive. Further pre-order transfers are blocked; Owner review is required.']);
         }
         if ($request->status !== StockRequestStatus::Approved) {

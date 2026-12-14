@@ -136,7 +136,7 @@ class StockRequestService
                     }
                     $identity = $orderService->identity($platform->id, $validated['marketplace_order_number']);
                     $key = $identity;
-                    if (Order::query()->where('marketplace_platform_id', $platform->id)->whereRaw('LOWER(TRIM(external_order_number)) = ?', [mb_strtolower($validated['marketplace_order_number'])])->exists()) {
+                    if (Order::query()->where('marketplace_platform_id', $platform->id)->whereRaw('LOWER(TRIM(external_order_number)) = ?', [mb_strtolower($validated['marketplace_order_number'])])->lockForUpdate()->first(['id']) !== null) {
                         throw ValidationException::withMessages(['marketplace_order_number' => 'This reference already has a Sales Order. Select the authorized existing order or ask the Owner to review it.']);
                     }
                 } elseif ($order !== null) {

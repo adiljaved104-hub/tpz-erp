@@ -86,7 +86,7 @@ jobs:
         env:
           DB_CONNECTION: sqlite
           DB_DATABASE: ':memory:'
-        run: vendor/bin/phpunit --fail-on-empty-test-suite --log-junit b77-workspaces-sqlite.xml tests/Feature/Dashboard/DashboardB77Test.php tests/Feature/Dashboard/KpiSparklinePresentationTest.php tests/Feature/Dashboard/InventoryHistoryTest.php tests/Feature/Dashboard/InventoryHistoryReadTest.php tests/Feature/Dashboard/DashboardB74Test.php
+        run: vendor/bin/phpunit --fail-on-empty-test-suite --log-junit b77-workspaces-sqlite.xml tests/Feature/Dashboard/DashboardB77Test.php tests/Feature/Dashboard/KpiSparklinePresentationTest.php tests/Feature/Dashboard/InventoryHistoryTest.php tests/Feature/Dashboard/InventoryHistoryReadTest.php tests/Feature/Dashboard/DashboardB74Test.php tests/Unit/NativeSalesVisualLayoutTest.php
       - uses: actions/upload-artifact@v4
         if: always()
         with:

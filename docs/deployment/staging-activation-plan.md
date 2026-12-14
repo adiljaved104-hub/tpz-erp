@@ -272,3 +272,45 @@ only protected Main PR, restricted Main receiver/identity, scoped runtime coordi
 environment gate, supervised pilot/recovery evidence and Owner activation approval
 remain prerequisites for actual Main automation. No deployment is implied by an
 authorization artifact, a skipped job, green checks or either feature flag.
+
+
+## December 14: UI releases accepted; automation is the immediate priority
+
+Owner supplied the final supervised Main PR320 deployment result: PASS at
+`65bd3b7e9fe197d5efbb789aec1abe43bce95e0a`, HTTP 200, three Main workers,
+default queue lease 2100 and Staging unchanged. Owner separately approved the
+Main Sales Workspace UI. Operational acceptance is complete. This statement
+uses the supplied operator result; no duplicate live probe is claimed.
+Staging PR321 is accepted at `3b16c79b06ad015efb25460f9373e83ec2658980`.
+PR299 is reconciled normally onto that Staging baseline; all application,
+resources, schema and dependency files remain identical to accepted Staging.
+
+The intended operating path remains GitHub-hosted delivery through dedicated
+restricted SSH credentials and the root-controlled coordinator. The Owner's
+Windows computer is not part of that steady-state path. Reuse PR320/PR321's
+successful runtime, private FPM, queue drain, code/assets/cache recovery and
+checksum evidence rather than repeating source assessments or builds.
+
+The immediate implementation work is the missing installed Staging runtime
+coordinator, using the successfully executed PR321 scheduler completion wait
+(65-second reload allowance, 10-second quiet interval, bounded natural completion)
+and both shared locks. Resolve lock ownership/handoff explicitly: the current
+CI apply helper acquires staging.lock, so a coordinator holding an independent
+open description of the same lock must not invoke it unchanged and deadlock.
+The coordinator and helper must share a verified inherited lock descriptor or
+have one reviewed lock owner, while preserving exclusion with manual/Main
+operators. Do not remove or replace lock files to solve this.
+
+Keep receiving identity and application/runtime identity isolated from Main;
+never port the shared Owner identity into CI or grant general sudo. Install
+only the exact reviewed root-owned coordinator/receiver/helper with dedicated
+noninteractive credentials and accepted security/isolation proof. The existing
+commissioning checker intentionally refuses activation until that code,
+installation, supervised pilot and failure/recovery acceptance are present.
+The supplied Main PASS is not proof that these automation prerequisites exist.
+
+After the Staging pilot and recovery are accepted, prepare protected Main
+runtime delivery with genuine exact-commit/baseline/window Owner authorization.
+The current Main workflow is authorization-only and cannot deploy Main; do not
+represent it as Windows-independent Main deployment. Do not activate either
+pipeline or populate commissioning receipts to get past unfinished work.

@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "reason": "Reconcile disabled PR299 automation with protected PR319 while requiring an isolated Staging identity and installed runtime commissioning; prepare genuine exact-commit Main authorization and sanitized B9.6 release history without changing application or dependency files.",
-  "validation": "Run only affected identity, receipt, status and receiver tests plus normal mandatory CI; preserve accepted application/regression evidence and verify all application, resource, dependency and migration blobs equal protected Staging.",
+  "reason": "Reconcile disabled PR299 automation with Owner-accepted Staging PR321 and Main PR320; preserve application and dependency bytes while resuming isolated unattended deployment commissioning.",
+  "validation": "Reuse successful PR299 identity, receipt, authorization and receiver checks. This target reconciliation requires exact target/candidate release policy and normal mandatory hosted CI only; no unchanged local application tests or asset builds.",
   "recovery": "Keep all deployment flags and credentials disabled. No server/account/sudo/environment changes or deployments are performed. Runtime coordinator installation, supervised pilot/recovery and separate Owner activation remain mandatory; use forward protected recovery, never automatic DB restoration.",
   "files": {
     ".github/workflows/main-release-authorization.yml": {

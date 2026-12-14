@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "sessions": [
+    {
+      "id": "project-continuity-20261214",
+      "scope": "Repository knowledge and permanent session governance only",
+      "status": "active",
+      "completed_work": [
+        "Reviewed existing canonical specifications and release/module records",
+        "Prepared central index, evidence states and read-only collector"
+      ],
+      "current_task": "Validate documentation/collector and prepare separate protected Main/Staging PRs; do not interrupt releases",
+      "decisions": [
+        "GOV-CONTINUITY-20261214"
+      ],
+      "prs": [],
+      "branches": [
+        "codex/project-continuity-staging-20261214",
+        "codex/project-continuity-main-20261214"
+      ],
+      "commits": {
+        "main_start": "53c71b6c8782f0e544c139c60438ef4cab0d7186",
+        "staging_start": "816af917167674f54b59c2d7fab4e9be8a115c1e"
+      },
+      "validation": [
+        "Offline collector/link/schema checks pending; normal hosted required gates still apply"
+      ],
+      "deployment": [
+        "No VPS deployment required or performed"
+      ],
+      "blockers": [
+        "Active release windows/other-session handback not inferred from GitHub"
+      ],
+      "next_steps": [
+        "Record PRs/exact validated work commits",
+        "Merge only after required gates and conflicting release handback"
+      ],
+      "updated_at": "2026-12-14T12:25:18+00:00"
+    },
+    {
+      "id": "deployment-automation",
+      "scope": "Automated Staging and approval-gated Main release; no Handover Wizard",
+      "status": "unconfirmed",
+      "completed_work": [
+        "Main PR320 operational closure recorded from Owner operator PASS and browser acceptance",
+        "Published PR299 reconciled to PR321"
+      ],
+      "current_task": "Recover/check existing runtime coordinator work; reconcile newer Staging before commissioning",
+      "decisions": [
+        "AUTO-PR299"
+      ],
+      "prs": [
+        299
+      ],
+      "branches": [
+        "codex/staging-deployment-automation-20261210"
+      ],
+      "commits": {
+        "published_head": "cebf069330b19d993d3ec2f66ec5af405a70ac91"
+      },
+      "validation": [
+        "Prior accepted commissioning/authorization/receiver evidence should be reused; current owning-session checkpoint needed"
+      ],
+      "deployment": [
+        "Automation activation and live installation not confirmed; current published proposal remains disabled"
+      ],
+      "blockers": [
+        "Bounded runtime coordinator and lock handoff not integrated in published head",
+        "Dedicated identities/credentials, environment and pilot/recovery approval missing from this record"
+      ],
+      "next_steps": [
+        "Ask owning DevOps session for existing checkpoint before duplicating code",
+        "Finish isolated runtime and supervised Staging pilot, then protected Main wiring"
+      ],
+      "updated_at": "2026-12-14T12:25:18+00:00"
+    },
+    {
+      "id": "inventory-handover",
+      "scope": "Broader Employee Responsibility Handover Wizard belongs to Inventory session",
+      "status": "unconfirmed",
+      "completed_work": [
+        "Isolated Damaged Inventory correction accepted and integrated on Staging through PR327"
+      ],
+      "current_task": "Owning Inventory session must provide wizard scope/branch/checkpoint",
+      "decisions": [
+        "SCOPE-DAMAGE322"
+      ],
+      "prs": [
+        322,
+        325,
+        327
+      ],
+      "branches": [],
+      "commits": {
+        "staging_integration": "816af917167674f54b59c2d7fab4e9be8a115c1e"
+      },
+      "validation": [
+        "Use final integrated candidate evidence; initial PR322 tests are historical evidence"
+      ],
+      "deployment": [
+        "Later Staging runtime delivery/Owner acceptance not collected here"
+      ],
+      "blockers": [
+        "No current wizard branch/heartbeat confirmed"
+      ],
+      "next_steps": [
+        "Read owning session checkpoint; do not implement wizard in DevOps/continuity scope"
+      ],
+      "updated_at": "2026-12-14T12:25:18+00:00"
+    },
+    {
+      "id": "weather-provider",
+      "scope": "WeatherAPI provider transition and acceptance",
+      "status": "unconfirmed",
+      "completed_work": [
+        "PR328 weather foundation merged on Staging",
+        "PR329 provider candidate has successful CI evidence"
+      ],
+      "current_task": "Coordinate PR329/provider activation with owning weather/release session",
+      "decisions": [],
+      "prs": [
+        328,
+        329
+      ],
+      "branches": [
+        "codex/weatherapi-free-staging-20261214"
+      ],
+      "commits": {
+        "candidate": "d40bcd6a6f9e9415c27a6639e1fb61c59f07dadd"
+      },
+      "validation": [
+        "ERP CI 49237953730 and Pint 49237953739 show success on candidate"
+      ],
+      "deployment": [
+        "Provider secret installation, feature activation and browser acceptance not inferred"
+      ],
+      "blockers": [
+        "Owning session heartbeat and current release window unconfirmed"
+      ],
+      "next_steps": [
+        "Read existing acceptance runbook; preserve secrets outside repository"
+      ],
+      "updated_at": "2026-12-14T12:25:18+00:00"
+    },
+    {
+      "id": "security-b94",
+      "scope": "Security hardening and operational automation-isolation evidence",
+      "status": "unconfirmed",
+      "completed_work": [
+        "Existing assessment/remediation and conditional automation isolation requirements are recorded"
+      ],
+      "current_task": "Confirm missing dated host/identity/receiver/runtime-isolation evidence without repeating accepted assessments",
+      "decisions": [],
+      "prs": [
+        308
+      ],
+      "branches": [
+        "codex/b94-laravel-security-main-20261212"
+      ],
+      "commits": {
+        "published_head": "b18a47b89846c8a9ee331a37aab9fa78530d2a15"
+      },
+      "validation": [
+        "Previous analysis isolation proof does not establish operational CI/runtime commissioning"
+      ],
+      "deployment": [
+        "No host/security configuration changes authorized by this documentation"
+      ],
+      "blockers": [
+        "Current host evidence and maintenance exclusion handback not confirmed"
+      ],
+      "next_steps": [
+        "Coordinate bounded evidence/provisioning with DevOps outside release windows"
+      ],
+      "updated_at": "2026-12-14T12:25:18+00:00"
+    }
+  ]
+}

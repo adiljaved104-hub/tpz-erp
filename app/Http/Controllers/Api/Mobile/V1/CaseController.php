@@ -45,7 +45,10 @@ class CaseController extends MobileController
             abort(404);
         }
 
-        return $this->page($request, $query->orderByDesc('id'), $search, fn ($case) => $this->present($request, $kind, $case));
+        $response = $this->page($request, $query->orderByDesc('id'), $search, fn ($case) => $this->present($request, $kind, $case));
+        $response->setData([...$response->getData(true), 'can_create' => $kind === 'complaints' && app(ComplaintAuthorization::class)->allows($user, ComplaintPermission::Create)]);
+
+        return $response;
     }
 
     public function show(Request $request, string $kind, int $record): JsonResponse

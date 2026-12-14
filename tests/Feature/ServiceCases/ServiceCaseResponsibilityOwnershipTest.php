@@ -23,6 +23,7 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\ProductBrand;
 use App\Models\ProductInventory;
+use App\Models\ResponsibilityAssignment;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Authorization\ComplaintAuthorization;
@@ -98,7 +99,10 @@ class ServiceCaseResponsibilityOwnershipTest extends TestCase
         $second = $this->employeeUser(EmployeeRole::Staff);
         foreach ([$first, $second] as $user) {
             $this->grantCaseAccess($user, $owner);
-            $this->assign($owner, $user, brandId: $brand->id, platformId: $platform->id);
+            // Historical overlapping grants predate the current conflict guard.
+            $assignment = ResponsibilityAssignment::factory()->create(['employee_id' => $user->employee->id, 'assigned_by_user_id' => $owner->id]);
+            $assignment->brandScope()->create(['product_brand_id' => $brand->id]);
+            $assignment->platformScope()->create(['marketplace_platform_id' => $platform->id]);
         }
         $order = $this->order($owner, $product, $warehouse, $platform);
 

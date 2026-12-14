@@ -58,7 +58,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, gd
+          extensions: mbstring, dom, fileinfo, bcmath, intl, zip, pdo_mysql, gd, pcntl
           coverage: none
       - name: Locked dependencies and disposable key
         run: |
@@ -83,10 +83,15 @@ jobs:
         run: |
           vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/ResponsibilityB1MysqlBootstrap.php --log-junit responsibility-b1-results.xml \
             tests/Feature/Responsibilities/ResponsibilityOperationalAccessB1Test.php \
+            tests/Feature/Responsibilities/AfterSalesLineAuthorizationTest.php \
+            tests/Feature/ServiceCases/ServiceCaseResponsibilityOwnershipTest.php \
+            tests/Feature/Mobile/MobileSalesAfterSalesTest.php \
             tests/Feature/Orders/OrderResponsibilityAndPermissionTest.php \
             tests/Feature/Phase1C/ProductResponsibilityVisibilityTest.php \
             tests/Feature/Orders/WebSalesWorkflowTest.php \
             tests/Feature/Orders/WebSalesDashboardPermissionTest.php
+      - name: Concurrent return retries and cumulative quantity ceiling
+        run: php tests/Support/AfterSalesConcurrencyProbe.php
       - uses: actions/upload-artifact@v4
         if: always()
         with:

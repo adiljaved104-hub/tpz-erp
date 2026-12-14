@@ -31,7 +31,10 @@ class WarrantyController extends MobileController
             $query->whereNotIn('status', ['completed', 'cancelled']);
         }
 
-        return $this->page($request, $query, ['reference', 'issue_description', 'notes'], fn ($repair) => $this->present($request, $repair));
+        $response = $this->page($request, $query, ['reference', 'issue_description', 'notes'], fn ($repair) => $this->present($request, $repair));
+        $response->setData([...$response->getData(true), 'can_create' => $auth->allows($request->user(), WarrantyRepairPermission::Create)]);
+
+        return $response;
     }
 
     public function internalRepairs(Request $request): JsonResponse

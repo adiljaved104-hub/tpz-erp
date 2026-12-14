@@ -2,14 +2,19 @@
 
 namespace App\Services\ServiceCases;
 
+use App\Enums\CustomerReturnPermission;
+use App\Enums\WarrantyRepairPermission;
 use App\Models\CustomerReturn;
 use App\Models\MarketplacePlatform;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\WarrantyRepair;
-use App\Services\Orders\OrderReferenceSearchService;
+use App\Services\Authorization\CustomerReturnAuthorization;
+use App\Services\Authorization\WarrantyRepairAuthorization;
+use App\Services\Orders\AfterSalesOrderReferenceService;
 use App\Services\Orders\OrderResponsibilityScopeService;
+use App\Services\Returns\CustomerReturnReadService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,7 +23,7 @@ class ServiceCaseOrderContextService
 {
     /** @return array<int, string> */
     public function __construct(
-        private readonly OrderReferenceSearchService $orderReferences,
+        private readonly AfterSalesOrderReferenceService $orderReferences,
         private readonly OrderResponsibilityScopeService $responsibilities,
     ) {}
 
@@ -44,7 +49,7 @@ class ServiceCaseOrderContextService
     /** @return array<int, string> */
     public function orderProducts(int $orderId, ?User $user = null): array
     {
-        return $this->ordersFor($user)->findOrFail($orderId)->items()
+        return $this->authorizedItems($orderId, $user)
             ->with('product:id,sku,name')
             ->get()
             ->mapWithKeys(fn ($item): array => [$item->product_id => "{$item->product->sku} — {$item->product->name}"])
@@ -54,34 +59,41 @@ class ServiceCaseOrderContextService
     /** @return array{platform_id: int|null, warehouse_id: int, product_id: int|null, quantity: int, customer_return_id: int|null, warranty_repair_id: int|null} */
     public function context(int $orderId, ?User $user = null): array
     {
-        $order = $this->ordersFor($user)->with('items:id,order_id,product_id,ordered_quantity')->findOrFail($orderId);
-        $singleItem = $order->items->count() === 1 ? $order->items->first() : null;
+        $order = $this->ordersFor($user)->findOrFail($orderId);
+        $items = $this->authorizedItems($orderId, $user)->get();
+        $singleItem = $items->count() === 1 ? $items->first() : null;
 
         return [
             'platform_id' => $order->marketplace_platform_id,
             'warehouse_id' => $order->warehouse_id,
             'product_id' => $singleItem?->product_id,
             'quantity' => $singleItem?->ordered_quantity ?? 1,
-            'customer_return_id' => CustomerReturn::query()->where('order_id', $order->id)->latest('id')->value('id'),
+            'customer_return_id' => app(CustomerReturnAuthorization::class)->allows($user ?? auth()->user(), CustomerReturnPermission::View)
+                ? app(CustomerReturnReadService::class)->query($user ?? auth()->user())->where('order_id', $order->id)->latest('id')->value('id') : null,
             'warranty_repair_id' => $singleItem ? $this->warrantyId($order->id, $singleItem->product_id, $user) : null,
         ];
     }
 
     public function productQuantity(int $orderId, int $productId, ?User $user = null): int
     {
-        return (int) $this->ordersFor($user)->findOrFail($orderId)->items()->where('product_id', $productId)->value('ordered_quantity');
+        return (int) $this->authorizedItems($orderId, $user)->where('product_id', $productId)->value('ordered_quantity');
     }
 
     public function warrantyId(int $orderId, int $productId, ?User $user = null): ?int
     {
-        $this->ordersFor($user)->findOrFail($orderId);
+        if (! $this->authorizedItems($orderId, $user)->where('product_id', $productId)->exists()) {
+            return null;
+        }
+        $actor = $user ?? auth()->user();
+        $auth = app(WarrantyRepairAuthorization::class);
 
-        return WarrantyRepair::query()->where('order_id', $orderId)->where('product_id', $productId)->latest('id')->value('id');
+        return $auth->allows($actor, WarrantyRepairPermission::View)
+            ? $auth->scopeQuery(WarrantyRepair::query(), $actor)->where('order_id', $orderId)->where('product_id', $productId)->latest('id')->value('id') : null;
     }
 
     public function assertProductBelongsToOrder(?int $orderId, int $productId, ?User $user = null): void
     {
-        if ($orderId !== null && ! $this->ordersFor($user)->whereKey($orderId)->whereHas('items', fn (Builder $query) => $query->where('product_id', $productId))->exists()) {
+        if ($orderId !== null && ($this->findOrder($orderId, $user) === null || ! $this->authorizedItems($orderId, $user)->where('product_id', $productId)->exists())) {
             throw ValidationException::withMessages(['product_id' => 'The selected Product does not belong to this Order.']);
         }
     }
@@ -187,6 +199,44 @@ class ServiceCaseOrderContextService
             ->where('platform_ra.employee_id', $employeeId)->where('platform_ra.status', 'active')->whereNull('platform_ra.ended_at')
             ->select('platform_scope.marketplace_platform_id'))
             ->pluck('name', 'id')->all();
+    }
+
+    /** Validate context again on submission; hidden fields are not authority. */
+    public function validateRelatedRecords(array $data, User $actor): void
+    {
+        $productId = (int) $data['product_id'];
+        if (filled($data['order_id'] ?? null)) {
+            $order = $this->findOrder((int) $data['order_id'], $actor);
+            if ($order === null || ! $this->authorizedItems($order->id, $actor)->where('product_id', $productId)->exists()
+                || (isset($data['warehouse_id']) && (int) $data['warehouse_id'] !== $order->warehouse_id)
+                || (isset($data['marketplace_platform_id']) ? (int) $data['marketplace_platform_id'] : null) !== $order->marketplace_platform_id) {
+                throw ValidationException::withMessages(['order_id' => 'Select an authorized product and the original order location and platform.']);
+            }
+        }
+        if (filled($data['customer_return_id'] ?? null)) {
+            $return = CustomerReturn::query()->findOrFail($data['customer_return_id']);
+            app(CustomerReturnAuthorization::class)->authorize($actor, CustomerReturnPermission::View, $return);
+            if (! $return->items()->where('product_id', $productId)->exists()
+                || (isset($data['order_id']) && $return->order_id !== (int) $data['order_id'])
+                || $return->marketplace_platform_id !== (isset($data['marketplace_platform_id']) ? (int) $data['marketplace_platform_id'] : null)) {
+                throw ValidationException::withMessages(['customer_return_id' => 'The Return must contain the selected product and match this order context.']);
+            }
+        }
+        if (filled($data['warranty_repair_id'] ?? null)) {
+            $repair = WarrantyRepair::query()->findOrFail($data['warranty_repair_id']);
+            app(WarrantyRepairAuthorization::class)->authorize($actor, WarrantyRepairPermission::View, $repair);
+            if ($repair->product_id !== $productId || $repair->order_id !== (isset($data['order_id']) ? (int) $data['order_id'] : null)) {
+                throw ValidationException::withMessages(['warranty_repair_id' => 'The Warranty case must match the selected product and order.']);
+            }
+        }
+    }
+
+    private function authorizedItems(int $orderId, ?User $user): Builder
+    {
+        $actor = $user ?? auth()->user();
+        $order = $this->ordersFor($user)->findOrFail($orderId);
+
+        return $this->orderReferences->items($order, $actor);
     }
 
     private function ordersFor(?User $user = null): Builder

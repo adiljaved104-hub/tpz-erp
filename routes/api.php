@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Mobile\V1\AfterSalesCaseController;
 use App\Http\Controllers\Api\Mobile\V1\AppVersionController;
 use App\Http\Controllers\Api\Mobile\V1\AuthController;
 use App\Http\Controllers\Api\Mobile\V1\CaseController;
@@ -249,6 +250,9 @@ Route::prefix('mobile/v1')
             Route::post('/returns', [ReturnController::class, 'store']);
             Route::get('/returns/{return}', [ReturnController::class, 'show'])->whereNumber('return');
             Route::post('/returns/{return}/{action}', [ReturnController::class, 'act'])->whereNumber('return');
+            Route::get('/after-sales/{kind}/options', [AfterSalesCaseController::class, 'options'])->whereIn('kind', ['warranty', 'complaints']);
+            Route::post('/cases/complaints', [AfterSalesCaseController::class, 'storeComplaint']);
+            Route::post('/warranty', [AfterSalesCaseController::class, 'storeWarranty']);
             Route::get('/cases/{kind}', [CaseController::class, 'index'])->whereIn('kind', ['claims', 'complaints']);
             Route::get('/cases/{kind}/{record}', [CaseController::class, 'show'])->whereIn('kind', ['claims', 'complaints'])->whereNumber('record');
             Route::post('/cases/{kind}/{record}/{action}', [CaseController::class, 'act'])->whereIn('kind', ['claims', 'complaints'])->whereNumber('record');

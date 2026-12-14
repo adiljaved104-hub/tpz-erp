@@ -1,50 +1,94 @@
 {
   "version": 1,
-  "reason": "Allow authorized stock requests before marketplace Sales Order creation while retaining source approvals, exact-once transfers, normal Sales stock validation and isolated Staging scope. Excludes held reservation PR310/311/318 and Main Sales UI work.",
-  "validation": "Focused SQLite service and Livewire validation, existing stock request approval/execution regressions, required locked Pint and current-base release/regression CI. Existing generic stock-grid search failure reproduced against unchanged Staging service and remains outside this change. Operational Staging validation follows protected integration and guarded release.",
-  "recovery": "Use coordinated Staging-only release and verified database-only backup for one additive migration. Retain new nullable columns and all approval/execution/audit rows during reviewed forward code recovery. Never reset a protected branch, restore automatically or replay inventory transfers.",
+  "reason": "Integrate accepted PR322 damaged responsibility scope and PR325 line-scoped historical after-sales on current protected Staging, preserving PR323 Stock Request functionality and excluding reservation regression work.",
+  "validation": "Reuse accepted PR322 and PR325 evidence. Both application heads remain ancestors; only their shared matcher combines. Current-base consolidated CI additionally runs the six damaged scope tests alongside after-sales and concurrent return probes. Locked submitted-commit Pint and exact release policy required.",
+  "recovery": "No migrations, dependency changes or live data corrections. Use the existing supervised operator with fresh exact baseline/candidate/assets/plan and verified backup. Preserve all records during source recovery; no automatic stock, financial or database rollback. Main release requires separate Owner authorization.",
   "files": {
-    ".github/workflows/stock-request-cards-staging-qa.yml": {
+    ".github/workflows/responsibility-b1-223-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "8342a1101d05c67e15ff1d84c1689195ab7cf7bc8e3759f634bc920a88f9485f"
+      "sha256": "904d54c46336475255f63e57f2d94e2626ec66d99a1a8a17a8ea6550772c566b"
     },
-    "app/Services/Inventory/StockRequestExecutionService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "12d290e9084471d8ac8808572aab6a619757fea313defd4aa56f86b3312783c0"
-    },
-    "app/Services/Inventory/StockRequestOrderService.php": {
+    "app/Http/Controllers/Api/Mobile/V1/AfterSalesCaseController.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "c5136d0d4a0a5e5ac7e2eb95e223fbead3e84d3e8633825f818bd960a15fd27d"
+      "sha256": "0cd841844b0b55a0430f24d31ed010c67aa31c2894373c8daf70bea62379fedc"
     },
-    "app/Services/Inventory/StockRequestService.php": {
+    "app/Http/Controllers/Api/Mobile/V1/CaseController.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "4113ff004115c1da8f7c0fb00ea28a6d7412b864ca9b5f6a1fb40c150c6ecdb4"
+      "sha256": "8805793508e689b3f9ee178a925a5f4fef0d7b0ea4cd0096fcf0c95038f8d8c3"
     },
-    "database/migrations/2026_12_13_180000_add_marketplace_identity_to_stock_requests.php": {
-      "kind": "migration",
-      "status": "A",
-      "sha256": "0b5b4f044264d0b314fb39f8a5f7a625fc72b6df12c3f94a5a5b24a91752d35b"
-    },
-    "tests/Feature/Inventory/StockRequestFoundationTest.php": {
+    "app/Http/Controllers/Api/Mobile/V1/ReturnController.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "e755d8c1db95a073021bc7392df7023cbe8fcff33fe34edf9508ddc8287d6e72"
+      "sha256": "4f94b42c1c58d6e87a7828cc69789ed1c079e5133c0f79836a93252573bf0867"
     },
-    "tests/Feature/Inventory/StockRequestMarketplaceOrderTest.php": {
+    "app/Http/Controllers/Api/Mobile/V1/WarrantyController.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "36b9e2454fad760729fe7012c0a482df0e8d2070a708008642333e3d7f65f2af"
+    },
+    "app/Services/Authorization/CustomerReturnAuthorization.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "77031b518f40961a1797a1ad7d661f1e1e9416d5f613dffd0b8b05d1a427b3dc"
+    },
+    "app/Services/Inventory/DamagedItemsQueueService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "f82c3eb02a67193bddd1c503f562839ad9f35f3ed79f141c66aab13c2b1f72e8"
+    },
+    "app/Services/Orders/AfterSalesOrderReferenceService.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "fdba1cd8adbcc2de6b717c9c4d011bc6df1ff78f79c79ddf77370ddc1b4b1fa2"
+      "sha256": "914f38804cfd59720ecb6e41b251713058c1d266f3c06f41e98f5c970041f61c"
+    },
+    "app/Services/Orders/OrderResponsibilityScopeService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "162b6a6fe80b353bc14254d75e3478d0d21867c1689d105a0847a77926cdfa80"
+    },
+    "app/Services/Returns/CustomerReturnReadService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "507ed105307f8cce80a03101e37c48a18514d715f5b6b41c11bdc13c1baf424c"
+    },
+    "app/Services/Returns/CustomerReturnService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "5a1490c50cc5ca74e0cac15b9f55139422179642031314beec8e131b3ffcaa08"
+    },
+    "app/Services/Returns/CustomerReturnUnifiedWorkflowService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "1d7e1bd05885a3eefedd4fe494217e0e0232979ff8a6c251cccec045ca191547"
+    },
+    "routes/api.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "fdaf1a3942d28e2659c6cffd9bf03447dd41da11b3eb73094e100d305a63e9c1"
+    },
+    "tests/Feature/Responsibilities/AfterSalesLineAuthorizationTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "b32697597e63b27cc4aeaf9c586f81e42e79f40d775735ce5d878a11b152eec0"
+    },
+    "tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "43b426b3dda6c9fd8f11d749426dfd9d2e55aae78515fa242a344f4dc1b00274"
+    },
+    "tests/Feature/ServiceCases/ServiceCaseResponsibilityOwnershipTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2dd1a23dcc756b84dbdb51ff61b69ae0c2b8b05e17142d4fc43bdd7dce774bcc"
+    },
+    "tests/Support/AfterSalesConcurrencyProbe.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "31e391507d5f92c9e85d596acf7a869ab26f321cecc6b84d32971b1198077d1b"
     }
   },
-  "migrations": {
-    "database/migrations/2026_12_13_180000_add_marketplace_identity_to_stock_requests.php": {
-      "upgrade": "Add nullable marketplace identity fields and a nullable unique request key to stock_requests. No backfill or changes to existing inventory quantities or Sales validation.",
-      "compatibility": "Old records have null marketplace fields. Original existing-order and permanent-transfer workflows remain supported with stronger order demand checks. No dependency or environment changes.",
-      "recovery": "Retain the additive columns and request identity/execution history. Recover application code through the reviewed release process; no automatic database rollback or stock reversal."
-    }
-  }
+  "migrations": {}
 }

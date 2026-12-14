@@ -29,6 +29,7 @@ class ComplaintService
         $this->auth->authorize($actor, ComplaintPermission::Create);
         $data['category'] = $data['category'] instanceof ComplaintCategory ? $data['category']->value : $data['category'] ?? null;
         $v = Validator::make($data, ['category' => ['required', Rule::enum(ComplaintCategory::class)], 'description' => 'required|string|max:5000', 'quantity' => 'nullable|integer|min:1', 'idempotency_key' => 'required|uuid', 'marketplace_platform_id' => 'nullable|integer|exists:marketplace_platforms,id', 'order_id' => 'nullable|integer|exists:orders,id', 'customer_return_id' => 'nullable|integer|exists:customer_returns,id', 'warranty_repair_id' => 'nullable|integer|exists:warranty_repairs,id', 'product_id' => 'required|integer|exists:products,id'])->validate();
+        $this->orders->validateRelatedRecords($v, $actor);
         $this->orders->assertProductBelongsToOrder(isset($v['order_id']) ? (int) $v['order_id'] : null, (int) $v['product_id'], $actor);
         $this->auth->authorize($actor, ComplaintPermission::Create, new Complaint([
             'order_id' => isset($v['order_id']) ? (int) $v['order_id'] : null,
@@ -37,10 +38,22 @@ class ComplaintService
             'marketplace_platform_id' => isset($v['marketplace_platform_id']) ? (int) $v['marketplace_platform_id'] : null,
         ]));
         if ($existing = Complaint::query()->where('idempotency_key', $v['idempotency_key'])->first()) {
+            abort_unless($existing->created_by_user_id === $actor->id, 403);
+            $this->auth->authorize($actor, ComplaintPermission::Create, $existing);
+
             return $existing;
         }$ref = $this->refs->nextComplaintReference();
 
         $complaint = DB::transaction(function () use ($v, $actor, $ref) {
+            User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
+            $this->orders->validateRelatedRecords($v, $actor);
+            $this->auth->authorize($actor, ComplaintPermission::Create, new Complaint($v));
+            if ($existing = Complaint::query()->where('idempotency_key', $v['idempotency_key'])->first()) {
+                abort_unless($existing->created_by_user_id === $actor->id, 403);
+                $this->auth->authorize($actor, ComplaintPermission::Create, $existing);
+
+                return $existing;
+            }
             $c = Complaint::query()->create($v + ['reference' => $ref, 'status' => ComplaintStatus::Open, 'opened_at' => now(), 'created_by_user_id' => $actor->id]);
             $this->event($c, null, ComplaintStatus::Open, null, $actor);
             $this->activity->log('complaint.created', $actor, $c, ['complaint_reference' => $c->reference, 'category' => $c->category->value]);

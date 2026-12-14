@@ -131,6 +131,64 @@ class OrderResponsibilityScopeService
         });
     }
 
+    public function applyAfterSalesOrders(Builder $query, User $user, bool $forceResponsibility = false): Builder
+    {
+        if (! $forceResponsibility && ! $this->requiresScope($user)) {
+            return $query;
+        }
+
+        $employeeId = $user->employee?->id;
+        if ($employeeId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas('items')->whereExists(function (QueryBuilder $uncovered) use ($employeeId): void {
+            $uncovered->selectRaw('1')
+                ->from('order_items as scoped_order_items')
+                ->join('products as scoped_order_products', 'scoped_order_products.id', '=', 'scoped_order_items.product_id')
+                ->whereColumn('scoped_order_items.order_id', 'orders.id')
+                ->whereExists(fn (QueryBuilder $assignment) => $this->matchingAssignmentByColumns(
+                    $assignment,
+                    $employeeId,
+                    'scoped_order_products.id',
+                    'scoped_order_products.brand_id',
+                    'scoped_order_products.category_id',
+                    'scoped_order_products.condition',
+                    'orders.marketplace_platform_id',
+                    'orders.warehouse_id',
+                ));
+        });
+    }
+
+    public function applyCustomerReturns(Builder $query, User $user, bool $forceResponsibility = false): Builder
+    {
+        if (! $forceResponsibility && ! $this->requiresScope($user)) {
+            return $query;
+        }
+
+        $employeeId = $user->employee?->id;
+        if ($employeeId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas('items')->whereNotExists(function (QueryBuilder $uncovered) use ($employeeId): void {
+            $uncovered->selectRaw('1')
+                ->from('customer_return_items as scoped_order_items')
+                ->join('products as scoped_order_products', 'scoped_order_products.id', '=', 'scoped_order_items.product_id')
+                ->whereColumn('scoped_order_items.customer_return_id', 'customer_returns.id')
+                ->whereNotExists(fn (QueryBuilder $assignment) => $this->matchingAssignmentByColumns(
+                    $assignment,
+                    $employeeId,
+                    'scoped_order_products.id',
+                    'scoped_order_products.brand_id',
+                    'scoped_order_products.category_id',
+                    'scoped_order_products.condition',
+                    'customer_returns.marketplace_platform_id',
+                    'customer_returns.fulfillment_warehouse_id',
+                ));
+        });
+    }
+
     /** Read-only report coverage, using the original fulfillment location and actual marketplace. */
     public function applyCustomerReturnReports(Builder $query, int $employeeId): Builder
     {

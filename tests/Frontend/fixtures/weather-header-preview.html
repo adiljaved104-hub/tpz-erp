@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weather header — SAMPLE visual acceptance</title><link rel="stylesheet" href="/header-weather.css">
+<style>
+body{margin:0;font:15px system-ui;color:#21334b;background:#f3f6fa}.fi-topbar{height:64px;box-sizing:border-box;display:flex;align-items:center;gap:20px;padding:0 24px;background:#fff;color:#21334b;box-shadow:0 1px 4px #0001}.fi-topbar strong{white-space:nowrap}.fi-topbar input{margin-left:auto;min-width:0;max-width:400px;flex:1;padding:8px;border:1px solid #8595a4;border-radius:8px}.fi-topbar button{border:0;background:transparent;color:inherit;padding:8px}.dark body{background:#0e1b2a;color:#e1eafa}.dark .fi-topbar{background:#082945;color:#f3f8ff}.dark .fi-topbar input{background:#fff2;color:white}.controls{display:flex;flex-wrap:wrap;gap:8px}main{max-width:960px;margin:32px auto;padding:0 20px}main button{padding:10px 14px;border:1px solid #93a4b5;border-radius:8px;background:#fff;color:#21334b;cursor:pointer}a{color:inherit}@media(max-width:600px){.fi-topbar{gap:8px;padding:0 12px}.fi-topbar strong{font-size:12px}.fi-topbar input{width:70px}.fi-topbar button{padding:5px}}
+</style></head><body>
+<nav class="fi-topbar" aria-label="Sample ERP header"><strong>Tech Point Zone ERP</strong><a href="#content">Navigation</a><input aria-label="Sample search" placeholder="Search remains usable"><button type="button" title="Sample notifications">♧</button><button type="button" title="Sample profile">AH</button></nav>
+<main id="content"><h1>Header weather — visual preview</h1><p><strong>SAMPLE conditions, not actual office weather.</strong> No API requests, user records or settings are changed. The production renderer is used unchanged.</p><div class="controls" id="conditions"></div><p class="controls"><button id="theme">Toggle light / dark</button><button id="off">Disable and release resources</button></p><p id="status" role="status"></p><p>Check: all seven states; search/buttons remain usable; no layout shift; blur/minimize stops drawing; focus resumes; reduced motion suppresses effects; 60-second inactivity releases the canvas. Select a condition again to reset the preview.</p></main>
+<script type="module">
+import { WeatherHeader, CONDITIONS } from '/header-weather.js';
+let effect;
+for (const condition of CONDITIONS) {
+    const button = document.createElement('button'); button.textContent = condition;
+    button.addEventListener('click', () => { effect?.destroy(); effect = new WeatherHeader(document.querySelector('.fi-topbar'), {condition,expiresAt:Date.now()+600000}); document.querySelector('#status').textContent='Sample: '+condition; });
+    document.querySelector('#conditions').append(button);
+}
+document.querySelector('#theme').addEventListener('click', () => document.documentElement.classList.toggle('dark'));
+document.querySelector('#off').addEventListener('click', () => { effect?.destroy(); effect=null; document.querySelector('#status').textContent='Disabled'; });
+</script></body></html>

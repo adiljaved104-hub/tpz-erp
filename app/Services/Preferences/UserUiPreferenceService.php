@@ -29,6 +29,8 @@ class UserUiPreferenceService
 
     public const STOCK_REQUESTS_COLUMNS = 'stock_requests.columns';
 
+    public const HEADER_WEATHER = 'header.weather';
+
     private const ALLOWED_KEYS = [
         self::MY_INVENTORY_COLUMNS,
         self::MY_INVENTORY_COLLAPSED_SECTIONS,
@@ -40,6 +42,7 @@ class UserUiPreferenceService
         self::INVENTORY_ALERTS,
         self::STOCK_ADJUSTMENTS_COLUMNS,
         self::STOCK_REQUESTS_COLUMNS,
+        self::HEADER_WEATHER,
     ];
 
     /** @return array<int, string> */

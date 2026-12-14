@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "reason": "Integrate accepted PR322 damaged scope and PR325 historical after-sales on PR323 Staging. Keep case return links product-specific and recompute hidden links when selections change, preserving server validation and whole-order Sales authorization.",
-  "validation": "Reuse accepted 95-test/618-assertion and real return-race evidence. Combined MySQL six damaged cases pass after test-fixture repairs. New focused Livewire mixed-product return-link regression passes (one test/12 assertions). Require submitted-head locked Pint and current-base consolidated CI.",
-  "recovery": "No migrations, dependency changes or live data corrections. Use the existing supervised operator with fresh exact baseline/candidate/assets/plan and verified backup. Preserve all records during source recovery; no automatic stock, financial or database rollback. Main release requires separate Owner authorization.",
+  "reason": "Integrate accepted PR322 and PR325 operational corrections on latest protected/live Staging f8180cc7, preserving deployed PR328 weather disabled settings and PR323 Stock Requests. Normal Sales and financial/inventory controls remain intact; reservation regression excluded.",
+  "validation": "Reuse prior submitted-candidate20/20 CI, Pint,96after-sales tests,6damaged cases and concurrent return evidence. Only release metadata conflicts with the new baseline; application merge is unchanged. Require current-base consolidated CI and locked Pint, without repeating unchanged local tests.",
+  "recovery": "Zero new migrations, dependency or asset changes relative to deployed f8180cc7. Use the existing supervised deployment mechanism with fresh exact source/tree, current assets, reviewed plan, exclusive window and verified backup. No weather activation or historic data corrections; Main separately approved.",
   "files": {
     ".github/workflows/responsibility-b1-223-qa.yml": {
       "kind": "protected",

@@ -91,6 +91,7 @@ use App\Models\EmployeeLoan;
 use App\Models\EmployeeLoanRepayment;
 use App\Models\EmployeeWarning;
 use App\Models\Expense;
+use App\Models\HeaderWeatherSetting;
 use App\Models\HistoricalLeaveImportBatch;
 use App\Models\HistoricalLeaveRecord;
 use App\Models\HrNotice;
@@ -682,6 +683,7 @@ class AppServiceProvider extends ServiceProvider
             'employee_loan' => EmployeeLoan::class,
             'employee_loan_repayment' => EmployeeLoanRepayment::class,
             'backup_setting' => BackupSetting::class,
+            'header_weather_setting' => HeaderWeatherSetting::class,
         ]);
     }
 }

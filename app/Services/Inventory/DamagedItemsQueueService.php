@@ -144,7 +144,7 @@ class DamagedItemsQueueService
             ->addSelect(['dse.product_id', 'dse.warehouse_id', 'dse.marketplace_platform_id'])
             ->selectRaw("'event' AS row_kind")
             ->selectRaw('dse.available_repair_quantity');
-        $this->applyResponsibilityScope($events, $user, 'dse.product_id', 'product.brand_id', 'dse.marketplace_platform_id', 'dse.warehouse_id');
+        app(OrderResponsibilityScopeService::class)->applyDamagedItems($events, $user, 'dse.product_id', 'dse.marketplace_platform_id', 'dse.warehouse_id');
 
         $classified = DB::query()->fromSub(clone $eventAvailability, 'classified_event')
             ->where('remaining_damaged_quantity', '>', 0)
@@ -163,7 +163,7 @@ class DamagedItemsQueueService
             ->selectRaw("'Existing damaged balance without recorded history' AS reason, NULL AS notes, NULL AS occurred_at, NULL AS reported_by, 'damaged' AS status")
             ->addSelect(['inventory.product_id', 'inventory.warehouse_id'])
             ->selectRaw("NULL AS marketplace_platform_id, 'legacy' AS row_kind, inventory.damaged_quantity - COALESCE(classified.classified_quantity, 0) - COALESCE(legacy_repair.active_legacy_repair_quantity, 0) AS available_repair_quantity");
-        $this->applyResponsibilityScope($legacy, $user, 'inventory.product_id', 'product.brand_id', null, 'inventory.warehouse_id');
+        app(OrderResponsibilityScopeService::class)->applyDamagedItems($legacy, $user, 'inventory.product_id', null, 'inventory.warehouse_id');
 
         $query = DB::query()->fromSub($events->unionAll($legacy), 'damaged_queue');
         $search = trim((string) ($filters['search'] ?? ''));
@@ -176,36 +176,6 @@ class DamagedItemsQueueService
             ->when($filters['source'] ?? null, fn (Builder $q, string $source) => $q->where('source', $source))
             ->when($filters['platform_id'] ?? null, fn (Builder $q, int $id) => $q->where('marketplace_platform_id', $id))
             ->when($filters['status'] ?? null, fn (Builder $q, string $status) => $q->where('status', $status));
-    }
-
-    private function applyResponsibilityScope(Builder $query, User $user, string $productColumn, string $brandColumn, ?string $platformColumn, string $warehouseColumn): void
-    {
-        if (! app(OrderResponsibilityScopeService::class)->requiresScope($user)) {
-            return;
-        }
-        $employeeId = $user->employee?->id;
-        if ($employeeId === null) {
-            $query->whereRaw('1 = 0');
-
-            return;
-        }
-
-        $query->whereExists(function (Builder $assignment) use ($employeeId, $productColumn, $brandColumn, $platformColumn, $warehouseColumn): void {
-            $assignment->selectRaw('1')->from('responsibility_assignments as damage_ra')
-                ->where('damage_ra.employee_id', $employeeId)->where('damage_ra.status', 'active')->whereNull('damage_ra.ended_at')
-                ->where(function (Builder $platform) use ($platformColumn): void {
-                    $platform->whereNotExists(fn (Builder $scope) => $scope->selectRaw('1')->from('responsibility_assignment_platforms as damage_platform_scope')->whereColumn('damage_platform_scope.assignment_id', 'damage_ra.id'));
-                    if ($platformColumn !== null) {
-                        $platform->orWhereExists(fn (Builder $scope) => $scope->selectRaw('1')->from('responsibility_assignment_platforms as damage_platform_match')->whereColumn('damage_platform_match.assignment_id', 'damage_ra.id')->whereColumn('damage_platform_match.marketplace_platform_id', $platformColumn));
-                    }
-                })
-                ->where(function (Builder $product) use ($productColumn, $brandColumn, $warehouseColumn): void {
-                    $product->whereExists(fn (Builder $scope) => $scope->selectRaw('1')->from('responsibility_assignment_products as damage_product_scope')->whereColumn('damage_product_scope.assignment_id', 'damage_ra.id')->whereColumn('damage_product_scope.product_id', $productColumn))
-                        ->orWhereExists(fn (Builder $scope) => $scope->selectRaw('1')->from('responsibility_assignment_brands as damage_brand_scope')->whereColumn('damage_brand_scope.assignment_id', 'damage_ra.id')->whereColumn('damage_brand_scope.product_brand_id', $brandColumn))
-                        ->orWhereExists(fn (Builder $scope) => $scope->selectRaw('1')->from('inventory_responsibility_quantities as damage_quantity_scope')->join('product_inventories as damage_quantity_inventory', 'damage_quantity_inventory.id', '=', 'damage_quantity_scope.product_inventory_id')->whereColumn('damage_quantity_scope.assignment_id', 'damage_ra.id')->whereColumn('damage_quantity_inventory.product_id', $productColumn)->whereColumn('damage_quantity_inventory.warehouse_id', $warehouseColumn))
-                        ->orWhereExists(fn (Builder $scope) => $scope->selectRaw('1')->from('responsibility_assignment_warehouses as damage_warehouse_scope')->whereColumn('damage_warehouse_scope.assignment_id', 'damage_ra.id')->whereColumn('damage_warehouse_scope.warehouse_id', $warehouseColumn));
-                });
-        });
     }
 
     /** @return array<string, mixed> */

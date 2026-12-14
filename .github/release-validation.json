@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reason": "Owner requested WeatherAPI free commercial-use provider instead of Open-Meteo. No schema, dependencies, renderer or operational changes.",
-  "validation": "Existing weather focused tests adapted to WeatherAPI response and request contract; mandatory current-base CI and Pint required. No live API key or provider calls in CI.",
+  "validation": "Reuse accepted d40bcd6a provider tests and Pint; operational Staging816af917 merged unchanged except this manifest. Require mandatory current-base consolidated CI. No repeated renderer tests, builds, live API keys or provider calls in CI.",
   "recovery": "Keep global effects off until Owner approves and provisions key separately. Code-only recovery preserves settings and preferences.",
   "files": {
     "config/header_weather.php": {
@@ -131,6 +131,100 @@
           "recovery": "Retain configured weather settings and personal preferences during forward code recovery. Empty-table rollback is allowed; populated settings prevent destructive deletion. No automatic operational database restore."
         }
       }
+    },
+    "816af917167674f54b59c2d7fab4e9be8a115c1e": {
+      "version": 1,
+      "reason": "Integrate accepted PR322 and PR325 operational corrections on latest protected/live Staging f8180cc7, preserving deployed PR328 weather disabled settings and PR323 Stock Requests. Normal Sales and financial/inventory controls remain intact; reservation regression excluded.",
+      "validation": "Reuse prior submitted-candidate20/20 CI, Pint,96after-sales tests,6damaged cases and concurrent return evidence. Only release metadata conflicts with the new baseline; application merge is unchanged. Require current-base consolidated CI and locked Pint, without repeating unchanged local tests.",
+      "recovery": "Zero new migrations, dependency or asset changes relative to deployed f8180cc7. Use the existing supervised deployment mechanism with fresh exact source/tree, current assets, reviewed plan, exclusive window and verified backup. No weather activation or historic data corrections; Main separately approved.",
+      "files": {
+        ".github/workflows/responsibility-b1-223-qa.yml": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "904d54c46336475255f63e57f2d94e2626ec66d99a1a8a17a8ea6550772c566b"
+        },
+        "app/Http/Controllers/Api/Mobile/V1/AfterSalesCaseController.php": {
+          "kind": "protected",
+          "status": "A",
+          "sha256": "0cd841844b0b55a0430f24d31ed010c67aa31c2894373c8daf70bea62379fedc"
+        },
+        "app/Http/Controllers/Api/Mobile/V1/CaseController.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "8805793508e689b3f9ee178a925a5f4fef0d7b0ea4cd0096fcf0c95038f8d8c3"
+        },
+        "app/Http/Controllers/Api/Mobile/V1/ReturnController.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "4f94b42c1c58d6e87a7828cc69789ed1c079e5133c0f79836a93252573bf0867"
+        },
+        "app/Http/Controllers/Api/Mobile/V1/WarrantyController.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "36b9e2454fad760729fe7012c0a482df0e8d2070a708008642333e3d7f65f2af"
+        },
+        "app/Services/Authorization/CustomerReturnAuthorization.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "77031b518f40961a1797a1ad7d661f1e1e9416d5f613dffd0b8b05d1a427b3dc"
+        },
+        "app/Services/Inventory/DamagedItemsQueueService.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "f82c3eb02a67193bddd1c503f562839ad9f35f3ed79f141c66aab13c2b1f72e8"
+        },
+        "app/Services/Orders/AfterSalesOrderReferenceService.php": {
+          "kind": "protected",
+          "status": "A",
+          "sha256": "914f38804cfd59720ecb6e41b251713058c1d266f3c06f41e98f5c970041f61c"
+        },
+        "app/Services/Orders/OrderResponsibilityScopeService.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "162b6a6fe80b353bc14254d75e3478d0d21867c1689d105a0847a77926cdfa80"
+        },
+        "app/Services/Returns/CustomerReturnReadService.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "507ed105307f8cce80a03101e37c48a18514d715f5b6b41c11bdc13c1baf424c"
+        },
+        "app/Services/Returns/CustomerReturnService.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "5a1490c50cc5ca74e0cac15b9f55139422179642031314beec8e131b3ffcaa08"
+        },
+        "app/Services/Returns/CustomerReturnUnifiedWorkflowService.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "1d7e1bd05885a3eefedd4fe494217e0e0232979ff8a6c251cccec045ca191547"
+        },
+        "routes/api.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "fdaf1a3942d28e2659c6cffd9bf03447dd41da11b3eb73094e100d305a63e9c1"
+        },
+        "tests/Feature/Responsibilities/AfterSalesLineAuthorizationTest.php": {
+          "kind": "protected",
+          "status": "A",
+          "sha256": "354a4ef5fd684f7134a2a2314f5a0daf9847f76c7389c2b85e757b1e2704b2bb"
+        },
+        "tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "567d4007860582f0e17bb4be85cd2724daee06d5af4c44a3f342867401f2a109"
+        },
+        "tests/Feature/ServiceCases/ServiceCaseResponsibilityOwnershipTest.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "2dd1a23dcc756b84dbdb51ff61b69ae0c2b8b05e17142d4fc43bdd7dce774bcc"
+        },
+        "tests/Support/AfterSalesConcurrencyProbe.php": {
+          "kind": "protected",
+          "status": "A",
+          "sha256": "31e391507d5f92c9e85d596acf7a869ab26f321cecc6b84d32971b1198077d1b"
+        }
+      },
+      "migrations": {}
     }
   }
 }

@@ -5,7 +5,7 @@ namespace App\Livewire\Workspaces\Records;
 use App\Enums\OrderStatus;
 use App\Filament\Resources\CustomerReturns\Pages\CreateCustomerReturn;
 use App\Livewire\Workspaces\Concerns\AuthorizesWorkspaceRecordPage;
-use App\Services\Orders\OrderReferenceSearchService;
+use App\Services\Orders\AfterSalesOrderReferenceService;
 
 /** Reuses the original form, authorization, save options and domain lifecycle. */
 class EmbeddedCreateCustomerReturn extends CreateCustomerReturn
@@ -16,7 +16,7 @@ class EmbeddedCreateCustomerReturn extends CreateCustomerReturn
     {
         parent::mount();
         if ($sourceOrderId !== null) {
-            abort_unless(app(OrderReferenceSearchService::class)->findAuthorized(
+            abort_unless(app(AfterSalesOrderReferenceService::class)->findAuthorized(
                 auth()->user(), $sourceOrderId, [OrderStatus::Fulfilled],
             ), 403);
             // Same initial selection as the canonical create route's order_id

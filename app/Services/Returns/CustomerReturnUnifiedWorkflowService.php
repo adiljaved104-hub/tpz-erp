@@ -12,7 +12,7 @@ use App\Models\CustomerReturn;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\Authorization\CustomerReturnAuthorization;
-use App\Services\Orders\OrderReferenceSearchService;
+use App\Services\Orders\AfterSalesOrderReferenceService;
 use App\Services\ReferenceSequenceService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -87,12 +87,12 @@ class CustomerReturnUnifiedWorkflowService
             }
         }
         $payloadHash = hash('sha256', json_encode([$data, $complete], JSON_THROW_ON_ERROR));
-        $authorizedOrder = app(OrderReferenceSearchService::class)->findAuthorized($actor, (int) $data['order_id']);
+        $authorizedOrder = app(AfterSalesOrderReferenceService::class)->findAuthorized($actor, (int) $data['order_id']);
         if ($authorizedOrder === null) {
             throw new AuthorizationException;
         }
         $authorizedOrder->loadMissing('warehouse');
-        // OrderReferenceSearchService loads a display-only platform projection.
+        // AfterSalesOrderReferenceService loads a display-only platform projection.
         // Eligibility needs the actual claims flag before references are reserved.
         $authorizedOrder->load('platform:id,customer_return_claims_enabled');
         if ($authorizedOrder->warehouse->location_type === InventoryLocationType::MarketplaceFulfilment
@@ -114,7 +114,7 @@ class CustomerReturnUnifiedWorkflowService
 
         return DB::transaction(function () use ($data, $actor, $complete, $submissionKey, $payloadHash, $reserved): CustomerReturn {
             $order = Order::query()->with('warehouse')->lockForUpdate()->findOrFail($data['order_id']);
-            if (app(OrderReferenceSearchService::class)->findAuthorized($actor, $order->id) === null) {
+            if (app(AfterSalesOrderReferenceService::class)->findAuthorized($actor, $order->id) === null) {
                 throw new AuthorizationException;
             }
             // Marketplace fulfilment has separate disposition/removal/physical

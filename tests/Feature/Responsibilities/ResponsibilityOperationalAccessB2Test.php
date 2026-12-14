@@ -12,6 +12,9 @@ use App\DTOs\StockRequests\CreateStockRequestData;
 use App\DTOs\StockRequests\StockRequestItemData;
 use App\DTOs\StockTransfers\CreateStockTransferData;
 use App\DTOs\StockTransfers\StockTransferItemData;
+use App\Enums\DamagedStockPermission;
+use App\Enums\DamagedStockSource;
+use App\Enums\DamagedStockStatus;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryLocationType;
@@ -20,8 +23,10 @@ use App\Enums\ProductCondition;
 use App\Enums\StockRequestPurpose;
 use App\Enums\StockRequestSourceStatus;
 use App\Enums\StockTransferPermission;
+use App\Http\Controllers\Api\Mobile\V1\DamagedInventoryController;
 use App\Http\Controllers\Api\Mobile\V1\InventoryReservationController;
 use App\Livewire\WorkspaceReservations;
+use App\Models\DamagedStockEvent;
 use App\Models\InventoryAllocationBalance;
 use App\Models\InventoryReservation;
 use App\Models\MarketplacePlatform;
@@ -29,10 +34,13 @@ use App\Models\Product;
 use App\Models\ProductBrand;
 use App\Models\ProductCategory;
 use App\Models\ProductInventory;
+use App\Models\ResponsibilityAssignment;
 use App\Models\StockTransferReservation;
+use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehouseStockVisibilityGrant;
 use App\Services\Authorization\EmployeePermissionOverrideService;
+use App\Services\Inventory\DamagedItemsQueueService;
 use App\Services\Inventory\EmployeeOwnedInventoryReadService;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\InventoryReadService;
@@ -398,5 +406,161 @@ class ResponsibilityOperationalAccessB2Test extends TestCase
         $this->handover($f);
         $this->expectException(AuthorizationException::class);
         $action->handle($data, $former);
+    }
+
+    public function test_damaged_queue_category_and_condition_successors_see_events_and_legacy_balances(): void
+    {
+        $f = $this->responsibilityFoundation();
+        $event = $this->recordDamagedScopeRows($f['inventory'], $f['owner']);
+        $wrong = Product::factory()->create(['brand_id' => $f['brand']->id,
+            'category_id' => ProductCategory::factory()->create()->id, 'condition' => ProductCondition::Renewed]);
+        $wrongInventory = ProductInventory::factory()->create(['product_id' => $wrong->id, 'warehouse_id' => $f['inventory']->warehouse_id]);
+        $wrongEvent = $this->recordDamagedScopeRows($wrongInventory, $f['owner']);
+        $service = app(DamagedItemsQueueService::class);
+
+        foreach (['categories' => $f['product']->category_id, 'conditions' => ProductCondition::New->value] as $dimension => $value) {
+            $user = $this->responsibilityUser(EmployeeRole::Staff);
+            $this->damagedScopeAssignment($user, [$dimension => $value]);
+            $this->assertEqualsCanonicalizing([$event->id, -$f['inventory']->id], $service->query($user)->pluck('id')->map(fn ($id) => (int) $id)->all());
+            $this->assertSame(3, $service->summary($user, [])['units']);
+            $this->assertNull($service->find($user, $wrongEvent->id));
+            $this->assertNull($service->find($user, -$wrongInventory->id));
+        }
+    }
+
+    public function test_damaged_queue_matches_all_populated_dimensions_on_the_same_assignment(): void
+    {
+        $f = $this->responsibilityFoundation();
+        $event = $this->recordDamagedScopeRows($f['inventory'], $f['owner'], $f['platform']->id);
+        $otherPlatform = MarketplacePlatform::factory()->create();
+        $otherWarehouse = Warehouse::factory()->create();
+        $cases = [
+            ['brand_id' => ProductBrand::factory()->create()->id],
+            ['category_id' => ProductCategory::factory()->create()->id],
+            ['condition' => ProductCondition::Renewed],
+            ['warehouse_id' => $otherWarehouse->id],
+            ['platform_id' => $otherPlatform->id],
+        ];
+        foreach ($cases as $case) {
+            $product = Product::factory()->create([
+                'brand_id' => $case['brand_id'] ?? $f['brand']->id,
+                'category_id' => $case['category_id'] ?? $f['product']->category_id,
+                'condition' => $case['condition'] ?? ProductCondition::New,
+            ]);
+            $inventory = ProductInventory::factory()->create(['product_id' => $product->id,
+                'warehouse_id' => $case['warehouse_id'] ?? $f['inventory']->warehouse_id]);
+            $this->recordDamagedScopeRows($inventory, $f['owner'], $case['platform_id'] ?? $f['platform']->id);
+        }
+        $user = $f['employee']->user;
+        $this->damagedScopeAssignment($user, ['brands' => $f['brand']->id,
+            'categories' => $f['product']->category_id, 'conditions' => ProductCondition::New->value,
+            'warehouses' => $f['inventory']->warehouse_id, 'platforms' => $f['platform']->id]);
+        $service = app(DamagedItemsQueueService::class);
+        $this->assertSame([$event->id], $service->query($user)->pluck('id')->map(fn ($id) => (int) $id)->all());
+        $this->assertNull($service->find($user, -$f['inventory']->id));
+        $this->assertSame([$f['inventory']->warehouse_id], array_keys($service->filterOptions($user)['warehouses']));
+        $this->assertSame([$f['platform']->id], array_keys($service->filterOptions($user)['platforms']));
+    }
+
+    public function test_damaged_queue_rejects_future_ended_and_inactive_assignments(): void
+    {
+        $f = $this->responsibilityFoundation();
+        $this->recordDamagedScopeRows($f['inventory'], $f['owner']);
+        foreach ([['effective_at' => now()->addDay()], ['ended_at' => now()], ['status' => 'inactive', 'active_fingerprint' => null, 'ended_at' => now()]] as $state) {
+            $user = $this->responsibilityUser(EmployeeRole::Staff);
+            $this->damagedScopeAssignment($user, ['brands' => $f['brand']->id], $state);
+            $this->assertFalse(app(DamagedItemsQueueService::class)->query($user)->exists());
+        }
+        $unassigned = $this->responsibilityUser(EmployeeRole::Staff);
+        $this->assertFalse(app(DamagedItemsQueueService::class)->query($unassigned)->exists());
+        $this->assertCount(2, app(DamagedItemsQueueService::class)->paginate($f['owner'], [])->items());
+    }
+
+    public function test_damaged_queue_does_not_combine_dimensions_from_different_assignments(): void
+    {
+        $f = $this->responsibilityFoundation();
+        $this->recordDamagedScopeRows($f['inventory'], $f['owner']);
+        $user = $f['employee']->user;
+        $this->damagedScopeAssignment($user, ['brands' => $f['brand']->id,
+            'categories' => ProductCategory::factory()->create()->id]);
+        $this->damagedScopeAssignment($user, ['brands' => ProductBrand::factory()->create()->id,
+            'categories' => $f['product']->category_id]);
+        $this->assertFalse(app(DamagedItemsQueueService::class)->query($user)->exists());
+    }
+
+    public function test_damaged_queue_handover_changes_visibility_without_rewriting_damage_or_stock(): void
+    {
+        $f = $this->responsibilityFoundation();
+        $event = $this->recordDamagedScopeRows($f['inventory'], $f['owner']);
+        $assignment = app(ResponsibilityAssignmentService::class)->create($this->assignmentData($f, overrides: [
+            'brandId' => null, 'categoryId' => $f['product']->category_id,
+        ]), $f['owner']);
+        $successor = $this->responsibilityUser(EmployeeRole::Staff);
+        $inventoryBefore = $f['inventory']->fresh()->getRawOriginal();
+        $eventBefore = $event->fresh()->getRawOriginal();
+        $service = app(DamagedItemsQueueService::class);
+        $this->assertCount(2, $service->paginate($f['employee']->user, [])->items());
+        $this->assertFalse($service->query($successor)->exists());
+        app(ResponsibilityAssignmentService::class)->transfer($assignment, new TransferResponsibilityAssignmentData(
+            $successor->employee->id, 'Synthetic damaged scope handover', (string) Str::uuid(),
+        ), $f['owner']);
+        $this->assertFalse($service->query($f['employee']->user)->exists());
+        $this->assertCount(2, $service->paginate($successor, [])->items());
+        $this->assertSame($inventoryBefore, $f['inventory']->fresh()->getRawOriginal());
+        $this->assertSame($eventBefore, $event->fresh()->getRawOriginal());
+    }
+
+    public function test_damaged_mobile_list_uses_the_shared_scope_and_still_requires_permission(): void
+    {
+        $f = $this->responsibilityFoundation();
+        $event = $this->recordDamagedScopeRows($f['inventory'], $f['owner']);
+        $user = $f['employee']->user;
+        $this->damagedScopeAssignment($user, ['categories' => $f['product']->category_id]);
+        $request = Request::create('/api/mobile/v1/damaged-inventory');
+        $request->setUserResolver(fn () => $user);
+        $controller = app(DamagedInventoryController::class);
+        try {
+            $controller->index($request);
+            $this->fail('Product responsibility must not grant the Damaged Inventory module permission.');
+        } catch (HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+        app(EmployeePermissionOverrideService::class)->change($user->employee, DamagedStockPermission::View->value,
+            EmployeePermissionEffect::Allow, 'Synthetic damaged view permission', $f['owner']);
+        $response = $controller->index($request)->getData(true);
+        $this->assertEqualsCanonicalizing([$event->id, -$f['inventory']->id], array_column($response['data'], 'id'));
+        $this->assertSame(3, $response['summary']['units']);
+    }
+
+    private function damagedScopeAssignment(User $user, array $dimensions, array $state = []): ResponsibilityAssignment
+    {
+        $assignment = ResponsibilityAssignment::factory()->create(array_merge([
+            'employee_id' => $user->employee->id, 'effective_at' => now()->subMinute(),
+        ], $state));
+        foreach (['brands' => 'product_brand_id', 'categories' => 'product_category_id',
+            'conditions' => 'product_condition', 'products' => 'product_id',
+            'warehouses' => 'warehouse_id', 'platforms' => 'marketplace_platform_id'] as $dimension => $column) {
+            if (array_key_exists($dimension, $dimensions)) {
+                DB::table('responsibility_assignment_'.$dimension)->insert([
+                    'assignment_id' => $assignment->id, $column => $dimensions[$dimension],
+                ]);
+            }
+        }
+
+        return $assignment;
+    }
+
+    private function recordDamagedScopeRows(ProductInventory $inventory, User $owner, ?int $platformId = null): DamagedStockEvent
+    {
+        $inventory->forceFill(['damaged_quantity' => 3])->save();
+
+        return DamagedStockEvent::query()->create([
+            'reference' => 'DMG-SCOPE-'.$inventory->id, 'product_inventory_id' => $inventory->id,
+            'product_id' => $inventory->product_id, 'warehouse_id' => $inventory->warehouse_id,
+            'marketplace_platform_id' => $platformId, 'quantity' => 1,
+            'source' => DamagedStockSource::WarehouseDamage, 'status' => DamagedStockStatus::Damaged,
+            'reason' => 'Synthetic damaged scope regression', 'occurred_at' => now(),
+            'reported_by_user_id' => $owner->id, 'idempotency_key' => (string) Str::uuid(),
+        ]);
     }
 }

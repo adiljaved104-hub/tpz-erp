@@ -7,11 +7,10 @@ use App\Enums\CustomerReturnReason;
 use App\Enums\InventoryLocationType;
 use App\Enums\OrderStatus;
 use App\Models\Order;
-use App\Models\OrderFulfillmentItem;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Authorization\CustomerReturnAuthorization;
-use App\Services\Orders\OrderReferenceSearchService;
+use App\Services\Orders\AfterSalesOrderReferenceService;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -68,7 +67,7 @@ class CustomerReturnForm
                             return [];
                         }
 
-                        return OrderFulfillmentItem::query()->whereHas('fulfillment', fn ($q) => $q->where('order_id', $orderId))->with('orderItem:id,sku,product_name')->get()->mapWithKeys(fn ($i) => [$i->id => "{$i->orderItem->sku} — {$i->orderItem->product_name} (fulfilled {$i->quantity})"])->all();
+                        return app(AfterSalesOrderReferenceService::class)->fulfillmentItems(self::authorizedOrderQuery()->findOrFail($orderId), auth()->user())->with('orderItem:id,sku,product_name')->get()->mapWithKeys(fn ($i) => [$i->id => "{$i->orderItem->sku} — {$i->orderItem->product_name} (fulfilled {$i->quantity})"])->all();
                     })->required()->distinct()->searchable(),
                     TextInput::make('quantity')->label('Return Qty')->integer()->minValue(1)->default(1)->required(),
                     Select::make('return_reason')->options(collect(CustomerReturnReason::cases())->mapWithKeys(fn ($r) => [$r->value => $r->label()])->all())->required(),
@@ -123,7 +122,7 @@ class CustomerReturnForm
         $user = auth()->user();
 
         return $user instanceof User
-            ? app(OrderReferenceSearchService::class)->options($user, $search, [OrderStatus::Fulfilled])
+            ? app(AfterSalesOrderReferenceService::class)->options($user, $search, [OrderStatus::Fulfilled])
             : [];
     }
 
@@ -134,10 +133,10 @@ class CustomerReturnForm
             return null;
         }
 
-        $order = app(OrderReferenceSearchService::class)
+        $order = app(AfterSalesOrderReferenceService::class)
             ->findAuthorized($user, (int) $orderId, [OrderStatus::Fulfilled]);
 
-        return $order ? app(OrderReferenceSearchService::class)->label($order) : null;
+        return $order ? app(AfterSalesOrderReferenceService::class)->label($order) : null;
     }
 
     private static function singleFulfillmentItemId(mixed $orderId): ?int
@@ -145,7 +144,7 @@ class CustomerReturnForm
         if (! filled($orderId) || ! self::authorizedOrderQuery()->whereKey((int) $orderId)->exists()) {
             return null;
         }
-        $ids = OrderFulfillmentItem::query()->whereHas('fulfillment', fn ($query) => $query->where('order_id', (int) $orderId))->limit(2)->pluck('id');
+        $ids = app(AfterSalesOrderReferenceService::class)->fulfillmentItems(self::authorizedOrderQuery()->findOrFail($orderId), auth()->user())->limit(2)->pluck('id');
 
         return $ids->count() === 1 ? (int) $ids->first() : null;
     }
@@ -155,7 +154,7 @@ class CustomerReturnForm
         $user = auth()->user();
 
         return $user instanceof User
-            ? app(OrderReferenceSearchService::class)->query($user)
+            ? app(AfterSalesOrderReferenceService::class)->query($user)
             : Order::query()->whereRaw('1 = 0');
     }
 }

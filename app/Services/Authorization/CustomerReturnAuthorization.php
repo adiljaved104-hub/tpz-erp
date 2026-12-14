@@ -8,6 +8,7 @@ use App\Enums\EmployeeRole;
 use App\Models\CustomerReturn;
 use App\Models\User;
 use App\Services\Orders\OrderResponsibilityScopeService;
+use App\Services\Returns\CustomerReturnReadService;
 use Illuminate\Auth\Access\AuthorizationException;
 
 class CustomerReturnAuthorization
@@ -40,7 +41,7 @@ class CustomerReturnAuthorization
             return false;
         }
 
-        return $return === null || $this->scope->canAccessOrder($user, $return->order);
+        return $return === null || app(CustomerReturnReadService::class)->query($user)->whereKey($return->id)->exists();
     }
 
     public function authorize(User $user, CustomerReturnPermission $permission, ?CustomerReturn $return = null): void

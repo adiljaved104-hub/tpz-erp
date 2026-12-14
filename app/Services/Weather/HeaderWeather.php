@@ -3,6 +3,7 @@
 namespace App\Services\Weather;
 
 use App\Models\User;
+use App\Services\ActivityLogger;
 use App\Services\Preferences\UserUiPreferenceService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -72,17 +73,39 @@ class HeaderWeather
     /** Only the scheduler/explicit command calls this; shared by office, not employee. */
     public function refresh(string $code): void
     {
+        $this->refreshOffice($code);
+    }
+
+    public function testConnection(User $actor): string
+    {
+        abort_unless(HeaderWeatherSettings::owner($actor), 403);
+        $code = array_key_first($this->offices());
+        if ($code !== null) {
+            $this->refreshOffice($code, true);
+        }
+        $status = app(HeaderWeatherCredentials::class)->status();
+        app(ActivityLogger::class)->log('weather.connection_tested', $actor, properties: ['result' => $status]);
+
+        return $status;
+    }
+
+    private function refreshOffice(string $code, bool $ownerTest = false): void
+    {
+        $apiKey = null;
+        $attempted = false;
+        $connected = false;
         try {
             $office = $this->offices()[$code] ?? null;
-            $apiKey = config('header_weather.api_key');
+            $apiKey = app(HeaderWeatherCredentials::class)->key();
             $settings = app(HeaderWeatherSettings::class)->effective();
-            if (! $settings['enabled'] || ! $settings['provider_approved'] || ! $office || ! is_string($apiKey) || $apiKey === '') {
+            if ((! $ownerTest && (! $settings['enabled'] || ! $settings['provider_approved'])) || ! $office || ! is_string($apiKey) || $apiKey === '') {
                 return;
             }
             $key = $this->key($office);
             if (! Cache::add($key.':attempt', true, now()->addMinutes(30))) {
                 return; // Atomic coalescing and failure backoff; no retries or stampede.
             }
+            $attempted = true;
             $response = Http::acceptJson()->connectTimeout(1)->timeout(3)->withoutRedirecting()
                 ->withOptions(['stream' => true, 'read_timeout' => 2])
                 ->get('https://api.weatherapi.com/v1/current.json', [
@@ -112,8 +135,17 @@ class HeaderWeather
             }
             $expires = now()->timestamp + self::MAX_AGE;
             Cache::put($key, ['condition' => $condition, 'expiresAt' => $expires * 1000], now()->setTimestamp($expires));
+            $connected = true;
         } catch (Throwable) {
             // No API keys, office coordinates, response bodies or user data in logs.
+        } finally {
+            if ($attempted && is_string($apiKey)) {
+                try {
+                    app(HeaderWeatherCredentials::class)->recordConnection($apiKey, $connected);
+                } catch (Throwable) {
+                    // Decorative connectivity status must also fail silently.
+                }
+            }
         }
     }
 

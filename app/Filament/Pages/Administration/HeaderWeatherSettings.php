@@ -3,9 +3,12 @@
 namespace App\Filament\Pages\Administration;
 
 use App\Services\Weather\HeaderWeather;
+use App\Services\Weather\HeaderWeatherCredentials;
 use App\Services\Weather\HeaderWeatherSettings as Settings;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use SensitiveParameter;
+use Throwable;
 
 class HeaderWeatherSettings extends Page
 {
@@ -51,5 +54,39 @@ class HeaderWeatherSettings extends Page
         $settings->save(auth()->user(), ['enabled' => $this->enabled, 'provider_approved' => $this->providerApproved, 'offices' => $this->offices]);
         $this->dispatch('header-weather-settings-saved', state: $weather->state(auth()->user()));
         Notification::make()->success()->title('Weather settings saved')->send();
+    }
+
+    public function saveApiKey(#[SensitiveParameter] mixed $key): void
+    {
+        abort_unless(static::canAccess(), 403);
+        try {
+            app(HeaderWeatherCredentials::class)->save(auth()->user(), $key);
+            Notification::make()->success()->title('API key saved securely')->send();
+        } catch (Throwable) {
+            Notification::make()->danger()->title('Unable to save key. Check the key format and try again.')->send();
+        }
+        // No key property, validation payload, return value or exception message is rendered.
+    }
+
+    public function removeApiKey(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        try {
+            app(HeaderWeatherCredentials::class)->remove(auth()->user());
+            Notification::make()->success()->title('Saved key removed; environment fallback retained')->send();
+        } catch (Throwable) {
+            Notification::make()->danger()->title('Unable to remove saved key')->send();
+        }
+    }
+
+    public function testConnection(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        try {
+            $status = app(HeaderWeather::class)->testConnection(auth()->user());
+            Notification::make()->title('WeatherAPI: '.$status)->send();
+        } catch (Throwable) {
+            Notification::make()->danger()->title('Connection test unavailable')->send();
+        }
     }
 }

@@ -1,0 +1,67 @@
+name: Project knowledge
+
+on:
+  pull_request:
+    paths:
+      - AGENTS.md
+      - README.md
+      - PROJECT_CONTEXT.md
+      - docs/project/**
+      - scripts/project/**
+      - .github/workflows/project-knowledge.yml
+  workflow_dispatch:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_run:
+    workflows: ['ERP CI', 'TPZ Staging delivery', 'Main release authorization preparation (no deployment)']
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+  deployments: read
+
+concurrency:
+  group: project-knowledge-${{ github.event.pull_request.number || github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Offline knowledge and collector checks
+        run: |
+          python3 scripts/project/validate_knowledge.py
+          python3 -m unittest discover -s scripts/project/tests -v
+
+  snapshot:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Collect allowlisted metadata with read-only token
+        id: collect
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/project/collect_github_status.py --output github-status.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: project-github-status-${{ github.run_id }}
+          path: github-status.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Report incomplete metadata collection
+        if: steps.collect.outcome != 'success'
+        run: exit 1

@@ -1,67 +1,21 @@
 {
   "version": 1,
-  "reason": "Isolated opt-in office weather-header candidate, disabled and provider-unapproved by default. Preserve all accepted PR323 source/stock safeguards byte-for-byte; its original manifest is retained below as inherited evidence, not new execution authority.",
-  "validation": "12 targeted renderer lifecycle cases and focused disposable SQLite weather settings/cache/privacy/authorization/schema checks; required Pint and current-base consolidated CI. The unchanged target policy requires files to equal only this release delta. No existing stock tests or gates are removed. Browser helper is unavailable, so Owner visual acceptance remains pending. Targeted scheduler-jitter regression added; the five-minute check retains the 30-minute per-office provider attempt limit. Revised candidate requires mandatory CI.",
-  "recovery": "Disable weather or use forward code recovery retaining its settings/preferences/audits. No existing inventory/accounting source, schema or dependency changes; no server migrations, paid service activation or Main deployment. Prior migrations in inherited evidence are not part of the new weather delta.",
+  "reason": "Owner requested WeatherAPI free commercial-use provider instead of Open-Meteo. No schema, dependencies, renderer or operational changes.",
+  "validation": "Existing weather focused tests adapted to WeatherAPI response and request contract; mandatory current-base CI and Pint required. No live API key or provider calls in CI.",
+  "recovery": "Keep global effects off until Owner approves and provisions key separately. Code-only recovery preserves settings and preferences.",
   "files": {
-    ".github/workflows/b77-workspaces-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "35e9e145fa0218ad80ae63beb668c8339a570669ca7eb06e8467e4c34624ef76"
-    },
-    "app/Providers/AppServiceProvider.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "909f55310da692bcac7f20b83e46aaf022c470c927781cbaeccdf167b03f6fa5"
-    },
-    "app/Providers/Filament/AdminPanelProvider.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "6c1e54ce6ea25cab8bcedb0e0254497aa5d8a22ca694340441059e329768529b"
-    },
     "config/header_weather.php": {
       "kind": "protected",
-      "status": "A",
-      "sha256": "a518b5d62cb2e3c385624822c9a95dfb814b1120fdad1ce2b8aa562e6639b0a7"
-    },
-    "database/migrations/2026_12_14_120000_create_header_weather_settings_table.php": {
-      "kind": "migration",
-      "status": "A",
-      "sha256": "57ac899a67b0d4d3e8f2e468e04a78056c5509dd39e1758bee78e08d09178ae4"
-    },
-    "routes/console.php": {
-      "kind": "protected",
       "status": "M",
-      "sha256": "d5f11e4318b42c028e2746f3dd6d8a371877b1bdab41f51b5266d4b9323d669e"
+      "sha256": "047f877789698f028dbda0bba4a5fe6e89b01750ff1575297fe67c6ca9a1df93"
     },
     "tests/Feature/Weather/HeaderWeatherTest.php": {
       "kind": "protected",
-      "status": "A",
-      "sha256": "4ebc32c3df62df24258747f34c7aebc112d9344443f29b4e48f3cde58ba7c88c"
-    },
-    "tests/Frontend/fixtures/serve_weather_preview.py": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "682a8a285db75461961ab43a6462faed39f1255272d45b257bf60312803b11c8"
-    },
-    "tests/Frontend/fixtures/weather-header-preview.html": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "859bdb169dbfb655ccfd0f4d7c56bc46713a777a100761fcad43d236c9c8189f"
-    },
-    "tests/Frontend/header-weather.test.mjs": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "7bb12af31371324df77646e298541dfcd02ba737c676133ae730b6425ec51695"
+      "status": "M",
+      "sha256": "e077ceba8861b9750009e3990a60d8a0702c74ead6eb5dc96ef2ec19eec86824"
     }
   },
-  "migrations": {
-    "database/migrations/2026_12_14_120000_create_header_weather_settings_table.php": {
-      "upgrade": "Create only the independent weather-settings table with OFF/unapproved defaults; no data seeds or existing ERP table edits. Targeted disposable SQLite up/empty rollback/reapply and saved-settings retention tested. Mandatory current-base MySQL/SQLite rehearsal remains required.",
-      "compatibility": "Old code ignores the new table. New header presentation fails silently if it is unavailable. Office presets are configuration-only until Owner saves. Existing inventory, stock requests, invoices and accounting remain unchanged.",
-      "recovery": "Retain configured weather settings and personal preferences during forward code recovery. Empty-table rollback is allowed; populated settings prevent destructive deletion. No automatic operational database restore."
-    }
-  },
+  "migrations": {},
   "inherited_releases": {
     "ff3404433e888a9f5c1d558021ef63e489a2fb23": {
       "version": 1,
@@ -110,6 +64,71 @@
           "upgrade": "Add nullable marketplace identity fields and a nullable unique request key to stock_requests. No backfill or changes to existing inventory quantities or Sales validation.",
           "compatibility": "Old records have null marketplace fields. Original existing-order and permanent-transfer workflows remain supported with stronger order demand checks. No dependency or environment changes.",
           "recovery": "Retain the additive columns and request identity/execution history. Recover application code through the reviewed release process; no automatic database rollback or stock reversal."
+        }
+      }
+    },
+    "f8180cc72277717c26eeaff8c411aa82b832c5fb": {
+      "version": 1,
+      "reason": "Isolated opt-in office weather-header candidate, disabled and provider-unapproved by default. Preserve all accepted PR323 source/stock safeguards byte-for-byte; its original manifest is retained below as inherited evidence, not new execution authority.",
+      "validation": "12 targeted renderer lifecycle cases and focused disposable SQLite weather settings/cache/privacy/authorization/schema checks; required Pint and current-base consolidated CI. The unchanged target policy requires files to equal only this release delta. No existing stock tests or gates are removed. Browser helper is unavailable, so Owner visual acceptance remains pending. Targeted scheduler-jitter regression added; the five-minute check retains the 30-minute per-office provider attempt limit. Revised candidate requires mandatory CI.",
+      "recovery": "Disable weather or use forward code recovery retaining its settings/preferences/audits. No existing inventory/accounting source, schema or dependency changes; no server migrations, paid service activation or Main deployment. Prior migrations in inherited evidence are not part of the new weather delta.",
+      "files": {
+        ".github/workflows/b77-workspaces-qa.yml": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "35e9e145fa0218ad80ae63beb668c8339a570669ca7eb06e8467e4c34624ef76"
+        },
+        "app/Providers/AppServiceProvider.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "909f55310da692bcac7f20b83e46aaf022c470c927781cbaeccdf167b03f6fa5"
+        },
+        "app/Providers/Filament/AdminPanelProvider.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "6c1e54ce6ea25cab8bcedb0e0254497aa5d8a22ca694340441059e329768529b"
+        },
+        "config/header_weather.php": {
+          "kind": "protected",
+          "status": "A",
+          "sha256": "a518b5d62cb2e3c385624822c9a95dfb814b1120fdad1ce2b8aa562e6639b0a7"
+        },
+        "database/migrations/2026_12_14_120000_create_header_weather_settings_table.php": {
+          "kind": "migration",
+          "status": "A",
+          "sha256": "57ac899a67b0d4d3e8f2e468e04a78056c5509dd39e1758bee78e08d09178ae4"
+        },
+        "routes/console.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "d5f11e4318b42c028e2746f3dd6d8a371877b1bdab41f51b5266d4b9323d669e"
+        },
+        "tests/Feature/Weather/HeaderWeatherTest.php": {
+          "kind": "protected",
+          "status": "A",
+          "sha256": "4ebc32c3df62df24258747f34c7aebc112d9344443f29b4e48f3cde58ba7c88c"
+        },
+        "tests/Frontend/fixtures/serve_weather_preview.py": {
+          "kind": "protected",
+          "status": "A",
+          "sha256": "682a8a285db75461961ab43a6462faed39f1255272d45b257bf60312803b11c8"
+        },
+        "tests/Frontend/fixtures/weather-header-preview.html": {
+          "kind": "protected",
+          "status": "A",
+          "sha256": "859bdb169dbfb655ccfd0f4d7c56bc46713a777a100761fcad43d236c9c8189f"
+        },
+        "tests/Frontend/header-weather.test.mjs": {
+          "kind": "protected",
+          "status": "A",
+          "sha256": "7bb12af31371324df77646e298541dfcd02ba737c676133ae730b6425ec51695"
+        }
+      },
+      "migrations": {
+        "database/migrations/2026_12_14_120000_create_header_weather_settings_table.php": {
+          "upgrade": "Create only the independent weather-settings table with OFF/unapproved defaults; no data seeds or existing ERP table edits. Targeted disposable SQLite up/empty rollback/reapply and saved-settings retention tested. Mandatory current-base MySQL/SQLite rehearsal remains required.",
+          "compatibility": "Old code ignores the new table. New header presentation fails silently if it is unavailable. Office presets are configuration-only until Owner saves. Existing inventory, stock requests, invoices and accounting remain unchanged.",
+          "recovery": "Retain configured weather settings and personal preferences during forward code recovery. Empty-table rollback is allowed; populated settings prevent destructive deletion. No automatic operational database restore."
         }
       }
     }

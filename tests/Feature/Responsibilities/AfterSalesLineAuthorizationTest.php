@@ -14,6 +14,8 @@ use App\Enums\EmployeePermissionEffect;
 use App\Enums\OrderPermission;
 use App\Enums\WarrantyRepairPermission;
 use App\Exceptions\CustomerReturnException;
+use App\Filament\Resources\Complaints\Pages\CreateComplaint;
+use App\Filament\Resources\WarrantyRepairs\Pages\CreateWarrantyRepair;
 use App\Models\EmployeePermissionOverride;
 use App\Models\Product;
 use App\Models\ProductInventory;
@@ -29,6 +31,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 use Tests\Support\ResponsibilityTestFoundation;
 use Tests\TestCase;
 
@@ -196,5 +199,30 @@ class AfterSalesLineAuthorizationTest extends TestCase
         $payload['warehouse_id'] = $f['warehouse']->id;
         $this->postJson('/api/mobile/v1/workspace/warranty', $payload)->assertForbidden();
         $this->assertDatabaseCount('warranty_repairs', 0);
+    }
+
+    public function test_case_return_link_tracks_the_selected_product_without_exposing_unrelated_returns(): void
+    {
+        $f = $this->fixture();
+        $return = app(CustomerReturnService::class)->create($this->input($f), $f['owner']);
+        $context = app(ServiceCaseOrderContextService::class);
+        $this->assertNull($context->context($f['order']->id, $f['owner'])['customer_return_id']);
+        $this->assertSame($return->id, $context->returnId($f['order']->id, $f['product']->id, $f['owner']));
+        $this->assertNull($context->returnId($f['order']->id, $f['other']->id, $f['owner']));
+        $this->assertNull($context->returnId($f['order']->id, $f['other']->id, $f['actor']));
+        $context->validateRelatedRecords(['order_id' => $f['order']->id, 'product_id' => $f['other']->id, 'warehouse_id' => $f['warehouse']->id], $f['owner']);
+
+        foreach ([CreateComplaint::class,
+            CreateWarrantyRepair::class] as $page) {
+            Livewire::actingAs($f['owner'])->test($page)
+                ->set('data.order_id', $f['order']->id)
+                ->assertSet('data.customer_return_id', null)
+                ->set('data.product_id', $f['product']->id)
+                ->assertSet('data.customer_return_id', $return->id)
+                ->set('data.product_id', $f['other']->id)
+                ->assertSet('data.customer_return_id', null)
+                ->set('data.product_id', null)
+                ->assertSet('data.customer_return_id', null);
+        }
     }
 }

@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "reason": "Integrate accepted PR322 damaged responsibility scope and PR325 line-scoped historical after-sales on current protected Staging, preserving PR323 Stock Request functionality and excluding reservation regression work.",
-  "validation": "Reuse accepted application reviews and PR325 95-test/618-assertion evidence. Integration registers all six damaged cases alongside after-sales and concurrent returns; repair their User import and database-snapshot fixture only. Six local damaged cases now pass; require submitted-head Pint and consolidated current-base CI.",
+  "reason": "Integrate accepted PR322 damaged scope and PR325 historical after-sales on PR323 Staging. Keep case return links product-specific and recompute hidden links when selections change, preserving server validation and whole-order Sales authorization.",
+  "validation": "Reuse accepted 95-test/618-assertion and real return-race evidence. Combined MySQL six damaged cases pass after test-fixture repairs. New focused Livewire mixed-product return-link regression passes (one test/12 assertions). Require submitted-head locked Pint and current-base consolidated CI.",
   "recovery": "No migrations, dependency changes or live data corrections. Use the existing supervised operator with fresh exact baseline/candidate/assets/plan and verified backup. Preserve all records during source recovery; no automatic stock, financial or database rollback. Main release requires separate Owner authorization.",
   "files": {
     ".github/workflows/responsibility-b1-223-qa.yml": {
@@ -72,7 +72,7 @@
     "tests/Feature/Responsibilities/AfterSalesLineAuthorizationTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "b32697597e63b27cc4aeaf9c586f81e42e79f40d775735ce5d878a11b152eec0"
+      "sha256": "354a4ef5fd684f7134a2a2314f5a0daf9847f76c7389c2b85e757b1e2704b2bb"
     },
     "tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php": {
       "kind": "protected",

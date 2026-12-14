@@ -68,8 +68,7 @@ class ServiceCaseOrderContextService
             'warehouse_id' => $order->warehouse_id,
             'product_id' => $singleItem?->product_id,
             'quantity' => $singleItem?->ordered_quantity ?? 1,
-            'customer_return_id' => app(CustomerReturnAuthorization::class)->allows($user ?? auth()->user(), CustomerReturnPermission::View)
-                ? app(CustomerReturnReadService::class)->query($user ?? auth()->user())->where('order_id', $order->id)->latest('id')->value('id') : null,
+            'customer_return_id' => $singleItem ? $this->returnId($orderId, $singleItem->product_id, $user) : null,
             'warranty_repair_id' => $singleItem ? $this->warrantyId($order->id, $singleItem->product_id, $user) : null,
         ];
     }
@@ -89,6 +88,19 @@ class ServiceCaseOrderContextService
 
         return $auth->allows($actor, WarrantyRepairPermission::View)
             ? $auth->scopeQuery(WarrantyRepair::query(), $actor)->where('order_id', $orderId)->where('product_id', $productId)->latest('id')->value('id') : null;
+    }
+
+    public function returnId(int $orderId, int $productId, ?User $user = null): ?int
+    {
+        $actor = $user ?? auth()->user();
+        if (! $this->authorizedItems($orderId, $actor)->where('product_id', $productId)->exists()
+            || ! app(CustomerReturnAuthorization::class)->allows($actor, CustomerReturnPermission::View)) {
+            return null;
+        }
+
+        return app(CustomerReturnReadService::class)->query($actor)->where('order_id', $orderId)
+            ->whereHas('items', fn (Builder $items) => $items->where('product_id', $productId))
+            ->latest('id')->value('id');
     }
 
     public function assertProductBelongsToOrder(?int $orderId, int $productId, ?User $user = null): void

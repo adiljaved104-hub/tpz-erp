@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reason": "Integrate accepted PR322 damaged responsibility scope and PR325 line-scoped historical after-sales on current protected Staging, preserving PR323 Stock Request functionality and excluding reservation regression work.",
-  "validation": "Reuse accepted PR322 and PR325 evidence. Both application heads remain ancestors; only their shared matcher combines. Current-base consolidated CI additionally runs the six damaged scope tests alongside after-sales and concurrent return probes. Locked submitted-commit Pint and exact release policy required.",
+  "validation": "Reuse accepted application reviews and PR325 95-test/618-assertion evidence. Integration registers all six damaged cases alongside after-sales and concurrent returns; repair their User import and database-snapshot fixture only. Six local damaged cases now pass; require submitted-head Pint and consolidated current-base CI.",
   "recovery": "No migrations, dependency changes or live data corrections. Use the existing supervised operator with fresh exact baseline/candidate/assets/plan and verified backup. Preserve all records during source recovery; no automatic stock, financial or database rollback. Main release requires separate Owner authorization.",
   "files": {
     ".github/workflows/responsibility-b1-223-qa.yml": {
@@ -77,7 +77,7 @@
     "tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "43b426b3dda6c9fd8f11d749426dfd9d2e55aae78515fa242a344f4dc1b00274"
+      "sha256": "676eb1cfa880595b9d5f9751c20d72b97cd960da91bb852528d4c73351225179"
     },
     "tests/Feature/ServiceCases/ServiceCaseResponsibilityOwnershipTest.php": {
       "kind": "protected",

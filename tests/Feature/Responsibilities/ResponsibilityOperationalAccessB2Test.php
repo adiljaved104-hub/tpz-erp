@@ -36,6 +36,7 @@ use App\Models\ProductCategory;
 use App\Models\ProductInventory;
 use App\Models\ResponsibilityAssignment;
 use App\Models\StockTransferReservation;
+use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\WarehouseStockVisibilityGrant;
 use App\Services\Authorization\EmployeePermissionOverrideService;
@@ -496,7 +497,7 @@ class ResponsibilityOperationalAccessB2Test extends TestCase
         ]), $f['owner']);
         $successor = $this->responsibilityUser(EmployeeRole::Staff);
         $inventoryBefore = $f['inventory']->fresh()->getRawOriginal();
-        $eventBefore = $event->getRawOriginal();
+        $eventBefore = $event->fresh()->getRawOriginal();
         $service = app(DamagedItemsQueueService::class);
         $this->assertCount(2, $service->paginate($f['employee']->user, [])->items());
         $this->assertFalse($service->query($successor)->exists());

@@ -203,6 +203,30 @@ class OrderResponsibilityScopeService
         });
     }
 
+    /** Scope both damaged queue branches, each of which joins products as product. */
+    public function applyDamagedItems(QueryBuilder $query, User $user, string $productColumn, ?string $platformColumn, string $warehouseColumn): QueryBuilder
+    {
+        if (! $this->requiresScope($user)) {
+            return $query;
+        }
+
+        $employeeId = $user->employee?->id;
+        if ($employeeId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereExists(fn (QueryBuilder $assignment) => $this->matchingAssignmentByColumns(
+            $assignment,
+            $employeeId,
+            $productColumn,
+            'product.brand_id',
+            'product.category_id',
+            'product.condition',
+            $platformColumn,
+            $warehouseColumn,
+        ));
+    }
+
     public function applyWarrantyCases(Builder $query, User $user): Builder
     {
         if (! $this->requiresScope($user)) {
@@ -293,7 +317,7 @@ class OrderResponsibilityScopeService
         });
     }
 
-    private function matchingAssignmentByColumns(QueryBuilder $query, int $employeeId, string $productColumn, string $brandColumn, string $categoryColumn, string $conditionColumn, string $platformColumn, string $warehouseColumn): QueryBuilder
+    private function matchingAssignmentByColumns(QueryBuilder $query, int $employeeId, string $productColumn, string $brandColumn, string $categoryColumn, string $conditionColumn, ?string $platformColumn, string $warehouseColumn): QueryBuilder
     {
         $query->selectRaw('1')
             ->from('responsibility_assignments as order_ra')
@@ -305,11 +329,14 @@ class OrderResponsibilityScopeService
                 $platform->whereNotExists(function (QueryBuilder $scope): void {
                     $scope->selectRaw('1')->from('responsibility_assignment_platforms as order_platform_scope')
                         ->whereColumn('order_platform_scope.assignment_id', 'order_ra.id');
-                })->orWhereExists(function (QueryBuilder $scope) use ($platformColumn): void {
-                    $scope->selectRaw('1')->from('responsibility_assignment_platforms as order_platform_match')
-                        ->whereColumn('order_platform_match.assignment_id', 'order_ra.id')
-                        ->whereColumn('order_platform_match.marketplace_platform_id', $platformColumn);
                 });
+                if ($platformColumn !== null) {
+                    $platform->orWhereExists(function (QueryBuilder $scope) use ($platformColumn): void {
+                        $scope->selectRaw('1')->from('responsibility_assignment_platforms as order_platform_match')
+                            ->whereColumn('order_platform_match.assignment_id', 'order_ra.id')
+                            ->whereColumn('order_platform_match.marketplace_platform_id', $platformColumn);
+                    });
+                }
             })
             ->where(function (QueryBuilder $condition) use ($conditionColumn): void {
                 $condition->whereNotExists(fn (QueryBuilder $scope) => $scope->selectRaw('1')

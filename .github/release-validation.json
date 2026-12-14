@@ -1,18 +1,23 @@
 {
   "version": 1,
-  "reason": "Correct shared native Sales card shrink-wrapping and duplicate wrapper borders, and retain the existing green Sales sidebar state across all tabs and record drawers. No accepted section redesign or business logic changes.",
-  "validation": "Reuse accepted PR319/PR320 application and review evidence. Two local presentation guards pass (11 assertions), locked Pint passes; existing mandatory workspace CI now owns those two quick guards alongside current-base native runtime and consolidated regression gates. Browser initialization currently fails; post-deploy visual verification remains required.",
-  "recovery": "Use the existing reviewed code/assets/cache recovery process and coordinated deployment window. This release has no migrations, dependency changes, inventory or accounting mutations; preserve operational fixes and invoice templates. No protected reset or implicit database restore.",
+  "reason": "Make recorded and legacy Damaged Inventory visibility use the shared current-responsibility matcher, including category, condition, effective dates and intersection of every populated dimension. Preserve custody, quantities, history and module permissions.",
+  "validation": "Add six focused cases to the existing mandatory MySQL responsibility suite for event/legacy inclusion, combined-dimension exclusions, future/ended/inactive grants, same-assignment matching, handover immutability and mobile permission/scope parity. Require submitted-commit locked Pint and normal current-base CI; no local PHP runtime is available and no test PASS is claimed yet.",
+  "recovery": "Source-only Staging correction with no migrations, data corrections, dependency changes or frontend changes. Preserve historical records and balances; use normal protected promotion and existing scoped code recovery after acceptance.",
   "files": {
-    ".github/workflows/b77-workspaces-qa.yml": {
+    "app/Services/Inventory/DamagedItemsQueueService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "36898a9a259446cac9c1343c189e1c389d5655ffd7a5122da86bb916b42aa958"
+      "sha256": "f82c3eb02a67193bddd1c503f562839ad9f35f3ed79f141c66aab13c2b1f72e8"
     },
-    "tests/Unit/NativeSalesVisualLayoutTest.php": {
+    "app/Services/Orders/OrderResponsibilityScopeService.php": {
       "kind": "protected",
-      "status": "A",
-      "sha256": "a2aa25403ce6853efc876c6403d460c162a74c39612a42aeea4ed19626da6463"
+      "status": "M",
+      "sha256": "dae94e2594d938edc806127572ff297c999e17bfb3833fe40036956d925afe03"
+    },
+    "tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "43b426b3dda6c9fd8f11d749426dfd9d2e55aae78515fa242a344f4dc1b00274"
     }
   },
   "migrations": {}

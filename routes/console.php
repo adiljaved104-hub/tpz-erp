@@ -14,7 +14,8 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('weather:refresh-header')->everyThirtyMinutes()
+// Check more frequently than the per-office 30-minute attempt lock to tolerate scheduler jitter.
+Schedule::command('weather:refresh-header')->everyFiveMinutes()
     ->name('header-weather-cache')->withoutOverlapping(2)->runInBackground()
     ->when(fn (): bool => app(HeaderWeatherSettings::class)->effective()['enabled']
         && app(HeaderWeatherSettings::class)->effective()['provider_approved']

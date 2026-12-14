@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reason": "Isolated opt-in office weather-header candidate, disabled and provider-unapproved by default. Preserve all accepted PR323 source/stock safeguards byte-for-byte; its original manifest is retained below as inherited evidence, not new execution authority.",
-  "validation": "12 targeted renderer lifecycle cases and focused disposable SQLite weather settings/cache/privacy/authorization/schema checks; required Pint and current-base consolidated CI. The unchanged target policy requires files to equal only this release delta. No existing stock tests or gates are removed. Browser helper is unavailable, so Owner visual acceptance remains pending.",
+  "validation": "12 targeted renderer lifecycle cases and focused disposable SQLite weather settings/cache/privacy/authorization/schema checks; required Pint and current-base consolidated CI. The unchanged target policy requires files to equal only this release delta. No existing stock tests or gates are removed. Browser helper is unavailable, so Owner visual acceptance remains pending. Targeted scheduler-jitter regression added; the five-minute check retains the 30-minute per-office provider attempt limit. Revised candidate requires mandatory CI.",
   "recovery": "Disable weather or use forward code recovery retaining its settings/preferences/audits. No existing inventory/accounting source, schema or dependency changes; no server migrations, paid service activation or Main deployment. Prior migrations in inherited evidence are not part of the new weather delta.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
@@ -32,12 +32,12 @@
     "routes/console.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "0c8de2dc06c3ea2f8db728da1b9a7510a35511073bcb2c9e76a3a54d2b933b94"
+      "sha256": "d5f11e4318b42c028e2746f3dd6d8a371877b1bdab41f51b5266d4b9323d669e"
     },
     "tests/Feature/Weather/HeaderWeatherTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "af6da00fe4e569136f90ffa3a3373ffddea6af5dafc26fd276699c514faa2cf4"
+      "sha256": "4ebc32c3df62df24258747f34c7aebc112d9344443f29b4e48f3cde58ba7c88c"
     },
     "tests/Frontend/fixtures/serve_weather_preview.py": {
       "kind": "protected",

@@ -127,6 +127,25 @@ class HeaderWeatherTest extends TestCase
         $this->assertNull($weather->state($one));
     }
 
+    public function test_scheduler_jitter_does_not_require_waiting_another_thirty_minutes(): void
+    {
+        $this->freezeTime();
+        $this->enable();
+        $user = $this->user();
+        $this->selectOffice($user);
+        Http::fake(fn () => Http::response(['current' => ['time' => now()->timestamp, 'weather_code' => 61, 'is_day' => 1]]));
+
+        $this->artisan('weather:refresh-header')->assertSuccessful();
+        $this->travel(1799)->seconds();
+        $this->artisan('weather:refresh-header')->assertSuccessful();
+        Http::assertSentCount(1);
+
+        $this->travel(5)->minutes();
+        $this->artisan('weather:refresh-header')->assertSuccessful();
+        Http::assertSentCount(2);
+        $this->assertSame('rainy', app(HeaderWeather::class)->state($user)['condition']);
+    }
+
     public function test_provider_failure_is_silent_and_backed_off_without_retries(): void
     {
         $this->enable();

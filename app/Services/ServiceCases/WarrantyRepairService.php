@@ -39,6 +39,7 @@ class WarrantyRepairService
     {
         $this->auth->authorize($actor, WarrantyRepairPermission::Create);
         $v = Validator::make($data, ['product_id' => 'required|integer|exists:products,id', 'warehouse_id' => 'required|integer|exists:warehouses,id', 'quantity' => 'required|integer|min:1', 'source' => ['required', Rule::enum(WarrantyRepairSource::class)], 'issue_description' => 'required|string|max:5000', 'received_at' => 'required|date|before_or_equal:now', 'expected_return_at' => 'nullable|date|after_or_equal:received_at', 'idempotency_key' => 'required|uuid', 'marketplace_platform_id' => 'nullable|integer|exists:marketplace_platforms,id', 'order_id' => 'nullable|integer|exists:orders,id', 'customer_return_id' => 'nullable|integer|exists:customer_returns,id', 'damaged_stock_event_id' => 'nullable|integer|exists:damaged_stock_events,id', 'product_inventory_id' => 'nullable|integer|exists:product_inventories,id', 'serial_number' => 'nullable|string|max:255', 'received_from' => 'nullable|string|max:255', 'notes' => 'nullable|string|max:5000'], ['received_at.before_or_equal' => 'Received date cannot be in the future.'])->validate();
+        $this->orders->validateRelatedRecords($v, $actor);
         $this->orders->assertProductBelongsToOrder(isset($v['order_id']) ? (int) $v['order_id'] : null, (int) $v['product_id'], $actor);
         $this->auth->authorize($actor, WarrantyRepairPermission::Create, new WarrantyRepair([
             'product_id' => (int) $v['product_id'],
@@ -50,6 +51,12 @@ class WarrantyRepairService
         }$reference = $this->refs->nextWarrantyRepairReference();
 
         $case = DB::transaction(function () use ($v, $actor, $reference) {
+            User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
+            $this->orders->validateRelatedRecords($v, $actor);
+            $this->auth->authorize($actor, WarrantyRepairPermission::Create, new WarrantyRepair($v));
+            if ($existing = WarrantyRepair::query()->where('idempotency_key', $v['idempotency_key'])->first()) {
+                return $this->assertReplayOwner($existing, $actor);
+            }
             $case = WarrantyRepair::query()->create($v + ['reference' => $reference, 'status' => WarrantyRepairStatus::Received, 'created_by_user_id' => $actor->id]);
             $this->event($case, null, WarrantyRepairStatus::Received, null, $actor);
             $this->activity->log('warranty.created', $actor, $case, ['warranty_reference' => $case->reference, 'product_id' => $case->product_id, 'quantity' => $case->quantity]);
@@ -337,6 +344,8 @@ class WarrantyRepairService
         if ($repair->created_by_user_id !== $actor->id) {
             throw new WarrantyRepairException('This submission key was already used by another user. Reload and try again.');
         }
+
+        $this->auth->authorize($actor, WarrantyRepairPermission::Create, $repair);
 
         return $repair;
     }

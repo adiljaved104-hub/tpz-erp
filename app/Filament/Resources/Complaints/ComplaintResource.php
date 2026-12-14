@@ -124,8 +124,11 @@ class ComplaintResource extends Resource
                     ->searchable()->live()
                     ->disabled(fn (Get $get): bool => filled($get('order_id')) && count(app(ServiceCaseOrderContextService::class)->orderProducts((int) $get('order_id'))) === 1)
                     ->afterStateUpdated(function ($state, Get $get, Set $set): void {
+                        $set('customer_return_id', null);
+                        $set('warranty_repair_id', null);
                         if (filled($get('order_id')) && filled($state)) {
                             $set('quantity', app(ServiceCaseOrderContextService::class)->productQuantity((int) $get('order_id'), (int) $state));
+                            $set('customer_return_id', app(ServiceCaseOrderContextService::class)->returnId((int) $get('order_id'), (int) $state));
                             $set('warranty_repair_id', app(ServiceCaseOrderContextService::class)->warrantyId((int) $get('order_id'), (int) $state));
                         }
                     })

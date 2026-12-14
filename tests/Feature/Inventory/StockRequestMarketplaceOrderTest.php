@@ -72,6 +72,21 @@ class StockRequestMarketplaceOrderTest extends TestCase
         $this->request($f, ' amz-123 ');
     }
 
+    public function test_stale_approved_parent_cannot_bypass_incomplete_source_approvals(): void
+    {
+        $f = $this->foundation();
+        $request = $this->request($f);
+        app(StockRequestApprovalService::class)->decide($request->sourceLines()->sole(), StockRequestSourceStatus::Approved, null, (string) Str::uuid(), $f['owner'], 1);
+        $request->forceFill(['status' => StockRequestStatus::Approved])->save();
+        try {
+            app(StockRequestExecutionService::class)->execute($request, (string) Str::uuid(), $f['owner']);
+            $this->fail('The parent status cannot authorize unapproved quantities.');
+        } catch (ValidationException) {
+            $this->assertDatabaseCount('stock_request_executions', 0);
+            $this->assertSame(5, $f['inventory']->refresh()->available_quantity);
+        }
+    }
+
     public function test_classic_form_creates_new_marketplace_request_with_selected_source(): void
     {
         $f = $this->foundation();

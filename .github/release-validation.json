@@ -17,7 +17,7 @@
     "app/Services/Inventory/StockRequestOrderService.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "fe6c2a926464b51b4868c1bf49f8cb10365c50e26e32d088fcfc5995e6c01767"
+      "sha256": "c5136d0d4a0a5e5ac7e2eb95e223fbead3e84d3e8633825f818bd960a15fd27d"
     },
     "app/Services/Inventory/StockRequestService.php": {
       "kind": "protected",
@@ -37,7 +37,7 @@
     "tests/Feature/Inventory/StockRequestMarketplaceOrderTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "db7dd285e301dc6595b883f01d3e836c36a9c4c780a8210b22a6e25aa659fca0"
+      "sha256": "fdba1cd8adbcc2de6b717c9c4d011bc6df1ff78f79c79ddf77370ddc1b4b1fa2"
     }
   },
   "migrations": {

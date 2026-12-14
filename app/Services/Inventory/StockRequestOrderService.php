@@ -4,6 +4,7 @@ namespace App\Services\Inventory;
 
 use App\Enums\OrderPermission;
 use App\Enums\OrderStatus;
+use App\Enums\StockRequestSourceStatus;
 use App\Enums\StockRequestStatus;
 use App\Models\ActivityLog;
 use App\Models\MarketplacePlatform;
@@ -142,6 +143,13 @@ class StockRequestOrderService
         }
         if ($request->status !== StockRequestStatus::Approved) {
             throw ValidationException::withMessages(['execution' => 'Every product and source must be fully approved before a marketplace order transfer.']);
+        }
+        foreach ($request->items()->with('sourceLines')->get() as $item) {
+            if ($item->sourceLines->isEmpty() || (int) $item->sourceLines->sum('approved_quantity') !== $item->quantity
+                || $item->sourceLines->contains(fn ($line) => $line->status !== StockRequestSourceStatus::Approved
+                    || (int) $line->approved_quantity !== (int) $line->proposed_quantity)) {
+                throw ValidationException::withMessages(['execution' => 'Every product and source must have its complete approved quantity.']);
+            }
         }
     }
 }

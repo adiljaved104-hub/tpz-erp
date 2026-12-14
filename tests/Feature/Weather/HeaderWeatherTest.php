@@ -268,6 +268,25 @@ class HeaderWeatherTest extends TestCase
         $this->assertNull(HeaderWeather::condition(1234, true));
     }
 
+    public function test_weather_disclaimer_is_accessible_in_header_and_preferences_without_provider_requests(): void
+    {
+        $user = $this->user();
+        $this->actingAs($user)->withoutVite();
+        $header = view('filament.hooks.header-weather')->render();
+        $this->assertStringContainsString('Weather info', $header);
+        $this->assertStringContainsString('Weather information and disclaimer', $header);
+        $this->assertStringContainsString('data-weather-disclaimer', $header);
+        $this->assertStringContainsString('WeatherAPI.com', $header);
+        $this->assertStringContainsString('may differ', $header);
+        $this->assertStringContainsString('safety-critical', $header);
+        $this->assertStringContainsString('marine navigation', $header);
+        $this->assertStringContainsString('official meteorological services', $header);
+        $this->assertStringNotContainsString('test-server-only-key', $header);
+        Livewire::actingAs($user)->test(HeaderWeatherPreferences::class)
+            ->assertSee('Weather information notice')->assertSee('emergency planning');
+        Http::assertNothingSent();
+    }
+
     public function test_additive_schema_can_rollback_when_empty_but_retains_owner_configuration(): void
     {
         $migration = require database_path('migrations/2026_12_14_120000_create_header_weather_settings_table.php');

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reason": "Owner requested WeatherAPI free commercial-use provider instead of Open-Meteo. No schema, dependencies, renderer or operational changes.",
-  "validation": "Reuse accepted d40bcd6a provider tests and Pint; operational Staging816af917 merged unchanged except this manifest. Require mandatory current-base consolidated CI. No repeated renderer tests, builds, live API keys or provider calls in CI.",
+  "validation": "Reuse accepted provider and renderer evidence, ERP49284725795 and Pint49284725829. Add only the required shared WeatherAPI end-user notice; focused disposable disclaimer rendering/privacy check passed 1 test/12 assertions. Mandatory current-head CI and locked Pint required. No local asset rebuild or live provider calls.",
   "recovery": "Keep global effects off until Owner approves and provisions key separately. Code-only recovery preserves settings and preferences.",
   "files": {
     "config/header_weather.php": {
@@ -12,7 +12,7 @@
     "tests/Feature/Weather/HeaderWeatherTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "e077ceba8861b9750009e3990a60d8a0702c74ead6eb5dc96ef2ec19eec86824"
+      "sha256": "e6920f5fd2c5511e0b77d1ed32221ad3ecd5145263bf59129010b018431c2ffb"
     }
   },
   "migrations": {},

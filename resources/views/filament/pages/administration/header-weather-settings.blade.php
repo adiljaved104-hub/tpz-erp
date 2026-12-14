@@ -19,6 +19,7 @@
             <div class="flex flex-wrap gap-3"><x-filament::button type="button" color="gray" wire:click="addOffice">Add office</x-filament::button><x-filament::button type="submit">Save global settings</x-filament::button></div>
             <p class="text-sm text-gray-500">Existing tabs update on navigation; cached effects expire within 30 minutes. No browser polling is used. A deactivated office is unavailable for new selections and weather refreshes.</p>
             <p class="text-sm"><a href="https://www.weatherapi.com/" target="_blank" rel="noopener noreferrer">Weather data by WeatherAPI.com</a>. No paid plan is required; verify the account remains on the Free plan.</p>
+            @include('filament.partials.weather-disclaimer')
         </form>
     </x-filament::section>
 </x-filament-panels::page>

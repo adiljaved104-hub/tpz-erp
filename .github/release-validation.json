@@ -1,50 +1,117 @@
 {
   "version": 1,
-  "reason": "Allow authorized stock requests before marketplace Sales Order creation while retaining source approvals, exact-once transfers, normal Sales stock validation and isolated Staging scope. Excludes held reservation PR310/311/318 and Main Sales UI work.",
-  "validation": "Focused SQLite service and Livewire validation, existing stock request approval/execution regressions, required locked Pint and current-base release/regression CI. Existing generic stock-grid search failure reproduced against unchanged Staging service and remains outside this change. Operational Staging validation follows protected integration and guarded release.",
-  "recovery": "Use coordinated Staging-only release and verified database-only backup for one additive migration. Retain new nullable columns and all approval/execution/audit rows during reviewed forward code recovery. Never reset a protected branch, restore automatically or replay inventory transfers.",
+  "reason": "Isolated opt-in office weather-header candidate, disabled and provider-unapproved by default. Preserve all accepted PR323 source/stock safeguards byte-for-byte; its original manifest is retained below as inherited evidence, not new execution authority.",
+  "validation": "12 targeted renderer lifecycle cases and focused disposable SQLite weather settings/cache/privacy/authorization/schema checks; required Pint and current-base consolidated CI. The unchanged target policy requires files to equal only this release delta. No existing stock tests or gates are removed. Browser helper is unavailable, so Owner visual acceptance remains pending. Targeted scheduler-jitter regression added; the five-minute check retains the 30-minute per-office provider attempt limit. Revised candidate requires mandatory CI.",
+  "recovery": "Disable weather or use forward code recovery retaining its settings/preferences/audits. No existing inventory/accounting source, schema or dependency changes; no server migrations, paid service activation or Main deployment. Prior migrations in inherited evidence are not part of the new weather delta.",
   "files": {
-    ".github/workflows/stock-request-cards-staging-qa.yml": {
+    ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "8342a1101d05c67e15ff1d84c1689195ab7cf7bc8e3759f634bc920a88f9485f"
+      "sha256": "35e9e145fa0218ad80ae63beb668c8339a570669ca7eb06e8467e4c34624ef76"
     },
-    "app/Services/Inventory/StockRequestExecutionService.php": {
+    "app/Providers/AppServiceProvider.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "12d290e9084471d8ac8808572aab6a619757fea313defd4aa56f86b3312783c0"
+      "sha256": "909f55310da692bcac7f20b83e46aaf022c470c927781cbaeccdf167b03f6fa5"
     },
-    "app/Services/Inventory/StockRequestOrderService.php": {
+    "app/Providers/Filament/AdminPanelProvider.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "6c1e54ce6ea25cab8bcedb0e0254497aa5d8a22ca694340441059e329768529b"
+    },
+    "config/header_weather.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "c5136d0d4a0a5e5ac7e2eb95e223fbead3e84d3e8633825f818bd960a15fd27d"
+      "sha256": "a518b5d62cb2e3c385624822c9a95dfb814b1120fdad1ce2b8aa562e6639b0a7"
     },
-    "app/Services/Inventory/StockRequestService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "4113ff004115c1da8f7c0fb00ea28a6d7412b864ca9b5f6a1fb40c150c6ecdb4"
-    },
-    "database/migrations/2026_12_13_180000_add_marketplace_identity_to_stock_requests.php": {
+    "database/migrations/2026_12_14_120000_create_header_weather_settings_table.php": {
       "kind": "migration",
       "status": "A",
-      "sha256": "0b5b4f044264d0b314fb39f8a5f7a625fc72b6df12c3f94a5a5b24a91752d35b"
+      "sha256": "57ac899a67b0d4d3e8f2e468e04a78056c5509dd39e1758bee78e08d09178ae4"
     },
-    "tests/Feature/Inventory/StockRequestFoundationTest.php": {
+    "routes/console.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "e755d8c1db95a073021bc7392df7023cbe8fcff33fe34edf9508ddc8287d6e72"
+      "sha256": "d5f11e4318b42c028e2746f3dd6d8a371877b1bdab41f51b5266d4b9323d669e"
     },
-    "tests/Feature/Inventory/StockRequestMarketplaceOrderTest.php": {
+    "tests/Feature/Weather/HeaderWeatherTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "fdba1cd8adbcc2de6b717c9c4d011bc6df1ff78f79c79ddf77370ddc1b4b1fa2"
+      "sha256": "4ebc32c3df62df24258747f34c7aebc112d9344443f29b4e48f3cde58ba7c88c"
+    },
+    "tests/Frontend/fixtures/serve_weather_preview.py": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "682a8a285db75461961ab43a6462faed39f1255272d45b257bf60312803b11c8"
+    },
+    "tests/Frontend/fixtures/weather-header-preview.html": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "859bdb169dbfb655ccfd0f4d7c56bc46713a777a100761fcad43d236c9c8189f"
+    },
+    "tests/Frontend/header-weather.test.mjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "7bb12af31371324df77646e298541dfcd02ba737c676133ae730b6425ec51695"
     }
   },
   "migrations": {
-    "database/migrations/2026_12_13_180000_add_marketplace_identity_to_stock_requests.php": {
-      "upgrade": "Add nullable marketplace identity fields and a nullable unique request key to stock_requests. No backfill or changes to existing inventory quantities or Sales validation.",
-      "compatibility": "Old records have null marketplace fields. Original existing-order and permanent-transfer workflows remain supported with stronger order demand checks. No dependency or environment changes.",
-      "recovery": "Retain the additive columns and request identity/execution history. Recover application code through the reviewed release process; no automatic database rollback or stock reversal."
+    "database/migrations/2026_12_14_120000_create_header_weather_settings_table.php": {
+      "upgrade": "Create only the independent weather-settings table with OFF/unapproved defaults; no data seeds or existing ERP table edits. Targeted disposable SQLite up/empty rollback/reapply and saved-settings retention tested. Mandatory current-base MySQL/SQLite rehearsal remains required.",
+      "compatibility": "Old code ignores the new table. New header presentation fails silently if it is unavailable. Office presets are configuration-only until Owner saves. Existing inventory, stock requests, invoices and accounting remain unchanged.",
+      "recovery": "Retain configured weather settings and personal preferences during forward code recovery. Empty-table rollback is allowed; populated settings prevent destructive deletion. No automatic operational database restore."
+    }
+  },
+  "inherited_releases": {
+    "ff3404433e888a9f5c1d558021ef63e489a2fb23": {
+      "version": 1,
+      "reason": "Allow authorized stock requests before marketplace Sales Order creation while retaining source approvals, exact-once transfers, normal Sales stock validation and isolated Staging scope. Excludes held reservation PR310/311/318 and Main Sales UI work.",
+      "validation": "Focused SQLite service and Livewire validation, existing stock request approval/execution regressions, required locked Pint and current-base release/regression CI. Existing generic stock-grid search failure reproduced against unchanged Staging service and remains outside this change. Operational Staging validation follows protected integration and guarded release.",
+      "recovery": "Use coordinated Staging-only release and verified database-only backup for one additive migration. Retain new nullable columns and all approval/execution/audit rows during reviewed forward code recovery. Never reset a protected branch, restore automatically or replay inventory transfers.",
+      "files": {
+        ".github/workflows/stock-request-cards-staging-qa.yml": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "8342a1101d05c67e15ff1d84c1689195ab7cf7bc8e3759f634bc920a88f9485f"
+        },
+        "app/Services/Inventory/StockRequestExecutionService.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "12d290e9084471d8ac8808572aab6a619757fea313defd4aa56f86b3312783c0"
+        },
+        "app/Services/Inventory/StockRequestOrderService.php": {
+          "kind": "protected",
+          "status": "A",
+          "sha256": "c5136d0d4a0a5e5ac7e2eb95e223fbead3e84d3e8633825f818bd960a15fd27d"
+        },
+        "app/Services/Inventory/StockRequestService.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "4113ff004115c1da8f7c0fb00ea28a6d7412b864ca9b5f6a1fb40c150c6ecdb4"
+        },
+        "database/migrations/2026_12_13_180000_add_marketplace_identity_to_stock_requests.php": {
+          "kind": "migration",
+          "status": "A",
+          "sha256": "0b5b4f044264d0b314fb39f8a5f7a625fc72b6df12c3f94a5a5b24a91752d35b"
+        },
+        "tests/Feature/Inventory/StockRequestFoundationTest.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "e755d8c1db95a073021bc7392df7023cbe8fcff33fe34edf9508ddc8287d6e72"
+        },
+        "tests/Feature/Inventory/StockRequestMarketplaceOrderTest.php": {
+          "kind": "protected",
+          "status": "A",
+          "sha256": "fdba1cd8adbcc2de6b717c9c4d011bc6df1ff78f79c79ddf77370ddc1b4b1fa2"
+        }
+      },
+      "migrations": {
+        "database/migrations/2026_12_13_180000_add_marketplace_identity_to_stock_requests.php": {
+          "upgrade": "Add nullable marketplace identity fields and a nullable unique request key to stock_requests. No backfill or changes to existing inventory quantities or Sales validation.",
+          "compatibility": "Old records have null marketplace fields. Original existing-order and permanent-transfer workflows remain supported with stronger order demand checks. No dependency or environment changes.",
+          "recovery": "Retain the additive columns and request identity/execution history. Recover application code through the reviewed release process; no automatic database rollback or stock reversal."
+        }
+      }
     }
   }
 }

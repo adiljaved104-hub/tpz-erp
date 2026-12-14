@@ -85,9 +85,8 @@ class HeaderWeather
             }
             $response = Http::acceptJson()->connectTimeout(1)->timeout(3)->withoutRedirecting()
                 ->withOptions(['stream' => true, 'read_timeout' => 2])
-                ->get('https://customer-api.open-meteo.com/v1/forecast', [
-                    'apikey' => $apiKey, 'latitude' => $office['latitude'], 'longitude' => $office['longitude'],
-                    'current' => 'weather_code,is_day', 'timeformat' => 'unixtime', 'forecast_days' => 1,
+                ->get('https://api.weatherapi.com/v1/current.json', [
+                    'key' => $apiKey, 'q' => $office['latitude'].','.$office['longitude'],
                 ]);
             if (! $response->successful()) {
                 return;
@@ -102,12 +101,12 @@ class HeaderWeather
                 return;
             }
             $current = json_decode($raw, true, flags: JSON_THROW_ON_ERROR)['current'] ?? null;
-            if (! is_array($current) || ! is_int($current['weather_code'] ?? null)
-                || ! in_array($current['is_day'] ?? null, [0, 1], true) || ! is_int($current['time'] ?? null)) {
+            if (! is_array($current) || ! is_int($current['condition']['code'] ?? null)
+                || ! in_array($current['is_day'] ?? null, [0, 1], true) || ! is_int($current['last_updated_epoch'] ?? null)) {
                 return;
             }
-            $condition = self::condition($current['weather_code'], $current['is_day'] === 1);
-            $observed = $current['time'];
+            $condition = self::condition($current['condition']['code'], $current['is_day'] === 1);
+            $observed = $current['last_updated_epoch'];
             if (! $condition || $observed > now()->timestamp + 300 || $observed <= now()->timestamp - self::MAX_AGE) {
                 return;
             }
@@ -121,18 +120,18 @@ class HeaderWeather
     public static function condition(int $code, bool $day): ?string
     {
         return match (true) {
-            in_array($code, [0, 1], true) => $day ? 'sunny' : 'clear-night',
-            in_array($code, [2, 3], true) => 'cloudy',
-            in_array($code, [45, 48], true) => 'foggy',
-            in_array($code, [71, 73, 75, 77, 85, 86], true) => 'snowy',
-            in_array($code, [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82], true) => 'rainy',
-            in_array($code, [95, 96, 99], true) => 'thunderstorm',
+            $code === 1000 => $day ? 'sunny' : 'clear-night',
+            in_array($code, [1003, 1006, 1009], true) => 'cloudy',
+            in_array($code, [1030, 1135, 1147], true) => 'foggy',
+            in_array($code, [1066, 1069, 1114, 1117, 1204, 1207, 1210, 1213, 1216, 1219, 1222, 1225, 1237, 1249, 1252, 1255, 1258, 1261, 1264], true) => 'snowy',
+            in_array($code, [1063, 1072, 1150, 1153, 1168, 1171, 1180, 1183, 1186, 1189, 1192, 1195, 1198, 1201, 1240, 1243, 1246], true) => 'rainy',
+            in_array($code, [1087, 1273, 1276, 1279, 1282], true) => 'thunderstorm',
             default => null,
         };
     }
 
     private function key(array $office): string
     {
-        return 'header-weather:'.hash('sha256', json_encode([$office['latitude'], $office['longitude']]));
+        return 'header-weather:weatherapi:'.hash('sha256', json_encode([$office['latitude'], $office['longitude']]));
     }
 }

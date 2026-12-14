@@ -111,7 +111,7 @@ class HeaderWeatherTest extends TestCase
         $two = $this->user();
         $this->selectOffice($one);
         $this->selectOffice($two);
-        Http::fake(['customer-api.open-meteo.com/*' => Http::response(['current' => ['time' => now()->timestamp, 'weather_code' => 95, 'is_day' => 0]])]);
+        Http::fake(['api.weatherapi.com/*' => Http::response(['current' => ['last_updated_epoch' => now()->timestamp, 'condition' => ['code' => 1273], 'is_day' => 0]])]);
         $weather = app(HeaderWeather::class);
         $weather->refresh('dubai');
         $weather->refresh('dubai');
@@ -121,8 +121,8 @@ class HeaderWeatherTest extends TestCase
         $this->assertStringNotContainsString('test-server-only-key', json_encode($weather->state($one)));
         $this->assertSame(['condition', 'expiresAt'], array_keys($weather->state($one)));
         Http::assertSentCount(1);
-        Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://customer-api.open-meteo.com/v1/forecast?')
-            && array_keys($request->data()) === ['apikey', 'latitude', 'longitude', 'current', 'timeformat', 'forecast_days']);
+        Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://api.weatherapi.com/v1/current.json?')
+            && array_keys($request->data()) === ['key', 'q']);
         $this->travel(31)->minutes();
         $this->assertNull($weather->state($one));
     }
@@ -133,7 +133,7 @@ class HeaderWeatherTest extends TestCase
         $this->enable();
         $user = $this->user();
         $this->selectOffice($user);
-        Http::fake(fn () => Http::response(['current' => ['time' => now()->timestamp, 'weather_code' => 61, 'is_day' => 1]]));
+        Http::fake(fn () => Http::response(['current' => ['last_updated_epoch' => now()->timestamp, 'condition' => ['code' => 1183], 'is_day' => 1]]));
 
         $this->artisan('weather:refresh-header')->assertSuccessful();
         $this->travel(1799)->seconds();
@@ -161,7 +161,7 @@ class HeaderWeatherTest extends TestCase
     public function test_scheduler_fetches_only_active_selected_offices_and_global_off_stops_cached_effects(): void
     {
         $this->enable();
-        Http::fake(['*' => Http::response(['current' => ['time' => now()->timestamp, 'weather_code' => 0, 'is_day' => 0]])]);
+        Http::fake(['*' => Http::response(['current' => ['last_updated_epoch' => now()->timestamp, 'condition' => ['code' => 1000], 'is_day' => 0]])]);
         $this->artisan('weather:refresh-header')->assertSuccessful();
         Http::assertNothingSent();
         $owner = $this->user(EmployeeRole::Owner);
@@ -180,10 +180,10 @@ class HeaderWeatherTest extends TestCase
         $this->enable();
         $user = $this->user();
         $this->selectOffice($user);
-        foreach ([['time' => now()->subHour()->timestamp, 'weather_code' => 0, 'is_day' => 1],
-            ['time' => now()->timestamp, 'weather_code' => 1234, 'is_day' => 1],
-            ['time' => now()->timestamp, 'weather_code' => '0', 'is_day' => 1],
-            ['time' => now()->timestamp, 'weather_code' => 0, 'is_day' => null],
+        foreach ([['last_updated_epoch' => now()->subHour()->timestamp, 'condition' => ['code' => 1000], 'is_day' => 1],
+            ['last_updated_epoch' => now()->timestamp, 'condition' => ['code' => 1234], 'is_day' => 1],
+            ['last_updated_epoch' => now()->timestamp, 'condition' => ['code' => '1000'], 'is_day' => 1],
+            ['last_updated_epoch' => now()->timestamp, 'condition' => ['code' => 1000], 'is_day' => null],
         ] as $current) {
             Cache::flush();
             Http::fake(['*' => Http::response(['current' => $current])]);
@@ -201,7 +201,7 @@ class HeaderWeatherTest extends TestCase
         $this->enable();
         $owner = $this->user(EmployeeRole::Owner);
         $this->selectOffice($owner);
-        $key = 'header-weather:'.hash('sha256', json_encode([25.20, 55.27]));
+        $key = 'header-weather:weatherapi:'.hash('sha256', json_encode([25.20, 55.27]));
         Cache::put($key, ['condition' => 'snowy', 'expiresAt' => now()->addMinute()->timestamp * 1000, 'unexpected' => 'must-not-render']);
         $this->assertSame(['condition', 'expiresAt'], array_keys(app(HeaderWeather::class)->state($owner)));
         $offices = config('header_weather.offices');
@@ -259,13 +259,32 @@ class HeaderWeatherTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_wmo_conditions_use_actual_local_day_night_and_unknown_is_not_guessed(): void
+    public function test_weatherapi_conditions_use_actual_local_day_night_and_unknown_is_not_guessed(): void
     {
-        foreach ([0 => 'sunny', 3 => 'cloudy', 61 => 'rainy', 71 => 'snowy', 45 => 'foggy', 95 => 'thunderstorm'] as $code => $condition) {
+        foreach ([1000 => 'sunny', 1009 => 'cloudy', 1183 => 'rainy', 1213 => 'snowy', 1135 => 'foggy', 1273 => 'thunderstorm'] as $code => $condition) {
             $this->assertSame($condition, HeaderWeather::condition($code, true));
         }
-        $this->assertSame('clear-night', HeaderWeather::condition(0, false));
+        $this->assertSame('clear-night', HeaderWeather::condition(1000, false));
         $this->assertNull(HeaderWeather::condition(1234, true));
+    }
+
+    public function test_weather_disclaimer_is_accessible_in_header_and_preferences_without_provider_requests(): void
+    {
+        $user = $this->user();
+        $this->actingAs($user)->withoutVite();
+        $header = view('filament.hooks.header-weather')->render();
+        $this->assertStringContainsString('Weather info', $header);
+        $this->assertStringContainsString('Weather information and disclaimer', $header);
+        $this->assertStringContainsString('data-weather-disclaimer', $header);
+        $this->assertStringContainsString('WeatherAPI.com', $header);
+        $this->assertStringContainsString('may differ', $header);
+        $this->assertStringContainsString('safety-critical', $header);
+        $this->assertStringContainsString('marine navigation', $header);
+        $this->assertStringContainsString('official meteorological services', $header);
+        $this->assertStringNotContainsString('test-server-only-key', $header);
+        Livewire::actingAs($user)->test(HeaderWeatherPreferences::class)
+            ->assertSee('Weather information notice')->assertSee('emergency planning');
+        Http::assertNothingSent();
     }
 
     public function test_additive_schema_can_rollback_when_empty_but_retains_owner_configuration(): void

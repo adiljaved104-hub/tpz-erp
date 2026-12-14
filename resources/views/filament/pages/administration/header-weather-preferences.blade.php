@@ -18,7 +18,7 @@
             @if(\App\Services\Weather\HeaderWeatherSettings::owner(auth()->user()))
                 <a class="text-sm underline" href="{{ \App\Filament\Pages\Administration\HeaderWeatherSettings::getUrl() }}">Manage global weather and offices</a>
             @endif
-            <p class="text-xs text-gray-500">Weather data: <a href="https://open-meteo.com/" rel="noopener noreferrer" target="_blank">Open-Meteo</a>, CC BY 4.0. Effects are decorative, not operational weather alerts.</p>
+            @include('filament.partials.weather-disclaimer')
             <x-filament::button type="submit">Save my preferences</x-filament::button>
         </form>
     </x-filament::section>

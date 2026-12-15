@@ -144,7 +144,7 @@ export class WeatherHeader {
                 ctx.beginPath(); ctx.arc(p.x * w, p.y * h, p.size * .65, 0, Math.PI * 2); ctx.fill();
             } else {
                 // Small, slowly breathing sunlight halos, not full-header brightness.
-                ctx.fillStyle = '#eab75b'; ctx.globalAlpha = .06 + .025 * Math.sin(elapsed * .15 + p.phase);
+                ctx.fillStyle = '#eab75b'; ctx.globalAlpha = .20 + .04 * Math.sin(elapsed * .15 + p.phase);
                 ctx.beginPath(); ctx.ellipse(p.x * w, p.y * h, 18 * p.size, 18 * p.size, 0, 0, Math.PI * 2); ctx.fill();
             }
         }

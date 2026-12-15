@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { WeatherHeader, installWeatherHeader, validWeather, CONDITIONS, LIMITS } from '../../resources/js/header-weather.js';
 
 function fixture() {
@@ -108,6 +109,26 @@ test('malformed, stale and unknown weather never activates', () => {
     assert.equal(validWeather({ condition: 'snowy', expiresAt: Date.now() - 1 }), false);
     const f = fixture(), engine = f.create('unknown'); f.intersect(engine, true); f.advance(1000);
     assert.equal(f.draws(), 0); assert.equal(f.tasks.size, 0); engine.destroy();
+});
+
+test('sunlight remains visible but bounded after canvas opacity without weakening header isolation', () => {
+    const css = readFileSync(new URL('../../resources/css/filament/admin/header-weather.css', import.meta.url), 'utf8');
+    const opacity = Number(css.match(/\.tpz-header-weather\s*\{[^}]*\bopacity:([\d.]+)/)[1]);
+    const f = fixture(), engine = f.create('sunny');
+    f.intersect(engine, true);
+    const alpha = [];
+    engine.ctx.fill = function () { alpha.push(this.globalAlpha * opacity); };
+    for (let elapsed = 0; elapsed <= 60; elapsed += .25) engine.draw(.1, elapsed);
+    assert.ok(alpha.length > 0);
+    assert.ok(alpha.every(value => value >= .10 && value <= .16), 'sunlight composite alpha stays between 10% and 16%');
+    assert.match(css, /pointer-events:none!important/);
+    assert.match(css, /z-index:-1/);
+    assert.match(css, /clip-path:inset\(0\)/);
+    assert.match(css, /@media\(prefers-reduced-motion:reduce\)/);
+    assert.equal(LIMITS.fps, 20);
+    assert.equal(LIMITS.particles, 24);
+    engine.destroy();
+    assert.equal(f.tasks.size, 0);
 });
 
 test('repeated SPA navigation/settings changes never duplicate loops or retain old canvases/listeners', () => {

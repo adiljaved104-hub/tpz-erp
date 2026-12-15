@@ -160,6 +160,26 @@ class OrderResponsibilityScopeService
         });
     }
 
+    /** Scope order_items within an orders query to the currently authorized product lines. */
+    public function applyAfterSalesOrderItems(Builder $query, User $user): Builder
+    {
+        if (! $this->requiresScope($user)) {
+            return $query;
+        }
+
+        $employeeId = $user->employee?->id;
+        if ($employeeId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas('product', fn (Builder $products) => $products->whereExists(
+            fn (QueryBuilder $assignment) => $this->matchingAssignmentByColumns(
+                $assignment, $employeeId, 'products.id', 'products.brand_id', 'products.category_id',
+                'products.condition', 'orders.marketplace_platform_id', 'orders.warehouse_id',
+            ),
+        ));
+    }
+
     public function applyCustomerReturns(Builder $query, User $user, bool $forceResponsibility = false): Builder
     {
         if (! $forceResponsibility && ! $this->requiresScope($user)) {

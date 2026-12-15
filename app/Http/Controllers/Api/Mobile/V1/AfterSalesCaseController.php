@@ -46,7 +46,7 @@ class AfterSalesCaseController extends MobileController
             'products' => $products,
             'fields' => $fields,
             'context' => $orderId !== null ? $context->context($orderId, $actor) : null,
-            'sources' => $kind === 'warranty' ? array_map(fn ($source) => $source->value, WarrantyRepairSource::cases()) : [],
+            'sources' => $kind === 'warranty' ? collect(WarrantyRepairSource::cases())->reject(fn ($source) => $source === WarrantyRepairSource::DamagedItem)->map(fn ($source) => $source->value)->values()->all() : [],
             'categories' => $kind === 'complaints' ? collect(ComplaintCategory::cases())->mapWithKeys(fn ($category) => [$category->value => $category->getLabel()])->all() : [],
         ]]);
     }
@@ -56,7 +56,7 @@ class AfterSalesCaseController extends MobileController
         $this->authorizeCreation($request, 'warranty');
         $data = $request->validate([
             'product_id' => 'required|integer', 'warehouse_id' => 'required|integer', 'quantity' => 'required|integer|min:1',
-            'source' => ['required', Rule::enum(WarrantyRepairSource::class)],
+            'source' => ['required', Rule::enum(WarrantyRepairSource::class)->except([WarrantyRepairSource::DamagedItem])],
             'issue_description' => 'required|string|max:5000', 'received_at' => 'required|date|before_or_equal:now',
             'expected_return_at' => 'nullable|date|after_or_equal:received_at', 'idempotency_key' => 'required|uuid',
             'marketplace_platform_id' => 'nullable|integer', 'order_id' => 'nullable|integer', 'customer_return_id' => 'nullable|integer',

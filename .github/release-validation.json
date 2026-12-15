@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "reason": "Prepare Owner-reviewed Main promotion of deployed Staging PR327 operational responsibility/after-sales corrections only, based on current Main53c71b6c. Preserve Main PR323/324 Stock Requests and prior hotfixes; exclude weather, mobile, reservation regressions and continuity docs.",
-  "validation": "Reuse accepted Staging20/20 CI, focused authorization/return/case evidence and real concurrent return probes. Main application/test blobs match accepted Staging exactly. Preserve existing Main B2/StockRequest/transfer/QC CI and add after-sales coverage without duplicate damaged cases. Require current-Main-base consolidated CI and submitted-commit Pint.",
-  "recovery": "No migrations, dependency changes, frontend assets or data corrections. Draft approval preparation only: do not merge or deploy Main without explicit Owner authorization and a fresh guarded exact-baseline release/backup/recovery review. Never restore inventory or alter financial history automatically.",
+  "reason": "Resolve only PR332 review findings: reject damaged-stock sources in generic warranty creation, and require authorized product lines with remaining returnable quantities. Preserve accepted after-sales corrections, PR323 stock requests and all existing inventory/accounting controls.",
+  "validation": "Reuse accepted PR327 implementation/Owner acceptance and unchanged successful Main evidence. Add focused MySQL API regressions for source rejection without records or stock changes, partial/exhausted returns, cancellation, unrestricted Owner access and expired scope. Require submitted-commit Pint and mandatory current-base CI; no unrelated test/build reruns.",
+  "recovery": "No schema, dependencies, assets, environment or historical data corrections. Main deployment requires one new exact Owner authorization, exclusive existing locks, fresh verified database backup and private paired runtime recovery. Preserve audit/inventory/financial history; no automatic restore or stock replay.",
   "files": {
     ".github/workflows/responsibility-b1-223-qa.yml": {
       "kind": "protected",
@@ -12,7 +12,7 @@
     "app/Http/Controllers/Api/Mobile/V1/AfterSalesCaseController.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "0cd841844b0b55a0430f24d31ed010c67aa31c2894373c8daf70bea62379fedc"
+      "sha256": "7c6b09f41e67e4349105354bd5dfea6e6e0ea407ff3d3afd39c7a03c86dbaba8"
     },
     "app/Http/Controllers/Api/Mobile/V1/CaseController.php": {
       "kind": "protected",
@@ -22,7 +22,7 @@
     "app/Http/Controllers/Api/Mobile/V1/ReturnController.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "4f94b42c1c58d6e87a7828cc69789ed1c079e5133c0f79836a93252573bf0867"
+      "sha256": "df60ea2af8634c5a681ed731b80f0280791adcfbb0950b6a049111cbd47245b2"
     },
     "app/Http/Controllers/Api/Mobile/V1/WarrantyController.php": {
       "kind": "protected",
@@ -47,7 +47,7 @@
     "app/Services/Orders/OrderResponsibilityScopeService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "162b6a6fe80b353bc14254d75e3478d0d21867c1689d105a0847a77926cdfa80"
+      "sha256": "859e0e85714ffe96b31ae70a80649ebc56f98d271b049c8bdcf03de9c7941524"
     },
     "app/Services/Returns/CustomerReturnReadService.php": {
       "kind": "protected",
@@ -72,7 +72,7 @@
     "tests/Feature/Responsibilities/AfterSalesLineAuthorizationTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "354a4ef5fd684f7134a2a2314f5a0daf9847f76c7389c2b85e757b1e2704b2bb"
+      "sha256": "715fab4750e1d78cbef77c10ff20c9cf3542b93f697ad92b4cd42327445fe46d"
     },
     "tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php": {
       "kind": "protected",

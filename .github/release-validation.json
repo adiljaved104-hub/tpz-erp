@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "reason": "Cover twelve documented WeatherAPI visibility condition codes missing from the adapter after a single authorized FPM diagnostic isolated null condition mapping. Reuse existing mist-style theme; unknown codes still fail closed.",
-  "validation": "Two focused mocked tests passed29assertions for all12day/night mappings, unknown rejection, successful connection/cache and one-request backoff. Locked Pint and mandatory current-base CI required; reuse PR333/334 unchanged security/stream/renderer evidence. No new provider calls.",
-  "recovery": "Code-only guarded Staging release after exact Owner authorization and current Main-session handback. Preserve saved encrypted key, controls, per-office cache/backoff, freshness, schema, dependencies and assets. No migrations, Main/330/331/Mobile/reservation changes.",
+  "reason": "Owner-approved weather-header contrast correction: reduce double attenuation and make sunlight visible yet subtle without changing controls, rendering geometry, cadence or backend behavior.",
+  "validation": "Affected frontend renderer suite passed13tests including bounded10-16percent sunlight composite alpha, seven-effect frame/particle limits, full pause/resume, reduced motion, idle cleanup and repeated navigation. Mandatory current-base CI and locked Pint gate required; reuse unchanged provider/security evidence.",
+  "recovery": "Staging-only asset-aware guarded release after exact Owner authorization, current Main handback and fresh asset provenance. Retain prior public build for forward code/asset recovery, encrypted key, settings, caches, dependencies and schema. No migrations or Main changes; visual browser acceptance pending.",
   "files": {
-    "tests/Feature/Weather/HeaderWeatherTest.php": {
+    "tests/Frontend/header-weather.test.mjs": {
       "kind": "protected",
       "status": "M",
-      "sha256": "6cf951ad5da1111b3491b3d584d46861b5891800f5caf4a0fbb1aef8f6b8b4f1"
+      "sha256": "a6c6e20b0d0b9b592cd40632974a33ef463024f475607bbac47cfbbff7aadb4f"
     }
   },
   "migrations": {},

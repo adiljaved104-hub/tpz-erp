@@ -1,6 +1,7 @@
 /* One clipped, non-interactive canvas below controls; never change header height. */
 .fi-topbar:has(> .tpz-header-weather) { position:relative; isolation:isolate; }
 .tpz-accounting-topbar:has(> .tpz-header-weather) { isolation:isolate; }
-.tpz-header-weather { position:absolute; inset:0; width:100%; height:100%; pointer-events:none!important; z-index:-1; opacity:.24; contain:strict; clip-path:inset(0); }
+/* Per-particle alpha keeps effects subtle; avoid fading them nearly invisible twice. */
+.tpz-header-weather { position:absolute; inset:0; width:100%; height:100%; pointer-events:none!important; z-index:-1; opacity:.65; contain:strict; clip-path:inset(0); }
 .tpz-header-weather[hidden] { display:none!important; }
 @media(prefers-reduced-motion:reduce) { .tpz-header-weather { display:none!important; } }

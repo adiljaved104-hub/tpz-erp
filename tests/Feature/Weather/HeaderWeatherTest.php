@@ -385,6 +385,30 @@ class HeaderWeatherTest extends TestCase
         }
     }
 
+    public function test_documented_visibility_codes_use_existing_mist_effect_without_guessing_unknown_codes(): void
+    {
+        // WeatherAPI official weather_conditions.json; no provider requests.
+        foreach ([1012, 1015, 1018, 1021, 1024, 1027, 1033, 1036, 1039, 1042, 1045, 1048] as $code) {
+            $this->assertSame('foggy', HeaderWeather::condition($code, true));
+            $this->assertSame('foggy', HeaderWeather::condition($code, false));
+        }
+        $this->assertNull(HeaderWeather::condition(1013, true));
+        $this->assertNull(HeaderWeather::condition(99999, false));
+    }
+
+    public function test_fresh_documented_haze_response_connects_and_caches_without_extra_requests(): void
+    {
+        $this->enable();
+        $owner = $this->user(EmployeeRole::Owner);
+        $this->selectOffice($owner, 'islamabad');
+        Http::fake(['*' => Http::response(['current' => ['last_updated_epoch' => now()->timestamp, 'condition' => ['code' => 1012], 'is_day' => 0]])]);
+        $weather = app(HeaderWeather::class);
+        $this->assertSame('Connected', $weather->testConnection($owner));
+        $this->assertSame('foggy', $weather->state($owner)['condition']);
+        $weather->testConnection($owner);
+        Http::assertSentCount(1);
+    }
+
     public function test_fragmented_valid_provider_response_is_read_to_eof_within_the_existing_cap(): void
     {
         $owner = $this->user(EmployeeRole::Owner);

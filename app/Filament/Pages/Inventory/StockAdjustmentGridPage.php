@@ -7,6 +7,7 @@ use App\Enums\InventoryPermission;
 use App\Enums\PurchasePermission;
 use App\Filament\Pages\InventoryWorkspace;
 use App\Filament\Pages\Purchasing\QuickStockPurchase;
+use App\Models\InventoryAllocationAccount;
 use App\Models\ProductInventory;
 use App\Models\PurchaseReceiptItem;
 use App\Models\User;
@@ -16,6 +17,7 @@ use App\Services\Inventory\EmployeeOwnedInventoryReadService;
 use App\Services\Inventory\InventoryAdjustmentOptionService;
 use App\Services\Inventory\InventoryAdjustmentScopeService;
 use App\Services\Inventory\InventoryAdjustmentService;
+use App\Services\Inventory\InventoryAllocationBreakdownReadService;
 use App\Services\Inventory\InventoryReadService;
 use App\Services\Inventory\StockAdjustmentColumnRegistry;
 use App\Services\Products\OperationalProductDisplay;
@@ -309,13 +311,13 @@ abstract class StockAdjustmentGridPage extends Page
             ->visibleWarehouseStockHolderIds(auth()->user(), $unrestrictedIds)->flip();
         // Scope before eager loading: never fetch holder details for hidden rows.
         $records->filter(fn (ProductInventory $row): bool => $holderIds->has($row->id))
-            ->loadMissing('allocationBalances.account:id,name,status,is_system,employee_id,team_id');
+            ->loadMissing(['allocationBalances.account:id,name,status,is_system,employee_id,team_id', 'allocationBalances.account.employee:id,employee_id,name,status', 'allocationBalances.account.team:id,name,status']);
         $records->each(function (ProductInventory $row) use ($holderIds): void {
             $restricted = (bool) $row->adjustment_scope_restricted;
             $row->holder_labels = $holderIds->has($row->id)
                 ? $row->allocationBalances
-                    ->filter(fn ($balance): bool => $balance->allocated_quantity > 0 && $balance->account?->status)
-                    ->map(fn ($balance): string => $balance->account->name.' ('.$balance->allocated_quantity.')')->values()->all()
+                    ->filter(fn ($balance): bool => $balance->account !== null && ($balance->allocated_quantity > 0 || $balance->reserved_quantity > 0))
+                    ->map(fn ($balance): string => app(InventoryAllocationBreakdownReadService::class)->accountLabelForAccount($balance->account, includeEmployeeCode: false).' ('.$balance->allocated_quantity.')')->values()->all()
                 : ($restricted ? [auth()->user()->employee->name.' ('.$row->available_quantity.')'] : []);
         });
 
@@ -334,10 +336,11 @@ abstract class StockAdjustmentGridPage extends Page
                 ->join('product_inventories as pi', 'pi.product_id', '=', 'p.id')->whereIn('pi.id', $ids)->distinct()->orderBy('b.name')->pluck('b.name', 'b.id')->all(),
             'warehouses' => DB::table('warehouses as w')->join('product_inventories as pi', 'pi.warehouse_id', '=', 'w.id')
                 ->whereIn('pi.id', $ids)->distinct()->orderBy('w.name')->pluck('w.name', 'w.id')->all(),
-            'holders' => DB::table('inventory_allocation_accounts as account')->join('inventory_allocation_balances as balance', 'balance.account_id', '=', 'account.id')
-                ->when($reader->isEmployeeView(auth()->user()), fn ($query) => $query->where('account.employee_id', auth()->user()->employee->id))
-                ->whereIn('balance.product_inventory_id', $holderIds)->where('account.status', true)->where('balance.allocated_quantity', '>', 0)
-                ->distinct()->orderBy('account.name')->limit(100)->pluck('account.name', 'account.id')->all(),
+            'holders' => InventoryAllocationAccount::query()->with(['employee', 'team'])
+                ->when($reader->isEmployeeView(auth()->user()), fn ($query) => $query->where('employee_id', auth()->user()->employee->id))
+                ->whereIn('id', DB::table('inventory_allocation_balances')->select('account_id')->whereIn('product_inventory_id', $holderIds)
+                    ->where(fn ($query) => $query->where('allocated_quantity', '>', 0)->orWhere('reserved_quantity', '>', 0)))
+                ->orderBy('name')->limit(100)->get()->mapWithKeys(fn ($account) => [$account->id => app(InventoryAllocationBreakdownReadService::class)->accountLabelForAccount($account, includeEmployeeCode: false)])->all(),
         ];
     }
 

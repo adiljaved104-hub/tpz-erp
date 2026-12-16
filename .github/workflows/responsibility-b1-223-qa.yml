@@ -84,6 +84,7 @@ jobs:
           vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/ResponsibilityB1MysqlBootstrap.php --log-junit responsibility-b1-results.xml \
             tests/Feature/Responsibilities/ResponsibilityOperationalAccessB1Test.php \
             tests/Feature/Responsibilities/AfterSalesLineAuthorizationTest.php \
+            tests/Feature/Responsibilities/ResponsibilityWorkspaceReconciliationTest.php \
             tests/Feature/ServiceCases/ServiceCaseResponsibilityOwnershipTest.php \
             tests/Feature/Mobile/MobileSalesAfterSalesTest.php \
             tests/Feature/Orders/OrderResponsibilityAndPermissionTest.php \
@@ -99,6 +100,8 @@ jobs:
           tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php
       - name: Concurrent return retries and cumulative quantity ceiling
         run: php tests/Support/AfterSalesConcurrencyProbe.php
+      - name: Concurrent reconciliation retries and current-read snapshot guard
+        run: php tests/Support/ResponsibilityReconciliationConcurrencyProbe.php
       - uses: actions/upload-artifact@v4
         if: always()
         with:

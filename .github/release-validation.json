@@ -1,5 +1,19 @@
 {
   "version": 1,
+  "reason": "Fix Owner-confirmed zero-canvas startup: native v2 reports false visibility for a geometrically visible, hit-test-visible header. Replace the unconditional veto with explicit visibility gates and batched event-driven overlay checks.",
+  "validation": "Owner diagnostic identifies exact failing gate; red regression reproduced it, then16frontend tests passed. Native isolated Chrome before/after with conservative false v2: old never starts; corrected starts, pauses on automatic overlay and resumes. No per-frame layout reads or polling. Current-base ERP CI and Pint required.",
+  "recovery": "Staging-only asset-aware release after separate exact Owner authorization and current Main coordination. Preserve accepted backend fixes, saved encrypted key, settings/cache/provider,20FPS/24particles, inactive/reduced-motion/idle pauses, prior public build and private recovery. No schema/dependency/Main changes; browser acceptance pending.",
+  "files": {
+    "tests/Frontend/header-weather.test.mjs": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "390b1b9c6e552b23069cfd31fe52c3a9acbf68c98930c6e7bd803c59ff4d9826"
+    }
+  },
+  "migrations": {},
+  "inherited_releases": {
+    "a7f96cf7bf8b8da357b58b629b0e29f10e0a3851": {
+  "version": 1,
   "reason": "Resolve only PR332 review findings: reject damaged-stock sources in generic warranty creation, and require authorized product lines with remaining returnable quantities. Preserve accepted after-sales corrections, PR323 stock requests and all existing inventory/accounting controls.",
   "validation": "Reuse accepted PR327 implementation/Owner acceptance and unchanged successful Main evidence. Add focused MySQL API regressions for source rejection without records or stock changes, partial/exhausted returns, cancellation, unrestricted Owner access and expired scope. Require submitted-commit Pint and mandatory current-base CI; no unrelated test/build reruns.",
   "recovery": "No schema, dependencies, assets, environment or historical data corrections. Main deployment requires one new exact Owner authorization, exclusive existing locks, fresh verified database backup and private paired runtime recovery. Preserve audit/inventory/financial history; no automatic restore or stock replay.",
@@ -26,4 +40,6 @@
     }
   },
   "migrations": {}
+}
+  }
 }

@@ -2,15 +2,19 @@
 
 namespace Tests\Feature\Responsibilities;
 
+use App\Actions\Employees\SetEmployeeStatus;
 use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\DTOs\Responsibilities\TransferResponsibilityAssignmentData;
 use App\DTOs\StockRequests\CreateStockRequestData;
 use App\DTOs\StockRequests\StockRequestItemData;
 use App\Enums\EmployeeRole;
+use App\Enums\InventoryPermission;
 use App\Enums\ResponsibilityAssignmentStatus;
 use App\Enums\StockRequestPurpose;
 use App\Exceptions\ImmutableResponsibilityException;
+use App\Filament\Pages\Inventory\StockAdjustments;
+use App\Filament\Resources\Employees\Pages\EditEmployee;
 use App\Filament\Resources\ResponsibilityAssignments\Pages\ListResponsibilityAssignments;
 use App\Filament\Widgets\ResponsibilityWorkspaceOverview;
 use App\Models\ActivityLog;
@@ -20,9 +24,14 @@ use App\Models\Product;
 use App\Models\ProductBrand;
 use App\Models\ProductInventory;
 use App\Models\ResponsibilityAssignment;
+use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Inventory\InventoryAllocationBreakdownReadService;
 use App\Services\Inventory\InventoryAllocationService;
+use App\Services\Inventory\InventoryReadService;
+use App\Services\Inventory\StockRequestExecutionService;
 use App\Services\Inventory\StockRequestService;
 use App\Services\Orders\OrderService;
+use App\Services\Responsibilities\EmployeeStockOwnershipReadService;
 use App\Services\Responsibilities\ResponsibilityAssignmentService;
 use App\Services\Responsibilities\ResponsibilityStockReconciliationService;
 use App\Services\Responsibilities\ResponsibilityStockTransitionService;
@@ -284,5 +293,97 @@ class ResponsibilityWorkspaceReconciliationTest extends TestCase
         $this->assertSame(2, $inventory->fresh()->available_quantity);
         $this->assertSame(2, InventoryAllocationEvent::query()->where('event_type', 'responsibility_stock_transfer')->count());
         $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_inactive_employee_custody_remains_visible_and_can_be_reconciled_without_reactivation(): void
+    {
+        $f = $this->fixture();
+        app(SetEmployeeStatus::class)->handle($f['employee'], false, $f['owner']);
+        $this->assertFalse($f['employee']->fresh()->status);
+        $this->assertTrue($f['from']->fresh()->status);
+        $this->assertSame(10, $f['balance']->fresh()->allocated_quantity);
+        $service = app(ResponsibilityStockReconciliationService::class);
+        $plan = $service->preview($f['employee']->id, $f['owner']);
+        $this->assertFalse($plan[0]['source_employee_active']);
+        $this->assertSame([], $plan[0]['blocked']);
+        $summary = app(EmployeeStockOwnershipReadService::class)->inactiveHolders($f['owner']);
+        $this->assertSame(10, collect($summary)->firstWhere('employee_id', $f['employee']->id)['allocated']);
+        $this->actingAs($f['owner']);
+        Livewire::test(ResponsibilityWorkspaceOverview::class)->assertSuccessful()->assertSee('Inactive employees still hold recorded stock')->assertSee($f['employee']->name);
+        $this->assertNull(app(EmployeeStockOwnershipReadService::class)->summary($f['employee'], $f['destination']));
+        $this->assertSame([], app(EmployeeStockOwnershipReadService::class)->inactiveHolders($f['destination']));
+        $service->reconcile($f['employee']->id, [$f['balance']->id => $f['destination']->employee->id], $plan, 'Explicit inactive holder custody review', (string) Str::uuid(), $f['owner']);
+        $this->assertFalse($f['employee']->fresh()->status);
+        $this->assertSame(0, $f['balance']->fresh()->allocated_quantity);
+        $this->assertSame(10, $f['inventory']->fresh()->available_quantity);
+    }
+
+    public function test_employee_edit_warns_before_deactivation_without_changing_employee_or_custody(): void
+    {
+        $f = $this->fixture();
+        $this->actingAs($f['owner']);
+        Livewire::test(EditEmployee::class, ['record' => $f['employee']->getRouteKey()])
+            ->set('data.status', false)->assertSee('Outstanding custody: 10 allocated')->assertSee('no stock moves automatically', escape: false);
+        $this->assertTrue($f['employee']->fresh()->status);
+        $this->assertSame(10, $f['balance']->fresh()->allocated_quantity);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_inactive_employee_and_account_labels_match_product_inventory_and_adjustment_reads(): void
+    {
+        $f = $this->fixture();
+        app(SetEmployeeStatus::class)->handle($f['employee'], false, $f['owner']);
+        $f['from']->update(['status' => false]);
+        $this->actingAs($f['owner']);
+        $details = app(InventoryAllocationBreakdownReadService::class)->forInventory($f['owner'], $f['inventory']);
+        $label = $details['lines']->firstWhere('allocated', 10)['label'];
+        $this->assertStringContainsString('(Inactive)', $label);
+        $this->assertStringContainsString('(Account inactive)', $label);
+        $this->assertTrue($details['reconciled']);
+        $this->assertSame(10, app(InventoryReadService::class)->inventories($f['owner'])->findOrFail($f['inventory']->id)->available_quantity);
+        $component = Livewire::test(StockAdjustments::class)->assertSuccessful();
+        $row = $component->instance()->rows()->getCollection()->firstWhere('id', $f['inventory']->id);
+        $gridLabel = app(InventoryAllocationBreakdownReadService::class)->accountLabelForAccount($f['from']->fresh()->load('employee'), includeEmployeeCode: false);
+        $this->assertStringContainsString('(Inactive)', $gridLabel);
+        $this->assertStringContainsString('(Account inactive)', $gridLabel);
+        $this->assertContains($gridLabel.' (10)', $row->holder_labels);
+        $this->assertSame($gridLabel, $component->instance()->filterOptions()['holders'][$f['from']->id]);
+        $this->assertArrayNotHasKey($f['from']->id, $component->instance()->stockAdjustmentHolderOptions($f['inventory'], 'saleable_decrease'));
+        $plan = app(ResponsibilityStockReconciliationService::class)->preview($f['employee']->id, $f['owner']);
+        $this->assertContains('Inactive source account', $plan[0]['blocked']);
+        $this->assertSame(10, $f['balance']->fresh()->allocated_quantity);
+    }
+
+    public function test_existing_owner_approved_request_moves_inactive_holder_marketplace_custody_once(): void
+    {
+        $f = $this->fixture();
+        $f['inventory']->warehouse->update(['location_type' => 'marketplace_fulfilment', 'marketplace_platform_id' => $f['platform']->id]);
+        app(SetEmployeeStatus::class)->handle($f['employee'], false, $f['owner']);
+        $request = app(StockRequestService::class)->create(new CreateStockRequestData(
+            StockRequestPurpose::PermanentTransfer, null,
+            [new StockRequestItemData($f['inventory']->id, 2, [['account_id' => $f['from']->id, 'quantity' => 2]])],
+            'Disposable approved marketplace custody route', (string) Str::uuid(),
+        ), $f['destination']);
+        $key = (string) Str::uuid();
+        $service = app(StockRequestExecutionService::class);
+        $first = $service->approveAndTransfer($request, $key, $f['owner']);
+        $retry = $service->approveAndTransfer($request->fresh(), $key, $f['owner']);
+        $this->assertSame($first->id, $retry->id);
+        $this->assertSame(8, $f['balance']->fresh()->allocated_quantity);
+        $this->assertSame(2, (int) $f['to']->balances()->sum('allocated_quantity'));
+        $this->assertSame(10, $f['inventory']->fresh()->available_quantity);
+        $this->assertFalse($f['employee']->fresh()->status);
+        $this->assertDatabaseCount('stock_request_executions', 1);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_responsibility_kpi_does_not_expose_physical_stock_without_inventory_view_permission(): void
+    {
+        $f = $this->fixture();
+        $this->actingAs($f['destination']);
+        $this->assertFalse(app(InventoryAuthorization::class)->allows($f['destination'], InventoryPermission::View));
+        $widget = Livewire::test(ResponsibilityWorkspaceOverview::class)->assertSuccessful();
+        $this->assertSame('Restricted', collect($widget->instance()->overviewStats())->last()->getValue());
+        $this->assertSame([], $widget->instance()->inactiveStockHolders());
     }
 }

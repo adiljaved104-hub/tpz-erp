@@ -38,7 +38,7 @@ class ResponsibilityWorkspaceActions
             ->modalDescription('Review existing employee custody after a scope change. Each selected destination must have current operational responsibility. Ended assignments remain historical; no scope, physical stock or reservation changes are made. Marketplace, reserved, QC, damaged and held stock stays blocked.')
             ->schema([
                 Select::make('employee_id')->label('Current stock holder')->required()->searchable()->live()
-                    ->options(fn () => Employee::query()->whereIn('id', InventoryAllocationAccount::query()->select('employee_id')->where('type', 'employee')->whereHas('balances', fn ($q) => $q->where('allocated_quantity', '>', 0)))->orderBy('name')->pluck('name', 'id'))
+                    ->options(fn () => Employee::query()->whereIn('id', InventoryAllocationAccount::query()->select('employee_id')->where('type', 'employee')->whereHas('balances', fn ($q) => $q->where('allocated_quantity', '>', 0)))->orderBy('name')->get(['id', 'name', 'status'])->mapWithKeys(fn ($employee) => [$employee->id => $employee->name.($employee->status ? '' : ' (Inactive)')]))
                     ->afterStateUpdated(function ($state, Set $set): void {
                         $plan = $state ? app(ResponsibilityStockReconciliationService::class)->preview((int) $state, auth()->user()) : [];
                         $set('stock_plan', $plan);
@@ -55,7 +55,7 @@ class ResponsibilityWorkspaceActions
                         Placeholder::make('stock')->label('Stock')->content(function (Get $get): string {
                             $row = collect($get('../../stock_plan') ?? [])->firstWhere('balance_id', (int) $get('balance_id'));
 
-                            return $row ? $row['sku'].' · '.$row['warehouse'].' · Allocated '.$row['quantity'].' / Reserved '.$row['reserved'].' · '.(implode('; ', $row['blocked']) ?: 'Available for explicit review') : 'No stock preview';
+                            return $row ? $row['sku'].' · '.$row['warehouse'].' · Allocated '.$row['quantity'].' / Reserved '.$row['reserved'].($row['source_employee_active'] ? '' : ' · Inactive employee — recorded custody remains').' · '.(implode('; ', $row['blocked']) ?: 'Available for explicit review') : 'No stock preview';
                         }),
                         Select::make('employee_id')->label('Transfer to — leave blank to exclude')->searchable()->nullable()
                             ->options(function (Get $get): array {

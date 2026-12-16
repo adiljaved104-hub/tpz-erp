@@ -6,6 +6,7 @@ use App\Enums\InventoryPermission;
 use App\Enums\ResponsibilityAssignmentStatus;
 use App\Models\User;
 use App\Services\Authorization\InventoryAuthorization;
+use App\Services\Responsibilities\EmployeeStockOwnershipReadService;
 use App\Services\Responsibilities\ResponsibilityProductScopeService;
 use App\Services\Responsibilities\ResponsibilityReadService;
 use Filament\Widgets\StatsOverviewWidget;
@@ -21,6 +22,11 @@ class ResponsibilityWorkspaceOverview extends StatsOverviewWidget
     public function overviewStats(): array
     {
         return $this->getCachedStats();
+    }
+
+    public function inactiveStockHolders(): array
+    {
+        return auth()->user() instanceof User ? app(EmployeeStockOwnershipReadService::class)->inactiveHolders(auth()->user()) : [];
     }
 
     protected function getColumns(): int|array
@@ -39,7 +45,8 @@ class ResponsibilityWorkspaceOverview extends StatsOverviewWidget
         $employees = (clone $active)->select('employee_id')->distinct()->pluck('employee_id');
         $platforms = DB::table('responsibility_assignment_platforms')->whereIn('assignment_id', (clone $active)->select('responsibility_assignments.id'))->distinct()->count('marketplace_platform_id');
         $quantity = null;
-        if (app(InventoryAuthorization::class)->allows($user, InventoryPermission::ViewLocationBalances)) {
+        if (app(InventoryAuthorization::class)->allows($user, InventoryPermission::View)
+            && app(InventoryAuthorization::class)->allows($user, InventoryPermission::ViewLocationBalances)) {
             $inventory = DB::table('product_inventories as overview_pi');
             app(ResponsibilityProductScopeService::class)->applyInventories($inventory, 'overview_pi', $user);
             app(ResponsibilityProductScopeService::class)->applyInventoriesForEmployees($inventory, 'overview_pi', $employees->all());

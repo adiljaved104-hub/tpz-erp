@@ -44,7 +44,7 @@ class ResponsibilityStockReconciliationService
         if ($locked && DB::transactionLevel() === 0) {
             throw new \LogicException('A current locking preview requires an active transaction.');
         }
-        Employee::query()->when($locked, fn ($q) => $q->lockForUpdate())->findOrFail($employeeId);
+        $sourceEmployee = Employee::query()->when($locked, fn ($q) => $q->lockForUpdate())->findOrFail($employeeId);
         $rows = InventoryAllocationBalance::query()
             ->when($balanceIds !== null, fn ($q) => $q->whereKey($balanceIds))
             ->whereHas('account', fn ($q) => $q->where('employee_id', $employeeId)->where('type', 'employee'))
@@ -99,7 +99,7 @@ class ResponsibilityStockReconciliationService
             ->whereNotIn('o.status', ['fulfilled', 'cancelled'])->whereNotNull('oi.stock_source_snapshot')->orderBy('o.id')->when($locked, fn ($q) => $q->lockForUpdate())
             ->get(['o.reference', 'o.warehouse_id', 'oi.product_id', 'oi.stock_source_snapshot']);
 
-        return $rows->map(function (InventoryAllocationBalance $row) use ($accounts, $eligible, $allBalances, $held, $requests, $orders): array {
+        return $rows->map(function (InventoryAllocationBalance $row) use ($accounts, $eligible, $allBalances, $held, $requests, $orders, $sourceEmployee): array {
             $inventory = $row->inventory;
             $balances = $allBalances->get($inventory->id);
             $blocked = [];
@@ -142,6 +142,7 @@ class ResponsibilityStockReconciliationService
 
             return ['balance_id' => $row->id, 'inventory_id' => $inventory->id, 'source_account_id' => $row->account_id,
                 'sku' => $inventory->product->sku, 'warehouse' => $inventory->warehouse->name,
+                'source_employee_active' => $sourceEmployee->status, 'source_account_active' => $row->account->status,
                 'quantity' => $row->allocated_quantity, 'reserved' => $row->reserved_quantity,
                 'physical_available' => $inventory->available_quantity, 'physical_reserved' => $inventory->reserved_quantity,
                 'destinations' => $destinations, 'blocked' => $blocked];

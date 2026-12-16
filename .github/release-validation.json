@@ -1,18 +1,28 @@
 {
   "version": 1,
-  "reason": "Redesign the existing Responsibility Assignments workspace and add explicit Owner-reviewed reconciliation of remaining employee allocations after scope changes, reusing existing assignment, exact-ledger and audit services. Preserve accepted after-sales and Stock Request corrections.",
-  "validation": "Focused disposable workspace/reconciliation tests passed (12 cases / 70 assertions); eight affected cases passed after current-locking-read hardening. Mandatory MySQL CI adds simultaneous identical/different-key retries and a committed-stock-change repeatable-read snapshot probe. Locked Pint and exact release declaration required; Staging browser acceptance before Main promotion. Reuse unchanged accepted after-sales evidence.",
-  "recovery": "No migrations, dependency, asset or environment changes, and no live reconciliation is included. Guarded Staging deployment requires current exact baselines, exclusive coordination and existing backup/runtime recovery safeguards. Preserve physical quantities, reservations and financial/history records; Main requires separate Owner approval.",
+  "reason": "Improve the existing Responsibility Assignments workspace with reviewed remaining-allocation reconciliation, atomic bulk actions and authorized inactive-custody/deactivation warnings. Align inactive-holder read labels without changing stock or adjustment posting controls; preserve accepted operational fixes.",
+  "validation": "Reuse successful reconciliation, atomic rollback and MySQL same/different-key plus repeatable-read snapshot probes. Add only affected inactive-holder, deactivation-warning, existing marketplace Stock Request and KPI privacy regressions. Require locked Pint, current-base consolidated CI and Staging browser acceptance before Main promotion.",
+  "recovery": "No migrations, dependencies, assets, environment or live records changed. Deactivation and posting controls stay intact; no automatic stock transfers or employee reactivation. Stage release needs fresh exact baselines, exclusive coordination and existing backup/recovery safeguards; Main promotion requires separate Owner approval.",
   "files": {
     ".github/workflows/responsibility-b1-223-qa.yml": {
       "kind": "protected",
       "status": "M",
       "sha256": "80adc0fe71ec6bb2cfa7a7e0f54b9bb3b8a2fe5117636c65b06040c5b2ccd84b"
     },
+    "app/Services/Inventory/InventoryAllocationBreakdownReadService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "bbc08da61106bd79be073d9a3d571aa4d6a097a3cbf205066f3b56e4c96a98f7"
+    },
+    "app/Services/Responsibilities/EmployeeStockOwnershipReadService.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "5d02e5da13948213a8f0d35ce8b79c698053d135ff14cf8d35d1eb9dc3f7e19c"
+    },
     "app/Services/Responsibilities/ResponsibilityStockReconciliationService.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "22b4d9e9e1930c263aa41568972af793ef69fb0eb29b303a1209080a6fa72307"
+      "sha256": "be321ad02138d275f269c92a43326681e225f84287232068d27c9c3b91a8d83b"
     },
     "app/Services/Responsibilities/ResponsibilityStockTransitionService.php": {
       "kind": "protected",
@@ -22,7 +32,7 @@
     "tests/Feature/Responsibilities/ResponsibilityWorkspaceReconciliationTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "fd89072d54daa2a4b7f9beed046eb881dc5a863f63d4f853eaf5df1d21b5c265"
+      "sha256": "4dd33404144b9b3491bb28d58765f5c39c7b382c9281fcc4cd9fcce40d556def"
     },
     "tests/Support/ResponsibilityReconciliationConcurrencyProbe.php": {
       "kind": "protected",

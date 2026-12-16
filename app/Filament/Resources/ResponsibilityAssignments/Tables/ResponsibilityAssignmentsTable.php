@@ -62,7 +62,7 @@ class ResponsibilityAssignmentsTable
     {
         return $table->defaultSort('created_at', 'desc')
             ->groups([Group::make('employee_id')->label('Employee')->collapsible()->titlePrefixedWithLabel(false)
-                ->getTitleFromRecordUsing(fn (ResponsibilityAssignment $record): string => ($record->employee?->name ?? 'Historical employee').' · '.($record->employee?->employee_id ?? '—'))
+                ->getTitleFromRecordUsing(fn (ResponsibilityAssignment $record): string => ($record->employee?->name ?? 'Historical employee').' · '.($record->employee?->employee_id ?? '—').($record->employee?->status === false ? ' (Inactive)' : ''))
                 ->orderQueryUsing(fn (Builder $query): Builder => $query->orderByDesc(DB::table('responsibility_assignments as grouped_ra')->selectRaw('MAX(grouped_ra.id)')->whereColumn('grouped_ra.employee_id', 'responsibility_assignments.employee_id')))])
             ->defaultGroup('employee_id')->groupingSettingsHidden()->paginated([10, 25, 50, 100])->defaultPaginationPageOption(25)
             ->columns([

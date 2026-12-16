@@ -70,6 +70,57 @@ for (const condition of CONDITIONS) test(`${condition}: strict frame, particle a
     assert.ok(f.targets.every(t => t.count() === 0));
 });
 
+test('a conservative v2 false visibility signal does not veto a genuinely visible header', () => {
+    const f = fixture(), engine = f.create('foggy');
+    engine.observer.callback([{ target: f.header, isIntersecting: true, isVisible: false }]);
+    f.advance(100);
+    assert.equal(engine.running, true);
+    assert.equal(f.header.children.length, 1);
+    assert.ok(f.draws() > 0);
+    engine.destroy();
+    assert.equal(f.tasks.size, 0);
+});
+
+test('DOM-driven overlay occlusion pauses and resumes even while v2 stays false, without clicks or polling', () => {
+    const f = fixture(), engine = f.create('foggy');
+    engine.observer.callback([{ target: f.header, isIntersecting: true, isVisible: false }]);
+    f.advance(100);
+    const overlay = {};
+    f.occluded(true);
+    engine.occlusion.callback([{ type: 'childList', addedNodes: [overlay], removedNodes: [] }]);
+    assert.equal(engine.running, false); assert.equal(engine.canvas, null); assert.equal(f.tasks.size, 0);
+    const frames = f.draws(); f.advance(10000); assert.equal(f.draws(), frames);
+    f.occluded(false);
+    engine.occlusion.callback([{ type: 'childList', addedNodes: [], removedNodes: [overlay] }]);
+    f.advance(100); assert.ok(engine.running); assert.ok(f.draws() > frames);
+    f.focused(false); f.win.emit('blur');
+    engine.occlusion.callback([{ type: 'attributes', target: overlay }]);
+    assert.equal(f.tasks.size, 0); assert.equal(engine.canvas, null);
+    engine.destroy(); assert.ok(f.observers.every(o => !o.connected));
+});
+
+test('invisible ancestors pause; visible compositing is allowed without per-frame layout reads or canvas mutation loops', () => {
+    const f = fixture(), engine = f.create('foggy'), ancestor = {};
+    f.header.parentElement = ancestor;
+    let opacity = '0.99', reads = 0;
+    f.win.getComputedStyle = element => { reads++; return { color: '#e1eeff', opacity: element === ancestor ? opacity : '1', visibility: 'visible' }; };
+    engine.observer.callback([{ target: f.header, isIntersecting: true, isVisible: false }]);
+    const initial = reads, canvas = engine.canvas;
+    f.advance(1000); assert.ok(f.draws() > 0); assert.equal(reads, initial);
+    engine.occlusion.callback([{ type: 'childList', addedNodes: [canvas], removedNodes: [] }]);
+    assert.equal(reads, initial); assert.equal(engine.canvas, canvas);
+    opacity = '0';
+    engine.occlusion.callback([{ type: 'attributes', target: ancestor }]);
+    assert.equal(engine.canvas, null); assert.equal(f.tasks.size, 0);
+    opacity = '1';
+    engine.occlusion.callback([{ type: 'attributes', target: ancestor }]);
+    assert.ok(engine.running);
+    const beforeBatch = reads;
+    engine.occlusion.callback(Array.from({ length: 1000 }, () => ({ type: 'attributes', target: ancestor })));
+    assert.equal(reads - beforeBatch, 2, 'one batched visibility pass, not one pass per record');
+    engine.destroy(); assert.equal(f.tasks.size, 0);
+});
+
 test('blur, hidden/minimized, offscreen, occlusion and reduced motion cancel ALL animation work; resume automatically', () => {
     const f = fixture(), engine = f.create('snowy');
     f.intersect(engine, true); f.advance(100);

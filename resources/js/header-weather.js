@@ -38,7 +38,9 @@ export class WeatherHeader {
         listen(win, 'pointermove', () => this.activity());
         listen(this.motion, 'change', update);
         this.observer = new win.IntersectionObserver(entries => {
-            this.intersecting = entries.some(entry => entry.target === header && entry.isIntersecting && entry.isVisible !== false);
+            // v2 may conservatively report false for a visibly composited header.
+            // Keep its notifications, but use explicit style/hit tests as the gate.
+            this.intersecting = entries.some(entry => entry.target === header && entry.isIntersecting);
             update();
         }, { threshold: 0, ...(win.IntersectionObserverEntry && 'isVisible' in win.IntersectionObserverEntry.prototype ? { trackVisibility: true, delay: 250 } : {}) });
         this.observer.observe(header);
@@ -51,6 +53,19 @@ export class WeatherHeader {
             update();
         });
         this.theme.observe(doc.documentElement, { attributes: true, attributeFilter: ['class'] });
+        const recheckOcclusion = () => {
+            if (!this.destroyed && !this.idle && doc.visibilityState === 'visible' && doc.hasFocus()) update();
+        };
+        listen(win, 'transitionend', recheckOcclusion); listen(win, 'animationend', recheckOcclusion);
+        // Batched DOM notifications cover overlays even while v2 stays false.
+        // Ignore our own canvas insert/removal so starting cannot cause a loop.
+        const ownCanvas = node => node?.classList?.contains('tpz-header-weather') || node?.className === 'tpz-header-weather';
+        this.occlusion = new win.MutationObserver(records => {
+            if (records.some(record => record.type === 'attributes' ? !ownCanvas(record.target)
+                : [...(record.addedNodes ?? []), ...(record.removedNodes ?? [])].some(node => !ownCanvas(node)))) recheckOcclusion();
+        });
+        this.occlusion.observe(doc.documentElement, { childList: true, subtree: true, attributes: true,
+            attributeFilter: ['class', 'style', 'hidden', 'open', 'aria-hidden'] });
         } catch { this.destroy(); }
     }
 
@@ -59,6 +74,11 @@ export class WeatherHeader {
             || !this.doc.hasFocus() || !this.intersecting || this.motion.matches || !validWeather(this.state, this.now())) return false;
         const box = this.header.getBoundingClientRect();
         if (box.width <= 0 || box.height <= 0 || box.bottom <= 0 || box.top >= this.win.innerHeight) return false;
+        for (let element = this.header; element; element = element.parentElement) {
+            const style = this.win.getComputedStyle(element);
+            if (style.display === 'none' || style.visibility === 'hidden' || style.visibility === 'collapse'
+                || Number(style.opacity) === 0 || style.contentVisibility === 'hidden') return false;
+        }
         const top = this.doc.elementFromPoint(Math.min(box.right - 1, Math.max(0, box.left + box.width / 2)), Math.max(0, box.top) + Math.min(4, box.height / 2));
         return !!top && (top === this.header || this.header.contains(top));
     }
@@ -172,7 +192,7 @@ export class WeatherHeader {
 
     destroy() {
         this.destroyed = true; this.stop();
-        this.observer?.disconnect(); this.resize?.disconnect(); this.theme?.disconnect();
+        this.observer?.disconnect(); this.resize?.disconnect(); this.theme?.disconnect(); this.occlusion?.disconnect();
         this.listeners.forEach(remove => remove()); this.listeners = [];
     }
 }

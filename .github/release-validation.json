@@ -1,18 +1,18 @@
 {
   "version": 1,
   "reason": "Redesign the existing Responsibility Assignments workspace and add explicit Owner-reviewed reconciliation of remaining employee allocations after scope changes, reusing existing assignment, exact-ledger and audit services. Preserve accepted after-sales and Stock Request corrections.",
-  "validation": "Read-only Main allocation assessment completed without changes. Focused disposable reconciliation, atomic rollback, idempotency, authorization, restricted sources, bulk handoff and grouped Livewire/KPI tests; submitted-commit Pint and current-base consolidated CI required. Staging browser acceptance required before Main promotion.",
+  "validation": "Focused disposable workspace/reconciliation tests passed (12 cases / 70 assertions); eight affected cases passed after current-locking-read hardening. Mandatory MySQL CI adds simultaneous identical/different-key retries and a committed-stock-change repeatable-read snapshot probe. Locked Pint and exact release declaration required; Staging browser acceptance before Main promotion. Reuse unchanged accepted after-sales evidence.",
   "recovery": "No migrations, dependency, asset or environment changes, and no live reconciliation is included. Guarded Staging deployment requires current exact baselines, exclusive coordination and existing backup/runtime recovery safeguards. Preserve physical quantities, reservations and financial/history records; Main requires separate Owner approval.",
   "files": {
     ".github/workflows/responsibility-b1-223-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "e2eb07d3d3d73b6274ca7ba4687c26c9341974733d174f49a576129abc50d97f"
+      "sha256": "80adc0fe71ec6bb2cfa7a7e0f54b9bb3b8a2fe5117636c65b06040c5b2ccd84b"
     },
     "app/Services/Responsibilities/ResponsibilityStockReconciliationService.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "f1696942fba60a5587ee559361d184117af85948ba2de4bb60262bdd4088bcfd"
+      "sha256": "22b4d9e9e1930c263aa41568972af793ef69fb0eb29b303a1209080a6fa72307"
     },
     "app/Services/Responsibilities/ResponsibilityStockTransitionService.php": {
       "kind": "protected",
@@ -23,6 +23,11 @@
       "kind": "protected",
       "status": "A",
       "sha256": "fd89072d54daa2a4b7f9beed046eb881dc5a863f63d4f853eaf5df1d21b5c265"
+    },
+    "tests/Support/ResponsibilityReconciliationConcurrencyProbe.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "7420b9cc2cd21ca912cc707bbad7353e6c3c3f136b42ff8154401156819188f0"
     }
   },
   "migrations": {}

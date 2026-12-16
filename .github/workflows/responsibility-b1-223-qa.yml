@@ -100,6 +100,8 @@ jobs:
           tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php
       - name: Concurrent return retries and cumulative quantity ceiling
         run: php tests/Support/AfterSalesConcurrencyProbe.php
+      - name: Concurrent reconciliation retries and current-read snapshot guard
+        run: php tests/Support/ResponsibilityReconciliationConcurrencyProbe.php
       - uses: actions/upload-artifact@v4
         if: always()
         with:

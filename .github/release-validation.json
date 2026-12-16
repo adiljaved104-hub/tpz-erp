@@ -1,94 +1,161 @@
 {
   "version": 1,
-  "reason": "Resolve only PR332 review findings: reject damaged-stock sources in generic warranty creation, and require authorized product lines with remaining returnable quantities. Preserve accepted after-sales corrections, PR323 stock requests and all existing inventory/accounting controls.",
-  "validation": "Reuse accepted PR327 implementation/Owner acceptance and unchanged successful Main evidence. Add focused MySQL API regressions for source rejection without records or stock changes, partial/exhausted returns, cancellation, unrestricted Owner access and expired scope. Require submitted-commit Pint and mandatory current-base CI; no unrelated test/build reruns.",
-  "recovery": "No schema, dependencies, assets, environment or historical data corrections. Main deployment requires one new exact Owner authorization, exclusive existing locks, fresh verified database backup and private paired runtime recovery. Preserve audit/inventory/financial history; no automatic restore or stock replay.",
+  "reason": "Owner accepts Staging weather471c6dae for Islamabad/Dubai and authorizes weather-only protected Main promotion preparation, not merge/deployment. Preserve Main styling, operational fixes, dependency and governance baselines.",
+  "validation": "Exact identity of nineteen accepted weather blobs verified; sixteen renderer tests/native Chrome and provider/privacy/stream/schema evidence reused. Locked Pint and three focused workflow-contract tests passed. Existing consolidated Main CI adds weather checks and retains exact-asset provenance; mandatory current-base ERP/Pint required.",
+  "recovery": "Main merge/deploy remains separately Owner gated. Two unchanged accepted additive weather migrations, default OFF/no credentials copied. Future exact private verified DB/env/source/runtime/public-build backups, dual locks/current fences, bounded drain/restore/FPM/health and forward recovery required. No automatic restore or activation.",
   "files": {
-    ".github/workflows/responsibility-b1-223-qa.yml": {
+    ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "c95a9f158e7dc6883a8c23bb82676f0ef3157582319468121e39e0f152bba84c"
+      "sha256": "c808e009bef12f4143f4624fb5372516104b78bd51c6e670699653df8a227689"
     },
-    "app/Http/Controllers/Api/Mobile/V1/AfterSalesCaseController.php": {
+    "app/Providers/AppServiceProvider.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "909f55310da692bcac7f20b83e46aaf022c470c927781cbaeccdf167b03f6fa5"
+    },
+    "app/Providers/Filament/AdminPanelProvider.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "6c1e54ce6ea25cab8bcedb0e0254497aa5d8a22ca694340441059e329768529b"
+    },
+    "config/header_weather.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "7c6b09f41e67e4349105354bd5dfea6e6e0ea407ff3d3afd39c7a03c86dbaba8"
+      "sha256": "047f877789698f028dbda0bba4a5fe6e89b01750ff1575297fe67c6ca9a1df93"
     },
-    "app/Http/Controllers/Api/Mobile/V1/CaseController.php": {
+    "database/migrations/2026_12_14_120000_create_header_weather_settings_table.php": {
+      "kind": "migration",
+      "status": "A",
+      "sha256": "57ac899a67b0d4d3e8f2e468e04a78056c5509dd39e1758bee78e08d09178ae4"
+    },
+    "database/migrations/2026_12_14_210000_add_encrypted_api_key_to_header_weather_settings.php": {
+      "kind": "migration",
+      "status": "A",
+      "sha256": "2b6a1b2b10ecf665cbc575b9359465c8609b18275e476362af224f7248418410"
+    },
+    "routes/console.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "8805793508e689b3f9ee178a925a5f4fef0d7b0ea4cd0096fcf0c95038f8d8c3"
+      "sha256": "6366c608f63e3846a4627fdd483fbe1f22d761a60920a3354c28a9fdf0b6bd77"
     },
-    "app/Http/Controllers/Api/Mobile/V1/ReturnController.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "df60ea2af8634c5a681ed731b80f0280791adcfbb0950b6a049111cbd47245b2"
-    },
-    "app/Http/Controllers/Api/Mobile/V1/WarrantyController.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "36b9e2454fad760729fe7012c0a482df0e8d2070a708008642333e3d7f65f2af"
-    },
-    "app/Services/Authorization/CustomerReturnAuthorization.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "77031b518f40961a1797a1ad7d661f1e1e9416d5f613dffd0b8b05d1a427b3dc"
-    },
-    "app/Services/Inventory/DamagedItemsQueueService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "f82c3eb02a67193bddd1c503f562839ad9f35f3ed79f141c66aab13c2b1f72e8"
-    },
-    "app/Services/Orders/AfterSalesOrderReferenceService.php": {
+    "tests/Feature/Weather/HeaderWeatherTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "914f38804cfd59720ecb6e41b251713058c1d266f3c06f41e98f5c970041f61c"
+      "sha256": "6cf951ad5da1111b3491b3d584d46861b5891800f5caf4a0fbb1aef8f6b8b4f1"
     },
-    "app/Services/Orders/OrderResponsibilityScopeService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "859e0e85714ffe96b31ae70a80649ebc56f98d271b049c8bdcf03de9c7941524"
-    },
-    "app/Services/Returns/CustomerReturnReadService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "507ed105307f8cce80a03101e37c48a18514d715f5b6b41c11bdc13c1baf424c"
-    },
-    "app/Services/Returns/CustomerReturnService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "5a1490c50cc5ca74e0cac15b9f55139422179642031314beec8e131b3ffcaa08"
-    },
-    "app/Services/Returns/CustomerReturnUnifiedWorkflowService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "1d7e1bd05885a3eefedd4fe494217e0e0232979ff8a6c251cccec045ca191547"
-    },
-    "routes/api.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "fdaf1a3942d28e2659c6cffd9bf03447dd41da11b3eb73094e100d305a63e9c1"
-    },
-    "tests/Feature/Responsibilities/AfterSalesLineAuthorizationTest.php": {
+    "tests/Frontend/header-weather.test.mjs": {
       "kind": "protected",
       "status": "A",
-      "sha256": "715fab4750e1d78cbef77c10ff20c9cf3542b93f697ad92b4cd42327445fe46d"
-    },
-    "tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "567d4007860582f0e17bb4be85cd2724daee06d5af4c44a3f342867401f2a109"
-    },
-    "tests/Feature/ServiceCases/ServiceCaseResponsibilityOwnershipTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "2dd1a23dcc756b84dbdb51ff61b69ae0c2b8b05e17142d4fc43bdd7dce774bcc"
-    },
-    "tests/Support/AfterSalesConcurrencyProbe.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "31e391507d5f92c9e85d596acf7a869ab26f321cecc6b84d32971b1198077d1b"
+      "sha256": "390b1b9c6e552b23069cfd31fe52c3a9acbf68c98930c6e7bd803c59ff4d9826"
     }
   },
-  "migrations": {}
+  "migrations": {
+    "database/migrations/2026_12_14_120000_create_header_weather_settings_table.php": {
+      "upgrade": "Add the accepted dedicated header_weather_settings table with global/provider flags default false and no seeded settings. No operational table or data mutation.",
+      "compatibility": "Existing Main code ignores the new table. New weather code fails silently/off before table existence; source copied unchanged from accepted Staging migration.",
+      "recovery": "Retain table and data for forward code recovery; down refuses dropping a populated settings table. Fresh verified private DB/source/env/runtime/public-build recovery required before authorized migration."
+    },
+    "database/migrations/2026_12_14_210000_add_encrypted_api_key_to_header_weather_settings.php": {
+      "upgrade": "Add accepted nullable encrypted-key text column to the dedicated weather settings table. No key backfill, settings transfer or Staging ciphertext/credentials copied.",
+      "compatibility": "Existing Main code ignores the column; new UI stores masked write-only credentials using stable Main application-key encryption and preserves environment fallback.",
+      "recovery": "Retain saved-key column during forward recovery; down refuses dropping populated key data. Preserve Main APP_KEY and private backups, keep weather off during old-code fallback; never restore DB automatically."
+    }
+  },
+  "inherited_releases": {
+    "328c90213eae16c0ecfeb13cdf0e7f74a31b265f": {
+      "version": 1,
+      "reason": "Resolve only PR332 review findings: reject damaged-stock sources in generic warranty creation, and require authorized product lines with remaining returnable quantities. Preserve accepted after-sales corrections, PR323 stock requests and all existing inventory/accounting controls.",
+      "validation": "Reuse accepted PR327 implementation/Owner acceptance and unchanged successful Main evidence. Add focused MySQL API regressions for source rejection without records or stock changes, partial/exhausted returns, cancellation, unrestricted Owner access and expired scope. Require submitted-commit Pint and mandatory current-base CI; no unrelated test/build reruns.",
+      "recovery": "No schema, dependencies, assets, environment or historical data corrections. Main deployment requires one new exact Owner authorization, exclusive existing locks, fresh verified database backup and private paired runtime recovery. Preserve audit/inventory/financial history; no automatic restore or stock replay.",
+      "files": {
+        ".github/workflows/responsibility-b1-223-qa.yml": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "c95a9f158e7dc6883a8c23bb82676f0ef3157582319468121e39e0f152bba84c"
+        },
+        "app/Http/Controllers/Api/Mobile/V1/AfterSalesCaseController.php": {
+          "kind": "protected",
+          "status": "A",
+          "sha256": "7c6b09f41e67e4349105354bd5dfea6e6e0ea407ff3d3afd39c7a03c86dbaba8"
+        },
+        "app/Http/Controllers/Api/Mobile/V1/CaseController.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "8805793508e689b3f9ee178a925a5f4fef0d7b0ea4cd0096fcf0c95038f8d8c3"
+        },
+        "app/Http/Controllers/Api/Mobile/V1/ReturnController.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "df60ea2af8634c5a681ed731b80f0280791adcfbb0950b6a049111cbd47245b2"
+        },
+        "app/Http/Controllers/Api/Mobile/V1/WarrantyController.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "36b9e2454fad760729fe7012c0a482df0e8d2070a708008642333e3d7f65f2af"
+        },
+        "app/Services/Authorization/CustomerReturnAuthorization.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "77031b518f40961a1797a1ad7d661f1e1e9416d5f613dffd0b8b05d1a427b3dc"
+        },
+        "app/Services/Inventory/DamagedItemsQueueService.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "f82c3eb02a67193bddd1c503f562839ad9f35f3ed79f141c66aab13c2b1f72e8"
+        },
+        "app/Services/Orders/AfterSalesOrderReferenceService.php": {
+          "kind": "protected",
+          "status": "A",
+          "sha256": "914f38804cfd59720ecb6e41b251713058c1d266f3c06f41e98f5c970041f61c"
+        },
+        "app/Services/Orders/OrderResponsibilityScopeService.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "859e0e85714ffe96b31ae70a80649ebc56f98d271b049c8bdcf03de9c7941524"
+        },
+        "app/Services/Returns/CustomerReturnReadService.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "507ed105307f8cce80a03101e37c48a18514d715f5b6b41c11bdc13c1baf424c"
+        },
+        "app/Services/Returns/CustomerReturnService.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "5a1490c50cc5ca74e0cac15b9f55139422179642031314beec8e131b3ffcaa08"
+        },
+        "app/Services/Returns/CustomerReturnUnifiedWorkflowService.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "1d7e1bd05885a3eefedd4fe494217e0e0232979ff8a6c251cccec045ca191547"
+        },
+        "routes/api.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "fdaf1a3942d28e2659c6cffd9bf03447dd41da11b3eb73094e100d305a63e9c1"
+        },
+        "tests/Feature/Responsibilities/AfterSalesLineAuthorizationTest.php": {
+          "kind": "protected",
+          "status": "A",
+          "sha256": "715fab4750e1d78cbef77c10ff20c9cf3542b93f697ad92b4cd42327445fe46d"
+        },
+        "tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "567d4007860582f0e17bb4be85cd2724daee06d5af4c44a3f342867401f2a109"
+        },
+        "tests/Feature/ServiceCases/ServiceCaseResponsibilityOwnershipTest.php": {
+          "kind": "protected",
+          "status": "M",
+          "sha256": "2dd1a23dcc756b84dbdb51ff61b69ae0c2b8b05e17142d4fc43bdd7dce774bcc"
+        },
+        "tests/Support/AfterSalesConcurrencyProbe.php": {
+          "kind": "protected",
+          "status": "A",
+          "sha256": "31e391507d5f92c9e85d596acf7a869ab26f321cecc6b84d32971b1198077d1b"
+        }
+      },
+      "migrations": {}
+    }
+  }
 }

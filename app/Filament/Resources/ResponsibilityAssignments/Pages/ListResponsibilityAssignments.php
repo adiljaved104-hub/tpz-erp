@@ -4,7 +4,9 @@ namespace App\Filament\Resources\ResponsibilityAssignments\Pages;
 
 use App\Enums\ResponsibilityAssignmentStatus;
 use App\Filament\Resources\ResponsibilityAssignments\ResponsibilityAssignmentResource;
+use App\Filament\Resources\ResponsibilityAssignments\ResponsibilityWorkspaceActions;
 use App\Filament\Resources\WarehouseStockVisibilityGrants\WarehouseStockVisibilityGrantResource;
+use App\Filament\Widgets\ResponsibilityWorkspaceOverview;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
@@ -15,10 +17,21 @@ class ListResponsibilityAssignments extends ListRecords
 {
     protected static string $resource = ResponsibilityAssignmentResource::class;
 
+    public function getSubheading(): ?string
+    {
+        return 'Manage employee scope, platforms and stock ownership. Scope changes preserve historical documents and do not automatically move allocated stock.';
+    }
+
+    protected function getHeaderWidgets(): array
+    {
+        return [ResponsibilityWorkspaceOverview::class];
+    }
+
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make(),
+            CreateAction::make()->label('New / Bulk Assignment')->icon('heroicon-o-plus'),
+            ResponsibilityWorkspaceActions::reconcile(),
             Action::make('sharedWarehouseVisibility')
                 ->label('Shared Warehouse Visibility')
                 ->icon('heroicon-o-eye')

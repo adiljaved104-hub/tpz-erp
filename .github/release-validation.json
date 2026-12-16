@@ -1,28 +1,28 @@
 {
   "version": 1,
-  "reason": "Resolve only PR332 review findings: reject damaged-stock sources in generic warranty creation, and require authorized product lines with remaining returnable quantities. Preserve accepted after-sales corrections, PR323 stock requests and all existing inventory/accounting controls.",
-  "validation": "Reuse accepted PR327 implementation/Owner acceptance and unchanged successful Main evidence. Add focused MySQL API regressions for source rejection without records or stock changes, partial/exhausted returns, cancellation, unrestricted Owner access and expired scope. Require submitted-commit Pint and mandatory current-base CI; no unrelated test/build reruns.",
-  "recovery": "No schema, dependencies, assets, environment or historical data corrections. Main deployment requires one new exact Owner authorization, exclusive existing locks, fresh verified database backup and private paired runtime recovery. Preserve audit/inventory/financial history; no automatic restore or stock replay.",
+  "reason": "Redesign the existing Responsibility Assignments workspace and add explicit Owner-reviewed reconciliation of remaining employee allocations after scope changes, reusing existing assignment, exact-ledger and audit services. Preserve accepted after-sales and Stock Request corrections.",
+  "validation": "Read-only Main allocation assessment completed without changes. Focused disposable reconciliation, atomic rollback, idempotency, authorization, restricted sources, bulk handoff and grouped Livewire/KPI tests; submitted-commit Pint and current-base consolidated CI required. Staging browser acceptance required before Main promotion.",
+  "recovery": "No migrations, dependency, asset or environment changes, and no live reconciliation is included. Guarded Staging deployment requires current exact baselines, exclusive coordination and existing backup/runtime recovery safeguards. Preserve physical quantities, reservations and financial/history records; Main requires separate Owner approval.",
   "files": {
-    "app/Http/Controllers/Api/Mobile/V1/AfterSalesCaseController.php": {
+    ".github/workflows/responsibility-b1-223-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "7c6b09f41e67e4349105354bd5dfea6e6e0ea407ff3d3afd39c7a03c86dbaba8"
+      "sha256": "e2eb07d3d3d73b6274ca7ba4687c26c9341974733d174f49a576129abc50d97f"
     },
-    "app/Http/Controllers/Api/Mobile/V1/ReturnController.php": {
+    "app/Services/Responsibilities/ResponsibilityStockReconciliationService.php": {
       "kind": "protected",
-      "status": "M",
-      "sha256": "df60ea2af8634c5a681ed731b80f0280791adcfbb0950b6a049111cbd47245b2"
+      "status": "A",
+      "sha256": "f1696942fba60a5587ee559361d184117af85948ba2de4bb60262bdd4088bcfd"
     },
-    "app/Services/Orders/OrderResponsibilityScopeService.php": {
+    "app/Services/Responsibilities/ResponsibilityStockTransitionService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "859e0e85714ffe96b31ae70a80649ebc56f98d271b049c8bdcf03de9c7941524"
+      "sha256": "1f9476d2a427f1cbc404a01e66b03b97f9fcacaaeac24edc690dbd1f4eb9b3be"
     },
-    "tests/Feature/Responsibilities/AfterSalesLineAuthorizationTest.php": {
+    "tests/Feature/Responsibilities/ResponsibilityWorkspaceReconciliationTest.php": {
       "kind": "protected",
-      "status": "M",
-      "sha256": "715fab4750e1d78cbef77c10ff20c9cf3542b93f697ad92b4cd42327445fe46d"
+      "status": "A",
+      "sha256": "fd89072d54daa2a4b7f9beed046eb881dc5a863f63d4f853eaf5df1d21b5c265"
     }
   },
   "migrations": {}

@@ -18,6 +18,7 @@ use App\Models\Warehouse;
 use App\Services\ActivityLogger;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Authorization\QcAuthorization;
+use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Products\ProductTitleService;
 use App\Services\ReferenceSequenceService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -38,7 +39,9 @@ class QcInspectionService
     {
         $this->authorization->authorize($actor, QcPermission::View);
 
-        return QcInspection::query()->when(! $this->authorization->allows($actor, QcPermission::ViewAll), fn ($query) => $query->where('technician_user_id', $actor->id));
+        return QcInspection::query()->when(! $this->authorization->allows($actor, QcPermission::ViewAll), fn ($query) => $query->where(fn ($visible) => $visible
+            ->where('technician_user_id', $actor->id)
+            ->orWhereIn('id', app(OrderResponsibilityScopeService::class)->applyQcResponsibility(QcInspection::query(), $actor)->select('qc_inspections.id'))));
     }
 
     public static function serialKey(string $serial): string

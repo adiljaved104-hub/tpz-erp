@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Responsibilities;
 
-use App\Actions\Employees\SetEmployeeStatus;
 use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\DTOs\Responsibilities\TransferResponsibilityAssignmentData;
@@ -298,7 +297,8 @@ class ResponsibilityWorkspaceReconciliationTest extends TestCase
     public function test_inactive_employee_custody_remains_visible_and_can_be_reconciled_without_reactivation(): void
     {
         $f = $this->fixture();
-        app(SetEmployeeStatus::class)->handle($f['employee'], false, $f['owner']);
+        // Historical inactive custody predating automatic handover.
+        $f['employee']->forceFill(['status' => false])->save();
         $this->assertFalse($f['employee']->fresh()->status);
         $this->assertTrue($f['from']->fresh()->status);
         $this->assertSame(10, $f['balance']->fresh()->allocated_quantity);
@@ -323,7 +323,7 @@ class ResponsibilityWorkspaceReconciliationTest extends TestCase
         $f = $this->fixture();
         $this->actingAs($f['owner']);
         Livewire::test(EditEmployee::class, ['record' => $f['employee']->getRouteKey()])
-            ->set('data.status', false)->assertSee('Outstanding custody: 10 allocated')->assertSee('no stock moves automatically', escape: false);
+            ->set('data.status', false)->assertSee('Outstanding custody: 10 allocated')->assertSee('eligible stock follows its unique current responsible employee', escape: false);
         $this->assertTrue($f['employee']->fresh()->status);
         $this->assertSame(10, $f['balance']->fresh()->allocated_quantity);
         $this->assertDatabaseCount('stock_movements', 0);
@@ -332,7 +332,8 @@ class ResponsibilityWorkspaceReconciliationTest extends TestCase
     public function test_inactive_employee_and_account_labels_match_product_inventory_and_adjustment_reads(): void
     {
         $f = $this->fixture();
-        app(SetEmployeeStatus::class)->handle($f['employee'], false, $f['owner']);
+        // Historical inactive custody predating automatic handover.
+        $f['employee']->forceFill(['status' => false])->save();
         $f['from']->update(['status' => false]);
         $this->actingAs($f['owner']);
         $details = app(InventoryAllocationBreakdownReadService::class)->forInventory($f['owner'], $f['inventory']);
@@ -358,7 +359,8 @@ class ResponsibilityWorkspaceReconciliationTest extends TestCase
     {
         $f = $this->fixture();
         $f['inventory']->warehouse->update(['location_type' => 'marketplace_fulfilment', 'marketplace_platform_id' => $f['platform']->id]);
-        app(SetEmployeeStatus::class)->handle($f['employee'], false, $f['owner']);
+        // Historical inactive custody predating automatic handover.
+        $f['employee']->forceFill(['status' => false])->save();
         $request = app(StockRequestService::class)->create(new CreateStockRequestData(
             StockRequestPurpose::PermanentTransfer, null,
             [new StockRequestItemData($f['inventory']->id, 2, [['account_id' => $f['from']->id, 'quantity' => 2]])],

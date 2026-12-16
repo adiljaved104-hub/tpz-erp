@@ -55,6 +55,6 @@ class EmployeeStockOwnershipReadService
         $prefix = $summary && ($summary['allocated'] > 0 || $summary['reserved'] > 0 || $summary['held'] > 0)
             ? "Outstanding custody: {$summary['allocated']} allocated, {$summary['reserved']} reserved, {$summary['held']} held units across {$summary['stock_rows']} stock rows. " : '';
 
-        return $prefix.'Deactivation revokes employee access and API tokens. Existing stock custody, reservations and history remain recorded. An authorized Owner must review any remaining stock through Responsibility Assignments → Stock ownership / Reconciliation; no stock moves automatically.';
+        return $prefix.'Deactivation revokes employee access and API tokens. When an authorized Owner confirms, eligible stock follows its unique current responsible employee across warehouses. Reservations, restricted stock, ambiguous successors and missing scope remain recorded as Owner exceptions. Physical quantities and history stay unchanged. Review remaining exceptions in Responsibility Assignments → Review stock handover.';
     }
 }

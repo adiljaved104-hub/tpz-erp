@@ -166,7 +166,7 @@ class ResponsibilityAssignmentService
         });
     }
 
-    public function transfer(ResponsibilityAssignment $source, TransferResponsibilityAssignmentData $data, User $actor, ?string $preallocatedReference = null): ResponsibilityAssignment
+    public function transfer(ResponsibilityAssignment $source, TransferResponsibilityAssignmentData $data, User $actor, ?string $preallocatedReference = null, bool $automaticHandover = true): ResponsibilityAssignment
     {
         $this->authorization->authorize($actor, ResponsibilityPermission::Reassign, $source);
         $this->validateReason($data->reason);
@@ -183,7 +183,7 @@ class ResponsibilityAssignmentService
 
         $reference = $preallocatedReference ?? $this->references->nextResponsibilityAssignmentReference();
 
-        return DB::transaction(function () use ($source, $data, $actor, $employee, $reference): ResponsibilityAssignment {
+        return DB::transaction(function () use ($source, $data, $actor, $employee, $reference, $automaticHandover): ResponsibilityAssignment {
             $this->lockResponsibilityScopeMutations();
             $inventoryId = $source->quantityScope?->product_inventory_id;
             $quantity = $source->quantityScope?->assigned_quantity;
@@ -213,6 +213,9 @@ class ResponsibilityAssignmentService
                 'predecessor_assignment_id' => $source->id,
                 'from_employee_id' => $source->employee_id,
             ]);
+            if ($automaticHandover) {
+                app(ResponsibilityStockReconciliationService::class)->handover($source->employee, $actor, $data->reason, $data->idempotencyKey, $source);
+            }
 
             return $successor->load($this->relations());
         });
@@ -430,7 +433,7 @@ class ResponsibilityAssignmentService
 
             $this->end($source, $status, $actor);
 
-            return $changes->map(function (ChangeResponsibilityScopeData $data, int $index) use ($source, $preparedChanges, $references, $actor, $event, $oldScope, $oldEmployeeId, $previousDefaultStock): ResponsibilityAssignment {
+            $successors = $changes->map(function (ChangeResponsibilityScopeData $data, int $index) use ($source, $preparedChanges, $references, $actor, $event, $oldScope, $oldEmployeeId, $previousDefaultStock): ResponsibilityAssignment {
                 $prepared = $preparedChanges[$index];
                 $this->assertFingerprintAvailable($prepared['fingerprint'], lock: true);
                 $successor = $this->createHeader(
@@ -462,6 +465,11 @@ class ResponsibilityAssignmentService
 
                 return $successor->load($this->relations());
             });
+            if ($event !== 'responsibility.stock_default_changed') {
+                app(ResponsibilityStockReconciliationService::class)->handover($source->employee, $actor, $changes->first()->reason, $changes->first()->idempotencyKey, $source);
+            }
+
+            return $successors;
         });
     }
 

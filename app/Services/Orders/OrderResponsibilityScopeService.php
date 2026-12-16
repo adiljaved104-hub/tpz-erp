@@ -333,6 +333,34 @@ class OrderResponsibilityScopeService
         });
     }
 
+    /** Product-line QC visibility only; never grants whole-order or technician execution access. */
+    public function applyQcResponsibility(Builder $query, User $user): Builder
+    {
+        $employeeId = $user->employee?->status ? $user->employee->id : null;
+        if ($employeeId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereExists(function (QueryBuilder $product) use ($employeeId): void {
+            $product->selectRaw('1')->from('qc_devices as scoped_qc_device')
+                ->join('products as scoped_qc_product', 'scoped_qc_product.id', '=', 'scoped_qc_device.product_id')
+                ->leftJoin('orders as scoped_qc_order', 'scoped_qc_order.id', '=', 'qc_inspections.order_id')
+                ->join('warehouses as scoped_qc_warehouse', 'scoped_qc_warehouse.id', '=', 'qc_inspections.warehouse_id')
+                ->whereColumn('scoped_qc_device.id', 'qc_inspections.device_id')
+                ->where(function (QueryBuilder $context) use ($employeeId): void {
+                    foreach (['scoped_qc_order.marketplace_platform_id' => true, 'scoped_qc_warehouse.marketplace_platform_id' => false] as $platform => $hasOrder) {
+                        $context->orWhere(function (QueryBuilder $branch) use ($employeeId, $platform, $hasOrder): void {
+                            $hasOrder ? $branch->whereNotNull('scoped_qc_order.id') : $branch->whereNull('scoped_qc_order.id');
+                            $branch->whereExists(fn (QueryBuilder $assignment) => $this->matchingAssignmentByColumns(
+                                $assignment, $employeeId, 'scoped_qc_product.id', 'scoped_qc_product.brand_id',
+                                'scoped_qc_product.category_id', 'scoped_qc_product.condition', $platform, 'qc_inspections.warehouse_id',
+                            ));
+                        });
+                    }
+                });
+        });
+    }
+
     public function applySafetClaims(Builder $query, User $user, bool $forceResponsibility = false): Builder
     {
         if (! $forceResponsibility && ! $this->requiresScope($user)) {

@@ -1,43 +1,58 @@
 {
   "version": 1,
-  "reason": "Improve the existing Responsibility Assignments workspace with reviewed remaining-allocation reconciliation, atomic bulk actions and authorized inactive-custody/deactivation warnings. Align inactive-holder read labels without changing stock or adjustment posting controls; preserve accepted operational fixes.",
-  "validation": "Reuse successful reconciliation, atomic rollback and MySQL same/different-key plus repeatable-read snapshot probes. Add only affected inactive-holder, deactivation-warning, existing marketplace Stock Request and KPI privacy regressions. Require locked Pint, current-base consolidated CI and Staging browser acceptance before Main promotion.",
-  "recovery": "No migrations, dependencies, assets, environment or live records changed. Deactivation and posting controls stay intact; no automatic stock transfers or employee reactivation. Stage release needs fresh exact baselines, exclusive coordination and existing backup/recovery safeguards; Main promotion requires separate Owner approval.",
+  "reason": "Extend accepted PR338 with confirmed responsibility-based automatic stock handover across eligible warehouses, audited Owner exceptions, simpler existing bulk/reconciliation UI and permission-scoped historical QC viewing.",
+  "validation": "Reuse accepted PR338 and after-sales evidence; focused automatic handover/deactivation/exception/account/QC regressions plus current-base consolidated ERP CI, existing MySQL concurrency probes and locked Pint.",
+  "recovery": "No migration, dependency, asset or environment changes. No historical stock correction or permission grant. One guarded Staging release with verified backup/recovery and Owner browser acceptance; separate Main/data approval required.",
   "files": {
     ".github/workflows/responsibility-b1-223-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "80adc0fe71ec6bb2cfa7a7e0f54b9bb3b8a2fe5117636c65b06040c5b2ccd84b"
+      "sha256": "d21db27664be3152d1a43995d8d96fc420abbaa9972e8675188f69d6b5f15154"
     },
-    "app/Services/Inventory/InventoryAllocationBreakdownReadService.php": {
+    "app/Services/Authorization/QcAuthorization.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "bbc08da61106bd79be073d9a3d571aa4d6a097a3cbf205066f3b56e4c96a98f7"
+      "sha256": "c77280422bf8211aad243145e5ad7e34b09657fec83af281ae3cb3de5527ec96"
+    },
+    "app/Services/Orders/OrderResponsibilityScopeService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "9fe8823a56ff11eaa1c694a2c6ccf485db3a1a9cdaf3bf5286a06169bfc0ef2a"
     },
     "app/Services/Responsibilities/EmployeeStockOwnershipReadService.php": {
       "kind": "protected",
-      "status": "A",
-      "sha256": "5d02e5da13948213a8f0d35ce8b79c698053d135ff14cf8d35d1eb9dc3f7e19c"
+      "status": "M",
+      "sha256": "bd3e450ffec04859aa777df4a48578961bc0b22bf77ead6724efd82f79d85556"
+    },
+    "app/Services/Responsibilities/ResponsibilityAssignmentService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "ab68b64b70806b0fdfb7df34be82b442141627230994ba1ade35a28568e696d2"
+    },
+    "app/Services/Responsibilities/ResponsibilityProductScopeService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "67287cbfccd1640adedc0981d4cc7d7e34294265c7d29a8fb509aa39a7baea91"
     },
     "app/Services/Responsibilities/ResponsibilityStockReconciliationService.php": {
       "kind": "protected",
-      "status": "A",
-      "sha256": "9b66001c128d674def85650f0a1d415183dbf78bf6d0789ebb30eda6ceae3a7d"
+      "status": "M",
+      "sha256": "09349ff8dfc2823a5e1bc64d5ffec54ffcc69d3253f539a91239cc0b4bd5ce25"
     },
     "app/Services/Responsibilities/ResponsibilityStockTransitionService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "1f9476d2a427f1cbc404a01e66b03b97f9fcacaaeac24edc690dbd1f4eb9b3be"
+      "sha256": "c931af3f157f23d620aad97ff6af8457a05fa8a267fe4a81c39106a909f16c57"
+    },
+    "tests/Feature/Responsibilities/ResponsibilityAutomaticHandoverTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "3e5d27ff73004df47e5a7d80e5cfd1447a03a28746315ed45b838b86887bff06"
     },
     "tests/Feature/Responsibilities/ResponsibilityWorkspaceReconciliationTest.php": {
       "kind": "protected",
-      "status": "A",
-      "sha256": "20d5ba611525a59c68cde1003bb13d9ca9eacb0f23f3a955fd098928b85c7b65"
-    },
-    "tests/Support/ResponsibilityReconciliationConcurrencyProbe.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "7420b9cc2cd21ca912cc707bbad7353e6c3c3f136b42ff8154401156819188f0"
+      "status": "M",
+      "sha256": "29052be1ca47d9fb7de9e9541f72ae6ea8640148564b84a8c0ce1c80b3cc8069"
     }
   },
   "migrations": {}

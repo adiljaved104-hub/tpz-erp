@@ -7,6 +7,7 @@ use App\Enums\EmployeeRole;
 use App\Enums\QcPermission;
 use App\Models\QcInspection;
 use App\Models\User;
+use App\Services\Orders\OrderResponsibilityScopeService;
 use Illuminate\Auth\Access\AuthorizationException;
 
 class QcAuthorization
@@ -41,7 +42,12 @@ class QcAuthorization
             return false;
         }
 
-        return $inspection === null || $inspection->technician_user_id === $user->id || $this->allows($user, QcPermission::ViewAll);
+        if ($inspection === null || $inspection->technician_user_id === $user->id || $this->allows($user, QcPermission::ViewAll)) {
+            return true;
+        }
+
+        return in_array($permission, [QcPermission::View, QcPermission::PrintCertificate, QcPermission::PrintLabel, QcPermission::ViewCustomerEvidence, QcPermission::ViewReturnEvidence], true)
+            && app(OrderResponsibilityScopeService::class)->applyQcResponsibility(QcInspection::query()->whereKey($inspection->id), $user)->exists();
     }
 
     public function authorize(User $user, QcPermission $permission, ?QcInspection $inspection = null): void

@@ -12,7 +12,6 @@ use App\DTOs\Responsibilities\ChangeResponsibilityScopeBatchData;
 use App\DTOs\Responsibilities\ChangeResponsibilityScopeData;
 use App\DTOs\Responsibilities\DeactivateResponsibilityAssignmentData;
 use App\DTOs\Responsibilities\TransferResponsibilityAssignmentData;
-use App\Enums\EmployeeRole;
 use App\Enums\ProductCondition;
 use App\Enums\ProductStatus;
 use App\Enums\ResponsibilityAssignmentMode;
@@ -63,30 +62,30 @@ class ResponsibilityAssignmentsTable
     {
         return $table->defaultSort('created_at', 'desc')
             ->groups([Group::make('employee_id')->label('Employee')->collapsible()->titlePrefixedWithLabel(false)
-                ->getTitleFromRecordUsing(fn (ResponsibilityAssignment $record): string => ($record->employee?->name ?? 'Historical employee').' · '.($record->employee?->employee_id ?? '—').($record->employee?->status === false ? ' (Inactive)' : ''))
+                ->getTitleFromRecordUsing(fn (ResponsibilityAssignment $record): string => ($record->employee?->name ?? 'Historical employee').' Â· '.($record->employee?->employee_id ?? 'â€”').($record->employee?->status === false ? ' (Inactive)' : ''))
                 ->orderQueryUsing(fn (Builder $query): Builder => $query->orderByDesc(DB::table('responsibility_assignments as grouped_ra')->selectRaw('MAX(grouped_ra.id)')->whereColumn('grouped_ra.employee_id', 'responsibility_assignments.employee_id')))])
             ->defaultGroup('employee_id')->groupingSettingsHidden()->paginated([10, 25, 50, 100])->defaultPaginationPageOption(25)
             ->columns([
                 TextColumn::make('reference')->searchable()->sortable(),
                 TextColumn::make('employee.name')->label('Employee')->searchable()->sortable()->toggleable(isToggledHiddenByDefault: true)->description(fn (ResponsibilityAssignment $record): ?string => $record->employee?->employee_id),
-                TextColumn::make('team_name_at_assignment')->label('Team')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('team_name_at_assignment')->label('Team')->placeholder('â€”')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('assign_stock_by_default')->label('Default Stock')->formatStateUsing(fn (bool $state): string => $state ? 'Yes' : 'No')->badge(),
-                TextColumn::make('brandScope.brand.name')->label('Brand')->placeholder('—')->searchable()->wrap()->toggleable(),
-                TextColumn::make('categoryScope.category.name')->label('Category')->placeholder('—')->searchable()->wrap()->toggleable(),
-                TextColumn::make('conditionScope.product_condition')->label('Condition')->formatStateUsing(fn ($state): string => $state?->label() ?? '—')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('platformScope.platform.name')->label('Platform')->placeholder('—')->searchable()->wrap()->toggleable(),
-                TextColumn::make('product_display')->label('Product')->state(fn (ResponsibilityAssignment $record): ?string => $record->productScope?->product?->name ?? $record->quantityScope?->inventory?->product?->name)->description(fn (ResponsibilityAssignment $record): ?string => $record->productScope?->product?->sku ?? $record->quantityScope?->inventory?->product?->sku)->searchable(query: fn (Builder $query, string $search): Builder => $query->where(fn (Builder $query): Builder => $query->whereHas('productScope.product', fn ($q) => $q->where('sku', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%"))->orWhereHas('quantityScope.inventory.product', fn ($q) => $q->where('sku', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%"))))->placeholder('—')->wrap()->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('warehouse_display')->label('Warehouse')->state(fn (ResponsibilityAssignment $record): ?string => $record->warehouseScope?->warehouse?->name ?? $record->quantityScope?->inventory?->warehouse?->name)->placeholder('—')->wrap()->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('quantityScope.assigned_quantity')->label('Assigned Qty')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('allocation_remaining')->label('Allocation Remaining')->state(fn (ResponsibilityAssignment $record): ?int => $record->quantityScope === null ? null : app(ResponsibilityAllocationService::class)->usage($record)['remaining'])->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('physical_sellable')->label('Physical Sellable')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('brandScope.brand.name')->label('Brand')->placeholder('â€”')->searchable()->wrap()->toggleable(),
+                TextColumn::make('categoryScope.category.name')->label('Category')->placeholder('â€”')->searchable()->wrap()->toggleable(),
+                TextColumn::make('conditionScope.product_condition')->label('Condition')->formatStateUsing(fn ($state): string => $state?->label() ?? 'â€”')->placeholder('â€”')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('platformScope.platform.name')->label('Platform')->placeholder('â€”')->searchable()->wrap()->toggleable(),
+                TextColumn::make('product_display')->label('Product')->state(fn (ResponsibilityAssignment $record): ?string => $record->productScope?->product?->name ?? $record->quantityScope?->inventory?->product?->name)->description(fn (ResponsibilityAssignment $record): ?string => $record->productScope?->product?->sku ?? $record->quantityScope?->inventory?->product?->sku)->searchable(query: fn (Builder $query, string $search): Builder => $query->where(fn (Builder $query): Builder => $query->whereHas('productScope.product', fn ($q) => $q->where('sku', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%"))->orWhereHas('quantityScope.inventory.product', fn ($q) => $q->where('sku', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%"))))->placeholder('â€”')->wrap()->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('warehouse_display')->label('Warehouse')->state(fn (ResponsibilityAssignment $record): ?string => $record->warehouseScope?->warehouse?->name ?? $record->quantityScope?->inventory?->warehouse?->name)->placeholder('â€”')->wrap()->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('quantityScope.assigned_quantity')->label('Assigned Qty')->placeholder('â€”')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('allocation_remaining')->label('Allocation Remaining')->state(fn (ResponsibilityAssignment $record): ?int => $record->quantityScope === null ? null : app(ResponsibilityAllocationService::class)->usage($record)['remaining'])->placeholder('â€”')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('physical_sellable')->label('Physical Sellable')->placeholder('â€”')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('capacity_summary')->label('Capacity')->state(function (ResponsibilityAssignment $record): string {
                     if ($record->quantityScope === null) {
                         return 'Not Applicable';
                     }
                     $summary = app(ResponsibilityCapacityService::class)->summary($record->quantityScope->product_inventory_id);
 
-                    return "{$summary['status']->getLabel()} · Outstanding {$summary['outstanding']} · Assignable {$summary['remaining']}";
+                    return "{$summary['status']->getLabel()} Â· Outstanding {$summary['outstanding']} Â· Assignable {$summary['remaining']}";
                 })->wrap()->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('effective_at')->label('Assigned On')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y'))->sortable()->toggleable(),
                 TextColumn::make('ended_at')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y, h:i A'))->placeholder('Active')->toggleable(isToggledHiddenByDefault: true),
@@ -127,31 +126,26 @@ class ResponsibilityAssignmentsTable
                             }
                             Notification::make()->success()->title('Default stock assignment updated')->send();
                         }),
-                    Action::make('transferScopeWithStock')->label('Reassign scope & current stock')->requiresConfirmation()
-                        ->visible(fn (ResponsibilityAssignment $record): bool => auth()->user()?->employee?->role === EmployeeRole::Owner
-                            && $record->status === ResponsibilityAssignmentStatus::Active && $record->assignment_mode === ResponsibilityAssignmentMode::Scope
-                            && ($record->brandScope !== null || $record->productScope !== null))
+                    Action::make('transfer')->label('Reassign & hand over stock')->icon('heroicon-o-arrows-right-left')->requiresConfirmation()
                         ->authorize(fn (ResponsibilityAssignment $record): bool => auth()->user()->can('transfer', $record))
-                        ->modalDescription('Explicit Owner handoff: matching current allocations move atomically with the responsibility. Reserved, transfer-held, marketplace, damaged, QC or inactive stock blocks the entire operation. Historical documents are unchanged. Other independent grants remain effective.')
-                        ->modalContent(fn (ResponsibilityAssignment $record) => view('filament.pages.partials.responsibility-stock-plan', ['plan' => app(ResponsibilityStockTransitionService::class)->preview($record, auth()->user())]))
+                        ->visible(fn (ResponsibilityAssignment $record): bool => $record->status === ResponsibilityAssignmentStatus::Active)
+                        ->modalDescription('Confirm the new responsible employee once. Eligible matching stock follows its unique successor across warehouses. Ambiguous, reserved, QC, held or inconsistent stock remains as an audited Owner exception. Historical documents remain unchanged.')
+                        ->modalContent(fn (ResponsibilityAssignment $record) => view('filament.pages.partials.responsibility-stock-batch-plan', ['assignments' => collect([$record])]))
                         ->schema([
-                            Select::make('employee_id')->label('New responsible employee')->options(fn () => Employee::query()->where('status', true)->whereNotNull('user_id')->pluck('name', 'id'))->required()->searchable(),
+                            Select::make('employee_id')->label('New responsible employee')->required()->searchable()->options(fn (): array => Employee::query()->where('status', true)->whereNotNull('user_id')->orderBy('name')->pluck('name', 'id')->all()),
                             Textarea::make('reason')->required()->maxLength(2000),
-                            Hidden::make('operation_key')->default(fn () => (string) Str::uuid()),
-                            Hidden::make('stock_plan')->default(fn (ResponsibilityAssignment $record) => app(ResponsibilityStockTransitionService::class)->preview($record, auth()->user())),
-                            Checkbox::make('reviewed')->label('I reviewed the current allocation handoff and blocked exceptions')->accepted()->required(),
-                        ])
-                        ->action(fn (ResponsibilityAssignment $record, array $data) => app(ResponsibilityStockTransitionService::class)->transfer($record, new TransferResponsibilityAssignmentData((int) $data['employee_id'], $data['reason'], $data['operation_key']), auth()->user(), $data['stock_plan'])),
-                    Action::make('transfer')->label('Transfer Responsibility')->requiresConfirmation()
-                        ->modalDescription('Future receipts follow the new default holder. Existing allocated stock remains with its current holder until transferred through the stock request workflow.')
-                        ->authorize(fn (ResponsibilityAssignment $record): bool => auth()->user()->can('transfer', $record))
-                        ->visible(fn (ResponsibilityAssignment $record): bool => $record->status === ResponsibilityAssignmentStatus::Active && $record->assignment_mode === ResponsibilityAssignmentMode::Quantity)
-                        ->schema([
-                            Select::make('employee_id')->label('Transfer To')->required()->searchable()->options(fn (): array => Employee::query()->where('status', true)->whereNotNull('user_id')->orderBy('name')->pluck('name', 'id')->all()),
-                            Textarea::make('reason')->required()->maxLength(2000),
-                        ])->action(fn (ResponsibilityAssignment $record, array $data) => app(TransferResponsibilityAssignment::class)->handle($record, new TransferResponsibilityAssignmentData((int) $data['employee_id'], $data['reason'], (string) Str::uuid()), auth()->user())),
-                    Action::make('changeScope')->label('Change / Transfer Responsibility')->icon('heroicon-o-arrow-path')->requiresConfirmation()
-                        ->modalDescription('Each selected Category creates an exact historical successor. The previous assignment ends once. Existing inventory ownership, reservations, and physical quantities are not moved.')
+                            Hidden::make('operation_key')->default(fn () => (string) Str::uuid())->required()->uuid(),
+                            Checkbox::make('reviewed')->label('I reviewed the responsibility and automatic stock handover rules')->accepted()->required(),
+                        ])->action(function (ResponsibilityAssignment $record, array $data, $livewire): void {
+                            try {
+                                app(TransferResponsibilityAssignment::class)->handle($record, new TransferResponsibilityAssignmentData((int) $data['employee_id'], $data['reason'], $data['operation_key']), auth()->user());
+                            } catch (ValidationException|InvalidResponsibilityScopeException|DuplicateActiveResponsibilityException $exception) {
+                                ResponsibilityWorkspaceActions::reject($exception, $livewire, 'Responsibility was not reassigned');
+                            }
+                            Notification::make()->success()->title('Responsibility reassigned')->body('Eligible stock handover is audited. Remaining restrictions and ambiguous successors are shown in Review stock handover.')->send();
+                        }),
+                    Action::make('changeScope')->label('Edit scope')->icon('heroicon-o-arrow-path')->requiresConfirmation()
+                        ->modalDescription('Each Category creates an exact successor. Eligible custody follows uniquely responsible employees after confirmation; exceptions retain their current holder. Physical quantities, reservations and historical documents stay unchanged.')
                         ->authorize(fn (ResponsibilityAssignment $record): bool => auth()->user()->can('transfer', $record))
                         ->visible(fn (ResponsibilityAssignment $record): bool => $record->status === ResponsibilityAssignmentStatus::Active && $record->assignment_mode === ResponsibilityAssignmentMode::Scope)
                         ->schema(fn (ResponsibilityAssignment $record): array => [
@@ -162,7 +156,7 @@ class ResponsibilityAssignmentsTable
                             Select::make('brand_id')->label('Brand')->searchable()->nullable()->live()->default($record->brandScope?->product_brand_id)
                                 ->options(fn (): array => ProductBrand::query()->active()->orderBy('name')->pluck('name', 'id')->all()),
                             Select::make('product_id')->label('Product')->searchable()->nullable()->live()->default($record->productScope?->product_id)
-                                ->options(fn (): array => Product::query()->products()->where('status', ProductStatus::Active->value)->orderBy('name')->get(['id', 'sku', 'name'])->mapWithKeys(fn (Product $product): array => [$product->id => "{$product->sku} — {$product->name}"])->all()),
+                                ->options(fn (): array => Product::query()->products()->where('status', ProductStatus::Active->value)->orderBy('name')->get(['id', 'sku', 'name'])->mapWithKeys(fn (Product $product): array => [$product->id => "{$product->sku} â€” {$product->name}"])->all()),
                             Select::make('category_ids')->label('Categories')->multiple()->searchable()->nullable()->live()
                                 ->default($record->categoryScope === null ? [] : [$record->categoryScope->product_category_id])
                                 ->helperText('One exact successor per selected Category. Leave empty for no Category restriction where valid.')
@@ -197,7 +191,7 @@ class ResponsibilityAssignmentsTable
                                 throw ValidationException::withMessages(collect($errors)
                                     ->mapWithKeys(fn (array $messages, string $key): array => ["{$path}.{$key}" => $messages])->all());
                             }
-                            Notification::make()->success()->title('Responsibility changed')->body("{$successors->count()} exact successor assignments created. The previous assignment is preserved in history. Existing stock ownership was not moved.")->send();
+                            Notification::make()->success()->title('Responsibility changed')->body("{$successors->count()} exact successor assignments created. The previous assignment is preserved. Eligible custody follows current responsibility; review remaining stock exceptions.")->send();
                         }),
                     Action::make('changeQuantity')->label('Change Quantity')->requiresConfirmation()->authorize(fn (ResponsibilityAssignment $record): bool => auth()->user()->can('changeQuantity', $record))
                         ->visible(fn (ResponsibilityAssignment $record): bool => $record->status === ResponsibilityAssignmentStatus::Active && $record->assignment_mode === ResponsibilityAssignmentMode::Quantity)
@@ -212,11 +206,9 @@ class ResponsibilityAssignmentsTable
                 BulkAction::make('reassignSelected')->label('Reassign selected')->icon('heroicon-o-arrows-right-left')->requiresConfirmation()
                     ->visible(fn (): bool => ($user = auth()->user()) instanceof User && app(ResponsibilityAuthorization::class)->allows($user, ResponsibilityPermission::Reassign))
                     ->authorize(fn (): bool => ($user = auth()->user()) instanceof User && app(ResponsibilityAuthorization::class)->allows($user, ResponsibilityPermission::Reassign))
-                    ->modalDescription('All selected assignments are validated and reassigned atomically. Scope-only preserves existing allocations. Scope & stock is Owner-only and retains the existing brand/product and restricted-stock guards.')
+                    ->modalDescription('Confirm one employee for all selected responsibilities. Scope and eligible stock handover commit atomically; genuine stock restrictions and ambiguous successors remain audited exceptions. Stock transfers require Owner allocation permission.')
                     ->schema([
                         Select::make('employee_id')->label('New responsible employee')->required()->searchable()->options(fn () => Employee::query()->where('status', true)->whereNotNull('user_id')->orderBy('name')->pluck('name', 'id')),
-                        Checkbox::make('with_stock')->label('Reassign current stock with scope')->default(false)->visible(fn () => auth()->user()?->employee?->role === EmployeeRole::Owner),
-                        Hidden::make('stock_plans')->default(fn (Collection $records): array => $records->mapWithKeys(fn ($record) => [$record->id => $record->assignment_mode === ResponsibilityAssignmentMode::Scope && ($record->brandScope || $record->productScope) && auth()->user()?->employee?->role === EmployeeRole::Owner ? app(ResponsibilityStockTransitionService::class)->preview($record, auth()->user()) : []])->all()),
                         Hidden::make('operation_key')->default(fn () => (string) Str::uuid())->required()->uuid(),
                         Textarea::make('reason')->required()->maxLength(2000),
                         Checkbox::make('reviewed')->label('I reviewed the selected assignments and current stock plans')->accepted()->required(),
@@ -225,7 +217,7 @@ class ResponsibilityAssignmentsTable
                     ->deselectRecordsAfterCompletion()
                     ->action(function (Collection $records, array $data, $livewire): void {
                         try {
-                            app(ResponsibilityStockTransitionService::class)->transferBatch($records, (int) $data['employee_id'], $data['reason'], $data['operation_key'], $data['stock_plans'], auth()->user(), (bool) ($data['with_stock'] ?? false));
+                            app(ResponsibilityStockTransitionService::class)->transferBatch($records, (int) $data['employee_id'], $data['reason'], $data['operation_key'], [], auth()->user(), automaticHandover: true);
                         } catch (ValidationException|InvalidResponsibilityScopeException|DuplicateActiveResponsibilityException $exception) {
                             ResponsibilityWorkspaceActions::reject($exception, $livewire, 'Selected responsibilities were not reassigned');
                         }
@@ -307,6 +299,6 @@ class ResponsibilityAssignmentsTable
             $record->warehouseScope?->warehouse?->name ? 'Warehouse '.$record->warehouseScope->warehouse->name : null,
             $record->platformScope?->platform?->name ? 'Platform '.$record->platformScope->platform->name : null,
             'Default stock: '.($record->assign_stock_by_default ? 'Yes' : 'No'),
-        ])->filter()->implode(' · ');
+        ])->filter()->implode(' Â· ');
     }
 }

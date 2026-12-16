@@ -16,6 +16,7 @@ use App\Models\Warehouse;
 use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Orders\AfterSalesOrderReferenceService;
+use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Returns\CustomerReturnReadService;
 use App\Services\Returns\CustomerReturnService;
 use Illuminate\Http\JsonResponse;
@@ -82,10 +83,11 @@ class ReturnController extends MobileController
         app(OrderAuthorization::class)->authorize($request->user(), OrderPermission::View);
         $data = $request->validate(['q' => 'nullable|string|max:100', 'page' => 'nullable|integer|min:1']);
         $query = app(AfterSalesOrderReferenceService::class)->query($request->user())->where('status', OrderStatus::Fulfilled)
-            ->whereHas('items.fulfillmentItem', fn ($items) => $items->whereRaw(
-                'order_fulfillment_items.quantity > (SELECT COALESCE(SUM(return_items.return_quantity), 0) FROM customer_return_items return_items JOIN customer_returns return_records ON return_records.id = return_items.customer_return_id WHERE return_items.order_fulfillment_item_id = order_fulfillment_items.id AND return_records.status <> ?)',
-                [CustomerReturnStatus::Cancelled->value]
-            ))->orderByDesc('order_date')->orderByDesc('created_at')->orderByDesc('id');
+            ->whereHas('items', fn ($items) => app(OrderResponsibilityScopeService::class)->applyAfterSalesOrderItems($items, $request->user())
+                ->whereHas('fulfillmentItem', fn ($fulfillment) => $fulfillment->whereRaw(
+                    'order_fulfillment_items.quantity > (SELECT COALESCE(SUM(return_items.return_quantity), 0) FROM customer_return_items return_items JOIN customer_returns return_records ON return_records.id = return_items.customer_return_id WHERE return_items.order_fulfillment_item_id = order_fulfillment_items.id AND return_records.status <> ?)',
+                    [CustomerReturnStatus::Cancelled->value]
+                )))->orderByDesc('order_date')->orderByDesc('created_at')->orderByDesc('id');
         if (filled($data['q'] ?? null)) {
             $term = '%'.$data['q'].'%';
             $query->where(fn ($q) => $q->where('reference', 'like', $term)->orWhere('external_order_number', 'like', $term));

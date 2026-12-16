@@ -176,6 +176,51 @@ class AfterSalesLineAuthorizationTest extends TestCase
         app(CustomerReturnService::class)->receive($return, $f['actor']);
     }
 
+    public function test_generic_warranty_api_rejects_damaged_stock_sources_without_creating_records(): void
+    {
+        $f = $this->fixture();
+        $stock = DB::table('product_inventories')->get()->map(fn ($row) => (array) $row)->all();
+        $activityCount = DB::table('activity_logs')->count();
+        foreach ([$f['owner'], $f['actor']] as $actor) {
+            $this->app['auth']->forgetGuards();
+            $this->withToken($actor->createToken('Disposable warranty-source test')->plainTextToken);
+            $options = $this->getJson('/api/mobile/v1/workspace/after-sales/warranty/options?order_id='.$f['order']->id)->assertOk();
+            $this->assertNotContains('damaged_item', $options->json('data.sources'));
+            $this->assertContains('order', $options->json('data.sources'));
+            $this->postJson('/api/mobile/v1/workspace/warranty', [
+                'product_id' => $f['product']->id, 'warehouse_id' => $f['warehouse']->id,
+                'source' => 'damaged_item', 'quantity' => 1, 'issue_description' => 'Invalid generic repair',
+                'received_at' => now()->toDateTimeString(), 'idempotency_key' => (string) Str::uuid(),
+            ])->assertUnprocessable()->assertJsonValidationErrors('source');
+        }
+        $this->assertDatabaseCount('warranty_repairs', 0);
+        $this->assertSame($activityCount, DB::table('activity_logs')->count());
+        $this->assertSame($stock, DB::table('product_inventories')->get()->map(fn ($row) => (array) $row)->all());
+    }
+
+    public function test_return_eligibility_requires_remaining_authorized_units_and_ignores_cancelled_returns(): void
+    {
+        $f = $this->fixture();
+        $service = app(CustomerReturnService::class);
+        $url = '/api/mobile/v1/workspace/returns/eligible-orders';
+        $this->withToken($f['actor']->createToken('Disposable return-eligibility test')->plainTextToken);
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'data');
+        $first = $service->create($this->input($f), $f['actor']);
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'data');
+        $service->create($this->input($f), $f['actor']);
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data');
+        $this->app['auth']->forgetGuards();
+        $this->withToken($f['owner']->createToken('Disposable unrestricted return test')->plainTextToken)
+            ->getJson($url)->assertOk()->assertJsonCount(1, 'data');
+        $service->cancel($first, 'Genuine fixture cancellation', $f['owner']);
+        $this->app['auth']->forgetGuards();
+        $this->withToken($f['actor']->createToken('Disposable reopened return test')->plainTextToken)
+            ->getJson($url)->assertOk()->assertJsonCount(1, 'data');
+        ResponsibilityAssignment::query()->where('employee_id', $f['actor']->employee->id)
+            ->update(['status' => 'inactive', 'ended_at' => now(), 'active_fingerprint' => null]);
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data');
+    }
+
     public function test_changed_return_retry_payload_is_rejected_without_a_second_record(): void
     {
         $f = $this->fixture();

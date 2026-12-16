@@ -63,9 +63,7 @@ class CustomerReturnService
             'items.*.reason_notes' => ['nullable', 'string', 'max:2000'], 'idempotencyKey' => ['required', 'uuid'], 'notes' => ['nullable', 'string', 'max:5000'],
         ])->validate();
         if ($existing = CustomerReturn::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
-            abort_unless($existing->created_by_user_id === $actor->id, 403);
-
-            return $existing;
+            return $this->replay($existing, $data, $actor);
         }
         $reference = $reservedReference ?? $this->references->nextCustomerReturnReference();
 
@@ -75,8 +73,9 @@ class CustomerReturnService
                 throw new CustomerReturnException('Only fulfilled Orders can be returned.');
             }
             $this->authorization->authorize($actor, CustomerReturnPermission::Create);
-            if (! app(OrderResponsibilityScopeService::class)->canAccessOrder($actor, $order)) {
-                throw new AuthorizationException;
+            // Serialize retries and cumulative quantities on the same historical order.
+            if ($existing = CustomerReturn::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
+                return $this->replay($existing, $data, $actor);
             }
             $fulfillmentWarehouse = Warehouse::query()->lockForUpdate()->findOrFail($order->warehouse_id);
             $marketplaceReturn = $fulfillmentWarehouse->location_type === InventoryLocationType::MarketplaceFulfilment;
@@ -95,6 +94,9 @@ class CustomerReturnService
                 if ($fulfillmentItem->fulfillment->order_id !== $order->id) {
                     throw new CustomerReturnException('A selected item does not belong to the fulfilled Order.');
                 }
+                if (! app(OrderResponsibilityScopeService::class)->canAccessProduct($actor, $fulfillmentItem->product_id, $order->marketplace_platform_id, $order->warehouse_id)) {
+                    throw new AuthorizationException;
+                }
                 $already = CustomerReturnItem::query()->where('order_fulfillment_item_id', $fulfillmentItem->id)->whereHas('customerReturn', fn ($q) => $q->where('status', '!=', CustomerReturnStatus::Cancelled->value))->sum('return_quantity');
                 if ($already + $input['quantity'] > $fulfillmentItem->quantity) {
                     throw new CustomerReturnException('Return quantity exceeds the remaining fulfilled quantity.');
@@ -109,6 +111,26 @@ class CustomerReturnService
 
             return $return->load('items');
         }, 5);
+    }
+
+    private function replay(CustomerReturn $return, CreateCustomerReturnData $data, User $actor): CustomerReturn
+    {
+        abort_unless($return->created_by_user_id === $actor->id, 403);
+        $this->authorization->authorize($actor, CustomerReturnPermission::Create, $return);
+        $expected = collect($data->items)->map(fn (array $line): array => [
+            (int) $line['order_fulfillment_item_id'], (int) $line['quantity'],
+            $line['return_reason'], $line['reason_notes'] ?? null,
+        ])->sortBy(0)->values()->all();
+        $actual = $return->items()->orderBy('order_fulfillment_item_id')->get()->map(fn ($line): array => [
+            $line->order_fulfillment_item_id, $line->return_quantity,
+            $line->return_reason->value, $line->reason_notes,
+        ])->all();
+        if ($return->order_id !== $data->orderId || $return->receiving_warehouse_id !== $data->receivingWarehouseId
+            || $return->notes !== $data->notes || $expected !== $actual) {
+            throw new CustomerReturnException('This submission ID was already used for a different Return.');
+        }
+
+        return $return->load('items');
     }
 
     /** @param array<int, string>|null $reservedMovementRefs References keyed by fulfilment item ID. */
@@ -136,6 +158,7 @@ class CustomerReturnService
 
         return DB::transaction(function () use ($return, $actor, $movementRefs): CustomerReturn {
             $locked = CustomerReturn::query()->with(['items' => fn ($query) => $query->orderBy('id'), 'fulfillmentWarehouse.marketplacePlatform'])->lockForUpdate()->findOrFail($return->id);
+            $this->authorization->authorize($actor, CustomerReturnPermission::Receive, $locked);
             if ($locked->status !== CustomerReturnStatus::Draft) {
                 throw new CustomerReturnException('This Return has already been received or is no longer open.');
             }
@@ -207,6 +230,7 @@ class CustomerReturnService
         return DB::transaction(function () use ($item, $data, $actor, $total, $movementRefs, $damageReference, $claimReference): CustomerReturn {
             $locked = CustomerReturnItem::query()->lockForUpdate()->findOrFail($item->id);
             $return = CustomerReturn::query()->with('items')->lockForUpdate()->findOrFail($locked->customer_return_id);
+            $this->authorization->authorize($actor, CustomerReturnPermission::Inspect, $return);
             if ($return->status !== CustomerReturnStatus::QcPending) {
                 throw new CustomerReturnException('Only QC Pending Returns can be inspected.');
             }

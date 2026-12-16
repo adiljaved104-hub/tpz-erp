@@ -131,6 +131,84 @@ class OrderResponsibilityScopeService
         });
     }
 
+    public function applyAfterSalesOrders(Builder $query, User $user, bool $forceResponsibility = false): Builder
+    {
+        if (! $forceResponsibility && ! $this->requiresScope($user)) {
+            return $query;
+        }
+
+        $employeeId = $user->employee?->id;
+        if ($employeeId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas('items')->whereExists(function (QueryBuilder $uncovered) use ($employeeId): void {
+            $uncovered->selectRaw('1')
+                ->from('order_items as scoped_order_items')
+                ->join('products as scoped_order_products', 'scoped_order_products.id', '=', 'scoped_order_items.product_id')
+                ->whereColumn('scoped_order_items.order_id', 'orders.id')
+                ->whereExists(fn (QueryBuilder $assignment) => $this->matchingAssignmentByColumns(
+                    $assignment,
+                    $employeeId,
+                    'scoped_order_products.id',
+                    'scoped_order_products.brand_id',
+                    'scoped_order_products.category_id',
+                    'scoped_order_products.condition',
+                    'orders.marketplace_platform_id',
+                    'orders.warehouse_id',
+                ));
+        });
+    }
+
+    /** Scope order_items within an orders query to the currently authorized product lines. */
+    public function applyAfterSalesOrderItems(Builder $query, User $user): Builder
+    {
+        if (! $this->requiresScope($user)) {
+            return $query;
+        }
+
+        $employeeId = $user->employee?->id;
+        if ($employeeId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas('product', fn (Builder $products) => $products->whereExists(
+            fn (QueryBuilder $assignment) => $this->matchingAssignmentByColumns(
+                $assignment, $employeeId, 'products.id', 'products.brand_id', 'products.category_id',
+                'products.condition', 'orders.marketplace_platform_id', 'orders.warehouse_id',
+            ),
+        ));
+    }
+
+    public function applyCustomerReturns(Builder $query, User $user, bool $forceResponsibility = false): Builder
+    {
+        if (! $forceResponsibility && ! $this->requiresScope($user)) {
+            return $query;
+        }
+
+        $employeeId = $user->employee?->id;
+        if ($employeeId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereHas('items')->whereNotExists(function (QueryBuilder $uncovered) use ($employeeId): void {
+            $uncovered->selectRaw('1')
+                ->from('customer_return_items as scoped_order_items')
+                ->join('products as scoped_order_products', 'scoped_order_products.id', '=', 'scoped_order_items.product_id')
+                ->whereColumn('scoped_order_items.customer_return_id', 'customer_returns.id')
+                ->whereNotExists(fn (QueryBuilder $assignment) => $this->matchingAssignmentByColumns(
+                    $assignment,
+                    $employeeId,
+                    'scoped_order_products.id',
+                    'scoped_order_products.brand_id',
+                    'scoped_order_products.category_id',
+                    'scoped_order_products.condition',
+                    'customer_returns.marketplace_platform_id',
+                    'customer_returns.fulfillment_warehouse_id',
+                ));
+        });
+    }
+
     /** Read-only report coverage, using the original fulfillment location and actual marketplace. */
     public function applyCustomerReturnReports(Builder $query, int $employeeId): Builder
     {
@@ -201,6 +279,30 @@ class OrderResponsibilityScopeService
                     'marketplace_return_removals.source_warehouse_id',
                 ));
         });
+    }
+
+    /** Scope both damaged queue branches, each of which joins products as product. */
+    public function applyDamagedItems(QueryBuilder $query, User $user, string $productColumn, ?string $platformColumn, string $warehouseColumn): QueryBuilder
+    {
+        if (! $this->requiresScope($user)) {
+            return $query;
+        }
+
+        $employeeId = $user->employee?->id;
+        if ($employeeId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereExists(fn (QueryBuilder $assignment) => $this->matchingAssignmentByColumns(
+            $assignment,
+            $employeeId,
+            $productColumn,
+            'product.brand_id',
+            'product.category_id',
+            'product.condition',
+            $platformColumn,
+            $warehouseColumn,
+        ));
     }
 
     public function applyWarrantyCases(Builder $query, User $user): Builder
@@ -293,7 +395,7 @@ class OrderResponsibilityScopeService
         });
     }
 
-    private function matchingAssignmentByColumns(QueryBuilder $query, int $employeeId, string $productColumn, string $brandColumn, string $categoryColumn, string $conditionColumn, string $platformColumn, string $warehouseColumn): QueryBuilder
+    private function matchingAssignmentByColumns(QueryBuilder $query, int $employeeId, string $productColumn, string $brandColumn, string $categoryColumn, string $conditionColumn, ?string $platformColumn, string $warehouseColumn): QueryBuilder
     {
         $query->selectRaw('1')
             ->from('responsibility_assignments as order_ra')
@@ -305,11 +407,14 @@ class OrderResponsibilityScopeService
                 $platform->whereNotExists(function (QueryBuilder $scope): void {
                     $scope->selectRaw('1')->from('responsibility_assignment_platforms as order_platform_scope')
                         ->whereColumn('order_platform_scope.assignment_id', 'order_ra.id');
-                })->orWhereExists(function (QueryBuilder $scope) use ($platformColumn): void {
-                    $scope->selectRaw('1')->from('responsibility_assignment_platforms as order_platform_match')
-                        ->whereColumn('order_platform_match.assignment_id', 'order_ra.id')
-                        ->whereColumn('order_platform_match.marketplace_platform_id', $platformColumn);
                 });
+                if ($platformColumn !== null) {
+                    $platform->orWhereExists(function (QueryBuilder $scope) use ($platformColumn): void {
+                        $scope->selectRaw('1')->from('responsibility_assignment_platforms as order_platform_match')
+                            ->whereColumn('order_platform_match.assignment_id', 'order_ra.id')
+                            ->whereColumn('order_platform_match.marketplace_platform_id', $platformColumn);
+                    });
+                }
             })
             ->where(function (QueryBuilder $condition) use ($conditionColumn): void {
                 $condition->whereNotExists(fn (QueryBuilder $scope) => $scope->selectRaw('1')

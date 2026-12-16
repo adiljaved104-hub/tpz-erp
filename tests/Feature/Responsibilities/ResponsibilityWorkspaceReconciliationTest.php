@@ -386,4 +386,20 @@ class ResponsibilityWorkspaceReconciliationTest extends TestCase
         $this->assertSame('Restricted', collect($widget->instance()->overviewStats())->last()->getValue());
         $this->assertSame([], $widget->instance()->inactiveStockHolders());
     }
+
+    public function test_reconciliation_form_keeps_stale_review_open_with_a_meaningful_explanation(): void
+    {
+        $f = $this->fixture();
+        $plan = app(ResponsibilityStockReconciliationService::class)->preview($f['employee']->id, $f['owner']);
+        $f['inventory']->update(['available_quantity' => 9]);
+        $this->actingAs($f['owner']);
+        Livewire::test(ListResponsibilityAssignments::class)->callAction('reconcileStock', data: [
+            'employee_id' => $f['employee']->id, 'stock_plan' => $plan,
+            'rows' => [['balance_id' => $f['balance']->id, 'employee_id' => $f['destination']->employee->id]],
+            'reason' => 'Reviewed stock changed during confirmation', 'operation_key' => (string) Str::uuid(), 'reviewed' => true,
+        ])->assertHasActionErrors(['reconciliation'])->assertActionMounted('reconcileStock')
+            ->assertNotified('Stock reconciliation was not applied');
+        $this->assertSame(10, $f['balance']->fresh()->allocated_quantity);
+        $this->assertDatabaseCount('inventory_allocation_events', 0);
+    }
 }

@@ -48,7 +48,7 @@ class ResponsibilityStockReconciliationService
         $rows = InventoryAllocationBalance::query()
             ->when($balanceIds !== null, fn ($q) => $q->whereKey($balanceIds))
             ->whereHas('account', fn ($q) => $q->where('employee_id', $employeeId)->where('type', 'employee'))
-            ->where('allocated_quantity', '>', 0)->when($locked, fn ($q) => $q->lockForUpdate())
+            ->where(fn ($q) => $q->where('allocated_quantity', '>', 0)->orWhere('reserved_quantity', '>', 0))->when($locked, fn ($q) => $q->lockForUpdate())
             ->with($locked ? [] : ['account', 'inventory.product', 'inventory.warehouse'])
             ->orderBy('product_inventory_id')->orderBy('account_id')->get();
         if ($rows->count() > 250) {

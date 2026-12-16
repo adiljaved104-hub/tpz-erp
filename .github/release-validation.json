@@ -22,7 +22,7 @@
     "app/Services/Responsibilities/ResponsibilityStockReconciliationService.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "be321ad02138d275f269c92a43326681e225f84287232068d27c9c3b91a8d83b"
+      "sha256": "9b66001c128d674def85650f0a1d415183dbf78bf6d0789ebb30eda6ceae3a7d"
     },
     "app/Services/Responsibilities/ResponsibilityStockTransitionService.php": {
       "kind": "protected",
@@ -32,7 +32,7 @@
     "tests/Feature/Responsibilities/ResponsibilityWorkspaceReconciliationTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "4dd33404144b9b3491bb28d58765f5c39c7b382c9281fcc4cd9fcce40d556def"
+      "sha256": "20d5ba611525a59c68cde1003bb13d9ca9eacb0f23f3a955fd098928b85c7b65"
     },
     "tests/Support/ResponsibilityReconciliationConcurrencyProbe.php": {
       "kind": "protected",

@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\ResponsibilityAssignments;
 
 use App\Enums\EmployeeRole;
+use App\Exceptions\DuplicateActiveResponsibilityException;
+use App\Exceptions\InvalidResponsibilityScopeException;
 use App\Models\Employee;
 use App\Models\InventoryAllocationAccount;
 use App\Models\User;
@@ -22,6 +24,14 @@ use Illuminate\Validation\ValidationException;
 
 class ResponsibilityWorkspaceActions
 {
+    public static function reject(ValidationException|InvalidResponsibilityScopeException|DuplicateActiveResponsibilityException $exception, $livewire, string $title): never
+    {
+        $errors = $exception instanceof ValidationException ? $exception->errors() : ['assignments' => [$exception->getMessage()]];
+        Notification::make()->danger()->title($title)->body(collect($errors)->flatten()->join(' '))->send();
+        $path = $livewire->getSchema($livewire->getMountedActionSchemaName())->getStatePath();
+        throw ValidationException::withMessages(collect($errors)->mapWithKeys(fn (array $messages, string $key): array => ["{$path}.{$key}" => $messages])->all());
+    }
+
     public static function reconcile(): Action
     {
         return Action::make('reconcileStock')->label('Stock ownership / Reconciliation')->icon('heroicon-o-arrows-right-left')->color('gray')
@@ -38,7 +48,7 @@ class ResponsibilityWorkspaceActions
             ->modalDescription('Review existing employee custody after a scope change. Each selected destination must have current operational responsibility. Ended assignments remain historical; no scope, physical stock or reservation changes are made. Marketplace, reserved, QC, damaged and held stock stays blocked.')
             ->schema([
                 Select::make('employee_id')->label('Current stock holder')->required()->searchable()->live()
-                    ->options(fn () => Employee::query()->whereIn('id', InventoryAllocationAccount::query()->select('employee_id')->where('type', 'employee')->whereHas('balances', fn ($q) => $q->where('allocated_quantity', '>', 0)))->orderBy('name')->get(['id', 'name', 'status'])->mapWithKeys(fn ($employee) => [$employee->id => $employee->name.($employee->status ? '' : ' (Inactive)')]))
+                    ->options(fn () => Employee::query()->whereIn('id', InventoryAllocationAccount::query()->select('employee_id')->where('type', 'employee')->whereHas('balances', fn ($q) => $q->where('allocated_quantity', '>', 0)->orWhere('reserved_quantity', '>', 0)))->orderBy('name')->get(['id', 'name', 'status'])->mapWithKeys(fn ($employee) => [$employee->id => $employee->name.($employee->status ? '' : ' (Inactive)')]))
                     ->afterStateUpdated(function ($state, Set $set): void {
                         $plan = $state ? app(ResponsibilityStockReconciliationService::class)->preview((int) $state, auth()->user()) : [];
                         $set('stock_plan', $plan);
@@ -68,17 +78,21 @@ class ResponsibilityWorkspaceActions
                 Checkbox::make('reviewed')->label('I reviewed each selected source, destination and unchanged physical/reserved stock')->accepted()->required(),
             ])
             ->modalSubmitActionLabel('Confirm reviewed allocation transfers')
-            ->action(function (array $data): void {
-                $targets = [];
-                foreach ($data['rows'] ?? [] as $row) {
-                    if (! empty($row['employee_id'])) {
-                        if (isset($targets[(int) $row['balance_id']])) {
-                            throw ValidationException::withMessages(['rows' => 'A source row may only be selected once.']);
+            ->action(function (array $data, $livewire): void {
+                try {
+                    $targets = [];
+                    foreach ($data['rows'] ?? [] as $row) {
+                        if (! empty($row['employee_id'])) {
+                            if (isset($targets[(int) $row['balance_id']])) {
+                                throw ValidationException::withMessages(['rows' => 'A source row may only be selected once.']);
+                            }
+                            $targets[(int) $row['balance_id']] = (int) $row['employee_id'];
                         }
-                        $targets[(int) $row['balance_id']] = (int) $row['employee_id'];
                     }
+                    app(ResponsibilityStockReconciliationService::class)->reconcile((int) $data['employee_id'], $targets, $data['stock_plan'], $data['reason'], $data['operation_key'], auth()->user());
+                } catch (ValidationException $exception) {
+                    self::reject($exception, $livewire, 'Stock reconciliation was not applied');
                 }
-                app(ResponsibilityStockReconciliationService::class)->reconcile((int) $data['employee_id'], $targets, $data['stock_plan'], $data['reason'], $data['operation_key'], auth()->user());
                 Notification::make()->success()->title('Reviewed stock allocations reconciled')->body('Allocation custody updated once. Physical quantities, reservations and responsibility history are unchanged.')->send();
             });
     }

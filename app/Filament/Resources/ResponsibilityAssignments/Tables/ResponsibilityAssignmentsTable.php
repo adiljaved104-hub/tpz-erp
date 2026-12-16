@@ -20,6 +20,7 @@ use App\Enums\ResponsibilityAssignmentStatus;
 use App\Enums\ResponsibilityPermission;
 use App\Exceptions\DuplicateActiveResponsibilityException;
 use App\Exceptions\InvalidResponsibilityScopeException;
+use App\Filament\Resources\ResponsibilityAssignments\ResponsibilityWorkspaceActions;
 use App\Models\Employee;
 use App\Models\MarketplacePlatform;
 use App\Models\Product;
@@ -222,8 +223,12 @@ class ResponsibilityAssignmentsTable
                     ])
                     ->modalContent(fn (Collection $records) => view('filament.pages.partials.responsibility-stock-batch-plan', ['assignments' => $records]))
                     ->deselectRecordsAfterCompletion()
-                    ->action(function (Collection $records, array $data): void {
-                        app(ResponsibilityStockTransitionService::class)->transferBatch($records, (int) $data['employee_id'], $data['reason'], $data['operation_key'], $data['stock_plans'], auth()->user(), (bool) ($data['with_stock'] ?? false));
+                    ->action(function (Collection $records, array $data, $livewire): void {
+                        try {
+                            app(ResponsibilityStockTransitionService::class)->transferBatch($records, (int) $data['employee_id'], $data['reason'], $data['operation_key'], $data['stock_plans'], auth()->user(), (bool) ($data['with_stock'] ?? false));
+                        } catch (ValidationException|InvalidResponsibilityScopeException|DuplicateActiveResponsibilityException $exception) {
+                            ResponsibilityWorkspaceActions::reject($exception, $livewire, 'Selected responsibilities were not reassigned');
+                        }
                         Notification::make()->success()->title('Selected responsibilities reassigned')->send();
                     }),
                 BulkAction::make('deactivateSelected')
@@ -240,9 +245,9 @@ class ResponsibilityAssignmentsTable
                             ->maxLength(2000),
                     ])
                     ->visible(fn (): bool => ($user = auth()->user()) instanceof User
-                        && app(ResponsibilityAuthorization::class)->allows($user, ResponsibilityPermission::Deactivate))
+                    && app(ResponsibilityAuthorization::class)->allows($user, ResponsibilityPermission::Deactivate))
                     ->authorize(fn (): bool => ($user = auth()->user()) instanceof User
-                        && app(ResponsibilityAuthorization::class)->allows($user, ResponsibilityPermission::Deactivate))
+                    && app(ResponsibilityAuthorization::class)->allows($user, ResponsibilityPermission::Deactivate))
                     ->deselectRecordsAfterCompletion()
                     ->action(function (Collection $records, array $data): void {
                         $user = auth()->user();

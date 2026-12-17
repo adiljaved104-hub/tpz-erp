@@ -191,7 +191,7 @@ class InventoryAllocationBreakdownReadService
         return $account === null ? 'Allocation account unavailable' : $this->accountLabelForAccount($account);
     }
 
-    private function accountLabelForAccount(InventoryAllocationAccount $account): string
+    public function accountLabelForAccount(InventoryAllocationAccount $account, bool $includeEmployeeCode = true): string
     {
         if ($account?->is_system) {
             return 'System / Unallocated';
@@ -199,9 +199,9 @@ class InventoryAllocationBreakdownReadService
 
         if ($account?->employee !== null) {
             $employee = $account->employee;
-            $label = trim(collect([$employee->employee_id, $employee->name])->filter()->implode(' · '));
+            $label = $includeEmployeeCode ? trim(collect([$employee->employee_id, $employee->name])->filter()->implode(' · ')) : $employee->name;
 
-            return $label.($employee->status ? '' : ' (Inactive)');
+            return $label.($employee->status ? '' : ' (Inactive)').($account->status ? '' : ' (Account inactive)');
         }
 
         if ($account?->team !== null) {

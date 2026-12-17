@@ -7,6 +7,7 @@ use App\Exceptions\LastOwnerException;
 use App\Models\Employee;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\Responsibilities\ResponsibilityStockReconciliationService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
@@ -17,6 +18,7 @@ class SetEmployeeStatus
     public function handle(Employee $employee, bool $active, User $actor): Employee
     {
         return DB::transaction(function () use ($employee, $active, $actor): Employee {
+            DB::table('reference_sequences')->where('key', 'responsibility_assignment')->lockForUpdate()->first();
             $employee = Employee::query()->lockForUpdate()->findOrFail($employee->getKey());
 
             if (! $actor->can('changeStatus', $employee)) {
@@ -38,12 +40,15 @@ class SetEmployeeStatus
                 User::query()->find($employee->user_id)?->tokens()->delete();
             }
 
-            $this->activity->log('employee.status_changed', $actor, $employee, [
+            $statusAudit = $this->activity->log('employee.status_changed', $actor, $employee, [
                 'from_active' => $oldStatus,
                 'to_active' => $active,
             ]);
+            if ($oldStatus && ! $active) {
+                app(ResponsibilityStockReconciliationService::class)->handover($employee, $actor, 'Confirmed employee deactivation', 'employee-status:'.$statusAudit->id);
+            }
 
             return $employee;
-        });
+        }, 5);
     }
 }

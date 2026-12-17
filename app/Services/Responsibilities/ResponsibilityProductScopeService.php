@@ -130,13 +130,29 @@ class ResponsibilityProductScopeService
             return $query->whereRaw('1 = 0');
         }
 
-        return $query->whereExists(function (Builder $assignment) use ($employeeIds, $inventoryAlias): void {
+        return $this->inventoryScope($query, $inventoryAlias, $employeeIds);
+    }
+
+    /** Match the original exact dimensions for an audited handover, including ended scope. */
+    public function applyInventoriesForAssignments(Builder $query, string $inventoryAlias, array $assignmentIds): Builder
+    {
+        return $this->inventoryScope($query, $inventoryAlias, [], $assignmentIds);
+    }
+
+    private function inventoryScope(Builder $query, string $inventoryAlias, array $employeeIds, ?array $assignmentIds = null): Builder
+    {
+        return $query->whereExists(function (Builder $assignment) use ($employeeIds, $inventoryAlias, $assignmentIds): void {
             $assignment->selectRaw('1')
-                ->from('responsibility_assignments as inventory_ra')
-                ->whereIn('inventory_ra.employee_id', $employeeIds)
-                ->where('inventory_ra.status', ResponsibilityAssignmentStatus::Active->value)
-                ->whereNull('inventory_ra.ended_at')
-                ->where('inventory_ra.effective_at', '<=', now())
+                ->from('responsibility_assignments as inventory_ra');
+            if ($assignmentIds !== null) {
+                $assignment->whereIn('inventory_ra.id', $assignmentIds);
+            } else {
+                $assignment->whereIn('inventory_ra.employee_id', $employeeIds)
+                    ->where('inventory_ra.status', ResponsibilityAssignmentStatus::Active->value)
+                    ->whereNull('inventory_ra.ended_at')
+                    ->where('inventory_ra.effective_at', '<=', now());
+            }
+            $assignment
                 ->where(function (Builder $platform) use ($inventoryAlias): void {
                     $platform->whereNotExists(fn (Builder $scope) => $scope->selectRaw('1')
                         ->from('responsibility_assignment_platforms as inventory_platform_none')

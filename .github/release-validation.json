@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "reason": "Make handover review understandable by displaying catalogue names alongside SKUs, including Owner exceptions; align Staging separators with accepted Main.",
-  "validation": "Require current-base ERP CI and locked Pint. Focused modal regression asserts name and SKU, exception label, unchanged exact review payload, physical stock and allocation events.",
-  "recovery": "Display-only change; preserve reconciliation and permission services, dependencies, database and frontend assets. No stock transfers or deployment authorized by this declaration.",
+  "reason": "Show personal allocation totals and per-warehouse reservation quantities in Product Details; distinguish selected-location cost from weighted cost across authorized locations.",
+  "validation": "Require current-base ERP CI and locked Pint. Focused Livewire tests cover two-location owner totals and costs plus employee reservation breakdown and financial privacy.",
+  "recovery": "Read-only display change; preserve current inventory authorization, allocation ledger, responsibilities, database, dependencies and frontend assets. Revert the feature commit if rendering fails.",
   "files": {
-    "tests/Feature/Responsibilities/ResponsibilityWorkspaceReconciliationTest.php": {
+    "tests/Feature/Inventory/Workspace209Test.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "0b659913bcd805b050bad5ca65e4c0ac2df017f6571c2e9e9755a126b61711bd"
+      "sha256": "6303c609de14afa2d40e82563eab70c9b933316db5f670aa3fdad828e4cf3be5"
     }
   },
   "migrations": {}

@@ -150,13 +150,21 @@ class Workspace209Test extends TestCase
         $f = $this->responsibilityFoundation(10, 2);
         app(ResponsibilityAssignmentService::class)->create($this->assignmentData($f), $f['owner']);
         $this->balance($f['employee']->id, $f['inventory'], 4, 1);
+        $other = ProductInventory::factory()->create(['product_id' => $f['product']->id, 'available_quantity' => 3, 'reserved_quantity' => 0]);
+        $this->balance($f['employee']->id, $other, 1, 0);
         EmployeePermissionOverride::query()->create(['employee_id' => $f['employee']->id, 'permission_key' => 'inventory.view', 'effect' => 'allow', 'granted_by_user_id' => $f['owner']->id, 'reason' => 'Scoped inventory view fixture']);
         foreach (['inventory.view_financials', 'purchase.view_cost_history'] as $key) {
             EmployeePermissionOverride::query()->create(['employee_id' => $f['employee']->id, 'permission_key' => $key, 'effect' => 'deny', 'granted_by_user_id' => $f['owner']->id, 'reason' => 'Privacy fixture']);
         }
         $this->actingAs($f['employee']->user);
-        Livewire::test(WorkspaceStockTable::class, ['mode' => 'mine'])->assertViewHas('summary', fn ($s) => $s['held'] === 4 && $s['sellable'] === 3)
-            ->assertDontSee('Average cost / value')->assertDontSee('125.00')->call('purchaseHistory', $f['inventory']->id)->assertForbidden();
+        Livewire::test(WorkspaceStockTable::class, ['mode' => 'mine'])->assertViewHas('summary', fn ($s) => $s['held'] === 5 && $s['sellable'] === 4)
+            ->call('details', $f['inventory']->id)
+            ->assertViewHas('detailOwnAllocated', 5)
+            ->assertViewHas('detailOwnReserved', 1)
+            ->assertViewHas('detailOwnAvailable', 4)
+            ->assertViewHas('detailOwnByLocation', fn ($balances) => $balances->get($f['inventory']->id)->reserved_quantity === 1 && $balances->get($other->id)->reserved_quantity === 0)
+            ->assertSee($f['inventory']->warehouse->name)->assertSee($other->warehouse->name)
+            ->assertDontSee('Weighted Avg. Cost')->assertDontSee('125.00')->call('purchaseHistory', $f['inventory']->id)->assertForbidden();
     }
 
     public function test_unrelated_inventory_cannot_be_opened_by_a_forged_id(): void
@@ -428,7 +436,7 @@ class Workspace209Test extends TestCase
     public function test_scoped_product_locations_can_open_independently_of_table_filters(): void
     {
         $f = $this->responsibilityFoundation(10, 0);
-        $other = ProductInventory::factory()->create(['product_id' => $f['product']->id, 'available_quantity' => 7, 'reserved_quantity' => 0]);
+        $other = ProductInventory::factory()->create(['product_id' => $f['product']->id, 'available_quantity' => 7, 'reserved_quantity' => 0, 'average_cost' => '200.0000']);
         $this->balance($f['owner']->employee->id, $f['inventory'], 2, 0);
         $this->balance($f['owner']->employee->id, $other, 7, 0);
         $this->actingAs($f['owner']);
@@ -436,7 +444,12 @@ class Workspace209Test extends TestCase
             ->set('location', (string) $f['inventory']->warehouse_id)->call('applyFilters')
             ->assertViewHas('summary', fn ($summary) => $summary['held'] === 2)
             ->call('details', $other->id)->assertViewHas('details', fn ($record) => $record->id === $other->id)
-            ->assertViewHas('detailOwn', fn ($balance) => $balance->allocated_quantity === 7)
+            ->assertViewHas('detailOwnByLocation', fn ($balances) => $balances->get($f['inventory']->id)->allocated_quantity === 2 && $balances->get($other->id)->allocated_quantity === 7)
+            ->assertViewHas('detailOwnAllocated', 9)
+            ->assertViewHas('detailOwnReserved', 0)
+            ->assertViewHas('detailOwnAvailable', 9)
+            ->assertViewHas('detailCost', '200.0000')
+            ->assertViewHas('detailWeightedCost', fn ($cost) => abs($cost - (2650 / 17)) < 0.0001)
             ->assertViewHas('summary', fn ($summary) => $summary['held'] === 2);
     }
 

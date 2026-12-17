@@ -1,9 +1,19 @@
 {
   "version": 1,
-  "reason": "Owner accepts Staging weather471c6dae for Islamabad/Dubai and authorizes weather-only protected Main promotion preparation, not merge/deployment. Preserve Main styling, operational fixes, dependency and governance baselines.",
-  "validation": "Exact identity of nineteen accepted weather blobs verified; sixteen renderer tests/native Chrome and provider/privacy/stream/schema evidence reused. Locked Pint and three focused workflow-contract tests passed. Existing consolidated Main CI adds weather checks and retains exact-asset provenance; mandatory current-base ERP/Pint required.",
-  "recovery": "Main merge/deploy remains separately Owner gated. Two unchanged accepted additive weather migrations, default OFF/no credentials copied. Future exact private verified DB/env/source/runtime/public-build backups, dual locks/current fences, bounded drain/restore/FPM/health and forward recovery required. No automatic restore or activation.",
+  "reason": "Owner accepts Staging weather471c6dae and additionally authorizes the scoped Vite 8.3.7 security patch for GHSA-p4f5-76q4-ffq7 with only required transitive changes. Protected Main merge/deployment still requires new exact approval. Preserve Main styling, operational fixes, Composer and governance.",
+  "validation": "Reuse accepted weather/provider/privacy/schema evidence. Patched locked install with scripts disabled, unchanged high-severity npm audit and sixteen lifecycle tests pass. Vite 8.3.7, Rolldown/platform bindings 1.2.18, OXC types 0.156.0, PostCSS 8.5.32 and required nanoid 3.3.20 only; compatible dependencies retained. Mandatory current-head ERP/Pint and fresh Main-specific CI assets required; no audit waiver.",
+  "recovery": "Main merge/deploy remains separately Owner gated. Two unchanged accepted additive weather migrations, default OFF/no credentials copied. Exact verified DB/env/source/runtime/public-build backups, dual locks/current fences, bounded drain/restore/FPM/health and forward recovery required. Bind exact approved package/lock hashes; no remote npm install, Composer change, automatic restore or activation.",
   "files": {
+    "package.json": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "adedeb5e297a5916cb6b91e6b88ec06090f5dc92e3a87949e87c83b600eb1325"
+    },
+    "package-lock.json": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "8bbd98b309b7792ea31ef979ef576ec5a8d065b723752e700dab5bd5fec670eb"
+    },
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",

@@ -73,6 +73,11 @@
       "kind": "protected",
       "status": "A",
       "sha256": "7420b9cc2cd21ca912cc707bbad7353e6c3c3f136b42ff8154401156819188f0"
+    },
+    ".github/workflows/ai-assistant-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "f65db2390b0ab092f5ea64c731dcffb47f69462a488783ba4c10d535af084906"
     }
   },
   "migrations": {}

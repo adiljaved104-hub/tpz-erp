@@ -121,7 +121,7 @@
                         <div><small>Reserved</small><button class="tpz-ref-link" wire:click="detailSection('reservations')">{{ number_format((int) $detailTotals['reserved']) }}</button></div>
                         <div><small>Available</small><strong>{{ number_format((int) $detailTotals['sellable']) }}</strong></div>
                         @if($costHistory)<div class="tpz-ref-gold"><small>Latest Purchase Cost</small><strong>{{ $latestPurchaseData?->latestReceivedCost === null ? '—' : \App\Support\AedMoney::format($latestPurchaseData->latestReceivedCost) }}</strong></div>@endif
-                        @if($financial)<div><small>Avg. Cost (Selected Location)</small><strong>{{ $detailCost === null ? '—' : \App\Support\AedMoney::format($detailCost) }}</strong></div><div><small>Weighted Avg. Cost (Authorized Locations)</small><strong>{{ $detailWeightedCost === null ? "—" : \App\Support\AedMoney::format((string) $detailWeightedCost) }}</strong></div><div><small>Inventory Value</small><strong>{{ \App\Support\AedMoney::format((string) $detailTotalValue) }}</strong></div>@endif
+                        @if($financial)<div><small>Avg. Cost (Selected Location)</small><strong>{{ $detailCost === null ? '—' : \App\Support\AedMoney::format($detailCost) }}</strong></div><div><small>Weighted Avg. Cost (Authorized Locations)</small><strong>{{ $detailWeightedCost === null ? "—" : \App\Support\AedMoney::format((string) $detailWeightedCost) }}</strong></div><div><small>Inventory Value</small><strong>{{ $detailTotalValue === null ? '—' : \App\Support\AedMoney::format((string) $detailTotalValue) }}</strong></div>@endif
                     </div>
                 </div>
                 @endunless
@@ -185,7 +185,7 @@
                                         <td><button type="button" class="tpz-stock-view" wire:click="quickView({{ $place->id }})"><x-filament::icon icon="heroicon-o-eye" class="size-4"/> Quick View</button></td>
                                     </tr>
                                 @empty<tr><td colspan="7">No authorized locations.</td></tr>@endforelse</tbody>
-                                <tfoot><tr><th>Total</th><th>{{ number_format((int) $detailTotals['held']) }}</th><th>{{ number_format((int) $detailTotals['reserved']) }}</th><th>{{ number_format((int) $detailTotals['sellable']) }}</th>@if($financial)<th>—</th><th>{{ \App\Support\AedMoney::format((string) $detailTotalValue) }}</th>@endif<th></th></tr></tfoot>
+                                <tfoot><tr><th>Total</th><th>{{ number_format((int) $detailTotals['held']) }}</th><th>{{ number_format((int) $detailTotals['reserved']) }}</th><th>{{ number_format((int) $detailTotals['sellable']) }}</th>@if($financial)<th>—</th><th>{{ $detailTotalValue === null ? '—' : \App\Support\AedMoney::format((string) $detailTotalValue) }}</th>@endif<th></th></tr></tfoot>
                             </table></div>
                         </section>
                         @if($costHistory)<section class="tpz-stock-detail-card tpz-ref-latest">

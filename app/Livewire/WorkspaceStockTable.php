@@ -400,7 +400,8 @@ class WorkspaceStockTable extends Component
         $detailRowCosts = $financial && $detailLocations->isNotEmpty()
             ? DB::table('product_inventories')->whereIn('id', $detailLocations->modelKeys())->pluck('average_cost', 'id')
             : collect();
-        $detailTotalValue = $financial
+        $detailHasUnknownCost = $financial && $detailLocations->contains(fn ($item) => (int) $item->available_quantity > 0 && $detailRowCosts->get($item->id) === null);
+        $detailTotalValue = $financial && ! $detailHasUnknownCost
             ? $detailLocations->sum(fn ($item) => (float) ($detailRowCosts->get($item->id) ?? 0) * (int) $item->available_quantity)
             : null;
         $latestPurchaseData = $details && $costHistory
@@ -455,7 +456,7 @@ class WorkspaceStockTable extends Component
             'detailOwnAllocated' => $detailOwnByLocation->sum('allocated_quantity'),
             'detailOwnReserved' => $detailOwnByLocation->sum('reserved_quantity'),
             'detailOwnAvailable' => $detailOwnByLocation->sum(fn ($row) => max(0, (int) $row->allocated_quantity - (int) $row->reserved_quantity)),
-            'detailWeightedCost' => $financial && $detailTotals['held'] > 0 ? $detailTotalValue / $detailTotals['held'] : null,
+            'detailWeightedCost' => $detailTotalValue !== null && $detailTotals['held'] > 0 ? $detailTotalValue / $detailTotals['held'] : null,
             'detailCost' => $financial && $details ? DB::table('product_inventories')->where('id', $details->id)->value('average_cost') : null,
             'showProductResponsibilities' => $details && $user->employee?->role === EmployeeRole::Owner && ResponsibilityAssignmentResource::canViewAny(),
             'productResponsibilities' => $details && $user->employee?->role === EmployeeRole::Owner && ResponsibilityAssignmentResource::canViewAny()

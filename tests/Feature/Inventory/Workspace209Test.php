@@ -453,6 +453,26 @@ class Workspace209Test extends TestCase
             ->assertViewHas('summary', fn ($summary) => $summary['held'] === 2);
     }
 
+    public function test_product_details_preserve_unknown_costs_across_authorized_locations(): void
+    {
+        $f = $this->responsibilityFoundation(10, 0);
+        $other = ProductInventory::factory()->create(['product_id' => $f['product']->id, 'available_quantity' => 10, 'reserved_quantity' => 0, 'average_cost' => null]);
+        $this->actingAs($f['owner']);
+
+        Livewire::test(WorkspaceStockTable::class)
+            ->call('details', $f['inventory']->id)
+            ->assertViewHas('detailCost', '125.0000')
+            ->assertViewHas('detailWeightedCost', fn ($cost) => $cost === null)
+            ->assertViewHas('detailTotalValue', fn ($value) => $value === null);
+
+        $f['inventory']->update(['average_cost' => null]);
+        Livewire::test(WorkspaceStockTable::class)
+            ->call('details', $other->id)
+            ->assertViewHas('detailCost', fn ($cost) => $cost === null)
+            ->assertViewHas('detailWeightedCost', fn ($cost) => $cost === null)
+            ->assertViewHas('detailTotalValue', fn ($value) => $value === null);
+    }
+
     public function test_unapproved_actor_cannot_move_brand_scope_or_allocations(): void
     {
         $f = $this->responsibilityFoundation();

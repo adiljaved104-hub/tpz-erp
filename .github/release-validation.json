@@ -1,13 +1,13 @@
 {
   "version": 1,
   "reason": "Show personal allocation totals and per-warehouse reservation quantities in Product Details; distinguish selected-location cost from weighted cost across authorized locations.",
-  "validation": "Require current-base Main ERP CI and locked Pint. Reuse accepted focused Livewire tests for two-location owner totals and costs plus employee reservation breakdown and financial privacy.",
+  "validation": "Require current-base Main ERP CI and locked Pint. Reuse accepted allocation and financial privacy coverage; test mixed and entirely unknown positive-stock location costs without inventing a weighted cost or inventory value.",
   "recovery": "Read-only display change; preserve current inventory authorization, allocation ledger, responsibilities, database, dependencies and frontend assets. Revert the feature commit if rendering fails.",
   "files": {
     "tests/Feature/Inventory/Workspace209Test.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "6303c609de14afa2d40e82563eab70c9b933316db5f670aa3fdad828e4cf3be5"
+      "sha256": "cd9b93e3599450787e94d3d81dffc6b58066027acdefacfb537e12ce4f9713f6"
     }
   },
   "migrations": {}

@@ -389,6 +389,7 @@ class WorkspaceStockTable extends Component
         $details = $this->detailsId ? $this->query(false)->findOrFail($this->detailsId) : null;
         $details?->load('product');
         $detailLocations = $details ? $this->query(false)->where('product_inventories.product_id', $details->product_id)->get() : collect();
+        $detailOwnByLocation = $details ? $service->metrics($user, collect($detailLocations->modelKeys())) : collect();
         // Only totals within the current user's authorized location scope. This is
         // an aggregate of physical pools, never a sum of employee allocations.
         $detailTotals = [
@@ -399,7 +400,8 @@ class WorkspaceStockTable extends Component
         $detailRowCosts = $financial && $detailLocations->isNotEmpty()
             ? DB::table('product_inventories')->whereIn('id', $detailLocations->modelKeys())->pluck('average_cost', 'id')
             : collect();
-        $detailTotalValue = $financial
+        $detailHasUnknownCost = $financial && $detailLocations->contains(fn ($item) => (int) $item->available_quantity > 0 && $detailRowCosts->get($item->id) === null);
+        $detailTotalValue = $financial && ! $detailHasUnknownCost
             ? $detailLocations->sum(fn ($item) => (float) ($detailRowCosts->get($item->id) ?? 0) * (int) $item->available_quantity)
             : null;
         $latestPurchaseData = $details && $costHistory
@@ -450,7 +452,11 @@ class WorkspaceStockTable extends Component
             'reserveLocations' => $this->detailTab === 'reserve' ? $detailLocations->mapWithKeys(fn ($row) => [$row->id => $manual->available($user, $row)])->filter(fn ($quantity) => $quantity > 0) : collect(),
             'detailRowCosts' => $detailRowCosts, 'detailTotalValue' => $detailTotalValue,
             'latestPurchaseData' => $latestPurchaseData, 'inTransit' => $inTransit,
-            'detailOwn' => $details ? $service->metrics($user, collect([$details->id]))->get($details->id) : null,
+            'detailOwnByLocation' => $detailOwnByLocation,
+            'detailOwnAllocated' => $detailOwnByLocation->sum('allocated_quantity'),
+            'detailOwnReserved' => $detailOwnByLocation->sum('reserved_quantity'),
+            'detailOwnAvailable' => $detailOwnByLocation->sum(fn ($row) => max(0, (int) $row->allocated_quantity - (int) $row->reserved_quantity)),
+            'detailWeightedCost' => $detailTotalValue !== null && $detailTotals['held'] > 0 ? $detailTotalValue / $detailTotals['held'] : null,
             'detailCost' => $financial && $details ? DB::table('product_inventories')->where('id', $details->id)->value('average_cost') : null,
             'showProductResponsibilities' => $details && $user->employee?->role === EmployeeRole::Owner && ResponsibilityAssignmentResource::canViewAny(),
             'productResponsibilities' => $details && $user->employee?->role === EmployeeRole::Owner && ResponsibilityAssignmentResource::canViewAny()

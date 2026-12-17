@@ -121,7 +121,7 @@
                         <div><small>Reserved</small><button class="tpz-ref-link" wire:click="detailSection('reservations')">{{ number_format((int) $detailTotals['reserved']) }}</button></div>
                         <div><small>Available</small><strong>{{ number_format((int) $detailTotals['sellable']) }}</strong></div>
                         @if($costHistory)<div class="tpz-ref-gold"><small>Latest Purchase Cost</small><strong>{{ $latestPurchaseData?->latestReceivedCost === null ? '—' : \App\Support\AedMoney::format($latestPurchaseData->latestReceivedCost) }}</strong></div>@endif
-                        @if($financial)<div><small>Avg. Cost (Selected Location)</small><strong>{{ $detailCost === null ? '—' : \App\Support\AedMoney::format($detailCost) }}</strong></div><div><small>Inventory Value</small><strong>{{ \App\Support\AedMoney::format((string) $detailTotalValue) }}</strong></div>@endif
+                        @if($financial)<div><small>Avg. Cost (Selected Location)</small><strong>{{ $detailCost === null ? '—' : \App\Support\AedMoney::format($detailCost) }}</strong></div><div><small>Weighted Avg. Cost (Authorized Locations)</small><strong>{{ $detailWeightedCost === null ? "—" : \App\Support\AedMoney::format((string) $detailWeightedCost) }}</strong></div><div><small>Inventory Value</small><strong>{{ $detailTotalValue === null ? '—' : \App\Support\AedMoney::format((string) $detailTotalValue) }}</strong></div>@endif
                     </div>
                 </div>
                 @endunless
@@ -185,7 +185,7 @@
                                         <td><button type="button" class="tpz-stock-view" wire:click="quickView({{ $place->id }})"><x-filament::icon icon="heroicon-o-eye" class="size-4"/> Quick View</button></td>
                                     </tr>
                                 @empty<tr><td colspan="7">No authorized locations.</td></tr>@endforelse</tbody>
-                                <tfoot><tr><th>Total</th><th>{{ number_format((int) $detailTotals['held']) }}</th><th>{{ number_format((int) $detailTotals['reserved']) }}</th><th>{{ number_format((int) $detailTotals['sellable']) }}</th>@if($financial)<th>—</th><th>{{ \App\Support\AedMoney::format((string) $detailTotalValue) }}</th>@endif<th></th></tr></tfoot>
+                                <tfoot><tr><th>Total</th><th>{{ number_format((int) $detailTotals['held']) }}</th><th>{{ number_format((int) $detailTotals['reserved']) }}</th><th>{{ number_format((int) $detailTotals['sellable']) }}</th>@if($financial)<th>—</th><th>{{ $detailTotalValue === null ? '—' : \App\Support\AedMoney::format((string) $detailTotalValue) }}</th>@endif<th></th></tr></tfoot>
                             </table></div>
                         </section>
                         @if($costHistory)<section class="tpz-stock-detail-card tpz-ref-latest">
@@ -208,8 +208,14 @@
                             @if(!$breakdown['reconciled'])<p class="tpz-ref-warning">Ledger coverage difference: {{ $breakdown['allocation_gap'] }}; reservation difference: {{ $breakdown['reserved_gap'] }}. May include transfer holds. No balances changed.</p>@endif
                         </section>@endif
                         <section class="tpz-stock-detail-card tpz-ref-personal">
-                            <h3><x-filament::icon icon="heroicon-o-user-circle" class="size-5"/> Current Employee Allocation</h3>
-                            <div class="tpz-ref-personal-values"><div><small>Allocated</small><strong>{{ number_format((int) $detailOwn?->allocated_quantity) }}</strong></div><div><small>Reserved</small><strong>{{ number_format((int) $detailOwn?->reserved_quantity) }}</strong></div><div><small>Available</small><strong>{{ number_format(max(0, (int) $detailOwn?->allocated_quantity - (int) $detailOwn?->reserved_quantity)) }}</strong></div></div>
+                            <h3><x-filament::icon icon="heroicon-o-user-circle" class="size-5"/> Current Employee Allocation (All Authorized Locations)</h3>
+                            <div class="tpz-ref-personal-values"><div><small>Allocated</small><strong>{{ number_format($detailOwnAllocated) }}</strong></div><div><small>Reserved</small><strong>{{ number_format($detailOwnReserved) }}</strong></div><div><small>Available</small><strong>{{ number_format($detailOwnAvailable) }}</strong></div></div>
+                            <ul class="tpz-stock-note">
+                                @foreach($detailLocations as $location)
+                                    @php($own = $detailOwnByLocation->get($location->id))
+                                    <li>{{ $location->warehouse?->name }}: {{ (int) $own?->allocated_quantity }} allocated, {{ (int) $own?->reserved_quantity }} reserved</li>
+                                @endforeach
+                            </ul>
                             <p class="tpz-stock-note">Your personal allocation is included in the physical stock pool, not added to it.</p>
                         </section>
                         @if($showProductResponsibilities)

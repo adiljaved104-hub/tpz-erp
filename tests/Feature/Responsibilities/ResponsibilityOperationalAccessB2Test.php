@@ -95,11 +95,11 @@ class ResponsibilityOperationalAccessB2Test extends TestCase
         return $f;
     }
 
-    private function handover(array $f): void
+    private function handover(array $f, bool $automaticHandover = true): void
     {
         app(ResponsibilityAssignmentService::class)->transfer($f['assignment'], new TransferResponsibilityAssignmentData(
-            $f['successor']->employee->id, 'Synthetic B2 responsibility only handover', (string) Str::uuid(),
-        ), $f['owner']);
+            $f['successor']->employee->id, 'Synthetic B2 responsibility handover', (string) Str::uuid(),
+        ), $f['owner'], automaticHandover: $automaticHandover);
     }
 
     private function request(array $f, $actor = null, int $quantity = 6)
@@ -115,7 +115,8 @@ class ResponsibilityOperationalAccessB2Test extends TestCase
         $this->assertTrue($reads->inventoryIds($f['employee']->user)->exists());
         $before = DB::table('inventory_allocation_balances')->get()->map(fn ($r) => (array) $r)->all();
         $physical = $f['inventory']->getRawOriginal();
-        $this->handover($f);
+        // The existing scope-only mode still has its original strict contract.
+        $this->handover($f, automaticHandover: false);
         $this->assertFalse($reads->inventoryIds($f['employee']->user)->exists());
         $this->assertFalse($reads->locationVisibleInventoryIds($f['employee']->user)->exists());
         $this->assertFalse(app(InventoryReadService::class)->inventories($f['employee']->user)->exists());
@@ -123,6 +124,24 @@ class ResponsibilityOperationalAccessB2Test extends TestCase
         $this->assertFalse($reads->inventoryIds($f['successor'])->exists());
         $this->assertTrue(app(InventoryReadService::class)->inventories($f['successor'])->exists());
         $this->assertSame($before, DB::table('inventory_allocation_balances')->get()->map(fn ($r) => (array) $r)->all());
+        $this->assertEquals($physical, $f['inventory']->fresh()->getRawOriginal());
+        $this->assertFalse(app(InventoryAllocationService::class)->canConsumeFromAccount($f['employee']->user, $f['account'], $f['inventory']));
+        $this->assertFalse(app(InventoryAllocationService::class)->canConsumeFromAccount($f['successor'], $f['account'], $f['inventory']));
+    }
+
+    public function test_confirmed_automatic_handover_revokes_former_visibility_and_transfers_eligible_custody(): void
+    {
+        $f = $this->fixture();
+        $reads = app(EmployeeOwnedInventoryReadService::class);
+        $physical = $f['inventory']->getRawOriginal();
+        $this->handover($f);
+        $this->assertFalse($reads->inventoryIds($f['employee']->user)->exists());
+        $this->assertFalse($reads->locationVisibleInventoryIds($f['employee']->user)->exists());
+        $this->assertFalse(app(InventoryReadService::class)->inventories($f['employee']->user)->exists());
+        $this->assertTrue($reads->inventoryIds($f['successor'])->exists());
+        $this->assertTrue(app(InventoryReadService::class)->inventories($f['successor'])->exists());
+        $this->assertSame(0, (int) $f['account']->balances()->where('product_inventory_id', $f['inventory']->id)->sum('allocated_quantity'));
+        $this->assertSame(18, (int) $reads->balances($f['successor'])->where('product_inventory_id', $f['inventory']->id)->sum('allocated_quantity'));
         $this->assertEquals($physical, $f['inventory']->fresh()->getRawOriginal());
         $this->assertFalse(app(InventoryAllocationService::class)->canConsumeFromAccount($f['employee']->user, $f['account'], $f['inventory']));
         $this->assertFalse(app(InventoryAllocationService::class)->canConsumeFromAccount($f['successor'], $f['account'], $f['inventory']));
@@ -238,10 +257,16 @@ class ResponsibilityOperationalAccessB2Test extends TestCase
         $line = $request->sourceLines()->sole();
         app(StockRequestApprovalService::class)->decide($line, StockRequestSourceStatus::Approved, null, (string) Str::uuid(), $f['owner'], 2);
         app(StockRequestExecutionService::class)->approveAndTransfer($request->refresh(), (string) Str::uuid(), $f['owner']);
-        $before = DB::table('inventory_allocation_balances')->get()->map(fn ($r) => (array) $r)->all();
         $source = $line->fresh()->getRawOriginal();
         $execution = $request->execution()->sole()->getRawOriginal();
+        $physical = $f['inventory']->getRawOriginal();
         $this->handover($f);
+        // The completed two-unit receipt follows the eligible successor. The
+        // old request is still stale, and closing it must not post stock again.
+        $this->assertSame(0, (int) $f['account']->balances()->where('product_inventory_id', $f['inventory']->id)->sum('allocated_quantity'));
+        $this->assertSame(2, (int) app(EmployeeOwnedInventoryReadService::class)->balances($f['successor'])->where('product_inventory_id', $f['inventory']->id)->sum('allocated_quantity'));
+        $this->assertEquals($physical, $f['inventory']->fresh()->getRawOriginal());
+        $before = DB::table('inventory_allocation_balances')->get()->map(fn ($r) => (array) $r)->all();
         try {
             app(StockRequestExecutionService::class)->approveAndTransfer($request->refresh(), (string) Str::uuid(), $f['owner'], [$line->id => 1]);
             $this->fail('Stale requester transfer was accepted.');

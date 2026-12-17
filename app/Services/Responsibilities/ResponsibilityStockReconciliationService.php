@@ -270,8 +270,6 @@ class ResponsibilityStockReconciliationService
             throw new \LogicException('Automatic handover must share the confirmed responsibility/status transaction.');
         }
         DB::table('reference_sequences')->where('key', 'responsibility_assignment')->lockForUpdate()->first();
-        $heldUnits = (int) InventoryAllocationTransitionLine::query()->whereIn('account_id', InventoryAllocationAccount::query()->select('id')->where('type', 'employee')->where('employee_id', $employee->id))
-            ->where('remaining_quantity', '>', 0)->sum('remaining_quantity');
         $key = Uuid::uuid5(Uuid::NAMESPACE_URL, 'responsibility-handover:'.$operationKey)->toString();
         $existing = ActivityLog::query()->where('event', 'responsibility.handover_reviewed')->where('properties->operation_key', $key)->lockForUpdate()->first();
         if ($existing) {
@@ -279,12 +277,26 @@ class ResponsibilityStockReconciliationService
 
             return $existing;
         }
-        $balances = InventoryAllocationBalance::query()->whereHas('account', fn ($q) => $q->where('type', 'employee')->where('employee_id', $employee->id))
-            ->where(fn ($q) => $q->where('allocated_quantity', '>', 0)->orWhere('reserved_quantity', '>', 0));
-        if (! (clone $balances)->exists() && $heldUnits === 0) {
+        $actor->setRelation('employee', Employee::query()->where('user_id', $actor->id)->lockForUpdate()->first());
+        // A consistent read is useful only for planning the physical lock order.
+        // It must never decide that no custody exists under REPEATABLE READ.
+        $candidateInventoryIds = InventoryAllocationBalance::query()
+            ->whereHas('account', fn ($q) => $q->where('type', 'employee')->where('employee_id', $employee->id))
+            ->where(fn ($q) => $q->where('allocated_quantity', '>', 0)->orWhere('reserved_quantity', '>', 0))
+            ->pluck('product_inventory_id')->unique()->sort()->values();
+        $lockedInventoryIds = ProductInventory::query()->whereKey($candidateInventoryIds)
+            ->orderBy('id')->lockForUpdate()->pluck('id');
+        $accountIds = InventoryAllocationAccount::query()->where('type', 'employee')->where('employee_id', $employee->id)
+            ->orderBy('id')->lockForUpdate()->pluck('id');
+        $currentRows = InventoryAllocationBalance::query()->whereIn('account_id', $accountIds)
+            ->where(fn ($q) => $q->where('allocated_quantity', '>', 0)->orWhere('reserved_quantity', '>', 0))
+            ->orderBy('product_inventory_id')->orderBy('account_id')->lockForUpdate()
+            ->get(['id', 'product_inventory_id', 'allocated_quantity', 'reserved_quantity']);
+        $heldUnits = (int) InventoryAllocationTransitionLine::query()->whereIn('account_id', $accountIds)
+            ->where('remaining_quantity', '>', 0)->orderBy('id')->lockForUpdate()->get(['remaining_quantity'])->sum('remaining_quantity');
+        if ($currentRows->isEmpty() && $heldUnits === 0) {
             return null;
         }
-        $actor->setRelation('employee', Employee::query()->where('user_id', $actor->id)->lockForUpdate()->first());
         if (! $this->allows($actor)) {
             return app(ActivityLogger::class)->log('responsibility.handover_reviewed', $actor, $employee, [
                 'operation_key' => $key, 'employee_id' => $employee->id, 'reason' => trim($reason),
@@ -292,19 +304,25 @@ class ResponsibilityStockReconciliationService
                 'reconciliation_audit_id' => null,
             ]);
         }
+        // Do not acquire an additional physical row after taking balance locks.
+        // Concurrently discovered custody is an explicit, auditable exception
+        // instead of being silently missed or transferred out of lock order.
+        $exceptions = $currentRows->reject(fn ($row) => $lockedInventoryIds->contains($row->product_inventory_id))
+            ->map(fn ($row): array => [
+                'balance_id' => $row->id, 'inventory_id' => $row->product_inventory_id,
+                'quantity' => $row->allocated_quantity, 'reserved' => $row->reserved_quantity,
+                'reasons' => ['Custody changed during handover; review this allocation in a fresh plan.'],
+                'eligible_employee_ids' => [],
+            ])->values()->all();
+        $stockRows = $currentRows->filter(fn ($row) => $lockedInventoryIds->contains($row->product_inventory_id));
         if ($source) {
-            $inventoryIds = app(ResponsibilityProductScopeService::class)->applyInventoriesForAssignments(
-                DB::table('product_inventories as handover_pi'), 'handover_pi', [$source->id],
-            )->select('handover_pi.id');
-            $balances->whereIn('product_inventory_id', $inventoryIds);
+            $currentScope = app(ResponsibilityProductScopeService::class)->applyInventoriesForAssignments(
+                DB::table('product_inventories as handover_pi')->whereIn('handover_pi.id', $lockedInventoryIds), 'handover_pi', [$source->id],
+            )->lockForUpdate()->pluck('handover_pi.id');
+            $stockRows = $stockRows->filter(fn ($row) => $currentScope->contains($row->product_inventory_id));
         }
-        $stockRows = $balances->orderBy('product_inventory_id')->orderBy('account_id')->get(['id', 'product_inventory_id']);
-        // Keep every chunk in the caller's one transaction and acquire physical
-        // rows in the same stable order as the existing reconciliation engine.
-        ProductInventory::query()->whereKey($stockRows->pluck('product_inventory_id'))->orderBy('id')->lockForUpdate()->get(['id']);
         $audits = [];
         $transferredRows = [];
-        $exceptions = [];
         foreach ($stockRows->pluck('id')->chunk(250) as $index => $ids) {
             $plan = $this->preview($employee->id, $actor, locked: true, balanceIds: $ids->all(), allWarehouses: true);
             if ($source) {

@@ -26,7 +26,10 @@ if (! $app->environment('testing') || DB::getDriverName() !== 'mysql'
     throw new RuntimeException('Requires disposable responsibility MySQL and pcntl.');
 }
 
-foreach (['same-key', 'different-key', 'old-snapshot'] as $mode) {
+foreach (['same-key', 'different-key', 'old-snapshot', 'handover-new-positive', 'handover-new-row'] as $mode) {
+    $lateHandover = in_array($mode, ['handover-new-positive', 'handover-new-row'], true);
+    $snapshotProbe = $mode === 'old-snapshot' || $lateHandover;
+    $initialQuantity = $lateHandover ? 0 : 10;
     $users = [];
     foreach ([EmployeeRole::Owner, EmployeeRole::Staff, EmployeeRole::Staff] as $role) {
         $user = User::factory()->create(['email' => 'reconcile-'.Str::uuid().'@techpointzone.com']);
@@ -36,7 +39,7 @@ foreach (['same-key', 'different-key', 'old-snapshot'] as $mode) {
     [$owner, $source, $destination] = $users;
     $product = Product::factory()->create();
     $warehouse = Warehouse::factory()->create(['status' => true, 'marketplace_platform_id' => null]);
-    $inventory = ProductInventory::factory()->create(['product_id' => $product->id, 'warehouse_id' => $warehouse->id, 'available_quantity' => 10, 'reserved_quantity' => 0]);
+    $inventory = ProductInventory::factory()->create(['product_id' => $product->id, 'warehouse_id' => $warehouse->id, 'available_quantity' => $initialQuantity, 'reserved_quantity' => 0]);
     app(ResponsibilityAssignmentService::class)->create(new CreateResponsibilityAssignmentData(
         employeeId: $destination->employee->id, mode: ResponsibilityAssignmentMode::Scope,
         brandId: null, platformId: null, productId: $product->id, productInventoryId: null, assignedQuantity: null,
@@ -45,9 +48,9 @@ foreach (['same-key', 'different-key', 'old-snapshot'] as $mode) {
     $ledger = app(InventoryAllocationService::class);
     $from = $ledger->employeeAccount($source->employee->id);
     $to = $ledger->employeeAccount($destination->employee->id);
-    $balance = InventoryAllocationBalance::query()->create(['account_id' => $from->id, 'product_inventory_id' => $inventory->id, 'allocated_quantity' => 10, 'reserved_quantity' => 0]);
+    $balance = $mode === 'handover-new-row' ? null : InventoryAllocationBalance::query()->create(['account_id' => $from->id, 'product_inventory_id' => $inventory->id, 'allocated_quantity' => $initialQuantity, 'reserved_quantity' => 0]);
     $plan = app(ResponsibilityStockReconciliationService::class)->preview($source->employee->id, $owner);
-    $targets = [$balance->id => $destination->employee->id];
+    $targets = $balance === null ? [] : [$balance->id => $destination->employee->id];
     $key = (string) Str::uuid();
     $ownerId = $owner->id;
     $employeeId = $source->employee->id;
@@ -55,7 +58,7 @@ foreach (['same-key', 'different-key', 'old-snapshot'] as $mode) {
     mkdir($directory, 0700);
     DB::disconnect();
     $children = [];
-    for ($index = 0; $index < ($mode === 'old-snapshot' ? 1 : 2); $index++) {
+    for ($index = 0; $index < ($snapshotProbe ? 1 : 2); $index++) {
         $pid = pcntl_fork();
         if ($pid === -1) {
             throw new RuntimeException('Cannot fork reconciliation worker.');
@@ -71,11 +74,15 @@ foreach (['same-key', 'different-key', 'old-snapshot'] as $mode) {
                     }
                     usleep(10000);
                 }
-                if ($mode === 'old-snapshot') {
+                if ($snapshotProbe) {
                     // Synthetic committed receipt only in this disposable schema.
-                    DB::transaction(function () use ($inventory, $balance): void {
+                    DB::transaction(function () use ($inventory, $balance, $from): void {
                         ProductInventory::query()->whereKey($inventory->id)->increment('available_quantity');
-                        InventoryAllocationBalance::query()->whereKey($balance->id)->increment('allocated_quantity');
+                        if ($balance === null) {
+                            InventoryAllocationBalance::query()->create(['account_id' => $from->id, 'product_inventory_id' => $inventory->id, 'allocated_quantity' => 1, 'reserved_quantity' => 0]);
+                        } else {
+                            InventoryAllocationBalance::query()->whereKey($balance->id)->increment('allocated_quantity');
+                        }
                     });
                     $result = ['committed' => true];
                 } else {
@@ -103,11 +110,11 @@ foreach (['same-key', 'different-key', 'old-snapshot'] as $mode) {
             usleep(10000);
         }
     }
-    if ($mode === 'old-snapshot') {
+    if ($snapshotProbe) {
         DB::purge();
         DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         DB::beginTransaction();
-        if ((int) DB::table('inventory_allocation_balances')->where('id', $balance->id)->value('allocated_quantity') !== 10) {
+        if ((int) DB::table('inventory_allocation_balances')->where('account_id', $from->id)->where('product_inventory_id', $inventory->id)->sum('allocated_quantity') !== $initialQuantity) {
             throw new RuntimeException('Cannot establish old snapshot.');
         }
     }
@@ -118,31 +125,46 @@ foreach (['same-key', 'different-key', 'old-snapshot'] as $mode) {
             throw new RuntimeException('Reconciliation worker failed.');
         }
     }
-    if ($mode === 'old-snapshot') {
+    if ($snapshotProbe) {
         try {
-            if ((int) DB::table('inventory_allocation_balances')->where('id', $balance->id)->value('allocated_quantity') !== 10) {
+            if ((int) DB::table('inventory_allocation_balances')->where('account_id', $from->id)->where('product_inventory_id', $inventory->id)->sum('allocated_quantity') !== $initialQuantity) {
                 throw new RuntimeException('Repeatable-read snapshot was not retained.');
             }
-            app(ResponsibilityStockReconciliationService::class)->reconcile($employeeId, $targets, $plan, 'Reject committed stock change', $key, $owner);
-            throw new RuntimeException('Stale stock snapshot was accepted.');
-        } catch (ValidationException) {
+            if ($lateHandover) {
+                $audit = app(ResponsibilityStockReconciliationService::class)->handover($source->employee, $owner, 'Review newly committed custody', $key);
+                $exceptions = $audit?->properties['exceptions'] ?? [];
+                if (count($exceptions) !== 1 || ($exceptions[0]['inventory_id'] ?? null) !== $inventory->id
+                    || ($exceptions[0]['quantity'] ?? null) !== 1 || ($audit->properties['transferred_rows'] ?? null) !== []) {
+                    throw new RuntimeException('Late custody was missed or transferred outside physical lock order.');
+                }
+                DB::commit();
+            } else {
+                app(ResponsibilityStockReconciliationService::class)->reconcile($employeeId, $targets, $plan, 'Reject committed stock change', $key, $owner);
+                throw new RuntimeException('Stale stock snapshot was accepted.');
+            }
+        } catch (ValidationException $error) {
+            if ($lateHandover) {
+                throw $error;
+            }
             // Expected: the final current locking preview observes 11, not stale 10.
         } finally {
-            DB::rollBack();
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
         }
     }
     DB::purge();
     $results = array_map(fn ($index) => json_decode(file_get_contents($directory.'/result-'.$index), true, 512, JSON_THROW_ON_ERROR), array_keys($children));
     $ids = array_column($results, 'id');
     $events = InventoryAllocationEvent::query()->where('product_inventory_id', $inventory->id)->where('event_type', 'responsibility_stock_reconciliation')->count();
-    $sourceQuantity = InventoryAllocationBalance::query()->findOrFail($balance->id)->allocated_quantity;
+    $sourceQuantity = (int) $from->balances()->where('product_inventory_id', $inventory->id)->sum('allocated_quantity');
     $destinationQuantity = (int) $to->balances()->where('product_inventory_id', $inventory->id)->sum('allocated_quantity');
     if (($mode === 'same-key' && (count($ids) !== 2 || $ids[0] !== $ids[1]))
         || ($mode === 'different-key' && count($ids) !== 1)
-        || $events !== ($mode === 'old-snapshot' ? 0 : 1)
-        || $sourceQuantity !== ($mode === 'old-snapshot' ? 11 : 0)
-        || $destinationQuantity !== ($mode === 'old-snapshot' ? 0 : 10)
-        || ProductInventory::query()->findOrFail($inventory->id)->available_quantity !== ($mode === 'old-snapshot' ? 11 : 10)) {
+        || $events !== ($snapshotProbe ? 0 : 1)
+        || $sourceQuantity !== ($snapshotProbe ? $initialQuantity + 1 : 0)
+        || $destinationQuantity !== ($snapshotProbe ? 0 : 10)
+        || ProductInventory::query()->findOrFail($inventory->id)->available_quantity !== ($snapshotProbe ? $initialQuantity + 1 : 10)) {
         throw new RuntimeException('Concurrent reconciliation violated stock, snapshot or retry integrity.');
     }
     foreach (glob($directory.'/*') as $path) {

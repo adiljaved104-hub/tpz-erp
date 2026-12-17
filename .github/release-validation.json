@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "reason": "Promote the validated responsibility handover and approved security lock to Main. Fix misencoded table separators.",
-  "validation": "Require current Main ERP CI and Pint. Preserve the accepted Staging evidence and build Main-specific assets.",
+  "reason": "Promote responsibility handover and approved security lock; fix malformed separators and current-read custody enumeration; retain scope-only and automatic-handover coverage.",
+  "validation": "Require exact current Main ERP CI and Pint, including existing B2 security/history assertions and disposable MySQL late-custody probes. Reuse accepted evidence where unchanged.",
   "recovery": "Zero migrations. Use verified backup and guarded Main release.",
   "files": {
     ".github/workflows/responsibility-b1-223-qa.yml": {
@@ -42,7 +42,7 @@
     "app/Services/Responsibilities/ResponsibilityStockReconciliationService.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "5ae83f60e288fc41f9b0c5ffa7b3a44940499bcf12282431834e084c9406dc3b"
+      "sha256": "326d6347bd476ffbd58a2bd6f35851b86f4a00a0a0bbc2f6f35ff573d157846d"
     },
     "app/Services/Responsibilities/ResponsibilityStockTransitionService.php": {
       "kind": "protected",
@@ -72,12 +72,17 @@
     "tests/Support/ResponsibilityReconciliationConcurrencyProbe.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "7420b9cc2cd21ca912cc707bbad7353e6c3c3f136b42ff8154401156819188f0"
+      "sha256": "d20d38691720a76c93648ce69fb12749cdf639ff55085c544fca9a84109d47e0"
     },
     ".github/workflows/ai-assistant-qa.yml": {
       "kind": "protected",
       "status": "M",
       "sha256": "f65db2390b0ab092f5ea64c731dcffb47f69462a488783ba4c10d535af084906"
+    },
+    "tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "53a2d0361a5cfab6784bea37c8bcac9b6d8ea37825f1552486f8cfc70a42d93b"
     }
   },
   "migrations": {}

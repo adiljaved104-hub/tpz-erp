@@ -68,20 +68,20 @@ class ResponsibilityWorkspaceActions
                 Hidden::make('stock_plan')->default([]),
                 Hidden::make('operation_key')->default(fn () => (string) Str::uuid())->required()->uuid(),
                 Placeholder::make('plan_summary')->hiddenLabel()->content(fn (Get $get) => view('filament.pages.partials.responsibility-handover-summary', ['plan' => $get('stock_plan') ?? []])),
-                Repeater::make('rows')->label('Owner exceptions â€” choose only where needed')->addable(false)->deletable(false)->reorderable(false)->columns(2)
+                Repeater::make('rows')->label('Owner exceptions - choose only where needed')->addable(false)->deletable(false)->reorderable(false)->columns(2)
                     ->visible(fn (Get $get): bool => count($get('rows') ?? []) > 0)
                     ->schema([
                         Hidden::make('balance_id')->required()->rules(['integer']),
                         Placeholder::make('stock')->label('Stock exception')->content(function (Get $get): string {
                             $row = collect($get('../../stock_plan') ?? [])->firstWhere('balance_id', (int) $get('balance_id'));
 
-                            return $row ? $row['sku'].' Â· '.$row['warehouse'].' Â· '.$row['quantity'].' units Â· '.($row['source_still_authorized'] ? 'Current holder still has scope' : 'Multiple eligible successors') : 'No stock preview';
+                            return $row ? $row['sku'].' - '.$row['warehouse'].' - '.$row['quantity'].' units - '.($row['source_still_authorized'] ? 'Current holder still has scope' : 'Multiple eligible successors') : 'No stock preview';
                         }),
-                        Select::make('employee_id')->label('Transfer to â€” leave blank to exclude')->searchable()->nullable()
+                        Select::make('employee_id')->label('Transfer to - leave blank to exclude')->searchable()->nullable()
                             ->options(function (Get $get): array {
                                 $row = collect($get('../../stock_plan') ?? [])->firstWhere('balance_id', (int) $get('balance_id'));
 
-                                return $row && $row['blocked'] === [] ? collect($row['destinations'])->mapWithKeys(fn ($target) => [$target['employee_id'] => $target['name'].' Â· Allocation '.$target['allocated_before'].' â†’ '.($target['allocated_before'] + $row['quantity'])])->all() : [];
+                                return $row && $row['blocked'] === [] ? collect($row['destinations'])->mapWithKeys(fn ($target) => [$target['employee_id'] => $target['name'].' - Allocation '.$target['allocated_before'].' -> '.($target['allocated_before'] + $row['quantity'])])->all() : [];
                             }),
                     ]),
                 Textarea::make('reason')->required()->maxLength(2000),

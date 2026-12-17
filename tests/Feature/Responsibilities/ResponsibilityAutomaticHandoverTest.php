@@ -2,12 +2,12 @@
 
 namespace Tests\Feature\Responsibilities;
 
-use App\Actions\Employees\SetEmployeeStatus;
 use App\DTOs\Responsibilities\TransferResponsibilityAssignmentData;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
 use App\Enums\ProductCondition;
 use App\Enums\QcPermission;
+use App\Filament\Resources\Employees\Pages\EditEmployee;
 use App\Filament\Resources\QcInspections\QcInspectionResource;
 use App\Models\ActivityLog;
 use App\Models\Employee;
@@ -16,6 +16,7 @@ use App\Models\InventoryAllocationAccount;
 use App\Models\InventoryAllocationBalance;
 use App\Models\InventoryAllocationEvent;
 use App\Models\Product;
+use App\Models\ProductBrand;
 use App\Models\ProductInventory;
 use App\Models\QcDevice;
 use App\Models\QcInspection;
@@ -30,6 +31,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 use Tests\Support\ResponsibilityTestFoundation;
 use Tests\TestCase;
 
@@ -136,7 +138,8 @@ class ResponsibilityAutomaticHandoverTest extends TestCase
         $f = $this->stockFixture();
         $this->historicalOverlap($f, $f['destination']->employee);
         $f['employee']->user->createToken('disposable-device');
-        app(SetEmployeeStatus::class)->handle($f['employee'], false, $f['owner']);
+        $this->actingAs($f['owner']);
+        Livewire::test(EditEmployee::class, ['record' => $f['employee']->getRouteKey()])->set('data.status', false)->call('save')->assertHasNoFormErrors();
         $this->assertFalse($f['employee']->fresh()->status);
         $this->assertTrue($f['account']->fresh()->status);
         $this->assertSame(0, $f['balance']->fresh()->allocated_quantity);
@@ -178,6 +181,11 @@ class ResponsibilityAutomaticHandoverTest extends TestCase
             'status' => 'pending', 'idempotency_key' => (string) Str::uuid(), 'request_fingerprint' => hash('sha256', 'disposable-qc'),
             'product_snapshot' => [], 'original_configuration' => [], 'features' => [], 'internal_remarks' => 'PRIVATE-TECHNICIAN-REMARKS',
         ]);
+        $otherProduct = Product::factory()->create(['brand_id' => ProductBrand::factory()->create()->id]);
+        $otherSerial = 'DISPOSABLE-'.Str::uuid();
+        $otherDevice = QcDevice::query()->create(['reference' => 'QC-TEST-2', 'serial' => $otherSerial, 'serial_key' => hash('sha256', $otherSerial), 'product_id' => $otherProduct->id]);
+        $unrelated = $inspection->replicate();
+        $unrelated->forceFill(['device_id' => $otherDevice->id, 'idempotency_key' => (string) Str::uuid()])->save();
         $authorization = app(QcAuthorization::class);
         $this->assertFalse($authorization->allows($f['destination'], QcPermission::View, $inspection));
         $this->withToken($f['destination']->createToken('Disposable scoped QC read')->plainTextToken);
@@ -185,11 +193,13 @@ class ResponsibilityAutomaticHandoverTest extends TestCase
         $before = $inspection->fresh()->toArray();
         $this->reassign($f);
         $this->assertTrue($authorization->allows($f['destination'], QcPermission::View, $inspection));
+        $this->assertFalse($authorization->allows($f['destination'], QcPermission::View, $unrelated));
         $this->assertSame([$inspection->id], app(QcInspectionService::class)->visible($f['destination'])->pluck('id')->all());
         $this->actingAs($f['destination']);
         $this->assertSame([$inspection->id], QcInspectionResource::getEloquentQuery()->pluck('qc_inspections.id')->all());
         Auth::forgetGuards();
         $this->getJson('/api/mobile/v1/workspace/qc/inspections/'.$inspection->id)->assertOk()->assertDontSee('PRIVATE-TECHNICIAN-REMARKS');
+        $this->getJson('/api/mobile/v1/workspace/qc/inspections/'.$unrelated->id)->assertNotFound();
         $this->assertFalse($authorization->allows($f['destination'], QcPermission::Update, $inspection));
         $this->assertFalse($authorization->allows($f['destination'], QcPermission::ViewInternalEvidence, $inspection));
         $this->assertSame($before, $inspection->fresh()->toArray());

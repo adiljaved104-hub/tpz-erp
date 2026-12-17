@@ -47,7 +47,7 @@
     "tests/Feature/Responsibilities/ResponsibilityAutomaticHandoverTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "3e5d27ff73004df47e5a7d80e5cfd1447a03a28746315ed45b838b86887bff06"
+      "sha256": "9ddaf15783db842ea3b78f4624332a210e92464b361f2a952bc064044217eab2"
     },
     "tests/Feature/Responsibilities/ResponsibilityWorkspaceReconciliationTest.php": {
       "kind": "protected",

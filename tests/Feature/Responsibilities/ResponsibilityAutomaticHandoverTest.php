@@ -19,6 +19,7 @@ use App\Models\Product;
 use App\Models\ProductInventory;
 use App\Models\QcDevice;
 use App\Models\QcInspection;
+use App\Models\ResponsibilityAssignment;
 use App\Models\Warehouse;
 use App\Services\Authorization\QcAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
@@ -26,6 +27,8 @@ use App\Services\Qc\QcInspectionService;
 use App\Services\Responsibilities\ResponsibilityAssignmentService;
 use App\Services\Responsibilities\ResponsibilityStockReconciliationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\ResponsibilityTestFoundation;
 use Tests\TestCase;
@@ -53,10 +56,12 @@ class ResponsibilityAutomaticHandoverTest extends TestCase
     /** Existing historical overlaps are possible although new overlapping grants are blocked. */
     private function historicalOverlap(array $f, Employee $employee): void
     {
-        $state = $f['source']->only(['status', 'ended_at', 'active_fingerprint']);
-        $f['source']->forceFill(['status' => 'transferred', 'ended_at' => now(), 'active_fingerprint' => null])->save();
+        $active = ResponsibilityAssignment::query()->active()->get();
+        $state = $active->mapWithKeys(fn ($assignment) => [$assignment->id => $assignment->only(['status', 'ended_at', 'active_fingerprint'])]);
+        $active->each(fn ($assignment) => $assignment->forceFill(['status' => 'transferred', 'ended_at' => now(), 'active_fingerprint' => null])->save());
         $this->grantInventoryResponsibility($employee, $f['inventory'], $f['owner']);
-        $f['source']->forceFill($state)->save();
+        $active->each(fn ($assignment) => $assignment->forceFill($state[$assignment->id])->save());
+        $f['source']->refresh();
     }
 
     public function test_confirmed_reassignment_hands_over_company_and_marketplace_stock_once_without_requests(): void
@@ -86,7 +91,9 @@ class ResponsibilityAutomaticHandoverTest extends TestCase
         $f = $this->stockFixture();
         $other = $this->responsibilityUser(EmployeeRole::Staff);
         $this->historicalOverlap($f, $other->employee);
-        $this->reassign($f);
+        $this->historicalOverlap($f, $f['destination']->employee);
+        $f['source']->forceFill(['status' => 'transferred', 'ended_at' => now(), 'active_fingerprint' => null])->save();
+        DB::transaction(fn () => app(ResponsibilityStockReconciliationService::class)->handover($f['employee'], $f['owner'], 'Review existing historical successors', (string) Str::uuid(), $f['source']));
         $this->assertSame(10, $f['balance']->fresh()->allocated_quantity);
         $audit = ActivityLog::query()->where('event', 'responsibility.handover_reviewed')->firstOrFail();
         $this->assertSame([$f['balance']->id], array_column($audit->properties['exceptions'], 'balance_id'));
@@ -110,7 +117,7 @@ class ResponsibilityAutomaticHandoverTest extends TestCase
         $this->assertSame(10, $f['inventory']->fresh()->available_quantity);
     }
 
-    public function test_other_brands_and_conditions_do_not_follow_a_narrow_assignment(): void
+    public function test_other_conditions_do_not_follow_a_narrow_assignment(): void
     {
         $f = $this->stockFixture();
         $f['product']->update(['condition' => ProductCondition::New]);
@@ -142,7 +149,9 @@ class ResponsibilityAutomaticHandoverTest extends TestCase
     {
         $f = $this->stockFixture();
         $this->historicalOverlap($f, $f['employee']);
-        $this->reassign($f);
+        $this->historicalOverlap($f, $f['destination']->employee);
+        $f['source']->forceFill(['status' => 'transferred', 'ended_at' => now(), 'active_fingerprint' => null])->save();
+        DB::transaction(fn () => app(ResponsibilityStockReconciliationService::class)->handover($f['employee'], $f['owner'], 'Review continuing historical responsibility', (string) Str::uuid(), $f['source']));
         $this->assertSame(10, $f['balance']->fresh()->allocated_quantity);
         $this->assertSame('Current holder still has matching responsibility', ActivityLog::query()->where('event', 'responsibility.handover_reviewed')->firstOrFail()->properties['exceptions'][0]['reasons'][0]);
     }
@@ -171,16 +180,29 @@ class ResponsibilityAutomaticHandoverTest extends TestCase
         ]);
         $authorization = app(QcAuthorization::class);
         $this->assertFalse($authorization->allows($f['destination'], QcPermission::View, $inspection));
-        $this->actingAs($f['destination'])->getJson('/api/mobile/v1/qc/inspections/'.$inspection->id)->assertNotFound();
-        $before = $inspection->toArray();
+        $this->withToken($f['destination']->createToken('Disposable scoped QC read')->plainTextToken);
+        $this->getJson('/api/mobile/v1/workspace/qc/inspections/'.$inspection->id)->assertNotFound();
+        $before = $inspection->fresh()->toArray();
         $this->reassign($f);
         $this->assertTrue($authorization->allows($f['destination'], QcPermission::View, $inspection));
         $this->assertSame([$inspection->id], app(QcInspectionService::class)->visible($f['destination'])->pluck('id')->all());
+        $this->actingAs($f['destination']);
         $this->assertSame([$inspection->id], QcInspectionResource::getEloquentQuery()->pluck('qc_inspections.id')->all());
-        $this->getJson('/api/mobile/v1/qc/inspections/'.$inspection->id)->assertOk()->assertDontSee('PRIVATE-TECHNICIAN-REMARKS');
+        Auth::forgetGuards();
+        $this->getJson('/api/mobile/v1/workspace/qc/inspections/'.$inspection->id)->assertOk()->assertDontSee('PRIVATE-TECHNICIAN-REMARKS');
         $this->assertFalse($authorization->allows($f['destination'], QcPermission::Update, $inspection));
         $this->assertFalse($authorization->allows($f['destination'], QcPermission::ViewInternalEvidence, $inspection));
         $this->assertSame($before, $inspection->fresh()->toArray());
         $this->assertSame($f['owner']->id, $inspection->fresh()->technician_user_id);
+    }
+
+    public function test_permitted_non_owner_reassignment_does_not_gain_stock_transfer_authority(): void
+    {
+        $f = $this->stockFixture();
+        $admin = $this->responsibilityUser(EmployeeRole::Admin);
+        app(ResponsibilityAssignmentService::class)->transfer($f['source'], new TransferResponsibilityAssignmentData($f['destination']->employee->id, 'Permitted scope action retains stock authorization', (string) Str::uuid()), $admin);
+        $this->assertSame(10, $f['balance']->fresh()->allocated_quantity);
+        $this->assertDatabaseCount('inventory_allocation_events', 0);
+        $this->assertSame('Owner with allocation-management permission must confirm stock handover.', ActivityLog::query()->where('event', 'responsibility.handover_reviewed')->firstOrFail()->properties['exceptions'][0]['reason']);
     }
 }

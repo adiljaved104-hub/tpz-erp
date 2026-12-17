@@ -56,13 +56,46 @@ jobs:
       - name: Bootstrap Laravel
         run: php artisan package:discover --ansi
       - name: Install locked frontend dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
       - name: Audit frontend dependencies
         run: npm audit --audit-level=high
       - name: Smoke-test AI chat UI interaction states
         run: node --test tests/Browser/ai-assistant-progress.test.cjs
       - name: Build frontend
         run: npm run build
+      - name: Capture PR341 Staging assets from the existing build
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 341 && github.base_ref == 'staging'
+        env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+          TARGET_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess, tarfile
+          root = pathlib.Path('public/build')
+          files = sorted(p for p in root.rglob('*') if p.is_file())
+          assert files and (root / 'manifest.json').is_file()
+          assert all(not p.is_symlink() for p in root.rglob('*'))
+          digest = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+          output = pathlib.Path(os.environ['RUNNER_TEMP']) / 'pr341-staging-assets'
+          output.mkdir()
+          archive = output / 'tpz-staging-341-assets.tar.gz'
+          with tarfile.open(archive, 'w:gz') as bundle:
+              for item in files:
+                  bundle.add(item, arcname='build/' + item.relative_to(root).as_posix(), recursive=False)
+          proof = {
+              'schema': 1, 'environment': 'staging',
+              'candidate': os.environ['CANDIDATE_SHA'], 'base': os.environ['TARGET_SHA'],
+              'build_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
+              'tree': subprocess.check_output(['git', 'rev-parse', 'HEAD^{tree}'], text=True).strip(),
+              'packages': {name: digest(pathlib.Path(name)) for name in ['package.json', 'package-lock.json']},
+              'vite': json.loads(pathlib.Path('node_modules/vite/package.json').read_text())['version'],
+              'rolldown': json.loads(pathlib.Path('node_modules/rolldown/package.json').read_text())['version'],
+              'archive_sha256': digest(archive),
+              'files': {p.relative_to(root).as_posix(): digest(p) for p in files},
+          }
+          (output / 'provenance.json').write_text(json.dumps(proof, sort_keys=True, indent=2) + '\n')
+          (output / 'SHA256SUMS').write_text(''.join(digest(p) + '  ' + p.name + '\n' for p in sorted(output.iterdir()) if p.is_file()))
+          PY
       - name: Migrate complete disposable MySQL database
         run: php artisan migrate --force --no-interaction
       - name: Verify AI table, index, and foreign-key structure on MySQL
@@ -110,4 +143,12 @@ jobs:
           app/Filament/Pages/AiAssistantSettings.php
       - name: Blade compilation
         run: php artisan view:cache
+      - name: Retain validated PR341 Staging assets
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 341 && github.base_ref == 'staging'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr341-staging-validated-assets
+          path: ${{ runner.temp }}/pr341-staging-assets/
+          if-no-files-found: error
+          retention-days: 14
 

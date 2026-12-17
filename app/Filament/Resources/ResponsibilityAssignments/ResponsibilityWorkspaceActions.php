@@ -7,7 +7,9 @@ use App\Exceptions\DuplicateActiveResponsibilityException;
 use App\Exceptions\InvalidResponsibilityScopeException;
 use App\Models\Employee;
 use App\Models\InventoryAllocationAccount;
+use App\Models\InventoryAllocationTransitionLine;
 use App\Models\User;
+use App\Services\Responsibilities\EmployeeStockOwnershipReadService;
 use App\Services\Responsibilities\ResponsibilityStockReconciliationService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
@@ -34,7 +36,7 @@ class ResponsibilityWorkspaceActions
 
     public static function reconcile(): Action
     {
-        return Action::make('reconcileStock')->label('Stock ownership / Reconciliation')->icon('heroicon-o-arrows-right-left')->color('gray')
+        return Action::make('reconcileStock')->label('Review stock handover')->icon('heroicon-o-arrows-right-left')->color('gray')
             ->visible(fn (): bool => auth()->user()?->employee?->role === EmployeeRole::Owner)
             ->authorize(function (): bool {
                 $actor = auth()->user();
@@ -45,33 +47,41 @@ class ResponsibilityWorkspaceActions
                 return app(ResponsibilityStockReconciliationService::class)->allows($actor);
             })
             ->modalHeading('Review remaining stock ownership')->modalWidth('6xl')
-            ->modalDescription('Review existing employee custody after a scope change. Each selected destination must have current operational responsibility. Ended assignments remain historical; no scope, physical stock or reservation changes are made. Marketplace, reserved, QC, damaged and held stock stays blocked.')
+            ->modalDescription('Eligible stock across all warehouses follows its unique current successor when confirmed. Review only ambiguous successors below. Restricted stock stays recorded with its holder. Physical quantities, reservations and history remain unchanged.')
             ->schema([
                 Select::make('employee_id')->label('Current stock holder')->required()->searchable()->live()
-                    ->options(fn () => Employee::query()->whereIn('id', InventoryAllocationAccount::query()->select('employee_id')->where('type', 'employee')->whereHas('balances', fn ($q) => $q->where('allocated_quantity', '>', 0)->orWhere('reserved_quantity', '>', 0)))->orderBy('name')->get(['id', 'name', 'status'])->mapWithKeys(fn ($employee) => [$employee->id => $employee->name.($employee->status ? '' : ' (Inactive)')]))
+                    ->options(fn () => Employee::query()->whereIn('id', InventoryAllocationAccount::query()->select('employee_id')->where('type', 'employee')->where(fn ($q) => $q->whereHas('balances', fn ($q) => $q->where('allocated_quantity', '>', 0)->orWhere('reserved_quantity', '>', 0))->orWhereIn('id', InventoryAllocationTransitionLine::query()->select('account_id')->where('remaining_quantity', '>', 0))))->orderBy('name')->get(['id', 'name', 'status'])->mapWithKeys(fn ($employee) => [$employee->id => $employee->name.($employee->status ? '' : ' (Inactive)')]))
                     ->afterStateUpdated(function ($state, Set $set): void {
-                        $plan = $state ? app(ResponsibilityStockReconciliationService::class)->preview((int) $state, auth()->user()) : [];
+                        $plan = $state ? app(ResponsibilityStockReconciliationService::class)->preview((int) $state, auth()->user(), allWarehouses: true) : [];
                         $set('stock_plan', $plan);
-                        $set('rows', array_map(fn ($row) => ['balance_id' => $row['balance_id'], 'employee_id' => null], $plan));
+                        $set('rows', collect($plan)->filter(fn ($row) => $row['blocked'] === [] && (count($row['destinations']) > 1 || $row['source_still_authorized']))
+                            ->map(fn ($row) => ['balance_id' => $row['balance_id'], 'employee_id' => null])->values()->all());
                         $set('reviewed', false);
                         $set('operation_key', (string) Str::uuid());
                     }),
+                Placeholder::make('held_warning')->label('Existing transfer holds')->content(function (Get $get): string {
+                    $employee = $get('employee_id') ? Employee::find($get('employee_id')) : null;
+                    $summary = $employee ? app(EmployeeStockOwnershipReadService::class)->summary($employee, auth()->user()) : null;
+
+                    return $summary && $summary['held'] > 0 ? $summary['held'].' units remain in an existing transfer lifecycle. These are excluded and are not recreated as available stock.' : 'No additional transfer-held custody.';
+                }),
                 Hidden::make('stock_plan')->default([]),
                 Hidden::make('operation_key')->default(fn () => (string) Str::uuid())->required()->uuid(),
-                Placeholder::make('plan_summary')->label('Selection rules')->content('Leave a destination blank to exclude a row. No successor is selected automatically. All selected rows transfer atomically; any changed snapshot or authority blocks the batch.'),
-                Repeater::make('rows')->label('Current allocations')->addable(false)->deletable(false)->reorderable(false)->columns(1)
+                Placeholder::make('plan_summary')->hiddenLabel()->content(fn (Get $get) => view('filament.pages.partials.responsibility-handover-summary', ['plan' => $get('stock_plan') ?? []])),
+                Repeater::make('rows')->label('Owner exceptions â€” choose only where needed')->addable(false)->deletable(false)->reorderable(false)->columns(2)
+                    ->visible(fn (Get $get): bool => count($get('rows') ?? []) > 0)
                     ->schema([
                         Hidden::make('balance_id')->required()->rules(['integer']),
-                        Placeholder::make('stock')->label('Stock')->content(function (Get $get): string {
+                        Placeholder::make('stock')->label('Stock exception')->content(function (Get $get): string {
                             $row = collect($get('../../stock_plan') ?? [])->firstWhere('balance_id', (int) $get('balance_id'));
 
-                            return $row ? $row['sku'].' · '.$row['warehouse'].' · Allocated '.$row['quantity'].' / Reserved '.$row['reserved'].($row['source_employee_active'] ? '' : ' · Inactive employee — recorded custody remains').' · '.(implode('; ', $row['blocked']) ?: 'Available for explicit review') : 'No stock preview';
+                            return $row ? $row['sku'].' Â· '.$row['warehouse'].' Â· '.$row['quantity'].' units Â· '.($row['source_still_authorized'] ? 'Current holder still has scope' : 'Multiple eligible successors') : 'No stock preview';
                         }),
-                        Select::make('employee_id')->label('Transfer to — leave blank to exclude')->searchable()->nullable()
+                        Select::make('employee_id')->label('Transfer to â€” leave blank to exclude')->searchable()->nullable()
                             ->options(function (Get $get): array {
                                 $row = collect($get('../../stock_plan') ?? [])->firstWhere('balance_id', (int) $get('balance_id'));
 
-                                return $row && $row['blocked'] === [] ? collect($row['destinations'])->mapWithKeys(fn ($target) => [$target['employee_id'] => $target['name'].' · Allocation '.$target['allocated_before'].' → '.($target['allocated_before'] + $row['quantity'])])->all() : [];
+                                return $row && $row['blocked'] === [] ? collect($row['destinations'])->mapWithKeys(fn ($target) => [$target['employee_id'] => $target['name'].' Â· Allocation '.$target['allocated_before'].' â†’ '.($target['allocated_before'] + $row['quantity'])])->all() : [];
                             }),
                     ]),
                 Textarea::make('reason')->required()->maxLength(2000),
@@ -80,16 +90,18 @@ class ResponsibilityWorkspaceActions
             ->modalSubmitActionLabel('Confirm reviewed allocation transfers')
             ->action(function (array $data, $livewire): void {
                 try {
-                    $targets = [];
+                    $targets = app(ResponsibilityStockReconciliationService::class)->suggestedTargets($data['stock_plan']);
+                    $explicit = [];
                     foreach ($data['rows'] ?? [] as $row) {
                         if (! empty($row['employee_id'])) {
-                            if (isset($targets[(int) $row['balance_id']])) {
+                            if (isset($explicit[(int) $row['balance_id']])) {
                                 throw ValidationException::withMessages(['rows' => 'A source row may only be selected once.']);
                             }
                             $targets[(int) $row['balance_id']] = (int) $row['employee_id'];
+                            $explicit[(int) $row['balance_id']] = true;
                         }
                     }
-                    app(ResponsibilityStockReconciliationService::class)->reconcile((int) $data['employee_id'], $targets, $data['stock_plan'], $data['reason'], $data['operation_key'], auth()->user());
+                    app(ResponsibilityStockReconciliationService::class)->reconcile((int) $data['employee_id'], $targets, $data['stock_plan'], $data['reason'], $data['operation_key'], auth()->user(), allWarehouses: true);
                 } catch (ValidationException $exception) {
                     self::reject($exception, $livewire, 'Stock reconciliation was not applied');
                 }

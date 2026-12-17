@@ -19,7 +19,7 @@ class ListResponsibilityAssignments extends ListRecords
 
     public function getSubheading(): ?string
     {
-        return 'Manage employee scope, platforms and stock ownership. Scope changes preserve historical documents and do not automatically move allocated stock.';
+        return 'Manage employee scope and stock handover. Confirmed changes transfer uniquely eligible stock; Owner exceptions retain restricted or ambiguous custody. Historical documents stay unchanged.';
     }
 
     protected function getHeaderWidgets(): array

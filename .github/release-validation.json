@@ -1,9 +1,14 @@
 {
   "version": 1,
-  "reason": "Extend accepted PR338 with confirmed responsibility-based automatic stock handover across eligible warehouses, audited Owner exceptions, simpler existing bulk/reconciliation UI and permission-scoped historical QC viewing.",
-  "validation": "Reuse accepted PR338 and after-sales evidence; focused automatic handover/deactivation/exception/account/QC regressions plus current-base consolidated ERP CI, existing MySQL concurrency probes and locked Pint.",
-  "recovery": "No migration, dependency, asset or environment changes. No historical stock correction or permission grant. One guarded Staging release with verified backup/recovery and Owner browser acceptance; separate Main/data approval required.",
+  "reason": "Extend accepted PR338 with automatic eligible responsibility handover, audited exceptions, simpler bulk UI and scoped QC history. Includes Owner-approved shared Vite8.3.7/Rolldown1.2.18 security package bytes and strictly required transitive changes.",
+  "validation": "Reuse source125tests834assertions, damaged6/27 and five concurrency probes plus shared security/weather evidence. Exact package hashes, scripts-disabled locked install with zero vulnerabilities, preserved mandatory audit/Pint/current-base ERP CI. Capture Staging asset provenance from the single existing CI frontend build.",
+  "recovery": "No schema, Composer dependency, environment or historical stock/financial changes. Frontend security lock and fresh CI-built Staging assets require reviewed exact-node-package allowance, preserved runtime controls and verified DB/recovery backup. One guarded Staging release/browser acceptance; Main and historical data changes require separate Owner approval.",
   "files": {
+    ".github/workflows/ai-assistant-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "1ec7e3b0c0e58fee91708f24910f6a0ef60b74654df6866016f8e5717f555d09"
+    },
     ".github/workflows/responsibility-b1-223-qa.yml": {
       "kind": "protected",
       "status": "M",
@@ -43,6 +48,16 @@
       "kind": "protected",
       "status": "M",
       "sha256": "c931af3f157f23d620aad97ff6af8457a05fa8a267fe4a81c39106a909f16c57"
+    },
+    "package-lock.json": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "8bbd98b309b7792ea31ef979ef576ec5a8d065b723752e700dab5bd5fec670eb"
+    },
+    "package.json": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "adedeb5e297a5916cb6b91e6b88ec06090f5dc92e3a87949e87c83b600eb1325"
     },
     "tests/Feature/Responsibilities/ResponsibilityAutomaticHandoverTest.php": {
       "kind": "protected",

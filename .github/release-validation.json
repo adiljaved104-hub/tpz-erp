@@ -1,88 +1,13 @@
 {
   "version": 1,
-  "reason": "Promote responsibility handover and approved security lock; fix malformed separators and current-read custody enumeration; retain scope-only and automatic-handover coverage.",
-  "validation": "Require exact current Main ERP CI and Pint, including existing B2 security/history assertions and disposable MySQL late-custody probes. Reuse accepted evidence where unchanged.",
-  "recovery": "Zero migrations. Use verified backup and guarded Main release.",
+  "reason": "Promote stock handover product-name display from Staging; preserve PR342 concurrency and exact reconciliation plan.",
+  "validation": "Require current-base Main ERP CI and Pint, plus Staging acceptance. Focused modal test verifies names, SKUs and unchanged review data and stock.",
+  "recovery": "Display-only, zero migrations, no dependencies or compiled frontend changes. Use existing guarded release and verify Main browser read-only.",
   "files": {
-    ".github/workflows/responsibility-b1-223-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "12fa7287ead1c8de6ee8e5e3f5815012714f81379d4a88ea4acca34055826cc4"
-    },
-    "app/Services/Authorization/QcAuthorization.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "c77280422bf8211aad243145e5ad7e34b09657fec83af281ae3cb3de5527ec96"
-    },
-    "app/Services/Inventory/InventoryAllocationBreakdownReadService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "bbc08da61106bd79be073d9a3d571aa4d6a097a3cbf205066f3b56e4c96a98f7"
-    },
-    "app/Services/Orders/OrderResponsibilityScopeService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "9fe8823a56ff11eaa1c694a2c6ccf485db3a1a9cdaf3bf5286a06169bfc0ef2a"
-    },
-    "app/Services/Responsibilities/EmployeeStockOwnershipReadService.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "bd3e450ffec04859aa777df4a48578961bc0b22bf77ead6724efd82f79d85556"
-    },
-    "app/Services/Responsibilities/ResponsibilityAssignmentService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "c47b6fad17d5ddcc9b3c0f0d4d4333b2424de9abf05f2515a9799fbd3ada7435"
-    },
-    "app/Services/Responsibilities/ResponsibilityProductScopeService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "67287cbfccd1640adedc0981d4cc7d7e34294265c7d29a8fb509aa39a7baea91"
-    },
-    "app/Services/Responsibilities/ResponsibilityStockReconciliationService.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "326d6347bd476ffbd58a2bd6f35851b86f4a00a0a0bbc2f6f35ff573d157846d"
-    },
-    "app/Services/Responsibilities/ResponsibilityStockTransitionService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "c931af3f157f23d620aad97ff6af8457a05fa8a267fe4a81c39106a909f16c57"
-    },
-    "package-lock.json": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "8bbd98b309b7792ea31ef979ef576ec5a8d065b723752e700dab5bd5fec670eb"
-    },
-    "package.json": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "adedeb5e297a5916cb6b91e6b88ec06090f5dc92e3a87949e87c83b600eb1325"
-    },
-    "tests/Feature/Responsibilities/ResponsibilityAutomaticHandoverTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "f7d00f30eadd68b48c82663be4e2d4e3278fab33871b7e0e211d6ac5f033d5c1"
-    },
     "tests/Feature/Responsibilities/ResponsibilityWorkspaceReconciliationTest.php": {
       "kind": "protected",
-      "status": "A",
-      "sha256": "29052be1ca47d9fb7de9e9541f72ae6ea8640148564b84a8c0ce1c80b3cc8069"
-    },
-    "tests/Support/ResponsibilityReconciliationConcurrencyProbe.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "d20d38691720a76c93648ce69fb12749cdf639ff55085c544fca9a84109d47e0"
-    },
-    ".github/workflows/ai-assistant-qa.yml": {
-      "kind": "protected",
       "status": "M",
-      "sha256": "f65db2390b0ab092f5ea64c731dcffb47f69462a488783ba4c10d535af084906"
-    },
-    "tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "53a2d0361a5cfab6784bea37c8bcac9b6d8ea37825f1552486f8cfc70a42d93b"
+      "sha256": "9465e9126696cb145ea1a02fffaf420c811098b3dd6980ecaf36966031d2f2d1"
     }
   },
   "migrations": {}

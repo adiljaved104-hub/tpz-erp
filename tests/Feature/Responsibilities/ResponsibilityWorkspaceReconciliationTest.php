@@ -185,6 +185,29 @@ class ResponsibilityWorkspaceReconciliationTest extends TestCase
         Livewire::test(ListResponsibilityAssignments::class)->mountTableBulkAction('reassignSelected', [$f['successor']])->assertTableBulkActionMounted('reassignSelected');
     }
 
+    public function test_handover_review_displays_product_name_and_sku_without_changing_the_plan_or_stock(): void
+    {
+        $f = $this->fixture();
+        $f['product']->update(['name' => 'Disposable Dell Latitude 7420 16GB 512GB']);
+        // Simulate an existing historical overlap for an Owner exception.
+        $f['source']->refresh()->forceFill(['status' => ResponsibilityAssignmentStatus::Active, 'ended_at' => null, 'active_fingerprint' => null])->save();
+        $service = app(ResponsibilityStockReconciliationService::class);
+        $plan = $service->preview($f['employee']->id, $f['owner'], allWarehouses: true);
+        $this->assertTrue($plan[0]['source_still_authorized']);
+        $this->assertSame([], $plan[0]['blocked']);
+        $physical = $f['inventory']->fresh()->toArray();
+        $this->actingAs($f['owner']);
+        $component = Livewire::test(ListResponsibilityAssignments::class)->mountAction('reconcileStock')
+            ->set('mountedActions.0.data.employee_id', $f['employee']->id)
+            ->assertMountedActionModalSee($f['product']->name)
+            ->assertMountedActionModalSee($f['product']->sku)
+            ->assertMountedActionModalSee($f['product']->name.' - '.$f['product']->sku.' - '.$f['inventory']->warehouse->name.' - 10 units - Current holder still has scope');
+        $this->assertSame($plan, $component->get('mountedActions.0.data.stock_plan'));
+        $this->assertSame(10, $f['balance']->fresh()->allocated_quantity);
+        $this->assertSame($physical, $f['inventory']->fresh()->toArray());
+        $this->assertDatabaseCount('inventory_allocation_events', 0);
+    }
+
     public function test_pending_stock_request_sources_block_reconciliation_without_reexecuting_requests(): void
     {
         $f = $this->fixture();

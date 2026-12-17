@@ -8,6 +8,7 @@ use App\Exceptions\InvalidResponsibilityScopeException;
 use App\Models\Employee;
 use App\Models\InventoryAllocationAccount;
 use App\Models\InventoryAllocationTransitionLine;
+use App\Models\Product;
 use App\Models\User;
 use App\Services\Responsibilities\EmployeeStockOwnershipReadService;
 use App\Services\Responsibilities\ResponsibilityStockReconciliationService;
@@ -54,6 +55,7 @@ class ResponsibilityWorkspaceActions
                     ->afterStateUpdated(function ($state, Set $set): void {
                         $plan = $state ? app(ResponsibilityStockReconciliationService::class)->preview((int) $state, auth()->user(), allWarehouses: true) : [];
                         $set('stock_plan', $plan);
+                        $set('product_names', Product::query()->whereIn('id', array_column($plan, 'product_id'))->pluck('name', 'id')->all());
                         $set('rows', collect($plan)->filter(fn ($row) => $row['blocked'] === [] && (count($row['destinations']) > 1 || $row['source_still_authorized']))
                             ->map(fn ($row) => ['balance_id' => $row['balance_id'], 'employee_id' => null])->values()->all());
                         $set('reviewed', false);
@@ -66,8 +68,12 @@ class ResponsibilityWorkspaceActions
                     return $summary && $summary['held'] > 0 ? $summary['held'].' units remain in an existing transfer lifecycle. These are excluded and are not recreated as available stock.' : 'No additional transfer-held custody.';
                 }),
                 Hidden::make('stock_plan')->default([]),
+                Hidden::make('product_names')->default([])->dehydrated(false),
                 Hidden::make('operation_key')->default(fn () => (string) Str::uuid())->required()->uuid(),
-                Placeholder::make('plan_summary')->hiddenLabel()->content(fn (Get $get) => view('filament.pages.partials.responsibility-handover-summary', ['plan' => $get('stock_plan') ?? []])),
+                Placeholder::make('plan_summary')->hiddenLabel()->content(fn (Get $get) => view('filament.pages.partials.responsibility-handover-summary', [
+                    'plan' => $get('stock_plan') ?? [],
+                    'productNames' => $get('product_names') ?? [],
+                ])),
                 Repeater::make('rows')->label('Owner exceptions - choose only where needed')->addable(false)->deletable(false)->reorderable(false)->columns(2)
                     ->visible(fn (Get $get): bool => count($get('rows') ?? []) > 0)
                     ->schema([
@@ -75,7 +81,12 @@ class ResponsibilityWorkspaceActions
                         Placeholder::make('stock')->label('Stock exception')->content(function (Get $get): string {
                             $row = collect($get('../../stock_plan') ?? [])->firstWhere('balance_id', (int) $get('balance_id'));
 
-                            return $row ? $row['sku'].' - '.$row['warehouse'].' - '.$row['quantity'].' units - '.($row['source_still_authorized'] ? 'Current holder still has scope' : 'Multiple eligible successors') : 'No stock preview';
+                            if (! $row) {
+                                return 'No stock preview';
+                            }
+                            $productName = ($get('../../product_names') ?? [])[$row['product_id']] ?? null;
+
+                            return ($productName ? $productName.' - ' : '').$row['sku'].' - '.$row['warehouse'].' - '.$row['quantity'].' units - '.($row['source_still_authorized'] ? 'Current holder still has scope' : 'Multiple eligible successors');
                         }),
                         Select::make('employee_id')->label('Transfer to - leave blank to exclude')->searchable()->nullable()
                             ->options(function (Get $get): array {

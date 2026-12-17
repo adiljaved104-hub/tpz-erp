@@ -7,7 +7,7 @@
     "tests/Feature/Responsibilities/ResponsibilityWorkspaceReconciliationTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "9465e9126696cb145ea1a02fffaf420c811098b3dd6980ecaf36966031d2f2d1"
+      "sha256": "0b659913bcd805b050bad5ca65e4c0ac2df017f6571c2e9e9755a126b61711bd"
     }
   },
   "migrations": {}

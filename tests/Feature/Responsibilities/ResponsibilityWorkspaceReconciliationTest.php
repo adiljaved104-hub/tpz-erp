@@ -189,8 +189,13 @@ class ResponsibilityWorkspaceReconciliationTest extends TestCase
     {
         $f = $this->fixture();
         $f['product']->update(['name' => 'Disposable Dell Latitude 7420 16GB 512GB']);
-        // Simulate an existing historical overlap for an Owner exception.
-        $f['source']->refresh()->forceFill(['status' => ResponsibilityAssignmentStatus::Active, 'ended_at' => null, 'active_fingerprint' => null])->save();
+        // Reproduce a historical overlap using valid assignment fingerprints,
+        // as in the existing automatic handover regression fixtures.
+        $successor = $f['successor']->refresh();
+        $activeState = $successor->only(['status', 'ended_at', 'active_fingerprint']);
+        $successor->forceFill(['status' => ResponsibilityAssignmentStatus::Transferred, 'ended_at' => now(), 'active_fingerprint' => null])->save();
+        $this->grantInventoryResponsibility($f['employee'], $f['inventory'], $f['owner']);
+        $successor->forceFill($activeState)->save();
         $service = app(ResponsibilityStockReconciliationService::class);
         $plan = $service->preview($f['employee']->id, $f['owner'], allWarehouses: true);
         $this->assertTrue($plan[0]['source_still_authorized']);

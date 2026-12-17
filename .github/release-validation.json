@@ -1,93 +1,78 @@
 {
   "version": 1,
-  "reason": "Resolve only PR332 review findings: reject damaged-stock sources in generic warranty creation, and require authorized product lines with remaining returnable quantities. Preserve accepted after-sales corrections, PR323 stock requests and all existing inventory/accounting controls.",
-  "validation": "Reuse accepted PR327 implementation/Owner acceptance and unchanged successful Main evidence. Add focused MySQL API regressions for source rejection without records or stock changes, partial/exhausted returns, cancellation, unrestricted Owner access and expired scope. Require submitted-commit Pint and mandatory current-base CI; no unrelated test/build reruns.",
-  "recovery": "No schema, dependencies, assets, environment or historical data corrections. Main deployment requires one new exact Owner authorization, exclusive existing locks, fresh verified database backup and private paired runtime recovery. Preserve audit/inventory/financial history; no automatic restore or stock replay.",
+  "reason": "Promote the validated responsibility handover and approved security lock to Main. Fix misencoded table separators.",
+  "validation": "Require current Main ERP CI and Pint. Preserve the accepted Staging evidence and build Main-specific assets.",
+  "recovery": "Zero migrations. Use verified backup and guarded Main release.",
   "files": {
     ".github/workflows/responsibility-b1-223-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "c95a9f158e7dc6883a8c23bb82676f0ef3157582319468121e39e0f152bba84c"
+      "sha256": "12fa7287ead1c8de6ee8e5e3f5815012714f81379d4a88ea4acca34055826cc4"
     },
-    "app/Http/Controllers/Api/Mobile/V1/AfterSalesCaseController.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "7c6b09f41e67e4349105354bd5dfea6e6e0ea407ff3d3afd39c7a03c86dbaba8"
-    },
-    "app/Http/Controllers/Api/Mobile/V1/CaseController.php": {
+    "app/Services/Authorization/QcAuthorization.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "8805793508e689b3f9ee178a925a5f4fef0d7b0ea4cd0096fcf0c95038f8d8c3"
+      "sha256": "c77280422bf8211aad243145e5ad7e34b09657fec83af281ae3cb3de5527ec96"
     },
-    "app/Http/Controllers/Api/Mobile/V1/ReturnController.php": {
+    "app/Services/Inventory/InventoryAllocationBreakdownReadService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "df60ea2af8634c5a681ed731b80f0280791adcfbb0950b6a049111cbd47245b2"
-    },
-    "app/Http/Controllers/Api/Mobile/V1/WarrantyController.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "36b9e2454fad760729fe7012c0a482df0e8d2070a708008642333e3d7f65f2af"
-    },
-    "app/Services/Authorization/CustomerReturnAuthorization.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "77031b518f40961a1797a1ad7d661f1e1e9416d5f613dffd0b8b05d1a427b3dc"
-    },
-    "app/Services/Inventory/DamagedItemsQueueService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "f82c3eb02a67193bddd1c503f562839ad9f35f3ed79f141c66aab13c2b1f72e8"
-    },
-    "app/Services/Orders/AfterSalesOrderReferenceService.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "914f38804cfd59720ecb6e41b251713058c1d266f3c06f41e98f5c970041f61c"
+      "sha256": "bbc08da61106bd79be073d9a3d571aa4d6a097a3cbf205066f3b56e4c96a98f7"
     },
     "app/Services/Orders/OrderResponsibilityScopeService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "859e0e85714ffe96b31ae70a80649ebc56f98d271b049c8bdcf03de9c7941524"
+      "sha256": "9fe8823a56ff11eaa1c694a2c6ccf485db3a1a9cdaf3bf5286a06169bfc0ef2a"
     },
-    "app/Services/Returns/CustomerReturnReadService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "507ed105307f8cce80a03101e37c48a18514d715f5b6b41c11bdc13c1baf424c"
-    },
-    "app/Services/Returns/CustomerReturnService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "5a1490c50cc5ca74e0cac15b9f55139422179642031314beec8e131b3ffcaa08"
-    },
-    "app/Services/Returns/CustomerReturnUnifiedWorkflowService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "1d7e1bd05885a3eefedd4fe494217e0e0232979ff8a6c251cccec045ca191547"
-    },
-    "routes/api.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "fdaf1a3942d28e2659c6cffd9bf03447dd41da11b3eb73094e100d305a63e9c1"
-    },
-    "tests/Feature/Responsibilities/AfterSalesLineAuthorizationTest.php": {
+    "app/Services/Responsibilities/EmployeeStockOwnershipReadService.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "715fab4750e1d78cbef77c10ff20c9cf3542b93f697ad92b4cd42327445fe46d"
+      "sha256": "bd3e450ffec04859aa777df4a48578961bc0b22bf77ead6724efd82f79d85556"
     },
-    "tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php": {
+    "app/Services/Responsibilities/ResponsibilityAssignmentService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "567d4007860582f0e17bb4be85cd2724daee06d5af4c44a3f342867401f2a109"
+      "sha256": "c47b6fad17d5ddcc9b3c0f0d4d4333b2424de9abf05f2515a9799fbd3ada7435"
     },
-    "tests/Feature/ServiceCases/ServiceCaseResponsibilityOwnershipTest.php": {
+    "app/Services/Responsibilities/ResponsibilityProductScopeService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "2dd1a23dcc756b84dbdb51ff61b69ae0c2b8b05e17142d4fc43bdd7dce774bcc"
+      "sha256": "67287cbfccd1640adedc0981d4cc7d7e34294265c7d29a8fb509aa39a7baea91"
     },
-    "tests/Support/AfterSalesConcurrencyProbe.php": {
+    "app/Services/Responsibilities/ResponsibilityStockReconciliationService.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "31e391507d5f92c9e85d596acf7a869ab26f321cecc6b84d32971b1198077d1b"
+      "sha256": "5ae83f60e288fc41f9b0c5ffa7b3a44940499bcf12282431834e084c9406dc3b"
+    },
+    "app/Services/Responsibilities/ResponsibilityStockTransitionService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "c931af3f157f23d620aad97ff6af8457a05fa8a267fe4a81c39106a909f16c57"
+    },
+    "package-lock.json": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "8bbd98b309b7792ea31ef979ef576ec5a8d065b723752e700dab5bd5fec670eb"
+    },
+    "package.json": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "adedeb5e297a5916cb6b91e6b88ec06090f5dc92e3a87949e87c83b600eb1325"
+    },
+    "tests/Feature/Responsibilities/ResponsibilityAutomaticHandoverTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "f7d00f30eadd68b48c82663be4e2d4e3278fab33871b7e0e211d6ac5f033d5c1"
+    },
+    "tests/Feature/Responsibilities/ResponsibilityWorkspaceReconciliationTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "29052be1ca47d9fb7de9e9541f72ae6ea8640148564b84a8c0ce1c80b3cc8069"
+    },
+    "tests/Support/ResponsibilityReconciliationConcurrencyProbe.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "7420b9cc2cd21ca912cc707bbad7353e6c3c3f136b42ff8154401156819188f0"
     }
   },
   "migrations": {}

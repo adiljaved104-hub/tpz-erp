@@ -90,6 +90,11 @@ class EditEmployee extends EditRecord
                 ? $data['role']
                 : EmployeeRole::from($data['role']);
             $newStatus = (bool) $data['status'];
+            if ($record->status !== $newStatus) {
+                // Acquire the scope serialization point before the profile save
+                // takes an employee row lock; match reassignment/handover order.
+                DB::table('reference_sequences')->where('key', 'responsibility_assignment')->lockForUpdate()->first();
+            }
             $profileData = Arr::only($data, [
                 'name',
                 'phone',
@@ -115,6 +120,6 @@ class EditEmployee extends EditRecord
             }
 
             return $record;
-        });
+        }, 5);
     }
 }

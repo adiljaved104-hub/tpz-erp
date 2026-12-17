@@ -11,11 +11,16 @@
     <p>Suggestions use current operational scope, never default receipt ownership. Confirming applies all eligible suggestions and your explicit exception choices atomically. Any changed stock or authority stops the batch.</p>
     @if(count($plan))
         <table class="w-full table-fixed text-left text-xs">
-            <thead><tr><th class="w-1/4 py-2">Product / location</th><th class="w-1/6 py-2">Custody</th><th class="py-2">Handover / exception</th></tr></thead>
+            <thead><tr><th class="w-2/5 py-2">Product / SKU / location</th><th class="w-1/6 py-2">Custody</th><th class="py-2">Handover / exception</th></tr></thead>
             <tbody>
                 @foreach($plan as $row)
                     <tr class="border-t border-gray-200 dark:border-gray-700">
-                        <td class="break-words py-2 pr-2">{{ $row['sku'] }}<br>{{ $row['warehouse'] }}<br>{{ ucfirst($row['condition'] ?? '') }}</td>
+                        <td class="break-words py-2 pr-2">
+                            @if(filled($productNames[$row['product_id']] ?? null))
+                                <strong>{{ $productNames[$row['product_id']] }}</strong><br>
+                            @endif
+                            {{ $row['sku'] }}<br>{{ $row['warehouse'] }}<br>{{ ucfirst($row['condition'] ?? '') }}
+                        </td>
                         <td class="py-2 pr-2">{{ $row['quantity'] }} held<br>{{ $row['reserved'] }} reserved</td>
                         <td class="break-words py-2">
                             @if(isset($ready[$row['balance_id']]))

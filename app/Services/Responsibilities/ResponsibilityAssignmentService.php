@@ -171,6 +171,8 @@ class ResponsibilityAssignmentService
         $this->authorization->authorize($actor, ResponsibilityPermission::Reassign, $source);
         $this->validateReason($data->reason);
         if ($existing = ResponsibilityAssignment::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
+            abort_unless($existing->predecessor_assignment_id === $source->id && $existing->employee_id === $data->employeeId, 403);
+
             return $existing;
         }
 
@@ -185,6 +187,11 @@ class ResponsibilityAssignmentService
 
         return DB::transaction(function () use ($source, $data, $actor, $employee, $reference, $automaticHandover): ResponsibilityAssignment {
             $this->lockResponsibilityScopeMutations();
+            if ($existing = ResponsibilityAssignment::query()->where('idempotency_key', $data->idempotencyKey)->lockForUpdate()->first()) {
+                abort_unless($existing->predecessor_assignment_id === $source->id && $existing->employee_id === $data->employeeId, 403);
+
+                return $existing;
+            }
             $inventoryId = $source->quantityScope?->product_inventory_id;
             $quantity = $source->quantityScope?->assigned_quantity;
 
@@ -218,7 +225,7 @@ class ResponsibilityAssignmentService
             }
 
             return $successor->load($this->relations());
-        });
+        }, 5);
     }
 
     public function changeScope(ResponsibilityAssignment $source, ChangeResponsibilityScopeData $data, User $actor): ResponsibilityAssignment

@@ -248,12 +248,19 @@ class ResponsibilityStockReconciliationService
 
     public function assignmentPreview(ResponsibilityAssignment $assignment, User $actor): array
     {
-        $plan = $this->preview($assignment->employee_id, $actor, allWarehouses: true);
-        $ids = app(ResponsibilityProductScopeService::class)->applyInventoriesForAssignments(
+        $this->authorize($actor);
+        $inventoryIds = app(ResponsibilityProductScopeService::class)->applyInventoriesForAssignments(
             DB::table('product_inventories as handover_pi'), 'handover_pi', [$assignment->id],
-        )->pluck('handover_pi.id')->all();
+        )->select('handover_pi.id');
+        $ids = InventoryAllocationBalance::query()->whereHas('account', fn ($q) => $q->where('type', 'employee')->where('employee_id', $assignment->employee_id))
+            ->where(fn ($q) => $q->where('allocated_quantity', '>', 0)->orWhere('reserved_quantity', '>', 0))
+            ->whereIn('product_inventory_id', $inventoryIds)->orderBy('product_inventory_id')->orderBy('account_id')->pluck('id');
+        $plan = [];
+        foreach ($ids->chunk(250) as $chunk) {
+            array_push($plan, ...$this->preview($assignment->employee_id, $actor, balanceIds: $chunk->all(), allWarehouses: true));
+        }
 
-        return array_values(array_filter($plan, fn ($row) => in_array($row['inventory_id'], $ids, true)));
+        return $plan;
     }
 
     /** Reuse the exact ledger/snapshot engine inside the confirmed scope/status transaction. */
@@ -265,16 +272,17 @@ class ResponsibilityStockReconciliationService
         DB::table('reference_sequences')->where('key', 'responsibility_assignment')->lockForUpdate()->first();
         $heldUnits = (int) InventoryAllocationTransitionLine::query()->whereIn('account_id', InventoryAllocationAccount::query()->select('id')->where('type', 'employee')->where('employee_id', $employee->id))
             ->where('remaining_quantity', '>', 0)->sum('remaining_quantity');
-        if (! InventoryAllocationBalance::query()->whereHas('account', fn ($q) => $q->where('type', 'employee')->where('employee_id', $employee->id))
-            ->where(fn ($q) => $q->where('allocated_quantity', '>', 0)->orWhere('reserved_quantity', '>', 0))->exists() && $heldUnits === 0) {
-            return null;
-        }
         $key = Uuid::uuid5(Uuid::NAMESPACE_URL, 'responsibility-handover:'.$operationKey)->toString();
         $existing = ActivityLog::query()->where('event', 'responsibility.handover_reviewed')->where('properties->operation_key', $key)->lockForUpdate()->first();
         if ($existing) {
             abort_unless($existing->actor_user_id === $actor->id && (int) $existing->properties['employee_id'] === $employee->id, 403);
 
             return $existing;
+        }
+        $balances = InventoryAllocationBalance::query()->whereHas('account', fn ($q) => $q->where('type', 'employee')->where('employee_id', $employee->id))
+            ->where(fn ($q) => $q->where('allocated_quantity', '>', 0)->orWhere('reserved_quantity', '>', 0));
+        if (! (clone $balances)->exists() && $heldUnits === 0) {
+            return null;
         }
         $actor->setRelation('employee', Employee::query()->where('user_id', $actor->id)->lockForUpdate()->first());
         if (! $this->allows($actor)) {
@@ -284,28 +292,52 @@ class ResponsibilityStockReconciliationService
                 'reconciliation_audit_id' => null,
             ]);
         }
-        $plan = $this->preview($employee->id, $actor, locked: true, allWarehouses: true);
         if ($source) {
             $inventoryIds = app(ResponsibilityProductScopeService::class)->applyInventoriesForAssignments(
                 DB::table('product_inventories as handover_pi'), 'handover_pi', [$source->id],
-            )->lockForUpdate()->pluck('handover_pi.id')->all();
-            $plan = array_values(array_filter($plan, fn ($row) => in_array($row['inventory_id'], $inventoryIds, true)));
+            )->select('handover_pi.id');
+            $balances->whereIn('product_inventory_id', $inventoryIds);
         }
-        $targets = $this->suggestedTargets($plan);
-        $exceptions = collect($plan)->reject(fn ($row) => array_key_exists($row['balance_id'], $targets))->map(fn ($row) => [
-            'balance_id' => $row['balance_id'], 'sku' => $row['sku'], 'warehouse' => $row['warehouse'], 'quantity' => $row['quantity'],
-            'reasons' => $row['blocked'] ?: [$row['source_still_authorized'] ? 'Current holder still has matching responsibility' : 'Multiple eligible successors require Owner selection'],
-            'eligible_employee_ids' => array_column($row['destinations'], 'employee_id'),
-        ])->values()->all();
+        $stockRows = $balances->orderBy('product_inventory_id')->orderBy('account_id')->get(['id', 'product_inventory_id']);
+        // Keep every chunk in the caller's one transaction and acquire physical
+        // rows in the same stable order as the existing reconciliation engine.
+        ProductInventory::query()->whereKey($stockRows->pluck('product_inventory_id'))->orderBy('id')->lockForUpdate()->get(['id']);
+        $audits = [];
+        $transferredRows = [];
+        $exceptions = [];
+        foreach ($stockRows->pluck('id')->chunk(250) as $index => $ids) {
+            $plan = $this->preview($employee->id, $actor, locked: true, balanceIds: $ids->all(), allWarehouses: true);
+            if ($source) {
+                $currentScope = app(ResponsibilityProductScopeService::class)->applyInventoriesForAssignments(
+                    DB::table('product_inventories as handover_pi')->whereIn('handover_pi.id', array_column($plan, 'inventory_id')), 'handover_pi', [$source->id],
+                )->lockForUpdate()->pluck('handover_pi.id')->all();
+                $plan = array_values(array_filter($plan, fn ($row) => in_array($row['inventory_id'], $currentScope, true)));
+            }
+            $targets = $this->suggestedTargets($plan);
+            foreach ($plan as $row) {
+                if (! array_key_exists($row['balance_id'], $targets)) {
+                    $exceptions[] = [
+                        'balance_id' => $row['balance_id'], 'sku' => $row['sku'], 'warehouse' => $row['warehouse'], 'quantity' => $row['quantity'],
+                        'reasons' => $row['blocked'] ?: [$row['source_still_authorized'] ? 'Current holder still has matching responsibility' : 'Multiple eligible successors require Owner selection'],
+                        'eligible_employee_ids' => array_column($row['destinations'], 'employee_id'),
+                    ];
+                }
+            }
+            if ($targets) {
+                $chunkKey = Uuid::uuid5($key, 'chunk:'.$index)->toString();
+                $audit = $this->reconcile($employee->id, $targets, $plan, $reason, $chunkKey, $actor, allWarehouses: true);
+                $audits[] = $audit->id;
+                array_push($transferredRows, ...$audit->properties['rows']);
+            }
+        }
         if ($heldUnits > 0) {
             $exceptions[] = ['quantity' => $heldUnits, 'reasons' => ['Transfer-held custody remains with its existing lifecycle; it is never recreated as available stock.']];
         }
-        $audit = $targets ? $this->reconcile($employee->id, $targets, $plan, $reason, $key, $actor, allWarehouses: true) : null;
 
         return app(ActivityLogger::class)->log('responsibility.handover_reviewed', $actor, $employee, [
             'operation_key' => $key, 'employee_id' => $employee->id, 'assignment_id' => $source?->id,
-            'reason' => trim($reason), 'reconciliation_audit_id' => $audit?->id,
-            'transferred_rows' => $audit?->properties['rows'] ?? [], 'exceptions' => $exceptions,
+            'reason' => trim($reason), 'reconciliation_audit_id' => $audits[0] ?? null, 'reconciliation_audit_ids' => $audits,
+            'transferred_rows' => $transferredRows, 'exceptions' => $exceptions,
         ]);
     }
 }

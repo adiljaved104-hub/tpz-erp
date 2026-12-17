@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reason": "Extend accepted PR338 with automatic eligible responsibility handover, audited exceptions, simpler bulk UI and scoped QC history. Includes Owner-approved shared Vite8.3.7/Rolldown1.2.18 security package bytes and strictly required transitive changes.",
-  "validation": "Reuse source125tests834assertions, damaged6/27 and five concurrency probes plus shared security/weather evidence. Exact package hashes, scripts-disabled locked install with zero vulnerabilities, preserved mandatory audit/Pint/current-base ERP CI. Capture Staging asset provenance from the single existing CI frontend build.",
+  "validation": "Reuse source125tests834assertions, damaged6/27 and five concurrency probes plus shared security/weather evidence. Exact package hashes, scripts-disabled locked install with zero vulnerabilities, preserved mandatory audit/Pint/current-base ERP CI. Capture Staging asset provenance from the single existing CI frontend build. Oversized eligible/reserved251-row deactivation and read-summary regressions PASS2/28; reassignment retry destination guard covered. Re-run required current-head CI for the review correction.",
   "recovery": "No schema, Composer dependency, environment or historical stock/financial changes. Frontend security lock and fresh CI-built Staging assets require reviewed exact-node-package allowance, preserved runtime controls and verified DB/recovery backup. One guarded Staging release/browser acceptance; Main and historical data changes require separate Owner approval.",
   "files": {
     ".github/workflows/ai-assistant-qa.yml": {
@@ -32,7 +32,7 @@
     "app/Services/Responsibilities/ResponsibilityAssignmentService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "ab68b64b70806b0fdfb7df34be82b442141627230994ba1ade35a28568e696d2"
+      "sha256": "c47b6fad17d5ddcc9b3c0f0d4d4333b2424de9abf05f2515a9799fbd3ada7435"
     },
     "app/Services/Responsibilities/ResponsibilityProductScopeService.php": {
       "kind": "protected",
@@ -42,7 +42,7 @@
     "app/Services/Responsibilities/ResponsibilityStockReconciliationService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "09349ff8dfc2823a5e1bc64d5ffec54ffcc69d3253f539a91239cc0b4bd5ce25"
+      "sha256": "5ae83f60e288fc41f9b0c5ffa7b3a44940499bcf12282431834e084c9406dc3b"
     },
     "app/Services/Responsibilities/ResponsibilityStockTransitionService.php": {
       "kind": "protected",
@@ -62,7 +62,7 @@
     "tests/Feature/Responsibilities/ResponsibilityAutomaticHandoverTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "6b39238e11bfff82b1e65195f912d78f0c8fad12c6ef32f05ced683bdafed9f4"
+      "sha256": "f7d00f30eadd68b48c82663be4e2d4e3278fab33871b7e0e211d6ac5f033d5c1"
     },
     "tests/Feature/Responsibilities/ResponsibilityWorkspaceReconciliationTest.php": {
       "kind": "protected",

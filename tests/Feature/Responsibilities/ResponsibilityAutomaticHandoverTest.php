@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Responsibilities;
 
+use App\Actions\Employees\SetEmployeeStatus;
 use App\DTOs\Responsibilities\TransferResponsibilityAssignmentData;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
@@ -32,6 +33,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Support\ResponsibilityTestFoundation;
 use Tests\TestCase;
 
@@ -86,6 +89,14 @@ class ResponsibilityAutomaticHandoverTest extends TestCase
         $this->assertSame(2, InventoryAllocationEvent::query()->where('event_type', 'responsibility_stock_reconciliation')->count());
         $this->assertSame(1, ActivityLog::query()->where('event', 'responsibility.handover_reviewed')->count());
         $this->assertDatabaseHas('responsibility_assignments', ['id' => $f['source']->id, 'employee_id' => $f['employee']->id, 'status' => 'transferred']);
+        $different = $this->responsibilityUser(EmployeeRole::Staff);
+        try {
+            app(ResponsibilityAssignmentService::class)->transfer($f['source'], new TransferResponsibilityAssignmentData($different->employee->id, 'Changed retry destination', $key), $f['owner']);
+            $this->fail('A retry key cannot silently select a different successor.');
+        } catch (HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+        $this->assertSame(12, (int) $to->balances()->sum('allocated_quantity'));
     }
 
     public function test_ambiguous_successors_are_exceptions_without_splitting_or_guessing_stock(): void
@@ -214,5 +225,49 @@ class ResponsibilityAutomaticHandoverTest extends TestCase
         $this->assertSame(10, $f['balance']->fresh()->allocated_quantity);
         $this->assertDatabaseCount('inventory_allocation_events', 0);
         $this->assertSame('Owner with allocation-management permission must confirm stock handover.', ActivityLog::query()->where('event', 'responsibility.handover_reviewed')->firstOrFail()->properties['exceptions'][0]['reason']);
+    }
+
+    public static function oversizedCustodyCases(): array
+    {
+        return ['eligible custody' => [false], 'reserved custody' => [true]];
+    }
+
+    #[DataProvider('oversizedCustodyCases')]
+    public function test_large_holder_deactivation_revokes_access_and_processes_bounded_stock_without_losing_exceptions(bool $reserved): void
+    {
+        $f = $this->stockFixture();
+        $scope = $f['source']->only(['status', 'ended_at', 'active_fingerprint']);
+        $f['source']->forceFill(['status' => 'transferred', 'ended_at' => now(), 'active_fingerprint' => null])->save();
+        app(ResponsibilityAssignmentService::class)->create($this->assignmentData($f, overrides: ['employeeId' => $f['destination']->employee->id]), $f['owner']);
+        $f['source']->forceFill($scope)->save();
+        if ($reserved) {
+            $f['inventory']->update(['reserved_quantity' => 10]);
+            $f['balance']->update(['reserved_quantity' => 10]);
+        }
+        foreach (Product::factory()->count(250)->create(['brand_id' => $f['brand']->id]) as $product) {
+            $inventory = ProductInventory::factory()->create(['product_id' => $product->id, 'warehouse_id' => $f['inventory']->warehouse_id, 'available_quantity' => 1, 'reserved_quantity' => $reserved ? 1 : 0]);
+            InventoryAllocationBalance::query()->create(['account_id' => $f['account']->id, 'product_inventory_id' => $inventory->id, 'allocated_quantity' => 1, 'reserved_quantity' => $reserved ? 1 : 0]);
+        }
+        $physical = ProductInventory::query()->orderBy('id')->get(['id', 'available_quantity', 'reserved_quantity', 'average_cost'])->toArray();
+        $accountsBeforePreview = InventoryAllocationAccount::query()->count();
+        $this->assertCount(251, app(ResponsibilityStockReconciliationService::class)->assignmentPreview($f['source'], $f['owner']));
+        $this->assertSame($accountsBeforePreview, InventoryAllocationAccount::query()->count());
+        $f['employee']->user->createToken('disposable-large-holder');
+        app(SetEmployeeStatus::class)->handle($f['employee'], false, $f['owner']);
+        $this->assertFalse($f['employee']->fresh()->status);
+        $this->assertSame(0, $f['employee']->user->tokens()->count());
+        $this->assertSame($reserved ? 260 : 0, (int) $f['account']->balances()->sum('allocated_quantity'));
+        $this->assertSame($reserved ? 260 : 0, (int) $f['account']->balances()->sum('reserved_quantity'));
+        $this->assertSame($physical, ProductInventory::query()->orderBy('id')->get(['id', 'available_quantity', 'reserved_quantity', 'average_cost'])->toArray());
+        $review = ActivityLog::query()->where('event', 'responsibility.handover_reviewed')->sole();
+        $this->assertCount($reserved ? 0 : 251, $review->properties['transferred_rows']);
+        $this->assertCount($reserved ? 251 : 0, $review->properties['exceptions']);
+        $this->assertCount($reserved ? 0 : 2, $review->properties['reconciliation_audit_ids']);
+        $status = ActivityLog::query()->where('event', 'employee.status_changed')->sole();
+        $retry = DB::transaction(fn () => app(ResponsibilityStockReconciliationService::class)->handover($f['employee']->fresh(), $f['owner'], 'Confirmed employee deactivation', 'employee-status:'.$status->id));
+        $this->assertSame($review->id, $retry->id);
+        $this->assertSame($reserved ? 0 : 251, InventoryAllocationEvent::query()->where('event_type', 'responsibility_stock_reconciliation')->count());
+        $this->assertDatabaseCount('stock_requests', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 }

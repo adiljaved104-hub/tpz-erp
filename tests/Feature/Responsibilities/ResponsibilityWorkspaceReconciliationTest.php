@@ -190,7 +190,7 @@ class ResponsibilityWorkspaceReconciliationTest extends TestCase
         $f = $this->fixture();
         $f['product']->update(['name' => 'Disposable Dell Latitude 7420 16GB 512GB']);
         // Simulate an existing historical overlap for an Owner exception.
-        $f['source']->forceFill(['status' => ResponsibilityAssignmentStatus::Active, 'ended_at' => null, 'active_fingerprint' => null])->save();
+        $f['source']->refresh()->forceFill(['status' => ResponsibilityAssignmentStatus::Active, 'ended_at' => null, 'active_fingerprint' => null])->save();
         $service = app(ResponsibilityStockReconciliationService::class);
         $plan = $service->preview($f['employee']->id, $f['owner'], allWarehouses: true);
         $this->assertTrue($plan[0]['source_still_authorized']);

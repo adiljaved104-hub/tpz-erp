@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "reason": "Promote stock handover product-name display from Staging; preserve PR342 concurrency and exact reconciliation plan.",
-  "validation": "Require current-base Main ERP CI and Pint, plus Staging acceptance. Focused modal test verifies names, SKUs and unchanged review data and stock.",
-  "recovery": "Display-only, zero migrations, no dependencies or compiled frontend changes. Use existing guarded release and verify Main browser read-only.",
+  "reason": "Show personal allocation totals and per-warehouse reservation quantities in Product Details; distinguish selected-location cost from weighted cost across authorized locations.",
+  "validation": "Require current-base Main ERP CI and locked Pint. Reuse accepted focused Livewire tests for two-location owner totals and costs plus employee reservation breakdown and financial privacy.",
+  "recovery": "Read-only display change; preserve current inventory authorization, allocation ledger, responsibilities, database, dependencies and frontend assets. Revert the feature commit if rendering fails.",
   "files": {
-    "tests/Feature/Responsibilities/ResponsibilityWorkspaceReconciliationTest.php": {
+    "tests/Feature/Inventory/Workspace209Test.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "0b659913bcd805b050bad5ca65e4c0ac2df017f6571c2e9e9755a126b61711bd"
+      "sha256": "6303c609de14afa2d40e82563eab70c9b933316db5f670aa3fdad828e4cf3be5"
     }
   },
   "migrations": {}

@@ -1,73 +1,13 @@
 {
   "version": 1,
-  "reason": "Extend accepted PR338 with automatic eligible responsibility handover, audited exceptions, simpler bulk UI and scoped QC history. Includes Owner-approved shared Vite8.3.7/Rolldown1.2.18 security package bytes and strictly required transitive changes.",
-  "validation": "Reuse source125tests834assertions, damaged6/27 and five concurrency probes plus shared security/weather evidence. Exact package hashes, scripts-disabled locked install with zero vulnerabilities, preserved mandatory audit/Pint/current-base ERP CI. Capture Staging asset provenance from the single existing CI frontend build. Oversized eligible/reserved251-row deactivation and read-summary regressions PASS2/28; reassignment retry destination guard covered. Re-run required current-head CI for the review correction.",
-  "recovery": "No schema, Composer dependency, environment or historical stock/financial changes. Frontend security lock and fresh CI-built Staging assets require reviewed exact-node-package allowance, preserved runtime controls and verified DB/recovery backup. One guarded Staging release/browser acceptance; Main and historical data changes require separate Owner approval.",
+  "reason": "Make handover review understandable by displaying catalogue names alongside SKUs, including Owner exceptions; align Staging separators with accepted Main.",
+  "validation": "Require current-base ERP CI and locked Pint. Focused modal regression asserts name and SKU, exception label, unchanged exact review payload, physical stock and allocation events.",
+  "recovery": "Display-only change; preserve reconciliation and permission services, dependencies, database and frontend assets. No stock transfers or deployment authorized by this declaration.",
   "files": {
-    ".github/workflows/ai-assistant-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "1ec7e3b0c0e58fee91708f24910f6a0ef60b74654df6866016f8e5717f555d09"
-    },
-    ".github/workflows/responsibility-b1-223-qa.yml": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "d21db27664be3152d1a43995d8d96fc420abbaa9972e8675188f69d6b5f15154"
-    },
-    "app/Services/Authorization/QcAuthorization.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "c77280422bf8211aad243145e5ad7e34b09657fec83af281ae3cb3de5527ec96"
-    },
-    "app/Services/Orders/OrderResponsibilityScopeService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "9fe8823a56ff11eaa1c694a2c6ccf485db3a1a9cdaf3bf5286a06169bfc0ef2a"
-    },
-    "app/Services/Responsibilities/EmployeeStockOwnershipReadService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "bd3e450ffec04859aa777df4a48578961bc0b22bf77ead6724efd82f79d85556"
-    },
-    "app/Services/Responsibilities/ResponsibilityAssignmentService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "c47b6fad17d5ddcc9b3c0f0d4d4333b2424de9abf05f2515a9799fbd3ada7435"
-    },
-    "app/Services/Responsibilities/ResponsibilityProductScopeService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "67287cbfccd1640adedc0981d4cc7d7e34294265c7d29a8fb509aa39a7baea91"
-    },
-    "app/Services/Responsibilities/ResponsibilityStockReconciliationService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "5ae83f60e288fc41f9b0c5ffa7b3a44940499bcf12282431834e084c9406dc3b"
-    },
-    "app/Services/Responsibilities/ResponsibilityStockTransitionService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "c931af3f157f23d620aad97ff6af8457a05fa8a267fe4a81c39106a909f16c57"
-    },
-    "package-lock.json": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "8bbd98b309b7792ea31ef979ef576ec5a8d065b723752e700dab5bd5fec670eb"
-    },
-    "package.json": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "adedeb5e297a5916cb6b91e6b88ec06090f5dc92e3a87949e87c83b600eb1325"
-    },
-    "tests/Feature/Responsibilities/ResponsibilityAutomaticHandoverTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "f7d00f30eadd68b48c82663be4e2d4e3278fab33871b7e0e211d6ac5f033d5c1"
-    },
     "tests/Feature/Responsibilities/ResponsibilityWorkspaceReconciliationTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "29052be1ca47d9fb7de9e9541f72ae6ea8640148564b84a8c0ce1c80b3cc8069"
+      "sha256": "52723d36d4b9f3eebbe7dc27984671008fedd931eb02877b58e9139f2473c88a"
     }
   },
   "migrations": {}

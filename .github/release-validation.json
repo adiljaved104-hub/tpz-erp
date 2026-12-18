@@ -1,38 +1,18 @@
 {
   "version": 1,
-  "reason": "Consolidate Owner B9.6/B9.8 UAT refinements: compact secure issue workspaces, explicit AI availability/accounting and safe Staging monitoring acceptance controls.",
-  "validation": "Focused mocked provider, disposable SQLite issue intelligence and AI persistence regressions; locked Pint and one Node 24.21.0 frontend build. Existing PR351 detection/privacy evidence reused where unchanged; mandatory final-head CI remains required.",
-  "recovery": "No live deployment in this development PR. Preserve database/private evidence backups and the single built artifact. Disable capture, workflow and monitoring on failed acceptance; keep diagnostic/audit records and all existing migrations. Main remains unchanged.",
+  "reason": "Correct actual Staging operational acceptance findings: supplier-direct false positives, incomplete workflow warning retention, scalar backup observations, actionable Owner diagnostics and private evidence cache directives.",
+  "validation": "Ten focused disposable SQLite tests (38 assertions total across the unchanged nine-test pass and added private-response test), locked changed-file Pint and staged gate. Reuse PR351/352 unchanged CI and frontend build evidence; mandatory new-head CI required.",
+  "recovery": "No schema or operational-record changes. Revert this application-only patch through a protected release if needed; retain issue/audit history, keep Owner-inbox-only delivery and disable monitoring/capture using supported guarded settings if acceptance fails.",
   "files": {
     "app/Http/Controllers/IssueReportController.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "9b78ca6cb0bc1af505135f110f39eac6b449f214166148cba2a1fb02795df57e"
+      "sha256": "044cee0e27b9667368b7bf9a39f4ed66de7c719df00a727c4055751fc6110702"
     },
-    "app/Http/Middleware/ObserveIssueResponse.php": {
+    "tests/Feature/Issues/WorkflowOperationalAcceptanceTest.php": {
       "kind": "protected",
-      "status": "M",
-      "sha256": "31a6ccbce485d9cf742e9c5fd667123d16cecd6d1a43b9a2d81d016b59320550"
-    },
-    "config/issues.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "dbc3c0c9fc62faaaee7918a6e11cc2caca92ad0695cbec3426fbb39574b47df6"
-    },
-    "tests/Feature/AiAssistant/AiAssistantPersistenceTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "309a036aee199f1c04915b981cd8b472ba5c0ea8ac59e83cd2822dabafddce6c"
-    },
-    "tests/Feature/AiAssistant/ResponsesProviderFailureTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "add94cf4ee936e0567355645b35fcaaa74e4b8a997f4b7563b6ace61bb5a6156"
-    },
-    "tests/Feature/Issues/IssueIntelligenceTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "c1f01ec9ba59166952da427ffca0efc561adedaddf252e60cd73de7ff5c18408"
+      "status": "A",
+      "sha256": "bc48bddc6cbd97cb0d2a662f3b3db23a2b94a94f641096d3f440f7cf9c40b75d"
     }
   }
 }

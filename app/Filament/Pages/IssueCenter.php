@@ -8,6 +8,7 @@ use App\Models\IssueReport;
 use App\Models\User;
 use App\Services\Issues\IssueAiAnalysis;
 use App\Services\Issues\IssueCatalog;
+use App\Services\Issues\IssueDiagnosticEvidence;
 use App\Services\Issues\IssueKnowledgeBase;
 use App\Services\Issues\IssueManagement;
 use App\Services\Issues\IssueMonitoringSettings;
@@ -138,7 +139,7 @@ class IssueCenter extends Page
             ->when($section === 'assigned', fn ($q) => $q->where('assigned_user_id', $user->id))
             ->when($filters['search'] ?? null, function ($q, $v) {
                 $id = preg_match('/\AISS-0*([1-9][0-9]*)\z/i', $v, $match) ? $match[1] : null;
-                $q->where(fn ($q) => $q->where('description', 'like', '%'.addcslashes($v, '%_\\').'%')->orWhere('reference', 'like', '%'.addcslashes($v, '%_\\').'%')->when($id, fn ($q) => $q->orWhere('id', $id)));
+                $q->where(fn ($q) => $q->where('description', 'like', '%'.addcslashes($v, '%_\\').'%')->orWhere('reference', 'like', '%'.addcslashes($v, '%_\\').'%')->orWhere('page', 'like', '%'.addcslashes($v, '%_\\').'%')->when($id, fn ($q) => $q->orWhere('id', $id)));
             })
             ->when($filters['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
             ->when($filters['category'] ?? null, fn ($q, $v) => $q->where('category', $v))
@@ -212,6 +213,8 @@ class IssueCenter extends Page
             }
         }
 
-        return compact('owner', 'counts', 'categories', 'critical', 'reopenedEvents', 'rows', 'selected', 'assignees', 'section', 'days', 'metrics', 'health', 'history', 'settings', 'solutions', 'occurrences', 'analyses', 'related', 'sourceCounts', 'severityCounts', 'trend', 'canAnalyze', 'aiState', 'comparison', 'recurrences') + ['showForm' => isset($filters['new'])];
+        $diagnostic = $owner && $selected ? app(IssueDiagnosticEvidence::class)->forReport($user, $selected) : [];
+
+        return compact('diagnostic', 'owner', 'counts', 'categories', 'critical', 'reopenedEvents', 'rows', 'selected', 'assignees', 'section', 'days', 'metrics', 'health', 'history', 'settings', 'solutions', 'occurrences', 'analyses', 'related', 'sourceCounts', 'severityCounts', 'trend', 'canAnalyze', 'aiState', 'comparison', 'recurrences') + ['showForm' => isset($filters['new'])];
     }
 }

@@ -11,6 +11,7 @@ use App\Models\CustomerReturnInspection;
 use App\Models\InventoryAllocationBalance;
 use App\Models\InventoryReservation;
 use App\Models\IssueHealthCheck;
+use App\Models\IssueReport;
 use App\Models\MarketplaceOrderInvoice;
 use App\Models\OrderFulfillmentItem;
 use App\Models\OrderLineFulfillment;
@@ -18,7 +19,6 @@ use App\Models\ProductInventory;
 use App\Models\PurchaseItem;
 use App\Models\PurchaseReceiptCorrection;
 use App\Models\QcInspection;
-use App\Models\StockMovement;
 use App\Models\StockTransferItem;
 use App\Models\TaxInvoicePaymentEvent;
 use App\Models\User;
@@ -53,7 +53,14 @@ class WorkflowAssurance
                     $findings = [];
                     foreach ($rows as $row) {
                         // A consistent read prevents mismatches between the ledger and its balance.
-                        $invalid = DB::transaction(fn () => $check($row->fresh()));
+                        $invalid = DB::transaction(function () use ($row, $check) {
+                            $fresh = $row->fresh();
+                            if (! $fresh) {
+                                throw new \RuntimeException('Record changed during batch.');
+                            }
+
+                            return $check($fresh);
+                        });
                         if ($invalid) {
                             $findings[] = $row->id;
                         }
@@ -62,10 +69,17 @@ class WorkflowAssurance
                         app(AutomaticIssueDetector::class)->capture('business_failure', 'workflow.'.$key.'.'.$id);
                     }
                     DB::table('issue_workflow_cursors')->updateOrInsert(['check_key' => $key], ['last_id' => $rows->isEmpty() ? 0 : $rows->last()->id, 'checked_at' => now()]);
-                    IssueHealthCheck::query()->create(['check_key' => 'workflow.'.$key, 'status' => $findings ? 'warning' : ($rows->isEmpty() ? 'unknown' : 'healthy'), 'summary' => count($findings).' finding(s) in '.$rows->count().' checked records; not a full-system certification.', 'checked_at' => now()]);
+                    $complete = (int) ($cursor?->last_id ?? 0) === 0 && $rows->isNotEmpty() && ! $model::query()->where('id', '>', $rows->last()->id)->exists();
+                    $open = IssueReport::query()->where('source', 'automatic')->where('page', 'like', 'workflow.'.$key.'.%')->whereIn('status', ['open', 'investigating', 'reopened'])->exists();
+                    $previous = IssueHealthCheck::query()->where('check_key', 'workflow.'.$key)->whereIn('status', ['warning', 'healthy'])->latest('id')->value('status') === 'warning';
+                    $retained = $open || (! $complete && $previous);
+                    $status = $findings || $retained ? 'warning' : ($complete ? 'healthy' : 'unknown');
+                    $summary = count($findings).' finding(s) in '.$rows->count().' checked records. '.($retained ? 'Outstanding findings retained; review linked issues. ' : '').($complete ? 'Complete bounded scan.' : 'Partial/empty batch; no global clearance.');
+                    IssueHealthCheck::query()->create(['check_key' => 'workflow.'.$key, 'status' => $status, 'summary' => $summary, 'checked_at' => now()]);
                     $count += $rows->count();
-                } catch (Throwable) {
-                    IssueHealthCheck::query()->create(['check_key' => 'workflow.'.$key, 'status' => 'unknown', 'summary' => 'Check could not complete; operational records were not modified.', 'checked_at' => now()]);
+                } catch (Throwable $exception) {
+                    $retained = IssueHealthCheck::query()->where('check_key', 'workflow.'.$key)->whereIn('status', ['warning', 'healthy'])->latest('id')->value('status') === 'warning';
+                    IssueHealthCheck::query()->create(['check_key' => 'workflow.'.$key, 'status' => $retained ? 'warning' : 'unknown', 'summary' => 'Check incomplete ('.class_basename($exception).'). '.($retained ? 'Previous finding retained. ' : '').'No operational records modified.', 'checked_at' => now()]);
                 }
             }
 
@@ -119,14 +133,7 @@ class WorkflowAssurance
                     default => true,
                 };
             }],
-            'sales_stock' => [OrderFulfillmentItem::class, function ($row): bool {
-                if (! $row || ! $row->product_inventory_id) {
-                    return false; // Supplier-direct delivery has no warehouse deduction.
-                }
-                $movements = StockMovement::query()->where('source_type', $row->getMorphClass())->where('source_id', $row->id)->where('movement_type', 'order_fulfillment')->get(['available_delta']);
-
-                return $row->quantity <= 0 || $movements->count() !== 1 || (int) $movements->sum('available_delta') !== -$row->quantity;
-            }],
+            'sales_stock' => [OrderFulfillmentItem::class, fn ($row) => app(WorkflowSalesStockCheck::class)->invalid($row)],
             'qc' => [QcInspection::class, fn ($row) => $row && ($row->getRawOriginal('status') === 'completed' && ! $row->certificate()->exists())],
             // Same balance rule as InventoryReconciliationService, applied to a bounded page.
             'inventory' => [ProductInventory::class, function ($row): bool {
@@ -140,7 +147,7 @@ class WorkflowAssurance
                 }
                 $last = $row->movements()->latest('id')->first();
 
-                return $last !== null && ($last->available_after !== $row->available_quantity || $last->reserved_after !== $row->reserved_quantity || $last->damaged_after !== $row->damaged_quantity);
+                return $last === null ? $row->totalOnHand() !== 0 : ($last->available_after !== $row->available_quantity || $last->reserved_after !== $row->reserved_quantity || $last->damaged_after !== $row->damaged_quantity);
             }],
             'allocations' => [InventoryAllocationBalance::class, fn ($row) => $row && ($row->reserved_quantity < 0 || $row->allocated_quantity < $row->reserved_quantity)],
             'allocation_totals' => [ProductInventory::class, fn ($row) => $row && $row->allocationBalances()->sum('allocated_quantity') > $row->available_quantity],

@@ -2,6 +2,11 @@
     <x-filament::section heading="Diagnostic & Occurrence Evidence">
         <p class="text-xs text-gray-500">{{ ucfirst($selected->source ?? 'manual') }} · {{ $selected->occurrence_count ?? 1 }} occurrence(s) · First: {{ $selected->first_occurred_at?->format('d M Y H:i') ?? $selected->created_at->format('d M Y H:i') }} · Last: {{ $selected->last_occurred_at?->format('d M Y H:i') ?? '—' }}</p>
         <div class="mt-3 max-h-60 space-y-2 overflow-y-auto">@forelse($occurrences as $occurrence)<div class="rounded-lg bg-gray-50 p-2 text-xs dark:bg-white/5"><p>{{ $occurrence->created_at }} · {{ $occurrence->classification }} · {{ $occurrence->operation }}</p><p class="break-all text-gray-500">Correlation: {{ $occurrence->correlation_reference }} · {{ $occurrence->environment }} · {{ $occurrence->release ?? 'Release unknown' }}</p></div>@empty<p class="text-xs text-gray-500">No automatic occurrences recorded.</p>@endforelse</div>
+        @if($owner && !empty($diagnostic['fields']))
+            <dl class="mt-3 space-y-2 text-xs">@foreach($diagnostic['fields'] as $label=>$value)<div><dt class="font-semibold">{{ $label }}</dt><dd class="break-words text-gray-500">{{ $value }}</dd></div>@endforeach</dl>
+            @foreach($diagnostic['links'] as $link)<a href="{{ $link['url'] }}" class="mt-3 block text-sm font-semibold text-blue-600">{{ $link['label'] }}</a>@endforeach
+            <p class="mt-2 text-xs text-gray-500">Current read-only evidence. No operational corrections or failed-job retries are performed here.</p>
+        @endif
         <h4 class="mt-4 text-sm font-semibold">Related issues in this module</h4>@foreach($related as $relation)<a class="mt-1 block text-sm text-blue-600" href="{{ $base }}?issue={{ $relation->id }}">{{ $relation->display_reference }} · {{ \Illuminate\Support\Str::limit($relation->description,70) }}</a>@endforeach
         <p class="mt-3 break-all text-xs text-gray-500">Fix / GitHub / release reference: {{ $selected->fix_reference ?? 'Not recorded' }}</p>
         @if($owner)<a href="{{ route('issues.technical-report',$selected) }}" class="mt-3 block text-sm font-semibold text-blue-600">Download GitHub / Codex technical report (no AI)</a>@endif

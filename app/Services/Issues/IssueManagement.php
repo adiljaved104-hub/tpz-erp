@@ -121,7 +121,11 @@ class IssueManagement
             $report->update([
                 'status' => $to, 'priority' => $data['priority'],
                 'assigned_user_id' => $data['assigned_user_id'] ?? null,
-                'resolved_at' => $to === 'resolved' ? ($report->resolved_at ?? now()) : null,
+                'resolved_at' => match ($to) {
+                    'resolved' => $report->resolved_at ?? now(),
+                    'confirmed' => $report->resolved_at,
+                    default => null,
+                },
                 'confirmed_at' => $to === 'confirmed' ? $report->confirmed_at : null,
             ]);
             $this->event($report, $user, 'updated', $from, $to, $data['resolution'] ?? null);

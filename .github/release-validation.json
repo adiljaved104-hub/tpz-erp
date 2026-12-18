@@ -1,14 +1,55 @@
 {
   "version": 1,
-  "reason": "Show personal allocation totals and per-warehouse reservation quantities in Product Details; distinguish selected-location cost from weighted cost across authorized locations.",
-  "validation": "Require current-base Main ERP CI and locked Pint. Reuse accepted allocation and financial privacy coverage; test mixed and entirely unknown positive-stock location costs without inventing a weighted cost or inventory value.",
-  "recovery": "Read-only display change; preserve current inventory authorization, allocation ledger, responsibilities, database, dependencies and frontend assets. Revert the feature commit if rendering fails.",
+  "reason": "Isolated Main promotion of approved Issue Management Center PR348 and UI improvements PR349, preserving Main-specific configuration.",
+  "validation": "Staging deployment and Owner UI acceptance completed. Main-specific compatibility review and required CI validation remain mandatory before deployment.",
+  "recovery": "Use verified Main database and private-storage backups with the guarded release process. Stop on migration or deployment failure and review recovery separately.",
   "files": {
-    "tests/Feature/Inventory/Workspace209Test.php": {
+    "app/Http/Controllers/IssueReportController.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "4a4982527813ae3033e7131ebbcc97c916f066b5a7349a7a5354e1a1575d7648"
+    },
+    "app/Http/Middleware/EnsureTechnicianQcOnlyWeb.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "cd9b93e3599450787e94d3d81dffc6b58066027acdefacfb537e12ce4f9713f6"
+      "sha256": "89ec189f3588d85150ed572f9ea9cd03e5cb9520a0cd0653a98ea0b7ce57bd4f"
+    },
+    "app/Providers/AppServiceProvider.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "8b9f2fc6a16710b7b28843d388eacf39b6c3510d50d4961713a9916bdd951eb5"
+    },
+    "app/Providers/Filament/AdminPanelProvider.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "addd774b286f86bb57df9318894966afe6dd1c3521ddca422beb44f0e4d2b289"
+    },
+    "config/app.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "817f1dd1412bf6842bb566bffba60d14f0fbddddc937a1342a77866bf8b2527e"
+    },
+    "routes/web.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "c1b97e8b974387ea8a2c883f1838088f1101c671ad2c91c784c2ae508c143b1a"
+    },
+    "tests/Feature/Issues/IssueManagementTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "1b62656ecd15604958954e7074926db28d61c7516a8eeac92172703596453236"
+    },
+    "database/migrations/2026_12_18_120000_create_issue_management_tables.php": {
+      "kind": "migration",
+      "status": "A",
+      "sha256": "38862d7d9c21384c7b65b423de3ee4deb5a925ba5895afc67f1c7c3724187ecc"
     }
   },
-  "migrations": {}
+  "migrations": {
+    "database/migrations/2026_12_18_120000_create_issue_management_tables.php": {
+      "upgrade": "Adds isolated issue, event and private attachment metadata tables with foreign keys and scoped indexes; no operational record changes.",
+      "compatibility": "Existing ERP workflows do not query the new tables; disposable SQLite and MySQL migration compatibility jobs passed on the candidate.",
+      "recovery": "Revert application code through protected Staging review while retaining any submitted issue records; plan a separate data-preserving migration if rollback is needed."
+    }
+  }
 }

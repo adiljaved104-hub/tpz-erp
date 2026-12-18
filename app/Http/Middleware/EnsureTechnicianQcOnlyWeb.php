@@ -22,6 +22,14 @@ final class EnsureTechnicianQcOnlyWeb
             return redirect()->to(QcInspectionResource::getUrl('index'));
         }
 
+        if ($request->routeIs('issues.*')) {
+            return $next($request);
+        }
+
+        if ($request->routeIs('filament.admin.pages.issue-center')) {
+            return $next($request);
+        }
+
         if ($request->routeIs('filament.admin.resources.qc-inspections.*')) {
             return $next($request);
         }

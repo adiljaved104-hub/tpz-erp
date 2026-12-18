@@ -4,10 +4,12 @@ namespace Tests\Feature\AiAssistant;
 
 use App\Models\User;
 use App\Services\AiAssistant\AiAssistantSettings;
+use App\Services\AiAssistant\AiProviderFailure;
 use App\Services\AiAssistant\ErpReportToolRegistry;
 use App\Services\AiAssistant\ResponsesProvider;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -176,7 +178,7 @@ class ResponsesProviderFailureTest extends TestCase
         ]);
         $tools = \Mockery::mock(ErpReportToolRegistry::class);
         $tools->shouldReceive('definitions')->once()->andReturn([]);
-        \Illuminate\Support\Facades\Log::shouldReceive('warning')->once()->with(
+        Log::shouldReceive('warning')->once()->with(
             'TPZ AI Assistant provider stream failure',
             \Mockery::on(fn (array $context): bool => ($context['event_type'] ?? null) === 'response.incomplete'
                 && ($context['reason'] ?? null) === 'max_output_tokens'
@@ -207,4 +209,23 @@ class ResponsesProviderFailureTest extends TestCase
         }
     }
 
+    public function test_http_rejections_are_classified_without_automatic_resubmission(): void
+    {
+        config(['ai_assistant.api_key' => 'test-only', 'ai_assistant.base_url' => 'https://provider.example.test/v1']);
+        $this->mock(AiAssistantSettings::class)->shouldReceive('current')->andReturn(['provider' => 'openai', 'model' => 'gpt-6-luna']);
+        $tools = \Mockery::mock(ErpReportToolRegistry::class);
+        $tools->shouldReceive('definitions')->andReturn([]);
+        Http::fake(['*' => Http::sequence()->push(['error' => ['code' => 'invalid_api_key']], 401, ['Retry-After' => '120'])->push(['error' => ['code' => 'rate_limit_exceeded']], 429, ['Retry-After' => '120'])->push(['error' => ['code' => 'insufficient_quota']], 429, ['Retry-After' => '120'])]);
+        foreach ([[401, 'invalid_api_key', 'authentication'], [429, 'rate_limit_exceeded', 'rate_limit'], [429, 'insufficient_quota', 'quota']] as [$status, $code, $classification]) {
+            try {
+                (new ResponsesProvider($tools))->stream(new User, [['role' => 'user', 'content' => 'Mock diagnostic']], static function (): void {});
+                self::fail('Expected a typed provider rejection.');
+            } catch (AiProviderFailure $failure) {
+                self::assertSame($classification, $failure->classification);
+                self::assertSame($status, $failure->httpStatus);
+                self::assertSame(120, $failure->retryAfter);
+            }
+        }
+        Http::assertSentCount(3);
+    }
 }

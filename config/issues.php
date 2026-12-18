@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'worker_probes' => ['database' => 'default', 'return_evidence_labels' => 'return-evidence-labels', 'return_evidence_uploads' => 'return-evidence-uploads'],
     // Detection is enabled only after the additive schema has been deployed.
     'automatic_detection' => env('ISSUE_AUTOMATIC_DETECTION', false),
     'slow_http_ms' => max(500, (int) env('ISSUE_SLOW_HTTP_MS', 2500)),

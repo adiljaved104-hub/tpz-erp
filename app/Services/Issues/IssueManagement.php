@@ -36,6 +36,11 @@ class IssueManagement
         $release = config('app.release');
         $release = is_string($release) && preg_match('/\A[a-zA-Z0-9._-]{1,80}\z/', $release) ? $release : null;
 
+        if (array_key_exists('include_diagnostics', $data) && ! (bool) $data['include_diagnostics']) {
+            $module = null;
+            $release = null;
+        }
+
         $stored = null;
         try {
             return DB::transaction(function () use ($user, $data, $module, $release, &$stored): IssueReport {

@@ -41,12 +41,12 @@ class IssueEscalation
 
             // Consolidate lower-priority reports into a single deterministic daily summary.
             $open = IssueReport::query()->whereIn('status', ['open', 'investigating', 'reopened'])->count();
-            if ($open > 0) {
+            if ($open > 0 && $settings['notification_mode'] !== 'disabled') {
                 foreach ($this->recipients() as $user) {
                     $this->dispatcher()->send($user, 'issue.summary', now()->format('Y-m-d'), [
                         'category' => 'issues', 'title' => 'ERP Issue Summary', 'message' => $open.' active issue(s) require review.',
                         'target_type' => 'issue_center', 'target_id' => 1,
-                    ], 'ERP Issue Summary', IssueCenter::getUrl());
+                    ], 'ERP Issue Summary', IssueCenter::getUrl(), channelOverride: $settings['notification_mode'] === 'owner_in_app' ? ['in_app'] : null);
                 }
             }
 
@@ -69,6 +69,10 @@ class IssueEscalation
 
     private function notify(IssueReport $report, string $type, int $cooldown): int
     {
+        $mode = app(IssueMonitoringSettings::class)->current()['notification_mode'];
+        if ($mode === 'disabled') {
+            return 0;
+        }
         $report->refresh();
         if (! in_array($report->status, ['open', 'investigating', 'reopened'], true)
             || $report->last_notified_at?->greaterThan(now()->subMinutes($cooldown))) {
@@ -82,7 +86,7 @@ class IssueEscalation
                 'message' => 'Review the issue in the private Issue Management Center.',
                 'reference' => $report->reference, 'status' => $report->status,
                 'target_type' => 'issue_report', 'target_id' => $report->id,
-            ], 'ERP Issue Requires Attention', IssueCenter::getUrl(['issue' => $report->id]));
+            ], 'ERP Issue Requires Attention', IssueCenter::getUrl(['issue' => $report->id]), channelOverride: $mode === 'owner_in_app' ? ['in_app'] : null);
         }
         if ($sent) {
             $report->update(['last_notified_at' => now()]);

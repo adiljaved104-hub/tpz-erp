@@ -20,7 +20,7 @@ class ObserveIssueResponse
 
     public function terminate(Request $request, Response $response): void
     {
-        if (! config('issues.automatic_detection')) {
+        if (! config('issues.automatic_detection') && ! Cache::get('issues:health-observation-enabled', false)) {
             return;
         }
         try {
@@ -30,6 +30,9 @@ class ObserveIssueResponse
             }
             $ms = max(0, (int) ((hrtime(true) - $start) / 1_000_000));
             Cache::put('issues:http-observation', ['milliseconds' => $ms, 'status' => $response->getStatusCode(), 'observed_at' => now()->toIso8601String()], 600);
+            if (! config('issues.automatic_detection')) {
+                return;
+            }
             if ($response->getStatusCode() >= 500) {
                 app(AutomaticIssueDetector::class)->capture('application_exception', 'http.server_error');
             } elseif ($ms >= config('issues.slow_http_ms', 2500)) {

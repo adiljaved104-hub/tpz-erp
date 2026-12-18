@@ -78,8 +78,12 @@ class IssueManagement
     private function moduleFromReferer(Request $request): ?string
     {
         $referer = $request->headers->get('referer');
-        $host = is_string($referer) ? parse_url($referer, PHP_URL_HOST) : null;
-        $path = is_string($referer) && $host === $request->getHost() ? parse_url($referer, PHP_URL_PATH) : null;
+        try {
+            $host = is_string($referer) ? parse_url($referer, PHP_URL_HOST) : null;
+            $path = is_string($referer) && $host === $request->getHost() ? parse_url($referer, PHP_URL_PATH) : null;
+        } catch (\ValueError) {
+            return null;
+        }
         $module = is_string($path) && preg_match('~\A/admin/([a-z-]+)(?:/|\z)~', $path, $match) ? substr($match[1], 0, 80) : null;
 
         return $module === 'issues' || $module === 'issue-center' ? null : $module;
@@ -118,7 +122,7 @@ class IssueManagement
                 'status' => $to, 'priority' => $data['priority'],
                 'assigned_user_id' => $data['assigned_user_id'] ?? null,
                 'resolved_at' => $to === 'resolved' ? ($report->resolved_at ?? now()) : null,
-                'confirmed_at' => null,
+                'confirmed_at' => $to === 'confirmed' ? $report->confirmed_at : null,
             ]);
             $this->event($report, $user, 'updated', $from, $to, $data['resolution'] ?? null);
             app(ActivityLogger::class)->log('issue.updated', $user, $report, ['from' => $from, 'to' => $to]);

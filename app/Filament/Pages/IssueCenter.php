@@ -46,6 +46,7 @@ class IssueCenter extends Page
 
     public function getViewData(): array
     {
+        abort_unless(static::canAccess(), 403);
         $user = auth()->user();
         $issues = app(IssueManagement::class);
         $owner = $issues->owner($user);
@@ -58,7 +59,7 @@ class IssueCenter extends Page
         $query = IssueReport::query()->when(! $owner, fn ($q) => $q->where('reporter_user_id', $user->id));
         $counts = (clone $query)->selectRaw('status, count(*) as aggregate')->groupBy('status')->pluck('aggregate', 'status');
         $categories = (clone $query)->selectRaw('category, count(*) as aggregate')->groupBy('category')->orderByDesc('aggregate')->pluck('aggregate', 'category');
-        $critical = $owner ? (clone $query)->where(fn ($q) => $q->where('severity', 'critical')->orWhere('priority', 'critical'))->count() : 0;
+        $critical = $owner ? (clone $query)->whereIn('status', ['open', 'investigating', 'reopened'])->where(fn ($q) => $q->where('severity', 'critical')->orWhere('priority', 'critical'))->count() : 0;
         $reopenedEvents = $owner ? IssueEvent::query()->where('to_status', 'reopened')->count() : 0;
         $rows = (clone $query)->with(['reporter', 'assignee'])
             ->when($filters['status'] ?? null, fn ($q, $v) => $q->where('status', $v))

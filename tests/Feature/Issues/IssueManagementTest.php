@@ -114,6 +114,9 @@ class IssueManagementTest extends TestCase
         $this->get(route('issues.show', $report))->assertForbidden();
         $this->get(route('issues.attachment', $report->attachments()->sole()))->assertForbidden();
         $this->patch(route('issues.update', $report), ['status' => 'resolved', 'priority' => 'normal', 'resolution' => 'Done'])->assertForbidden();
+        $this->actingAs($reporter)->get(route('issues.attachment', $report->attachments()->sole()))->assertOk();
+        $owner = $this->user(EmployeeRole::Owner);
+        $this->actingAs($owner)->get(route('issues.attachment', $report->attachments()->sole()))->assertOk();
     }
 
     public function test_dashboard_uses_scoped_real_counts(): void
@@ -136,5 +139,36 @@ class IssueManagementTest extends TestCase
         $this->assertTrue($dashboard['owner']);
         $this->assertSame(1, $dashboard['rows']->total());
         $this->assertSame(1, (int) $dashboard['categories']['inventory']);
+    }
+
+    public function test_inactive_employee_and_malformed_diagnostics_fail_safely(): void
+    {
+        $reporter = $this->user(EmployeeRole::Staff);
+        $service = app(IssueManagement::class);
+        $request = Request::create('https://example.test/admin/issues', 'POST', server: ['HTTP_REFERER' => 'https://example.test:bad/admin/products/secret?token=private']);
+        $report = $service->submit($reporter, ['category' => 'other', 'description' => 'The screen failed to load.'], $request);
+        $this->assertNull($report->page);
+
+        $reporter->employee->update(['status' => false]);
+        $reporter->load('employee');
+        $this->assertFalse($service->view($reporter, $report));
+        $this->actingAs($reporter);
+        $this->assertFalse(IssueCenter::canAccess());
+        $this->get(route('issues.show', $report))->assertForbidden();
+    }
+
+    public function test_owner_metadata_edit_preserves_employee_confirmation(): void
+    {
+        $reporter = $this->user(EmployeeRole::Staff);
+        $owner = $this->user(EmployeeRole::Owner);
+        $service = app(IssueManagement::class);
+        $report = $service->submit($reporter, ['category' => 'sales', 'description' => 'Invoice screen failed.'], Request::create('/admin/issues'));
+        $service->update($owner, $report, ['status' => 'resolved', 'priority' => 'normal', 'resolution' => 'Fixed invoice screen.']);
+        $service->confirm($reporter, $report, true);
+        $confirmedAt = $report->fresh()->confirmed_at?->toDateTimeString();
+        $service->update($owner, $report, ['status' => 'confirmed', 'priority' => 'high']);
+
+        $this->assertSame('confirmed', $report->fresh()->status);
+        $this->assertSame($confirmedAt, $report->fresh()->confirmed_at?->toDateTimeString());
     }
 }

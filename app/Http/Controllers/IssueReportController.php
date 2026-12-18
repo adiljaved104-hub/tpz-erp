@@ -91,12 +91,15 @@ class IssueReportController extends Controller
         abort_unless($this->issues->view($request->user(), $attachment->issueReport), 403);
         abort_unless(Storage::disk('local')->exists($attachment->path), 404);
 
-        return response()->file(Storage::disk('local')->path($attachment->path), [
+        $response = response()->file(Storage::disk('local')->path($attachment->path), [
             'Content-Type' => $attachment->mime_type,
             'Content-Disposition' => 'inline; filename="issue-screenshot"',
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
         ]);
+        $response->setPrivate();
+
+        return $response;
     }
 
     public function settings(Request $request): RedirectResponse

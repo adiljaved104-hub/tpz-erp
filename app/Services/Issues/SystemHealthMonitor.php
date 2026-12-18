@@ -5,7 +5,6 @@ namespace App\Services\Issues;
 use App\Models\ActivityLog;
 use App\Models\IssueHealthCheck;
 use App\Models\ProductMarketplaceListing;
-use App\Services\Backups\BackupHealthService;
 use App\Services\Operations\BackgroundServiceHealth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -59,17 +58,7 @@ class SystemHealthMonitor
 
                     return [$used >= $settings['disk_critical_percent'] ? 'critical' : ($used >= $settings['disk_warning_percent'] ? 'warning' : 'healthy'), 'Disk utilization: '.round($used).'%.'];
                 },
-                'backups' => function () {
-                    $observation = Cache::remember('issues:backup-health', config('issues.backup_health_interval_minutes', 60) * 60, fn () => ['health' => app(BackupHealthService::class)->status(), 'verified_at' => now()->toIso8601String()]);
-                    $health = $observation['health'];
-                    if (! $health['enabled']) {
-                        return ['unknown', 'Scheduled backup monitoring is not enabled.'];
-                    }
-                    $age = $health['latest_at']?->diffInHours(now(), true);
-                    $ok = $health['checksums_valid'] && ! $health['access_warning'] && $age !== null && $age <= config('backup.health.maximum_age_hours', 26);
-
-                    return [$ok ? 'healthy' : 'critical', ($ok ? 'Backup checksums verified' : 'Backup overdue, inaccessible or unverified').'; last verification: '.$observation['verified_at']];
-                },
+                'backups' => fn () => app(BackupHealthObservation::class)->check(),
                 'integrations' => function () use ($settings) {
                     $listings = ProductMarketplaceListing::query()->where('monitor_enabled', true)->whereNotNull('last_checked_at')->orderByDesc('last_checked_at')->limit(100)->get(['last_checked_at', 'last_check_status']);
                     if ($listings->isEmpty()) {
@@ -94,8 +83,8 @@ class SystemHealthMonitor
             foreach ($checks as $key => $probe) {
                 try {
                     [$status, $summary, $duration] = array_pad($probe(), 3, null);
-                } catch (Throwable) {
-                    [$status, $summary, $duration] = [$key === 'database' ? 'critical' : 'unknown', 'Check could not complete; no healthy state is assumed.', null];
+                } catch (Throwable $exception) {
+                    [$status, $summary, $duration] = [$key === 'database' ? 'critical' : 'unknown', 'Check incomplete ('.class_basename($exception).'); no healthy state is assumed.', null];
                 }
                 IssueHealthCheck::query()->create(['check_key' => $key, 'status' => $status, 'summary' => $summary, 'duration_ms' => $duration, 'checked_at' => now()]);
                 if (in_array($status, ['warning', 'critical'], true)) {

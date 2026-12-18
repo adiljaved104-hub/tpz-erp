@@ -7,7 +7,12 @@
     ".github/workflows/erp-ci.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "32dab1be152cca584219043bfb70b2d0a034cc70331f348083adf858518db19f"
+      "sha256": "93e93e0ed213d6135f48f48fd4780aa5dff747de024376168be36e81c3db1ed6"
+    },
+    ".github/workflows/issue-intelligence-qa.yml": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "4b68cc6958f906cfcaba435ae6e96dcf619e1476df70d5998a426cff4d23dfb8"
     },
     "app/Http/Controllers/IssueReportController.php": {
       "kind": "protected",
@@ -48,6 +53,11 @@
       "kind": "protected",
       "status": "M",
       "sha256": "81cf9c2f56f3019ccc1f95c87918a6eb218c6e91c96280c6f406a878e57517c4"
+    },
+    "tests/CI/test_workflow_contract.py": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "acb1a970065000b1b77376a7652d8fe61d4fa57bbc93eab7404e15b784e8a854"
     },
     "tests/Feature/Issues/AutomaticIssueDetectionTest.php": {
       "kind": "protected",

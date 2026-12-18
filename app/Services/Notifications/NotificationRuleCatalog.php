@@ -11,6 +11,9 @@ class NotificationRuleCatalog
     public function all(): array
     {
         return [
+            'issue.critical' => $this->rule('Critical ERP Issue', 'Issues', 'existing_business_routing'),
+            'issue.overdue' => $this->rule('Overdue ERP Issue', 'Issues', 'existing_business_routing'),
+            'issue.summary' => $this->rule('ERP Issue Summary', 'Issues', 'existing_business_routing'),
             'task.assigned' => $this->rule('Task Assigned', 'Tasks', 'task_assignee'),
             'task.reassigned' => $this->rule('Task Reassigned', 'Tasks', 'task_assignee'),
             'task.awaiting_confirmation' => $this->rule('Task Awaiting Confirmation', 'Tasks', 'existing_business_routing', ['existing_business_routing', 'task_creator', 'owner_admin_fallback']),

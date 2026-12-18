@@ -11,7 +11,7 @@
             <div class="flex items-center gap-4">
                 <div class="rounded-xl bg-white/15 p-3"><x-filament::icon icon="heroicon-o-bug-ant" class="h-8 w-8" /></div>
                 <div>
-                    <h2 class="text-xl font-bold">{{ $owner ? 'ERP Issue Management Center' : 'My ERP Issues' }}</h2>
+                    <h2 class="text-xl font-bold">{{ $owner ? 'Issue overview' : 'My ERP Issues' }}</h2>
                     <p class="text-sm text-blue-100">Track, resolve and confirm reported ERP issues</p>
                 </div>
             </div>
@@ -30,15 +30,15 @@
 
     @if($showForm)
         <x-filament::section heading="Report an ERP Issue" description="Your account and report time are recorded automatically. Screenshots are private.">
-            <form method="post" action="{{ route('issues.store') }}" enctype="multipart/form-data" class="grid gap-4 md:grid-cols-2">
+            <form method="post" action="{{ route('issues.store') }}" enctype="multipart/form-data" class="grid gap-3 md:grid-cols-2">
                 @csrf
-                <div><label for="issue-reporter" class="mb-1 block text-sm font-semibold">Employee</label><input id="issue-reporter" value="{{ auth()->user()->name }}" disabled class="w-full rounded-lg border-gray-300 bg-gray-100 dark:border-white/10 dark:bg-white/5"></div>
-                <div><label for="issue-category" class="mb-1 block text-sm font-semibold">Module / category *</label><select id="issue-category" name="category" required class="w-full rounded-lg border-gray-300 dark:border-white/10 dark:bg-gray-900">
+                <div><label for="issue-reporter" class="mb-1 block text-sm font-semibold">Employee</label><input id="issue-reporter" value="{{ auth()->user()->name }}" disabled class="w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 dark:border-white/20 dark:bg-white/5"></div>
+                <div><label for="issue-category" class="mb-1 block text-sm font-semibold">Module / category *</label><select id="issue-category" name="category" required class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 dark:border-white/20 dark:bg-gray-900 dark:text-gray-100">
                     <option value="">Select area</option>@foreach(['inventory' => 'Inventory', 'sales' => 'Sales', 'purchasing' => 'Purchasing', 'finance' => 'Finance & Accounting', 'access' => 'Access & Permissions', 'performance' => 'Performance', 'other' => 'Other'] as $key => $label)<option value="{{ $key }}" @selected(old('category') === $key)>{{ $label }}</option>@endforeach
                 </select></div>
-                <div><label for="issue-severity" class="mb-1 block text-sm font-semibold">Severity (optional)</label><select id="issue-severity" name="severity" class="w-full rounded-lg border-gray-300 dark:border-white/10 dark:bg-gray-900"><option value="">Not specified</option>@foreach(['low', 'medium', 'high', 'critical'] as $level)<option value="{{ $level }}" @selected(old('severity') === $level)>{{ ucfirst($level) }}</option>@endforeach</select></div>
-                <div><label for="issue-screenshot" class="mb-1 block text-sm font-semibold">Screenshot (optional, up to 5 MB)</label><input id="issue-screenshot" type="file" name="screenshot" accept="image/png,image/jpeg,image/webp" class="w-full rounded-lg border border-gray-300 p-2 text-sm dark:border-white/10"></div>
-                <div class="md:col-span-2"><label for="issue-description" class="mb-1 block text-sm font-semibold">Describe the issue *</label><textarea id="issue-description" name="description" required minlength="10" maxlength="5000" rows="5" class="w-full rounded-lg border-gray-300 dark:border-white/10 dark:bg-gray-900" placeholder="What happened, what did you expect, and how can it be repeated?">{{ old('description') }}</textarea></div>
+                <div><label for="issue-severity" class="mb-1 block text-sm font-semibold">Severity (optional)</label><select id="issue-severity" name="severity" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 dark:border-white/20 dark:bg-gray-900 dark:text-gray-100"><option value="">Not specified</option>@foreach(['low', 'medium', 'high', 'critical'] as $level)<option value="{{ $level }}" @selected(old('severity') === $level)>{{ ucfirst($level) }}</option>@endforeach</select></div>
+                <div><label for="issue-screenshot" class="mb-1 block text-sm font-semibold">Screenshot (optional, up to 5 MB)</label><input id="issue-screenshot" type="file" name="screenshot" accept="image/png,image/jpeg,image/webp" class="w-full rounded-lg border border-dashed border-gray-400 bg-gray-50 p-3 text-sm dark:border-white/20 dark:bg-white/5"></div>
+                <div class="md:col-span-2"><label for="issue-description" class="mb-1 block text-sm font-semibold">Describe the issue *</label><textarea id="issue-description" name="description" required minlength="10" maxlength="5000" rows="3" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 dark:border-white/20 dark:bg-gray-900 dark:text-gray-100" placeholder="What happened, what did you expect, and how can it be repeated?">{{ old('description') }}</textarea></div>
                 <div class="flex items-center gap-3 md:col-span-2"><button type="submit" class="rounded-lg bg-blue-700 px-5 py-2 font-semibold text-white hover:bg-blue-600">Submit Issue</button><a href="{{ $base }}" class="text-sm text-gray-600 dark:text-gray-300">Cancel</a></div>
             </form>
         </x-filament::section>
@@ -51,7 +51,10 @@
             ['In Progress', (int) ($counts['investigating'] ?? 0), 'amber'],
             ['Resolved', $resolved, 'emerald'],
         ] as [$label, $value, $accent])
-            @include('filament.widgets.dashboard.metric-card', ['metricTitle' => $label, 'metricValue' => $value, 'metricIcon' => 'heroicon-o-bug-ant', 'metricAccent' => $accent, 'metricShowOpen' => false])
+            <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-gray-900">
+                <p class="text-sm text-gray-600 dark:text-gray-300">{{ $label }}</p>
+                <p class="mt-1 text-2xl font-bold text-gray-950 dark:text-white">{{ $value }}</p>
+            </div>
         @endforeach
     </div>
 
@@ -101,16 +104,16 @@
             </div>
             <div class="mt-6 grid gap-5 lg:grid-cols-2">
                 <div><h3 class="mb-3 font-bold">History & comments</h3><ol class="space-y-3">@foreach($selected->events as $event)<li class="rounded-xl border border-gray-200 p-3 text-sm dark:border-white/10"><div class="flex justify-between gap-2"><strong>{{ ucfirst($event->type) }} · {{ $event->actor?->name }}</strong><span class="text-gray-500">{{ $event->created_at?->format('d M Y, H:i') }}</span></div>@if($event->from_status || $event->to_status)<p class="text-gray-500">{{ $event->from_status }} → {{ $event->to_status }}</p>@endif@if($event->body)<p class="mt-2 whitespace-pre-wrap">{{ $event->body }}</p>@endif</li>@endforeach</ol>
-                    <form method="post" action="{{ route('issues.comment', $selected) }}" class="mt-4 space-y-2">@csrf<label for="issue-comment" class="block text-sm font-semibold">Add follow-up</label><textarea id="issue-comment" name="body" required minlength="2" maxlength="5000" rows="3" class="w-full rounded-lg border-gray-300 dark:border-white/10 dark:bg-gray-900"></textarea><button class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white">Post Comment</button></form>
+                    <form method="post" action="{{ route('issues.comment', $selected) }}" class="mt-4 space-y-2">@csrf<label for="issue-comment" class="block text-sm font-semibold">Add follow-up</label><textarea id="issue-comment" name="body" required minlength="2" maxlength="5000" rows="3" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 dark:border-white/20 dark:bg-gray-900 dark:text-gray-100"></textarea><button class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white">Post Comment</button></form>
                 </div>
                 <div class="space-y-5">
                     @if($owner)
                         <form method="post" action="{{ route('issues.update', $selected) }}" class="space-y-3 rounded-xl border border-gray-200 p-4 dark:border-white/10">@csrf @method('PATCH')
                             <h3 class="font-bold">Manage Issue</h3>
-                            <label class="block text-sm">Status<select name="status" required class="mt-1 w-full rounded-lg border-gray-300 dark:border-white/10 dark:bg-gray-900">@foreach(['open', 'investigating', 'resolved', 'reopened', 'confirmed'] as $status)<option value="{{ $status }}" @selected($selected->status === $status)>{{ ucwords($status) }}</option>@endforeach</select></label>
-                            <label class="block text-sm">Priority<select name="priority" required class="mt-1 w-full rounded-lg border-gray-300 dark:border-white/10 dark:bg-gray-900">@foreach(['low', 'normal', 'high', 'critical'] as $priority)<option value="{{ $priority }}" @selected($selected->priority === $priority)>{{ ucfirst($priority) }}</option>@endforeach</select></label>
-                            <label class="block text-sm">Assignee<select name="assigned_user_id" class="mt-1 w-full rounded-lg border-gray-300 dark:border-white/10 dark:bg-gray-900"><option value="">Unassigned</option>@foreach($assignees as $assignee)<option value="{{ $assignee->id }}" @selected($selected->assigned_user_id === $assignee->id)>{{ $assignee->name }}</option>@endforeach</select></label>
-                            <label class="block text-sm">Resolution note (required when resolving)<textarea name="resolution" maxlength="5000" rows="3" class="mt-1 w-full rounded-lg border-gray-300 dark:border-white/10 dark:bg-gray-900"></textarea></label>
+                            <label class="block text-sm">Status<select name="status" required class="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 dark:border-white/20 dark:bg-gray-900 dark:text-gray-100">@foreach(['open', 'investigating', 'resolved', 'reopened', 'confirmed'] as $status)<option value="{{ $status }}" @selected($selected->status === $status)>{{ ucwords($status) }}</option>@endforeach</select></label>
+                            <label class="block text-sm">Priority<select name="priority" required class="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 dark:border-white/20 dark:bg-gray-900 dark:text-gray-100">@foreach(['low', 'normal', 'high', 'critical'] as $priority)<option value="{{ $priority }}" @selected($selected->priority === $priority)>{{ ucfirst($priority) }}</option>@endforeach</select></label>
+                            <label class="block text-sm">Assignee<select name="assigned_user_id" class="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 dark:border-white/20 dark:bg-gray-900 dark:text-gray-100"><option value="">Unassigned</option>@foreach($assignees as $assignee)<option value="{{ $assignee->id }}" @selected($selected->assigned_user_id === $assignee->id)>{{ $assignee->name }}</option>@endforeach</select></label>
+                            <label class="block text-sm">Resolution note (required when resolving)<textarea name="resolution" maxlength="5000" rows="3" class="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 dark:border-white/20 dark:bg-gray-900 dark:text-gray-100"></textarea></label>
                             <button class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white">Save Changes</button>
                         </form>
                     @endif

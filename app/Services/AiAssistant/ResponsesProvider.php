@@ -16,9 +16,9 @@ class ResponsesProvider
     public function __construct(private readonly ErpReportToolRegistry $tools) {}
 
     /** @param array<int, array{role:string,content:string}> $history */
-    public function stream(User $user, array $history, callable $emit, bool $evidenceOnly = false): array
+    public function stream(User $user, array $history, callable $emit, bool $evidenceOnly = false, ?array $requestSettings = null): array
     {
-        $settings = app(AiAssistantSettings::class)->current();
+        $settings = $requestSettings ?? app(AiAssistantSettings::class)->current();
         if ($settings['provider'] === 'mock') {
             if ($evidenceOnly) {
                 throw new RuntimeException('Issue analysis requires a configured AI provider; no simulated diagnosis is generated.');
@@ -53,7 +53,12 @@ class ResponsesProvider
         $usage = ['input_tokens' => 0, 'output_tokens' => 0, 'response_id' => null];
         for ($turn = 0; $turn < 4; $turn++) {
             $roundTrips++;
-            [$text, $calls, $meta] = $this->request($request, $emit, $apiMilliseconds);
+            try {
+                [$text, $calls, $meta] = $this->request($request, $emit, $apiMilliseconds);
+            } catch (AiProviderFailure $failure) {
+                $failure->confirmedUsage = $usage;
+                throw $failure;
+            }
             $allText .= $text;
             $usage['input_tokens'] += $meta['input_tokens'];
             $usage['output_tokens'] += $meta['output_tokens'];
@@ -112,13 +117,28 @@ class ResponsesProvider
     private function request(array $payload, callable $emit, int &$apiMilliseconds): array
     {
         $startedAt = hrtime(true);
-        $response = Http::retry(2, 250, throw: false)->withToken((string) config('ai_assistant.api_key'))
+        // A rejected inference must not be silently submitted again. Owner retries
+        // remain bounded by application/provider cooldowns and the existing budgets.
+        $response = Http::withToken((string) config('ai_assistant.api_key'))
             ->accept('text/event-stream')->contentType('application/json')
             ->timeout(config('ai_assistant.timeout'))->withOptions(['stream' => true])
             ->post(rtrim(config('ai_assistant.base_url'), '/').'/responses', $payload);
         if (! $response->successful()) {
-            Log::warning('TPZ AI Assistant provider HTTP failure', ['http_status' => $response->status(), 'model' => $payload['model'] ?? 'unknown']);
+            $code = $response->json('error.code');
+            $classification = match (true) {
+                $response->status() === 401 => 'authentication',
+                $response->status() === 403 => 'permission',
+                $response->status() === 429 && $code === 'insufficient_quota' => 'quota',
+                $response->status() === 429 => 'rate_limit',
+                in_array($response->status(), [400, 404, 422], true) => 'model_or_request',
+                default => 'unavailable',
+            };
+            Log::warning('TPZ AI Assistant provider HTTP failure', ['http_status' => $response->status(), 'classification' => $classification, 'model' => $payload['model'] ?? 'unknown']);
             $apiMilliseconds += (int) ((hrtime(true) - $startedAt) / 1_000_000);
+            if (in_array($response->status(), [400, 401, 403, 404, 422, 429], true)) {
+                throw new AiProviderFailure($response->status(), $classification, min(3600, max(0, (int) $response->header('Retry-After'))));
+            }
+            // Server/transport failures may have incurred usage: keep their reserve.
             throw new RuntimeException('OpenAI request failed with HTTP '.$response->status(), $response->status());
         }
         $body = $response->toPsrResponse()->getBody();

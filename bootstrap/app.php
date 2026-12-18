@@ -1,10 +1,13 @@
 <?php
 
+use App\Filament\Pages\IssueCenter;
 use App\Http\Middleware\ObserveIssueResponse;
+use App\Models\IssueReport;
 use App\Services\Issues\AutomaticIssueDetector;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -19,6 +22,17 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(function (ThrottleRequestsException $exception, Request $request) {
+            if ($request->routeIs('issues.analyze')) {
+                $seconds = (int) ($exception->getHeaders()['Retry-After'] ?? 60);
+                $issue = $request->route('issue');
+                $id = $issue instanceof IssueReport ? $issue->id : $issue;
+
+                return redirect()->to(IssueCenter::getUrl(['issue' => $id]))
+                    ->withErrors(['ai' => 'Application analysis limit reached. Retry in '.$seconds.' seconds.'])
+                    ->with('ai_retry_after', $seconds)->header('Retry-After', (string) $seconds);
+            }
+        });
         $exceptions->report(function (Throwable $exception): void {
             app(AutomaticIssueDetector::class)->capture('application_exception', 'exception.'.substr(hash('sha256', $exception::class), 0, 24));
         });

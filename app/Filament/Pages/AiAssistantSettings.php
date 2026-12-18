@@ -4,8 +4,9 @@ namespace App\Filament\Pages;
 
 use App\Enums\EmployeeRole;
 use App\Models\AiAssistantSetting;
-use App\Models\AiAssistantUsage;
 use App\Models\User;
+use App\Services\AiAssistant\AiAssistantAvailability;
+use App\Services\AiAssistant\AiUsageSummary;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 
@@ -37,6 +38,14 @@ class AiAssistantSettings extends Page
 
     public int $tokensThisMonth = 0;
 
+    public float $heldToday = 0;
+
+    public float $heldThisMonth = 0;
+
+    public array $availability = [];
+
+    public bool $credentialConfigured = false;
+
     public static function canAccess(): bool
     {
         $user = auth()->user();
@@ -53,9 +62,17 @@ class AiAssistantSettings extends Page
         $this->model = $settings['model'];
         $this->dailyBudget = $settings['daily_budget_usd'];
         $this->monthlyBudget = $settings['monthly_budget_usd'];
-        $this->spentToday = (float) AiAssistantUsage::query()->whereDate('created_at', now()->toDateString())->sum('estimated_cost_usd');
-        $this->spentThisMonth = (float) AiAssistantUsage::query()->whereYear('created_at', now()->year)->whereMonth('created_at', now()->month)->sum('estimated_cost_usd');
-        $this->tokensThisMonth = (int) AiAssistantUsage::query()->whereYear('created_at', now()->year)->whereMonth('created_at', now()->month)->sum('input_tokens') + (int) AiAssistantUsage::query()->whereYear('created_at', now()->year)->whereMonth('created_at', now()->month)->sum('output_tokens');
+        $now = now(config('app.timezone'));
+        $summary = app(AiUsageSummary::class);
+        $day = $summary->period($now->copy()->startOfDay(), $now->copy()->endOfDay());
+        $month = $summary->period($now->copy()->startOfMonth(), $now->copy()->endOfMonth());
+        $this->spentToday = $day['confirmed'];
+        $this->spentThisMonth = $month['confirmed'];
+        $this->heldToday = $day['held'];
+        $this->heldThisMonth = $month['held'];
+        $this->tokensThisMonth = $month['tokens'];
+        $this->credentialConfigured = filled(config('ai_assistant.api_key'));
+        $this->availability = app(AiAssistantAvailability::class)->status();
     }
 
     public function save(): void
@@ -70,6 +87,8 @@ class AiAssistantSettings extends Page
             'enabled' => $data['enabled'], 'provider' => $data['provider'], 'model' => $data['model'],
             'daily_budget_usd' => $data['dailyBudget'], 'monthly_budget_usd' => $data['monthlyBudget'],
         ]);
+        app(AiAssistantAvailability::class)->forgetRejection();
+        $this->mount();
         Notification::make()->success()->title('AI Assistant settings saved')->send();
     }
 }

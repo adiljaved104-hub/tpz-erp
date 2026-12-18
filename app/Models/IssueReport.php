@@ -8,6 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class IssueReport extends Model
 {
+    public function getDisplayReferenceAttribute(): string
+    {
+        return 'ISS-'.str_pad((string) $this->getKey(), 6, '0', STR_PAD_LEFT);
+    }
+
     protected $guarded = [];
 
     protected function casts(): array

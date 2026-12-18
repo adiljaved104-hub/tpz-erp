@@ -38,6 +38,7 @@ class IssueReportController extends Controller
             'category' => ['required', Rule::in(array_keys(IssueCatalog::MODULES))],
             'issue_category' => ['nullable', Rule::in(IssueCatalog::CATEGORIES)],
             'severity' => ['nullable', Rule::in(['low', 'medium', 'high', 'critical'])],
+            'include_diagnostics' => ['sometimes', 'boolean'],
             'description' => ['required', 'string', 'min:10', 'max:5000'],
             'screenshot' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
         ]);
@@ -129,7 +130,7 @@ class IssueReportController extends Controller
         try {
             $analysis->analyze($request->user(), $issue, $data['action']);
         } catch (ValidationException $exception) {
-            throw $exception;
+            return back()->withErrors(['ai' => collect($exception->errors())->flatten()->first()]);
         } catch (\Throwable) {
             return back()->withErrors(['ai' => 'AI analysis is unavailable. Issue management remains available.']);
         }

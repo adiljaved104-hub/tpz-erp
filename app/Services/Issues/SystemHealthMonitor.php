@@ -43,7 +43,7 @@ class SystemHealthMonitor
                     return [$ms >= $settings['slow_database_ms'] ? 'warning' : 'healthy', 'Database connectivity probe completed.', $ms];
                 },
                 'scheduler' => fn () => $this->heartbeat(BackgroundServiceHealth::SCHEDULER_HEARTBEAT, $settings),
-                'workers' => fn () => $this->heartbeat('issue_worker_heartbeat', $settings),
+                'workers' => fn () => app(IssueWorkerHealth::class)->observe($settings['heartbeat_minutes']),
                 'failed_jobs' => fn () => DB::table('failed_jobs')->exists() ? ['warning', 'Failed jobs require review.'] : ['healthy', 'No failed jobs recorded.'],
                 'storage' => function () use ($settings) {
                     $path = storage_path('app/private');

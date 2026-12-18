@@ -98,6 +98,7 @@ use App\Models\HrNotice;
 use App\Models\InventoryAdjustment;
 use App\Models\InventoryReservation;
 use App\Models\InvoiceSetting;
+use App\Models\IssueReport;
 use App\Models\LeaveCycleAdjustment;
 use App\Models\LeavePolicy;
 use App\Models\LeaveRequest;
@@ -554,6 +555,7 @@ class AppServiceProvider extends ServiceProvider
         CustomerReturn::observe(CustomerReturnAlertObserver::class);
 
         Relation::enforceMorphMap([
+            'issue_report' => IssueReport::class,
             'qc_device' => QcDevice::class,
             'qc_inspection' => QcInspection::class,
             'qc_evidence' => QcEvidence::class,

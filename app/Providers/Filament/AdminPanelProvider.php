@@ -74,6 +74,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->globalSearch(false)
             ->renderHook(PanelsRenderHook::TOPBAR_END, fn () => view('filament.hooks.header-weather'))
+            ->renderHook(PanelsRenderHook::TOPBAR_END, fn () => view('filament.hooks.issue-report-link'))
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->discoverLivewireComponents(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')

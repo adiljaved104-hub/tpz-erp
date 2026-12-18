@@ -2,7 +2,6 @@
 
 namespace App\Filament\Pages;
 
-use App\Enums\EmployeeRole;
 use App\Models\IssueEvent;
 use App\Models\IssueReport;
 use App\Models\User;
@@ -33,7 +32,9 @@ class IssueCenter extends Page
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()?->employee?->role === EmployeeRole::Owner;
+        $user = auth()->user();
+
+        return $user instanceof User && app(IssueManagement::class)->owner($user);
     }
 
     public function mount(): void

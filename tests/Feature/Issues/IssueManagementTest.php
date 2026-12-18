@@ -114,6 +114,11 @@ class IssueManagementTest extends TestCase
         $this->get(route('issues.show', $report))->assertForbidden();
         $this->get(route('issues.attachment', $report->attachments()->sole()))->assertForbidden();
         $this->patch(route('issues.update', $report), ['status' => 'resolved', 'priority' => 'normal', 'resolution' => 'Done'])->assertForbidden();
+        $inactiveOwner = $this->user(EmployeeRole::Owner);
+        $inactiveOwner->employee->update(['status' => false]);
+        $inactiveOwner->load('employee');
+        $this->actingAs($inactiveOwner);
+        $this->patch(route('issues.update', $report), ['status' => 'resolved', 'priority' => 'normal', 'resolution' => 'Done'])->assertForbidden();
         $this->actingAs($reporter)->get(route('issues.attachment', $report->attachments()->sole()))->assertOk();
         $owner = $this->user(EmployeeRole::Owner);
         $this->actingAs($owner)->get(route('issues.attachment', $report->attachments()->sole()))->assertOk();

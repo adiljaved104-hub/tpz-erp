@@ -15,6 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'Tech Point Zone ERP'),
 
+    // Set only by deployment when the release identifier is known.
+    'release' => env('APP_RELEASE'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

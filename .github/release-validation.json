@@ -37,7 +37,7 @@
     "tests/Feature/Issues/IssueManagementTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "4be6d207b63c469a6fd79ecbf63ffd23b800939581463b262f0b35f74b19ada6"
+      "sha256": "1b62656ecd15604958954e7074926db28d61c7516a8eeac92172703596453236"
     },
     "database/migrations/2026_12_18_120000_create_issue_management_tables.php": {
       "kind": "migration",

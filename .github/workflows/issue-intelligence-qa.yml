@@ -1,0 +1,31 @@
+name: Issue Intelligence QA
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  focused:
+    name: Issue intelligence security and lifecycle
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, curl, dom, fileinfo, mbstring, sqlite, zip
+          coverage: none
+      - run: composer install --no-interaction --no-progress --prefer-dist --no-scripts
+      - run: php artisan package:discover --ansi
+      - run: php vendor/bin/phpunit tests/Feature/Issues --fail-on-empty-test-suite

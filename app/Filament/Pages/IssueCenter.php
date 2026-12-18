@@ -39,6 +39,9 @@ class IssueCenter extends Page
     public function mount(): void
     {
         abort_unless(static::canAccess(), 403);
+        if (request()->query('new') === '1') {
+            app(IssueManagement::class)->captureOrigin(request());
+        }
     }
 
     public function getViewData(): array

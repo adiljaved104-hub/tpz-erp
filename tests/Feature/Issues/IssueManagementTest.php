@@ -69,6 +69,7 @@ class IssueManagementTest extends TestCase
     {
         $reporter = $this->user(EmployeeRole::Staff);
         $request = Request::create('https://example.test/admin/issues', 'POST', server: ['HTTP_REFERER' => 'https://example.test/admin/products/123?token=secret']);
+        app(IssueManagement::class)->captureOrigin($request);
         $report = app(IssueManagement::class)->submit($reporter, [
             'category' => 'inventory', 'description' => 'Stock count is incorrect.',
             'screenshot' => UploadedFile::fake()->image('screen.png'),

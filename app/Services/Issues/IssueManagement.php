@@ -32,10 +32,7 @@ class IssueManagement
     public function submit(User $user, array $data, Request $request): IssueReport
     {
         abort_unless($this->canReport($user), 403);
-        $referer = $request->headers->get('referer');
-        $host = is_string($referer) ? parse_url($referer, PHP_URL_HOST) : null;
-        $path = is_string($referer) && $host === $request->getHost() ? parse_url($referer, PHP_URL_PATH) : null;
-        $module = is_string($path) && preg_match('~\A/admin/([a-z-]+)(?:/|\z)~', $path, $match) ? substr($match[1], 0, 80) : null;
+        $module = session()->pull('issues.report_origin') ?? $this->moduleFromReferer($request);
         $release = config('app.release');
         $release = is_string($release) && preg_match('/\A[a-zA-Z0-9._-]{1,80}\z/', $release) ? $release : null;
 
@@ -71,6 +68,21 @@ class IssueManagement
             }
             throw $e;
         }
+    }
+
+    public function captureOrigin(Request $request): void
+    {
+        session()->put('issues.report_origin', $this->moduleFromReferer($request));
+    }
+
+    private function moduleFromReferer(Request $request): ?string
+    {
+        $referer = $request->headers->get('referer');
+        $host = is_string($referer) ? parse_url($referer, PHP_URL_HOST) : null;
+        $path = is_string($referer) && $host === $request->getHost() ? parse_url($referer, PHP_URL_PATH) : null;
+        $module = is_string($path) && preg_match('~\A/admin/([a-z-]+)(?:/|\z)~', $path, $match) ? substr($match[1], 0, 80) : null;
+
+        return $module === 'issues' || $module === 'issue-center' ? null : $module;
     }
 
     public function comment(User $user, IssueReport $report, string $body): void

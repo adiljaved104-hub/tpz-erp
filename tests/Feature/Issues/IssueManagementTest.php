@@ -171,9 +171,18 @@ class IssueManagementTest extends TestCase
         $service->update($owner, $report, ['status' => 'resolved', 'priority' => 'normal', 'resolution' => 'Fixed invoice screen.']);
         $service->confirm($reporter, $report, true);
         $confirmedAt = $report->fresh()->confirmed_at?->toDateTimeString();
-        $service->update($owner, $report, ['status' => 'confirmed', 'priority' => 'high']);
+        $resolvedAt = $report->fresh()->resolved_at?->toDateTimeString();
+        $this->assertNotNull($confirmedAt);
+        $this->assertNotNull($resolvedAt);
+        $service->update($owner, $report, ['status' => 'confirmed', 'priority' => 'high', 'assigned_user_id' => $owner->id]);
 
         $this->assertSame('confirmed', $report->fresh()->status);
         $this->assertSame($confirmedAt, $report->fresh()->confirmed_at?->toDateTimeString());
+        $this->assertSame($resolvedAt, $report->fresh()->resolved_at?->toDateTimeString());
+
+        $service->update($owner, $report, ['status' => 'reopened', 'priority' => 'high']);
+        $this->assertSame('reopened', $report->fresh()->status);
+        $this->assertNull($report->fresh()->resolved_at);
+        $this->assertNull($report->fresh()->confirmed_at);
     }
 }

@@ -1,55 +1,90 @@
 {
   "version": 1,
-  "reason": "Add B9.6 Phase 1 reporting, private screenshots, Owner management and employee confirmation from the protected Staging baseline.",
-  "validation": "Focused issue authorization, screenshot and lifecycle tests pass; Pint passes; current-base ERP CI validates MySQL and SQLite migrations and operational regressions.",
-  "recovery": "Before Staging rollout, verify backup and deployed SHA. On failed acceptance, revert the Staging application commit through protected review; retain issue tables and private evidence for controlled recovery rather than dropping reported data.",
+  "reason": "Extend the existing B9.6 Issue Center with B9.8 read-only assurance, observed health, escalation, verified knowledge, explicitly authorized AI and the Owner reference UI.",
+  "validation": "Focused disposable issue regression tests, migration preservation, privacy, lifecycle, read-only stock/accounting, explicit AI permissions and tool isolation, cooldown and Livewire rendering have passed. Pint and mandatory ERP CI are required on the submitted tree.",
+  "recovery": "No deployment is authorized by this declaration. Before a later Staging release, verify baseline and database/private-storage backups. Default-off capture and monitoring can be disabled; revert application code while retaining additive diagnostic tables and private evidence.",
   "files": {
+    ".github/workflows/erp-ci.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "32dab1be152cca584219043bfb70b2d0a034cc70331f348083adf858518db19f"
+    },
     "app/Http/Controllers/IssueReportController.php": {
       "kind": "protected",
+      "status": "M",
+      "sha256": "347c3462174e1c4c49c7cc08a9c59fcc13559890b800f869c03116463849459f"
+    },
+    "app/Http/Middleware/ObserveIssueResponse.php": {
+      "kind": "protected",
       "status": "A",
-      "sha256": "4a4982527813ae3033e7131ebbcc97c916f066b5a7349a7a5354e1a1575d7648"
+      "sha256": "83875da7a96ccb6f13da810db81d0d2fb64e684b2707c7ea1a8f8f3fdb1f50cc"
     },
-    "app/Http/Middleware/EnsureTechnicianQcOnlyWeb.php": {
+    "app/Providers/IssueMonitoringServiceProvider.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "70ba3d01defdfc19894d589e4fff94a3a850c116af65494722ac03a55477067e"
+    },
+    "config/issues.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "8a47a520faff5f456acdf5d37cf6e84080cdadf8aa1a133266ffa9f37e55ef0b"
+    },
+    "database/migrations/2026_12_18_180000_add_automatic_issue_detection.php": {
+      "kind": "migration",
+      "status": "A",
+      "sha256": "45782639119c8eb9e17737bbad59e6cb350a9880dd2e2881c338eaeea1606d6d"
+    },
+    "database/migrations/2026_12_18_190000_extend_issue_monitoring_and_assurance.php": {
+      "kind": "migration",
+      "status": "A",
+      "sha256": "36fa2f5390780cd5b21d4a5207399b37c9b25a9915cde359c174ac5975c4fa9c"
+    },
+    "routes/console.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "89ec189f3588d85150ed572f9ea9cd03e5cb9520a0cd0653a98ea0b7ce57bd4f"
-    },
-    "app/Providers/AppServiceProvider.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "761372c252966e30440bc8e963460c1239d1492b5735878f5719d173e3331e5f"
-    },
-    "app/Providers/Filament/AdminPanelProvider.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "5f0663e433cb6861fbb5dd93e6e95236d71ef5358c9f8a79aaf1b7dc1b0a4778"
-    },
-    "config/app.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "817f1dd1412bf6842bb566bffba60d14f0fbddddc937a1342a77866bf8b2527e"
+      "sha256": "31b70941a8151bba5c69b0f7027a0409c365f7f37b8cc7c699f3f2a247086332"
     },
     "routes/web.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "c1b97e8b974387ea8a2c883f1838088f1101c671ad2c91c784c2ae508c143b1a"
+      "sha256": "81cf9c2f56f3019ccc1f95c87918a6eb218c6e91c96280c6f406a878e57517c4"
+    },
+    "tests/Feature/Issues/AutomaticIssueDetectionTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "3027a87bdd0c2b18c6eb9f3e6b534519ff996d2319bad8bfd5503b4e9065b967"
+    },
+    "tests/Feature/Issues/IssueIntelligenceTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "7d9d4e09dca4a103febe862b521fc25d1e4023e4326ffcc7328ea4bf6258dd86"
     },
     "tests/Feature/Issues/IssueManagementTest.php": {
       "kind": "protected",
-      "status": "A",
-      "sha256": "1b62656ecd15604958954e7074926db28d61c7516a8eeac92172703596453236"
+      "status": "M",
+      "sha256": "3a3ff66e721db40374bde0f3f81947b8b87628b4a23fafb04b7fc6ea31fa45b5"
     },
-    "database/migrations/2026_12_18_120000_create_issue_management_tables.php": {
-      "kind": "migration",
+    "tests/Feature/Issues/IssueMigrationCompatibilityTest.php": {
+      "kind": "protected",
       "status": "A",
-      "sha256": "38862d7d9c21384c7b65b423de3ee4deb5a925ba5895afc67f1c7c3724187ecc"
+      "sha256": "fa1cfe064d3f2d75ae6cf4f68eed65a226df229bf60a83934b9b221764d525b3"
+    },
+    "tests/Feature/Issues/IssueTestCase.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "ac98cbab4f147e64c578276dd52231e633685001100d85abf112948bb63fb892"
     }
   },
   "migrations": {
-    "database/migrations/2026_12_18_120000_create_issue_management_tables.php": {
-      "upgrade": "Adds isolated issue, event and private attachment metadata tables with foreign keys and scoped indexes; no operational record changes.",
-      "compatibility": "Existing ERP workflows do not query the new tables; disposable SQLite and MySQL migration compatibility jobs passed on the candidate.",
-      "recovery": "Revert application code through protected Staging review while retaining any submitted issue records; plan a separate data-preserving migration if rollback is needed."
+    "database/migrations/2026_12_18_180000_add_automatic_issue_detection.php": {
+      "upgrade": "Disposable SQLite upgrade verifies new schema and preservation of manual reports, history and private evidence. Existing mandatory CI rehearses target-to-candidate upgrades on MySQL and SQLite.",
+      "compatibility": "Additive diagnostic schema only. Nullable system reporter remains inaccessible to employees; legacy manual reporters, events and private paths are preserved. No operational tables are changed.",
+      "recovery": "Disable automatic capture and monitoring, then revert application code through protected review. Retain added tables and private evidence; destructive down operations are intentionally refused. Verify database and private-storage backups during separately authorized release preparation."
+    },
+    "database/migrations/2026_12_18_190000_extend_issue_monitoring_and_assurance.php": {
+      "upgrade": "Disposable SQLite upgrade verifies new schema and preservation of manual reports, history and private evidence. Existing mandatory CI rehearses target-to-candidate upgrades on MySQL and SQLite.",
+      "compatibility": "Additive diagnostic schema only. Nullable system reporter remains inaccessible to employees; legacy manual reporters, events and private paths are preserved. No operational tables are changed.",
+      "recovery": "Disable automatic capture and monitoring, then revert application code through protected review. Retain added tables and private evidence; destructive down operations are intentionally refused. Verify database and private-storage backups during separately authorized release preparation."
     }
   }
 }

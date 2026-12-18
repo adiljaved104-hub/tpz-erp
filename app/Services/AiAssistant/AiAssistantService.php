@@ -41,7 +41,7 @@ class AiAssistantService
         return $conversation->messages()->oldest()->limit(200)->get(['id', 'role', 'content', 'status', 'created_at'])->toArray();
     }
 
-    public function send(User $user, AiAssistantConversation $conversation, string $prompt, callable $emit): AiAssistantMessage
+    public function send(User $user, AiAssistantConversation $conversation, string $prompt, callable $emit, bool $evidenceOnly = false): AiAssistantMessage
     {
         $startedAt = hrtime(true);
         abort_unless($this->settings->enabled(), 404);
@@ -64,7 +64,7 @@ class AiAssistantService
                     $text .= $event;
                 }
                 $emit($event);
-            });
+            }, $evidenceOnly);
             $assistant->update(['content' => $text, 'status' => 'complete', 'response_id' => $usage['response_id'] ?? null, 'input_tokens' => $usage['input_tokens'] ?? 0, 'output_tokens' => $usage['output_tokens'] ?? 0]);
             $this->recordUsage($user, $assistant, $usage, 'complete', $reservation);
             $metrics = ['server_ms' => (int) ((hrtime(true) - $startedAt) / 1_000_000), 'api_round_trips' => (int) ($usage['api_round_trips'] ?? 0), 'api_ms' => (int) ($usage['api_milliseconds'] ?? 0), 'report_query_ms' => (int) ($usage['tool_milliseconds'] ?? 0)];

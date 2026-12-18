@@ -12,7 +12,9 @@ class IssueReport extends Model
 
     protected function casts(): array
     {
-        return ['resolved_at' => 'datetime', 'confirmed_at' => 'datetime'];
+        return ['resolved_at' => 'datetime', 'confirmed_at' => 'datetime', 'due_at' => 'datetime',
+            'last_notified_at' => 'datetime', 'escalated_at' => 'datetime',
+            'first_occurred_at' => 'datetime', 'last_occurred_at' => 'datetime', 'occurrence_count' => 'integer'];
     }
 
     public function reporter(): BelongsTo

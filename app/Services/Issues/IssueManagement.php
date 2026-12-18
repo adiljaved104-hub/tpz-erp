@@ -45,6 +45,9 @@ class IssueManagement
                     'description' => $data['description'], 'page' => $module, 'release' => $release,
                     'status' => 'open', 'priority' => 'normal',
                 ]);
+                if (isset($data['issue_category'])) {
+                    $report->update(['issue_category' => $data['issue_category']]);
+                }
                 $this->event($report, $user, 'created', null, 'open');
                 if (isset($data['screenshot'])) {
                     $file = $data['screenshot'];
@@ -59,6 +62,7 @@ class IssueManagement
                     ]);
                 }
                 app(ActivityLogger::class)->log('issue.created', $user, $report);
+                DB::afterCommit(fn () => app(IssueEscalation::class)->critical($report));
 
                 return $report;
             });
@@ -128,8 +132,13 @@ class IssueManagement
                 },
                 'confirmed_at' => $to === 'confirmed' ? $report->confirmed_at : null,
             ]);
+            $metadata = array_intersect_key($data, array_flip(['due_at', 'fix_reference']));
+            if ($metadata !== []) {
+                $report->update($metadata);
+            }
             $this->event($report, $user, 'updated', $from, $to, $data['resolution'] ?? null);
             app(ActivityLogger::class)->log('issue.updated', $user, $report, ['from' => $from, 'to' => $to]);
+            DB::afterCommit(fn () => app(IssueEscalation::class)->critical($report));
         });
     }
 

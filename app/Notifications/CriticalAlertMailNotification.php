@@ -23,6 +23,7 @@ use App\Services\Authorization\SafetClaimAuthorization;
 use App\Services\Authorization\TaskAuthorization;
 use App\Services\Authorization\WarrantyRepairAuthorization;
 use App\Services\Branding\ApplicationBranding;
+use App\Services\Issues\IssueManagement;
 use App\Services\Notifications\EmailConfigurationService;
 use App\Services\Notifications\InventoryAlertPreferenceService;
 use App\Services\Notifications\NotificationRuleService;
@@ -113,6 +114,7 @@ class CriticalAlertMailNotification extends Notification implements ShouldBeEncr
         }
 
         return match ($this->targetType) {
+            'issue_report', 'issue_center' => app(IssueManagement::class)->owner($notifiable),
             'task' => ($record = Task::query()->find($this->targetId)) instanceof Task
                 && app(TaskAuthorization::class)->allows($notifiable, TaskPermission::View, $record),
             'warranty_repair' => ($record = WarrantyRepair::query()->find($this->targetId)) instanceof WarrantyRepair

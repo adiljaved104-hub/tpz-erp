@@ -5,11 +5,17 @@ namespace App\Http\Controllers;
 use App\Filament\Pages\IssueCenter;
 use App\Models\IssueAttachment;
 use App\Models\IssueReport;
+use App\Services\Issues\IssueAiAnalysis;
+use App\Services\Issues\IssueCatalog;
+use App\Services\Issues\IssueKnowledgeBase;
 use App\Services\Issues\IssueManagement;
+use App\Services\Issues\IssueMonitoringSettings;
+use App\Services\Issues\IssueTechnicalReport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class IssueReportController extends Controller
@@ -29,7 +35,8 @@ class IssueReportController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'category' => ['required', Rule::in(['inventory', 'sales', 'purchasing', 'finance', 'access', 'performance', 'other'])],
+            'category' => ['required', Rule::in(array_keys(IssueCatalog::MODULES))],
+            'issue_category' => ['nullable', Rule::in(IssueCatalog::CATEGORIES)],
             'severity' => ['nullable', Rule::in(['low', 'medium', 'high', 'critical'])],
             'description' => ['required', 'string', 'min:10', 'max:5000'],
             'screenshot' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:5120'],
@@ -62,6 +69,8 @@ class IssueReportController extends Controller
             'priority' => ['required', Rule::in(['low', 'normal', 'high', 'critical'])],
             'assigned_user_id' => ['nullable', 'integer', Rule::exists('employees', 'user_id')->where('status', true)],
             'resolution' => ['nullable', 'string', 'max:5000'],
+            'due_at' => ['nullable', 'date'],
+            'fix_reference' => ['nullable', 'string', 'max:255'],
         ]);
         $this->issues->update($request->user(), $issue, $data);
 
@@ -87,5 +96,44 @@ class IssueReportController extends Controller
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
         ]);
+    }
+
+    public function settings(Request $request): RedirectResponse
+    {
+        app(IssueMonitoringSettings::class)->update($request->user(), $request->all());
+
+        return back()->with('status', 'Monitoring settings saved.');
+    }
+
+    public function technicalReport(Request $request, IssueReport $issue)
+    {
+        $text = app(IssueTechnicalReport::class)->render($request->user(), $issue);
+
+        return response($text)->header('Content-Type', 'text/plain; charset=UTF-8')
+            ->header('Content-Disposition', 'attachment; filename="erp-issue-'.$issue->reference.'.md"')
+            ->header('Cache-Control', 'private, no-store')->header('X-Content-Type-Options', 'nosniff');
+    }
+
+    public function verifySolution(Request $request, IssueReport $issue): RedirectResponse
+    {
+        app(IssueKnowledgeBase::class)->verify($request->user(), $issue, $request->all());
+
+        return back()->with('status', 'Verified resolution saved to the knowledge base.');
+    }
+
+    public function analyze(Request $request, IssueReport $issue): RedirectResponse
+    {
+        $analysis = app(IssueAiAnalysis::class);
+        abort_unless($analysis->allows($request->user(), $issue), 403);
+        $data = $request->validate(['action' => ['required', Rule::in(IssueAiAnalysis::ACTIONS)]]);
+        try {
+            $analysis->analyze($request->user(), $issue, $data['action']);
+        } catch (ValidationException $exception) {
+            throw $exception;
+        } catch (\Throwable) {
+            return back()->withErrors(['ai' => 'AI analysis is unavailable. Issue management remains available.']);
+        }
+
+        return back()->with('status', 'AI recommendation saved as unverified analysis.');
     }
 }

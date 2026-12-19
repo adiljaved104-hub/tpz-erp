@@ -84,6 +84,13 @@ jobs:
           DB_CONNECTION: sqlite
           DB_DATABASE: ':memory:'
         run: vendor/bin/phpunit --fail-on-empty-test-suite --log-junit b77-workspaces-sqlite.xml tests/Feature/Dashboard/DashboardB77Test.php tests/Feature/Dashboard/KpiSparklinePresentationTest.php tests/Feature/Dashboard/InventoryHistoryTest.php tests/Feature/Dashboard/InventoryHistoryReadTest.php tests/Feature/Dashboard/DashboardB74Test.php tests/Unit/NativeSalesVisualLayoutTest.php
+      - name: Header weather activity/resource lifecycle
+        run: node --test tests/Frontend/header-weather.test.mjs
+      - name: Header weather settings, cache, privacy and additive schema (disposable SQLite)
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+        run: vendor/bin/phpunit --fail-on-empty-test-suite --log-junit b77-weather.xml tests/Feature/Weather/HeaderWeatherTest.php
       - name: Record Main Sales UI asset provenance
         if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
         env:

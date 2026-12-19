@@ -164,7 +164,7 @@ class WebSalesManualConditionFormTest extends TestCase
         app(ResponsibilityAssignmentService::class)->deactivate(
             $assignment,
             new DeactivateResponsibilityAssignmentData('Synthetic ended responsibility'),
-            Employee::factory()->role(EmployeeRole::Owner)->create()->user,
+            Employee::factory()->role(EmployeeRole::Owner)->create(['employee_id' => 'COND-'.Str::uuid()])->user,
         );
         // An active catalog product is used so denial has no new-product side effects.
         $product = Product::factory()->create(['condition' => ProductCondition::New]);
@@ -186,7 +186,7 @@ class WebSalesManualConditionFormTest extends TestCase
         EmployeePermissionOverride::query()->create([
             'employee_id' => $actor->employee->id, 'permission_key' => 'web_sales.create',
             'effect' => 'deny', 'reason' => 'Synthetic denial regression',
-            'granted_by_user_id' => Employee::factory()->role(EmployeeRole::Owner)->create()->user_id,
+            'granted_by_user_id' => Employee::factory()->role(EmployeeRole::Owner)->create(['employee_id' => 'COND-'.Str::uuid()])->user_id,
         ]);
         app(EmployeePermissionOverrideResolver::class)->forgetEmployee($actor->employee->id);
         Exceptions::fake();
@@ -201,7 +201,7 @@ class WebSalesManualConditionFormTest extends TestCase
         EmployeePermissionOverride::query()->create([
             'employee_id' => $actor->employee->id, 'permission_key' => 'order.fulfill',
             'effect' => 'allow', 'reason' => 'Synthetic fulfillment regression',
-            'granted_by_user_id' => Employee::factory()->role(EmployeeRole::Owner)->create()->user_id,
+            'granted_by_user_id' => Employee::factory()->role(EmployeeRole::Owner)->create(['employee_id' => 'COND-'.Str::uuid()])->user_id,
         ]);
         app(EmployeePermissionOverrideResolver::class)->forgetEmployee($actor->employee->id);
         $this->assertTrue(app(OrderAuthorization::class)->allows($actor, OrderPermission::Fulfill));
@@ -227,7 +227,7 @@ class WebSalesManualConditionFormTest extends TestCase
     private function actor(): User
     {
         $actor = User::factory()->create(['email' => 'condition-'.Str::uuid().'@techpointzone.com']);
-        Employee::factory()->for($actor)->role(EmployeeRole::Staff)->create(['email' => $actor->email]);
+        Employee::factory()->for($actor)->role(EmployeeRole::Staff)->create(['email' => $actor->email, 'employee_id' => 'COND-'.Str::uuid()]);
         $actor = User::with('employee')->findOrFail($actor->id);
         $assignment = ResponsibilityAssignment::factory()->create(['employee_id' => $actor->employee->id]);
         ResponsibilityAssignmentWarehouse::query()->create([

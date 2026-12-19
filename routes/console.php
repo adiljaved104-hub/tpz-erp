@@ -87,6 +87,9 @@ Schedule::command('ai-assistant:prune-history')
     ->name('ai-assistant-history-retention')
     ->withoutOverlapping(15);
 
+Schedule::command('issues:monitor')->everyMinute()
+    ->name('issue-health-and-workflow-monitor')->withoutOverlapping(10);
+
 $hikvisionInterval = max(1, (int) config('hikvision.sync_interval_minutes', 5));
 Schedule::command('hikvision:sync-attendance')
     ->cron("*/{$hikvisionInterval} * * * *")

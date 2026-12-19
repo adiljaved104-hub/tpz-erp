@@ -88,6 +88,8 @@ jobs:
             tests/Feature/Inventory/StockRequestExecutionTest.php \
             tests/Feature/StockTransfers/StockTransferAuthorizationTest.php \
             tests/Feature/Responsibilities/AfterSalesLineAuthorizationTest.php \
+            tests/Feature/Responsibilities/ResponsibilityWorkspaceReconciliationTest.php \
+            tests/Feature/Responsibilities/ResponsibilityAutomaticHandoverTest.php \
             tests/Feature/ServiceCases/ServiceCaseResponsibilityOwnershipTest.php \
             tests/Feature/Mobile/MobileSalesAfterSalesTest.php \
             tests/Feature/Orders/OrderResponsibilityAndPermissionTest.php \
@@ -98,6 +100,8 @@ jobs:
         run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/ResponsibilityB1MysqlBootstrap.php --filter 'test_draft_order_demand_is_aggregate_only_and_does_not_reserve_or_double_count_qc_pending|test_sales_order_create_draft_adds_qc_pending_demand_to_the_technician_queue' --log-junit responsibility-b2-qc.xml tests/Feature/Qc/RecordedRenewedStockQcIntakeTest.php
       - name: Concurrent return retries and cumulative quantity ceiling
         run: php tests/Support/AfterSalesConcurrencyProbe.php
+      - name: Concurrent reconciliation retries and current-read snapshot guard
+        run: php tests/Support/ResponsibilityReconciliationConcurrencyProbe.php
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -9,6 +9,7 @@ use App\Models\Employee;
 use App\Services\CompanyEmailPolicyService;
 use App\Services\LoginEmailChangeService;
 use App\Services\LoginEmailRecoveryService;
+use App\Services\Responsibilities\EmployeeStockOwnershipReadService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Placeholder;
@@ -17,6 +18,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Schema as DatabaseSchema;
 use Illuminate\Validation\Rules\Password;
@@ -145,8 +147,14 @@ class EmployeeForm
                             ->helperText(fn (string $operation): ?string => $operation === 'edit' ? 'Use Verify / Correct Joining Date to record a reasoned and audited change.' : 'This initial value remains unverified until reviewed by authorized management.'),
                         Toggle::make('status')
                             ->label('Active')
+                            ->live()
                             ->default(true)
                             ->required(),
+                        Placeholder::make('stock_ownership_warning')->label('Stock ownership before deactivation')
+                            ->visible(fn (?Employee $record, Get $get): bool => $record !== null && ! (bool) $get('status'))
+                            ->content(fn (?Employee $record): string => $record !== null && auth()->user() !== null
+                                ? app(EmployeeStockOwnershipReadService::class)->deactivationWarning($record, auth()->user()) : '')
+                            ->columnSpanFull(),
                     ])
                     ->columns(2),
             ]);

@@ -76,10 +76,13 @@ jobs:
   stock-requests:
     uses: ./.github/workflows/stock-request-cards-staging-qa.yml
 
+  issue-intelligence:
+    uses: ./.github/workflows/issue-intelligence-qa.yml
+
   regression-gate:
     name: ${{ github.event_name == 'pull_request' && 'Regression gate' || 'Manual regression result' }}
     if: always()
-    needs: [release-validation, inventory, workspaces, marketplace-removal, responsibility, cancellation, product-display, operational, accounting, authentication, ai-authorization, multi-holder, stock-requests]
+    needs: [release-validation, inventory, workspaces, marketplace-removal, responsibility, cancellation, product-display, operational, accounting, authentication, ai-authorization, multi-holder, stock-requests, issue-intelligence]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

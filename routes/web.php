@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\Mobile\V1\ReturnEvidenceController;
 use App\Http\Controllers\Auth\EmailOtpAuthenticationController;
 use App\Http\Controllers\Auth\LoginBrandingAssetController;
 use App\Http\Controllers\Auth\WebSessionActivityController;
+use App\Http\Controllers\IssueReportController;
 use App\Http\Controllers\ProductImageController;
 use App\Http\Controllers\PublicTaxInvoiceVerificationController;
 use App\Http\Controllers\QcDocumentController;
@@ -26,6 +27,18 @@ Route::get('/verify/qc/{token}', [QcPassportController::class, 'show'])->middlew
 Route::get('/verify/qc/{token}/certificate', [QcPassportController::class, 'download'])->middleware('throttle:10,1,qc-public-pdf')->where('token', '[a-f0-9]{64}')->name('qc.certificate.public');
 Route::get('/verify/qc/{token}/evidence/{id}', [QcPassportController::class, 'evidence'])->middleware('throttle:120,1,qc-image')->where('token', '[a-f0-9]{64}')->whereUuid('id')->name('qc.evidence.public');
 Route::middleware(['auth', EnforceWebSecurityPolicy::class])->group(function (): void {
+    Route::get('/admin/issues', [IssueReportController::class, 'index'])->name('issues.index');
+    Route::post('/admin/issues/monitoring-settings', [IssueReportController::class, 'settings'])->middleware('throttle:10,1')->name('issues.settings');
+    Route::post('/admin/issues/{issue}/verify-solution', [IssueReportController::class, 'verifySolution'])->whereNumber('issue')->middleware('throttle:10,1')->name('issues.verify-solution');
+    Route::post('/admin/issues/{issue}/analyze', [IssueReportController::class, 'analyze'])->whereNumber('issue')->middleware('throttle:3,60')->name('issues.analyze');
+    Route::get('/admin/issues/{issue}/technical-report', [IssueReportController::class, 'technicalReport'])->whereNumber('issue')->name('issues.technical-report');
+    Route::get('/admin/issues/new', [IssueReportController::class, 'create'])->name('issues.create');
+    Route::post('/admin/issues', [IssueReportController::class, 'store'])->middleware('throttle:10,1')->name('issues.store');
+    Route::get('/admin/issues/{issue}', [IssueReportController::class, 'show'])->whereNumber('issue')->name('issues.show');
+    Route::post('/admin/issues/{issue}/comments', [IssueReportController::class, 'comment'])->middleware('throttle:20,1')->whereNumber('issue')->name('issues.comment');
+    Route::patch('/admin/issues/{issue}', [IssueReportController::class, 'update'])->whereNumber('issue')->name('issues.update');
+    Route::post('/admin/issues/{issue}/confirmation', [IssueReportController::class, 'confirm'])->whereNumber('issue')->name('issues.confirm');
+    Route::get('/admin/issues/attachments/{attachment}', [IssueReportController::class, 'attachment'])->whereNumber('attachment')->name('issues.attachment');
     Route::get('/admin/product-images/{product}', ProductImageController::class)->whereNumber('product')->name('product-images.show');
     Route::get('/admin/customer-return-evidence/{evidence}/preview', [ReturnEvidenceController::class, 'preview'])->name('customer-return-evidence.preview');
     Route::get('/admin/customer-return-evidence/{evidence}/original', [ReturnEvidenceController::class, 'original'])->name('customer-return-evidence.original');

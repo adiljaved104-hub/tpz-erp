@@ -28,6 +28,29 @@ use Tests\TestCase;
 
 class HeaderWeatherTest extends TestCase
 {
+    public function test_main_forward_migration_identities_preserve_accepted_payloads_and_issue_history(): void
+    {
+        $accepted = [
+            '2026_12_19_120000_create_header_weather_settings_table.php' => '57ac899a67b0d4d3e8f2e468e04a78056c5509dd39e1758bee78e08d09178ae4',
+            '2026_12_19_130000_add_encrypted_api_key_to_header_weather_settings.php' => '2b6a1b2b10ecf665cbc575b9359465c8609b18275e476362af224f7248418410',
+        ];
+        $latestIssueMigration = '2026_12_18_190000_extend_issue_monitoring_and_assurance.php';
+        $this->assertFileExists(database_path('migrations/'.$latestIssueMigration));
+        foreach ($accepted as $name => $digest) {
+            $this->assertGreaterThan(0, strcmp($name, $latestIssueMigration));
+            $this->assertSame($digest, hash_file('sha256', database_path('migrations/'.$name)));
+        }
+        $this->assertFileDoesNotExist(database_path('migrations/2026_12_14_120000_create_header_weather_settings_table.php'));
+        $this->assertFileDoesNotExist(database_path('migrations/2026_12_14_210000_add_encrypted_api_key_to_header_weather_settings.php'));
+    }
+
+    public function test_weather_integration_preserves_the_issue_report_header_hook(): void
+    {
+        $provider = file_get_contents(app_path('Providers/Filament/AdminPanelProvider.php'));
+        $this->assertStringContainsString("view('filament.hooks.issue-report-link')", $provider);
+        $this->assertStringContainsString("view('filament.hooks.header-weather')", $provider);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -74,8 +97,8 @@ class HeaderWeatherTest extends TestCase
             $table->text('user_agent')->nullable();
             $table->timestamps();
         });
-        (require database_path('migrations/2026_12_14_120000_create_header_weather_settings_table.php'))->up();
-        (require database_path('migrations/2026_12_14_210000_add_encrypted_api_key_to_header_weather_settings.php'))->up();
+        (require database_path('migrations/2026_12_19_120000_create_header_weather_settings_table.php'))->up();
+        (require database_path('migrations/2026_12_19_130000_add_encrypted_api_key_to_header_weather_settings.php'))->up();
     }
 
     private function user(EmployeeRole $role = EmployeeRole::Staff): User
@@ -486,7 +509,7 @@ class HeaderWeatherTest extends TestCase
         $credentials->save($owner, 'weather-key-for-retention-123456');
         DB::table('header_weather_settings')->where('id', 1)->update(['api_key_encrypted' => 'unreadable-ciphertext']);
         $this->assertNull($credentials->key());
-        $migration = require database_path('migrations/2026_12_14_210000_add_encrypted_api_key_to_header_weather_settings.php');
+        $migration = require database_path('migrations/2026_12_19_130000_add_encrypted_api_key_to_header_weather_settings.php');
         try {
             $migration->down();
             $this->fail('Saved credential must prevent destructive rollback.');
@@ -503,7 +526,7 @@ class HeaderWeatherTest extends TestCase
 
     public function test_additive_schema_can_rollback_when_empty_but_retains_owner_configuration(): void
     {
-        $migration = require database_path('migrations/2026_12_14_120000_create_header_weather_settings_table.php');
+        $migration = require database_path('migrations/2026_12_19_120000_create_header_weather_settings_table.php');
         $migration->down();
         $this->assertFalse(Schema::hasTable('header_weather_settings'));
         $migration->up();

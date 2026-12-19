@@ -7,9 +7,12 @@ use App\Models\AiAssistantConversation;
 use App\Models\AiAssistantSetting;
 use App\Models\AiAssistantUsage;
 use App\Models\User;
+use App\Services\AiAssistant\AiAssistantAvailability;
 use App\Services\AiAssistant\AiAssistantService;
 use App\Services\AiAssistant\AiAssistantSettings;
 use App\Services\AiAssistant\AiAssistantStreamInterrupted;
+use App\Services\AiAssistant\AiProviderFailure;
+use App\Services\AiAssistant\AiUsageSummary;
 use App\Services\AiAssistant\ResponsesProvider;
 use App\Services\AiAssistant\SensitiveTextSanitizer;
 use Illuminate\Database\Schema\Blueprint;
@@ -160,7 +163,7 @@ class AiAssistantPersistenceTest extends TestCase
         }
     }
 
-    public function test_stopped_response_keeps_partial_content_and_marks_usage_as_reserved_failure(): void
+    public function test_stopped_response_keeps_partial_content_and_holds_uncertain_usage(): void
     {
         config(['ai_assistant.enabled' => true, 'ai_assistant.provider' => 'mock', 'ai_assistant.model' => 'gpt-6-luna']);
         $user = User::query()->create(['name' => 'Owner', 'email' => 'stopped-owner@example.test', 'password' => 'test-password']);
@@ -178,8 +181,42 @@ class AiAssistantPersistenceTest extends TestCase
             self::fail('The stopped stream should be recorded and surfaced as interrupted.');
         } catch (AiAssistantStreamInterrupted) {
             self::assertDatabaseHas('ai_assistant_messages', ['conversation_id' => $conversation->id, 'content' => 'partial answer', 'status' => 'interrupted', 'error_code' => 'client_stopped']);
-            self::assertDatabaseHas('ai_assistant_usage', ['user_id' => $user->id, 'status' => 'failed']);
+            self::assertDatabaseHas('ai_assistant_usage', ['user_id' => $user->id, 'status' => 'uncertain']);
             self::assertDatabaseHas('ai_assistant_audits', ['user_id' => $user->id, 'event' => 'message.interrupted']);
         }
+    }
+
+    public function test_definitive_provider_rejection_releases_only_unused_reservation_and_audits_original(): void
+    {
+        config(['ai_assistant.enabled' => true, 'ai_assistant.provider' => 'openai', 'ai_assistant.api_key' => 'test-only', 'ai_assistant.model' => 'gpt-6-luna']);
+        $user = User::query()->create(['name' => 'Owner', 'email' => 'reject@example.test', 'password' => 'test-password']);
+        AiAssistantSetting::query()->create(['id' => 1, 'enabled' => true, 'provider' => 'openai', 'model' => 'gpt-6-luna', 'daily_budget_usd' => 2, 'monthly_budget_usd' => 30]);
+        $provider = $this->mock(ResponsesProvider::class);
+        $provider->shouldReceive('stream')->once()->andThrow(new AiProviderFailure(401, 'authentication'));
+        $service = new AiAssistantService($provider, app(AiAssistantSettings::class), app(SensitiveTextSanitizer::class));
+        try {
+            $service->send($user, $service->create($user), 'Analyze safe issue evidence', static function (): void {}, evidenceOnly: true);
+            self::fail('Expected rejection.');
+        } catch (AiProviderFailure) {
+            self::assertDatabaseHas('ai_assistant_usage', ['user_id' => $user->id, 'status' => 'rejected', 'estimated_cost_usd' => 0, 'input_tokens' => 0, 'output_tokens' => 0]);
+            $audit = AiAssistantAudit::query()->where('event', 'provider.rejected')->sole();
+            self::assertEqualsWithDelta(0.0134, $audit->metadata['original_reserved_usd'], 0.000001);
+            self::assertFalse(app(AiAssistantAvailability::class)->status()['available']);
+            config(['ai_assistant.api_key' => 'different-test-credential']);
+            self::assertTrue(app(AiAssistantAvailability::class)->status()['available']);
+        }
+    }
+
+    public function test_usage_summary_separates_confirmed_estimates_from_uncertain_holds(): void
+    {
+        $user = User::query()->create(['name' => 'Owner', 'email' => 'summary@example.test', 'password' => 'test-password']);
+        foreach ([['complete', 0.02, 100], ['uncertain', 0.0536, 0], ['rejected', 0, 0]] as [$status, $cost, $tokens]) {
+            AiAssistantUsage::query()->create(['user_id' => $user->id, 'provider' => 'openai', 'model' => 'gpt-6-luna', 'status' => $status, 'estimated_cost_usd' => $cost, 'input_tokens' => $tokens]);
+        }
+        $summary = app(AiUsageSummary::class)->period(now()->startOfDay(), now()->endOfDay());
+        self::assertEqualsWithDelta(0.02, $summary['confirmed'], 0.000001);
+        self::assertEqualsWithDelta(0.0536, $summary['held'], 0.000001);
+        self::assertEqualsWithDelta(0.0736, $summary['exposure'], 0.000001);
+        self::assertSame(100, $summary['tokens']);
     }
 }

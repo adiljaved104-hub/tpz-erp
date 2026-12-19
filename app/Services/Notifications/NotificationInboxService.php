@@ -10,6 +10,7 @@ use App\Enums\TaskPermission;
 use App\Enums\WarrantyRepairPermission;
 use App\Filament\Pages\Chat;
 use App\Filament\Pages\Hr\LeaveManagement;
+use App\Filament\Pages\IssueCenter;
 use App\Filament\Pages\MarketplaceOperations;
 use App\Filament\Pages\Notifications;
 use App\Filament\Resources\Announcements\AnnouncementResource;
@@ -44,6 +45,7 @@ use App\Services\Authorization\WarrantyRepairAuthorization;
 use App\Services\Chat\ChatRecordMentionService;
 use App\Services\Hr\HrScopeService;
 use App\Services\Inventory\StockRequestService;
+use App\Services\Issues\IssueManagement;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
@@ -132,6 +134,14 @@ class NotificationInboxService
 
         if (! is_numeric($data['target_id'] ?? null)) {
             return ['url' => null, 'available' => false];
+        }
+
+        if (in_array($data['target_type'] ?? null, ['issue_report', 'issue_center'], true)) {
+            if (! app(IssueManagement::class)->owner($user)) {
+                return ['url' => null, 'available' => false];
+            }
+
+            return ['url' => IssueCenter::getUrl(($data['target_type'] ?? null) === 'issue_report' ? ['issue' => (int) $data['target_id']] : []), 'available' => true];
         }
 
         if (($data['target_type'] ?? null) === 'leave_request') {

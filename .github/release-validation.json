@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reason": "Consolidated selective Main promotion of approved Health Center PR351-353, preserving Main-specific AI settings authorization and all unrelated Main functions; exclude Weather and unrelated Staging changes.",
-  "validation": "Reuse accepted PR351/352/353 operational, regression and final-head CI evidence where identical. Main-specific AI settings reconciliation passed11 tests46 assertions; locked staged Pint. Mandatory exact-candidate CI required. No local frontend build or unchanged suite rerun.",
+  "validation": "Reuse accepted PR351-353 evidence. Main AI settings reconciliation11tests46assertions; staged locked Pint. Fix proven random employee-ID collision only in synthetic Web Sales fixture; require final-head MySQL CI. Authenticated mobile/dark checks passed; one necessary Main frontend build supplies26 proven missing utilities, with unchanged Main JavaScript/dependencies.",
   "recovery": "Preparation only; no Main merge/deploy/migration authorized. Before later authorized release require fresh Main DB/private-storage plus runtime/source backups and exact two-migration guards. Preserve additive evidence schema on application recovery; no automatic destructive down or restore.",
   "files": {
     ".github/workflows/erp-ci.yml": {
@@ -98,6 +98,11 @@
       "kind": "protected",
       "status": "A",
       "sha256": "bc48bddc6cbd97cb0d2a662f3b3db23a2b94a94f641096d3f440f7cf9c40b75d"
+    },
+    "tests/Feature/Orders/WebSalesManualConditionFormTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "960c3611e5c009301f839f3c75d5c2336092fc475dfaaa5455c24cd7fb927f74"
     }
   },
   "migrations": {

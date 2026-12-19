@@ -234,6 +234,7 @@ class WorkspaceReservations extends Component
     {
         $pending = $this->releaseReservationId ? $this->query()->findOrFail($this->releaseReservationId) : null;
         $rows = $this->query()->latest('reserved_at')->orderByDesc('id')->paginate(15, pageName: 'reservation-page');
+        $filterRows = $this->query(false)->get();
         $releaseAllowed = $rows->getCollection()->mapWithKeys(fn ($row) => [$row->id => $this->canRelease($row)]);
 
         return view('livewire.workspace-reservations', [
@@ -242,8 +243,8 @@ class WorkspaceReservations extends Component
                 : null,
             'convertPending' => $this->convertReservationId ? $this->query(false)->findOrFail($this->convertReservationId) : null,
             'conversion' => app(ManualReservationOrderConversion::class),
-            'locations' => $this->query(false)->get()->pluck('warehouse')->unique('id')->pluck('name', 'id'),
-            'platforms' => MarketplacePlatform::query()->whereIn('id', $this->query(false)->get()->flatMap(fn ($reservation) => [$reservation->marketplace_platform_id, $reservation->orderItem?->order?->marketplace_platform_id])->filter()->unique())->pluck('name', 'id'),
+            'locations' => $filterRows->pluck('warehouse')->unique('id')->pluck('name', 'id'),
+            'platforms' => MarketplacePlatform::query()->whereIn('id', $filterRows->flatMap(fn ($reservation) => [$reservation->marketplace_platform_id, $reservation->orderItem?->order?->marketplace_platform_id])->filter()->unique())->pluck('name', 'id'),
             'rows' => $rows,
             'releaseAllowed' => $releaseAllowed,
             'pending' => $pending,

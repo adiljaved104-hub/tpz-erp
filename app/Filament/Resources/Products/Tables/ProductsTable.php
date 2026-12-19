@@ -15,6 +15,7 @@ use App\Models\ProductBrand;
 use App\Models\ProductCategory;
 use App\Models\User;
 use App\Services\Authorization\ProductAuthorization;
+use App\Services\Products\ProductListingReadBatch;
 use App\Services\Search\SearchQuery;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -220,6 +221,6 @@ class ProductsTable
     {
         $user = auth()->user();
 
-        return $user instanceof User && app(ProductAuthorization::class)->allows($user, $permission, $product);
+        return $user instanceof User && app(ProductListingReadBatch::class)->allows($user, $permission, $product);
     }
 }

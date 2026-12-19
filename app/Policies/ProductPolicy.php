@@ -6,6 +6,7 @@ use App\Enums\ProductPermission;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\Authorization\ProductAuthorization;
+use App\Services\Products\ProductListingReadBatch;
 
 class ProductPolicy
 {
@@ -18,7 +19,7 @@ class ProductPolicy
 
     public function view(User $user, Product $product): bool
     {
-        return $this->authorization->allows($user, ProductPermission::View, $product);
+        return app(ProductListingReadBatch::class)->allows($user, ProductPermission::View, $product);
     }
 
     public function create(User $user): bool
@@ -28,7 +29,7 @@ class ProductPolicy
 
     public function update(User $user, Product $product): bool
     {
-        return $this->authorization->allows($user, ProductPermission::Update, $product);
+        return app(ProductListingReadBatch::class)->allows($user, ProductPermission::Update, $product);
     }
 
     public function delete(User $user, Product $product): bool

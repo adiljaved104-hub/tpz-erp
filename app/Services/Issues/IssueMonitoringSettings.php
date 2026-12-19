@@ -14,14 +14,14 @@ class IssueMonitoringSettings
     {
         $stored = DB::table('issue_monitor_settings')->where('id', 1)->value('settings');
 
-        return array_replace([
+        return $this->typed(array_replace([
             'enabled' => false, 'workflow_enabled' => false,
             'interval_minutes' => 5, 'slow_database_ms' => 1000,
             'disk_warning_percent' => 80, 'disk_critical_percent' => 95,
             'heartbeat_minutes' => 15, 'cooldown_minutes' => 60,
             'notification_mode' => 'disabled',
             'resolution_hours' => 48, 'batch_size' => 100,
-        ], is_string($stored) ? (json_decode($stored, true) ?: []) : []);
+        ], is_string($stored) ? (json_decode($stored, true) ?: []) : []));
     }
 
     public function update(User $user, array $data): void
@@ -40,10 +40,23 @@ class IssueMonitoringSettings
             'notification_mode' => 'sometimes|in:disabled,owner_in_app,normal',
         ])->validate();
         $data['notification_mode'] ??= 'disabled';
+        $data = $this->typed($data);
         DB::transaction(function () use ($user, $data): void {
             DB::table('issue_monitor_settings')->updateOrInsert(['id' => 1], ['settings' => json_encode($data), 'updated_at' => now(), 'created_at' => now()]);
             app(ActivityLogger::class)->log('issue.monitoring_settings_updated', $user);
             DB::afterCommit(fn () => Cache::forever('issues:health-observation-enabled', (bool) $data['enabled']));
         });
+    }
+
+    private function typed(array $settings): array
+    {
+        foreach (['enabled', 'workflow_enabled'] as $key) {
+            $settings[$key] = (bool) $settings[$key];
+        }
+        foreach (['interval_minutes', 'slow_database_ms', 'disk_warning_percent', 'disk_critical_percent', 'heartbeat_minutes', 'cooldown_minutes', 'resolution_hours', 'batch_size'] as $key) {
+            $settings[$key] = (int) $settings[$key];
+        }
+
+        return $settings;
     }
 }

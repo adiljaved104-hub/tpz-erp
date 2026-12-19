@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "reason": "Owner authorizes independent accepted Weather preparation after deployed and operationally verified PR354. Preserve Main350 Issue Management, PR354 Health Center and all other Main functionality; no Staging wholesale merge or credential/settings copy.",
+  "reason": "Owner authorizes independent accepted Weather preparation after deployed and operationally verified PR354/PR355. Preserve Main350 Issue Management, PR354 Health Center and all other Main functionality; no Staging wholesale merge or credential/settings copy. Target Main09b346078fce05985905c039eb867c1c380081d5 includes verified Health logging/monitoring repair.",
   "validation": "Reuse accepted Islamabad/Dubai Weather behavior, visual, privacy and lifecycle evidence. Two Main-only forward migration identities retain accepted payload bytes; no applied history or integrity guard changes. Mandatory exact current-base ERP/Pint and artifact provenance required.",
   "recovery": "Final Owner authorization and verified PR354 handback precede Main release. Retain dual locks, scoped scheduler/workers, fresh verified database plus private-storage/code/environment/runtime/assets recovery, FPM/health and unchanged Staging; no automatic restore or activation.",
   "files": {

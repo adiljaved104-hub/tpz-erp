@@ -1,120 +1,18 @@
 {
   "version": 1,
-  "reason": "Consolidated selective Main promotion of approved Health Center PR351-353, preserving Main-specific AI settings authorization and all unrelated Main functions; exclude Weather and unrelated Staging changes.",
-  "validation": "Reuse accepted PR351-353 evidence. Main AI settings reconciliation11tests46assertions; staged locked Pint. Fix proven random employee-ID collision only in synthetic Web Sales fixture; require final-head MySQL CI. Authenticated mobile/dark checks passed; one necessary Main frontend build supplies26 proven missing utilities, with unchanged Main JavaScript/dependencies.",
-  "recovery": "Preparation only; no Main merge/deploy/migration authorized. Before later authorized release require fresh Main DB/private-storage plus runtime/source backups and exact two-migration guards. Preserve additive evidence schema on application recovery; no automatic destructive down or restore.",
+  "reason": "Correct the observed Main escalation failure from numeric-string UI settings and private shared daily-log permissions; preserve existing validation, Owner-only delivery and operational records.",
+  "validation": "Reuse accepted Health Center evidence. Focused disposable settings/deadline/invalid-input tests3/19assertions and log rotation regression1/3assertions passed locally; Linux CI also asserts POSIX0660. Locked Pint and staged gate passed; mandatory final-head CI required. No frontend rebuild or migration.",
+  "recovery": "Review-only patch; no Main integration/deployment/configuration/permission/job changes authorized during resume. Existing current Main log repair requires separate scoped privileged approval; deployment requires normal protected checks, verified backups and separate authorization. Revert application changes through protected workflow if needed; no data rollback.",
   "files": {
-    ".github/workflows/erp-ci.yml": {
+    "config/logging.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "1225ad192ea1e56b25f0c88ff6538f60387cc628e8b00a2d281bcab68ca13a01"
+      "sha256": "05ae9fb86308058586f57df122a3ee5e1cf1fa0fa861e961005e9e70150f2cca"
     },
-    ".github/workflows/issue-intelligence-qa.yml": {
+    "tests/Feature/Issues/IssueMonitoringSettingsTypeTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "4b68cc6958f906cfcaba435ae6e96dcf619e1476df70d5998a426cff4d23dfb8"
-    },
-    "app/Http/Controllers/IssueReportController.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "044cee0e27b9667368b7bf9a39f4ed66de7c719df00a727c4055751fc6110702"
-    },
-    "app/Http/Middleware/ObserveIssueResponse.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "31a6ccbce485d9cf742e9c5fd667123d16cecd6d1a43b9a2d81d016b59320550"
-    },
-    "app/Providers/IssueMonitoringServiceProvider.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "70ba3d01defdfc19894d589e4fff94a3a850c116af65494722ac03a55477067e"
-    },
-    "config/issues.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "dbc3c0c9fc62faaaee7918a6e11cc2caca92ad0695cbec3426fbb39574b47df6"
-    },
-    "database/migrations/2026_12_18_180000_add_automatic_issue_detection.php": {
-      "kind": "migration",
-      "status": "A",
-      "sha256": "45782639119c8eb9e17737bbad59e6cb350a9880dd2e2881c338eaeea1606d6d"
-    },
-    "database/migrations/2026_12_18_190000_extend_issue_monitoring_and_assurance.php": {
-      "kind": "migration",
-      "status": "A",
-      "sha256": "36fa2f5390780cd5b21d4a5207399b37c9b25a9915cde359c174ac5975c4fa9c"
-    },
-    "routes/console.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "122024da1f6909907a40e2ec9a7f5d8c21657f4ac728b79af4cb7a0b0232d585"
-    },
-    "routes/web.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "81cf9c2f56f3019ccc1f95c87918a6eb218c6e91c96280c6f406a878e57517c4"
-    },
-    "tests/CI/test_workflow_contract.py": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "0aad4525be4f8ceba6ab6d9103ee12f71b7750afb01db56f4c70b1fe3ca73f48"
-    },
-    "tests/Feature/AiAssistant/AiAssistantPersistenceTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "309a036aee199f1c04915b981cd8b472ba5c0ea8ac59e83cd2822dabafddce6c"
-    },
-    "tests/Feature/AiAssistant/ResponsesProviderFailureTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "add94cf4ee936e0567355645b35fcaaa74e4b8a997f4b7563b6ace61bb5a6156"
-    },
-    "tests/Feature/Issues/AutomaticIssueDetectionTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "3027a87bdd0c2b18c6eb9f3e6b534519ff996d2319bad8bfd5503b4e9065b967"
-    },
-    "tests/Feature/Issues/IssueIntelligenceTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "c1f01ec9ba59166952da427ffca0efc561adedaddf252e60cd73de7ff5c18408"
-    },
-    "tests/Feature/Issues/IssueManagementTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "3a3ff66e721db40374bde0f3f81947b8b87628b4a23fafb04b7fc6ea31fa45b5"
-    },
-    "tests/Feature/Issues/IssueMigrationCompatibilityTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "fa1cfe064d3f2d75ae6cf4f68eed65a226df229bf60a83934b9b221764d525b3"
-    },
-    "tests/Feature/Issues/IssueTestCase.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "ac98cbab4f147e64c578276dd52231e633685001100d85abf112948bb63fb892"
-    },
-    "tests/Feature/Issues/WorkflowOperationalAcceptanceTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "bc48bddc6cbd97cb0d2a662f3b3db23a2b94a94f641096d3f440f7cf9c40b75d"
-    },
-    "tests/Feature/Orders/WebSalesManualConditionFormTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "960c3611e5c009301f839f3c75d5c2336092fc475dfaaa5455c24cd7fb927f74"
-    }
-  },
-  "migrations": {
-    "database/migrations/2026_12_18_180000_add_automatic_issue_detection.php": {
-      "upgrade": "Approved immutable PR351 additive upgrade from deployed Main manual issue schema; no operational backfill. Exact pending-set read-only comparison confirmed two files.",
-      "compatibility": "Existing manual reporters, UUIDs, events and screenshots preserved; PR351/353 additive compatibility evidence reused and mandatory candidate CI required.",
-      "recovery": "Evidence-preserving down refuses destructive rollback. Keep additive schema; separately reviewed compatible application recovery, or explicit approved database restoration from verified Main backup."
-    },
-    "database/migrations/2026_12_18_190000_extend_issue_monitoring_and_assurance.php": {
-      "upgrade": "Approved immutable PR351 additive upgrade from deployed Main manual issue schema; no operational backfill. Exact pending-set read-only comparison confirmed two files.",
-      "compatibility": "Existing manual reporters, UUIDs, events and screenshots preserved; PR351/353 additive compatibility evidence reused and mandatory candidate CI required.",
-      "recovery": "Evidence-preserving down refuses destructive rollback. Keep additive schema; separately reviewed compatible application recovery, or explicit approved database restoration from verified Main backup."
+      "sha256": "4d4b998eb48623a389f992dc9d7ada4bf8cf87cccc0d54f053038f9b1a8c7dd0"
     }
   }
 }

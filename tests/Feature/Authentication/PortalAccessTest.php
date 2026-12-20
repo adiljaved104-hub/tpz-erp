@@ -60,7 +60,7 @@ class PortalAccessTest extends TestCase
         $employeeBefore = $user->employee->getAttributes();
         $this->assertSame($portal, app(PortalAccess::class)->portalFor($user));
         $this->actingAs($user)->get(route('portal.'.$portal))
-            ->assertRedirect(filament()->getPanel('admin')->getUrl());
+            ->assertRedirect(filament()->getPanel($portal)->getUrl());
         $other = $portal === 'management' ? 'employee' : 'management';
         $this->get(route('portal.'.$other))->assertForbidden();
         $request = Request::create('/admin/login');

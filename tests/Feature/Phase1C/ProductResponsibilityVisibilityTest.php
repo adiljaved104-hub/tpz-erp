@@ -85,11 +85,12 @@ class ProductResponsibilityVisibilityTest extends TestCase
         $this->assertFalse($staff->can('view', $ownerProduct));
         $this->assertFalse($staff->can('view', $staffProduct));
         $this->assertFalse($staff->can('update', $staffProduct));
-        $this->get(ProductResource::getUrl('view', ['record' => $staffProduct]))->assertNotFound();
+        $this->get(ProductResource::getUrl('view', ['record' => $staffProduct], panel: 'employee'))->assertNotFound();
     }
 
     public function test_direct_view_and_update_use_permission_and_responsibility_independently_of_creator(): void
     {
+        $this->withoutVite();
         [$owner, $staff] = $this->users();
         $brand = ProductBrand::factory()->create(['name' => 'Direct scope', 'normalized_name' => 'direct-scope']);
         $outsideBrand = ProductBrand::factory()->create(['name' => 'Direct outside', 'normalized_name' => 'direct-outside']);
@@ -101,9 +102,9 @@ class ProductResponsibilityVisibilityTest extends TestCase
         $this->assertTrue($staff->can('update', $inScope));
         $this->assertFalse($staff->can('view', $outOfScope));
         $this->assertFalse($staff->can('update', $outOfScope));
-        $this->get(ProductResource::getUrl('view', ['record' => $inScope]))->assertOk();
-        $this->get(ProductResource::getUrl('edit', ['record' => $inScope]))->assertOk();
-        $this->get(ProductResource::getUrl('view', ['record' => $outOfScope]))->assertNotFound();
+        $this->get(ProductResource::getUrl('view', ['record' => $inScope], panel: 'employee'))->assertOk();
+        $this->get(ProductResource::getUrl('edit', ['record' => $inScope], panel: 'employee'))->assertOk();
+        $this->get(ProductResource::getUrl('view', ['record' => $outOfScope], panel: 'employee'))->assertNotFound();
         $updated = app(UpdateProduct::class)->handle($inScope, $this->updateData($inScope), $staff);
         $this->assertSame('Updated in-scope Product', $updated->name);
 
@@ -124,7 +125,7 @@ class ProductResponsibilityVisibilityTest extends TestCase
         $service = app(EmployeePermissionOverrideService::class);
         $service->change($staff->employee, ProductPermission::View->value, EmployeePermissionEffect::Deny, 'Denied Product module access', $owner);
         $this->assertFalse($staff->can('view', $product));
-        $this->actingAs($staff)->get(ProductResource::getUrl('view', ['record' => $product]))->assertForbidden();
+        $this->actingAs($staff)->get(ProductResource::getUrl('view', ['record' => $product], panel: 'employee'))->assertForbidden();
         $service->change($staff->employee, ProductPermission::Update->value, EmployeePermissionEffect::Deny, 'Denied update', $owner);
         try {
             app(UpdateProduct::class)->handle($product, $this->updateData($product), $staff);
@@ -381,7 +382,7 @@ class ProductResponsibilityVisibilityTest extends TestCase
     {
         $staff = $this->responsibilityUser(EmployeeRole::Staff);
         $product = Product::factory()->create(['created_by_user_id' => $staff->id]);
-        $this->actingAs($staff)->get('/admin/products')->assertForbidden();
+        $this->actingAs($staff)->get('/employee/products')->assertForbidden();
         $this->assertFalse($staff->can('view', $product));
     }
 

@@ -319,8 +319,10 @@ class TechnicianRoleSecurityTest extends TestCase
         $this->assertSame($inventoryCount, ProductInventory::query()->count());
 
         $this->withoutVite();
+        Filament::setCurrentPanel(Filament::getPanel('employee'));
         $qcUrl = QcInspectionResource::getUrl('index');
-        $this->actingAs($technician->user, 'web')->get('/admin')->assertRedirect($qcUrl);
+        $this->actingAs($technician->user, 'web')->get('/admin')->assertRedirect(url('/employee'));
+        $this->get('/employee')->assertRedirect($qcUrl);
         $this->actingAs($technician->user, 'web')->get($qcUrl)->assertOk();
         $this->actingAs($technician->user, 'web')->get(QcInspectionResource::getUrl('view', ['record' => $own->id]))->assertOk();
         $this->actingAs($technician->user, 'web')->get(QcInspectionResource::getUrl('edit', ['record' => $own->id]))->assertOk();
@@ -330,7 +332,7 @@ class TechnicianRoleSecurityTest extends TestCase
         $this->actingAs($technician->user, 'web')->get(OrderResource::getUrl('index'))->assertForbidden();
         $this->actingAs($technician->user, 'web')->get(StockTransferResource::getUrl('index'))->assertForbidden();
 
-        $groups = Filament::getPanel('admin')->buildNavigation();
+        $groups = Filament::getPanel('employee')->buildNavigation();
         $labels = collect($groups)->flatMap(fn ($group) => $group->getItems())->map(fn ($item) => $item->getLabel())->values()->all();
         $this->assertSame(['Quality Control', 'Purchase Stock QC'], $labels);
     }

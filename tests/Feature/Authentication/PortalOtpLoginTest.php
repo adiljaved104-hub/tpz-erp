@@ -42,7 +42,7 @@ class PortalOtpLoginTest extends TestCase
             $response->assertRedirect(route('portal.employee'))
                 ->assertSessionMissing('url.intended');
             $this->assertAuthenticatedAs($user);
-            $this->get($response->headers->get('Location'))->assertRedirect(filament()->getPanel('admin')->getUrl());
+            $this->get($response->headers->get('Location'))->assertRedirect(filament()->getPanel('employee')->getUrl());
         }
     }
 }

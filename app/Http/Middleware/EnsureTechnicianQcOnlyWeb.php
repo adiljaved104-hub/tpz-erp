@@ -18,7 +18,7 @@ final class EnsureTechnicianQcOnlyWeb
             return $next($request);
         }
 
-        if ($request->routeIs('filament.admin.pages.dashboard') || $request->is('admin')) {
+        if ($request->routeIs('filament.*.pages.dashboard') || $request->is('admin', 'employee')) {
             return redirect()->to(QcInspectionResource::getUrl('index'));
         }
 
@@ -26,20 +26,20 @@ final class EnsureTechnicianQcOnlyWeb
             return $next($request);
         }
 
-        if ($request->routeIs('filament.admin.pages.issue-center')) {
+        if ($request->routeIs('filament.*.pages.issue-center')) {
             return $next($request);
         }
 
-        if ($request->routeIs('filament.admin.resources.qc-inspections.*')) {
+        if ($request->routeIs('filament.*.resources.qc-inspections.*')) {
             return $next($request);
         }
 
-        if ($request->routeIs('filament.admin.pages.recorded-renewed-stock-awaiting-qc')) {
+        if ($request->routeIs('filament.*.pages.recorded-renewed-stock-awaiting-qc')) {
             return $next($request);
         }
 
         $routeName = (string) $request->route()?->getName();
-        if (str_starts_with($routeName, 'filament.admin.')
+        if (str_starts_with($routeName, 'filament.')
             && (str_ends_with($routeName, '.logout') || str_contains($routeName, '.profile'))) {
             return $next($request);
         }

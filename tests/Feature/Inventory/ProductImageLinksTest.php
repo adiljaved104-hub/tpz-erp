@@ -50,6 +50,7 @@ class ProductImageLinksTest extends TestCase
 
     public function test_csv_export_preview_shared_save_rerun_and_concurrent_photo(): void
     {
+        $this->withoutVite();
         $owner = $this->responsibilityUser(EmployeeRole::Owner);
         $this->actingAs($owner);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
@@ -61,7 +62,7 @@ class ProductImageLinksTest extends TestCase
         $before = DB::table('products')->orderBy('id')->get();
         $page = Livewire::test(ImportProductImageLinks::class)->call('exportProducts')->assertFileDownloaded('product-image-links.csv');
         Livewire::test(ListProducts::class)->assertActionVisible('imageLinks');
-        $this->get(ProductResource::getUrl('image-links'))->assertOk()->assertSee('Export products CSV');
+        $this->get(ProductResource::getUrl('image-links', panel: 'management'))->assertOk()->assertSee('Export products CSV');
         $csv = UploadedFile::fake()->createWithContent('map.csv', "sku,title,image_link\nLINK-A,Do not overwrite,https://images.public.com/a.png\nLINK-B,Ignore,https://images.public.com/a.png\nLINK-C,Ignore,\nLINK-D,Ignore,https://images.public.com/d.png\nLINK-E,Ignore,https://images.public.com/e.png\nLINK-E,Ignore,https://images.public.com/e.png\nmissing,Ignore,https://images.public.com/a.png");
         $page->set('csv', $csv)->call('previewImport')->assertHasNoErrors()->assertSet('rows.0.status', 'Ready')
             ->assertSet('rows.2.status', 'Blank link skipped')->assertSet('rows.4.reason', 'Duplicate SKU')->assertSet('rows.6.reason', 'SKU unavailable')

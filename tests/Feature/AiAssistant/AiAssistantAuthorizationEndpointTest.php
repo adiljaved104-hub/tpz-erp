@@ -15,11 +15,12 @@ class AiAssistantAuthorizationEndpointTest extends TestCase
 
     public function test_authenticated_owner_can_render_erp_page_with_assistant_disabled(): void
     {
+        $this->withoutVite();
         config(['ai_assistant.enabled' => false]);
         $owner = $this->employeeUser(EmployeeRole::Owner);
 
         $this->actingAs($owner)
-            ->get('/admin')
+            ->get('/management')
             ->assertOk()
             ->assertDontSee('TPZ AI Assistant');
     }

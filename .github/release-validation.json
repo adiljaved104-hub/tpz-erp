@@ -1,18 +1,38 @@
 {
   "version": 1,
-  "reason": "Correct actual Staging operational acceptance findings: supplier-direct false positives, incomplete workflow warning retention, scalar backup observations, actionable Owner diagnostics and private evidence cache directives.",
-  "validation": "Ten focused disposable SQLite tests (38 assertions total across the unchanged nine-test pass and added private-response test), locked changed-file Pint and staged gate. Reuse PR351/352 unchanged CI and frontend build evidence; mandatory new-head CI required.",
-  "recovery": "No schema or operational-record changes. Revert this application-only patch through a protected release if needed; retain issue/audit history, keep Owner-inbox-only delivery and disable monitoring/capture using supported guarded settings if acceptance fails.",
+  "reason": "B7.8 adds server-authorized Management entry for Owner/Admin/Manager and Employee entry for Staff/Technician, rejecting cross-portal requests while preserving existing permissions and QC record scope.",
+  "validation": "PortalAccessTest and PortalOtpLoginTest passed locally: 13 tests, 89 assertions covering guest browser login redirects and JSON 401 for both portals, five roles, OTP redirects, management MFA, cross-portal 403 and Technician QC scope. Mandatory authentication CI includes both files. Locked Pint 1.30.3 passed. Reuse unchanged route boot and unrelated successful ERP CI from run 50612655815; mandatory final-head CI remains required.",
+  "recovery": "Application-only release: no migrations, dependency changes or data writes. If portal acceptance fails, stop promotion and revert B7.8 through a reviewed protected release, retaining authentication, MFA, QC permissions, record scopes and audit history. No automatic deployment or database rollback is authorized.",
   "files": {
-    "app/Http/Controllers/IssueReportController.php": {
+    ".github/workflows/enterprise-auth-staging-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "044cee0e27b9667368b7bf9a39f4ed66de7c719df00a727c4055751fc6110702"
+      "sha256": "fab33035bdf15db282b6cc7eb4e3d92f26b523e32a54d5711a593a63de256f8b"
     },
-    "tests/Feature/Issues/WorkflowOperationalAcceptanceTest.php": {
+    "app/Http/Controllers/Auth/EmailOtpAuthenticationController.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "bb2625d61b4918a08c7c1082a71d9e367762a040d2e5de180fc0f3b705c30e6d"
+    },
+    "app/Http/Middleware/EnsurePortalAccess.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "bc48bddc6cbd97cb0d2a662f3b3db23a2b94a94f641096d3f440f7cf9c40b75d"
+      "sha256": "aebba1f535d6e786c453b075e43966730022fb39ffaa871fe2a2c9b6e8af6148"
+    },
+    "routes/web.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2501d5b5c4d58e3e36c85e18d2a68365f947add04418298fc3811dbe3a0d719a"
+    },
+    "tests/Feature/Authentication/PortalOtpLoginTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "08d2117d78f0f05a7dde74536b940ea1e0cd1c8e2deffcc0ba05571cad687d6b"
+    },
+    "tests/Feature/Authentication/PortalAccessTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "1f8c25116d464d6fcd4e6f506269f8fee1252b273048e9b1567df79827a9d884"
     }
   }
 }

@@ -96,6 +96,13 @@ Route::middleware(['guest', 'panel:admin'])->group(function (): void {
 Route::get('/admin/dashboard', fn () => redirect()->route('filament.admin.pages.dashboard'))
     ->middleware(['auth', EnforceWebSecurityPolicy::class]);
 
+Route::middleware(['auth', EnforceWebSecurityPolicy::class])->group(function (): void {
+    Route::get('/portal/management', fn () => redirect()->to(filament()->getPanel('admin')->getUrl()))
+        ->middleware('portal:management')->name('portal.management');
+    Route::get('/portal/employee', fn () => redirect()->to(filament()->getPanel('admin')->getUrl()))
+        ->middleware('portal:employee')->name('portal.employee');
+});
+
 // Retained for stale, CSRF-protected interface forms. Neither mode changes access or presentation.
 Route::post('/admin/interface-mode', function (Request $request) {
     $user = $request->user();

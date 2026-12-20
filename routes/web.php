@@ -97,9 +97,9 @@ Route::get('/admin/dashboard', fn () => redirect()->route('filament.admin.pages.
     ->middleware(['auth', EnforceWebSecurityPolicy::class]);
 
 Route::middleware(['auth', EnforceWebSecurityPolicy::class])->group(function (): void {
-    Route::get('/portal/management', fn () => redirect()->to(filament()->getPanel('admin')->getUrl()))
+    Route::get('/portal/management', fn () => redirect()->to(filament()->getPanel('management')->getUrl()))
         ->middleware('portal:management')->name('portal.management');
-    Route::get('/portal/employee', fn () => redirect()->to(filament()->getPanel('admin')->getUrl()))
+    Route::get('/portal/employee', fn () => redirect()->to(filament()->getPanel('employee')->getUrl()))
         ->middleware('portal:employee')->name('portal.employee');
 });
 

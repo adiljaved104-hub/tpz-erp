@@ -1,38 +1,63 @@
 {
   "version": 1,
-  "reason": "B7.8 adds server-authorized Management entry for Owner/Admin/Manager and Employee entry for Staff/Technician, rejecting cross-portal requests while preserving existing permissions and QC record scope.",
-  "validation": "PortalAccessTest and PortalOtpLoginTest passed locally: 13 tests, 89 assertions covering guest browser login redirects and JSON 401 for both portals, five roles, OTP redirects, management MFA, cross-portal 403 and Technician QC scope. Mandatory authentication CI includes both files. Locked Pint 1.30.3 passed. Reuse unchanged route boot and unrelated successful ERP CI from run 50612655815; mandatory final-head CI remains required.",
-  "recovery": "Application-only release: no migrations, dependency changes or data writes. If portal acceptance fails, stop promotion and revert B7.8 through a reviewed protected release, retaining authentication, MFA, QC permissions, record scopes and audit history. No automatic deployment or database rollback is authorized.",
+  "reason": "Correct PR356 entry-only routing with real Employee and Management Filament panels sharing all existing workflows. Enforce role isolation and legacy bookmark redirects on HTTP and Livewire while retaining Technician QC-only access, existing permission scopes and navigation preferences.",
+  "validation": "Focused portal/OTP/page/navigation/replay/permission suite: 21 tests, 210 assertions passed. Existing Technician record-scope workflow: 1 test, 61 assertions passed. Existing navigation permission regressions: 2 tests, 21 assertions passed. Route boot confirms both canonical Sales URLs; locked Pint and staged gate required. Reuse unchanged workflow evidence; mandatory final-head CI and new Owner Staging browser acceptance are required.",
+  "recovery": "No migrations, dependency versions, assets or operational data change. Release only after protected Staging review with a clean checkout and verified deployed baseline; retain all deployment guards. If acceptance fails, stop promotion and prepare a protected reviewed code revert without database rollback, permission edits or automatic retries. No Main promotion or deployment before Owner Staging acceptance.",
   "files": {
     ".github/workflows/enterprise-auth-staging-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "fab33035bdf15db282b6cc7eb4e3d92f26b523e32a54d5711a593a63de256f8b"
+      "sha256": "7c21f64f1e99d8d0d09968e3b8c3b11d3509dd8c683918e40d17ab1cc0c50325"
     },
-    "app/Http/Controllers/Auth/EmailOtpAuthenticationController.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "bb2625d61b4918a08c7c1082a71d9e367762a040d2e5de180fc0f3b705c30e6d"
-    },
-    "app/Http/Middleware/EnsurePortalAccess.php": {
+    "app/Http/Middleware/EnsureRolePortal.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "aebba1f535d6e786c453b075e43966730022fb39ffaa871fe2a2c9b6e8af6148"
+      "sha256": "5c643949b18e4d88282dea5d0775490e094259b7824050c5beef417a4d17f941"
+    },
+    "app/Http/Middleware/EnsureTechnicianQcOnlyWeb.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "6690d2a64f8ec041470dc245fac1408508f01654edd28b59daf8e5a99e824ffe"
+    },
+    "app/Providers/Filament/AdminPanelProvider.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "096d78a1f10067a4e1a40ed5c62c085342684c49faca5a4a4d309c71ef0f065f"
+    },
+    "app/Providers/Filament/EmployeePanelProvider.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "a24b47ddbb5008ba0db8f905fb71554adf95a18bd46baa778cde9ffc09d9afcb"
+    },
+    "app/Providers/Filament/ManagementPanelProvider.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "f0c92de1c5a6179c1159b4aa028aedb53d051a1ae76643462d8dffe30035160b"
     },
     "routes/web.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "2501d5b5c4d58e3e36c85e18d2a68365f947add04418298fc3811dbe3a0d719a"
-    },
-    "tests/Feature/Authentication/PortalOtpLoginTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "08d2117d78f0f05a7dde74536b940ea1e0cd1c8e2deffcc0ba05571cad687d6b"
+      "sha256": "3e4d75a0eceec8bf32bab5a1f4f73a01827bd45ed154390a3e75abaaddf076ee"
     },
     "tests/Feature/Authentication/PortalAccessTest.php": {
       "kind": "protected",
+      "status": "M",
+      "sha256": "5f1704de7008d1e5c29054fcd1986346ffb3d79baf90a7c60733167d74555deb"
+    },
+    "tests/Feature/Authentication/PortalOtpLoginTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2ad3c82aa190e5a96b3491921e1de2a1b25fdf14b86d3ac03564e74cc51e5b21"
+    },
+    "tests/Feature/Authentication/RolePortalWorkspaceTest.php": {
+      "kind": "protected",
       "status": "A",
-      "sha256": "1f8c25116d464d6fcd4e6f506269f8fee1252b273048e9b1567df79827a9d884"
+      "sha256": "8b91d88034233b530df4c8ab836f89e25586fcdad445064312898ec1e5b1fc58"
+    },
+    "tests/Feature/Qc/TechnicianRoleSecurityTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "8fb1a13b9c40c01c8cbcfc456e2d8485d1de01262689441b554cab7a9d668a47"
     }
   }
 }

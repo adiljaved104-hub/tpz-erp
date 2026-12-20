@@ -39,13 +39,13 @@ class AccessControlMatrixTest extends TestCase
     {
         foreach ([EmployeeRole::Owner, EmployeeRole::Admin] as $role) {
             $actor = $this->employee($role)->user;
-            $this->actingAs($actor)->get(AccessControl::getUrl())->assertOk();
+            $this->actingAs($actor)->get(AccessControl::getUrl(panel: 'management'))->assertOk();
             Livewire::actingAs($actor)->test(AccessControl::class)->assertOk()->assertSee('Employee Access Control');
         }
 
         foreach ([EmployeeRole::Manager, EmployeeRole::Staff] as $role) {
             $actor = $this->employee($role)->user;
-            $this->actingAs($actor)->get(AccessControl::getUrl())->assertForbidden();
+            $this->actingAs($actor)->get(AccessControl::getUrl(panel: $role === EmployeeRole::Staff ? 'employee' : 'management'))->assertForbidden();
             Livewire::actingAs($actor)->test(AccessControl::class)->assertForbidden();
         }
     }

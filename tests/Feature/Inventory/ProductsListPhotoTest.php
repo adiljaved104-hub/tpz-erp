@@ -23,9 +23,10 @@ class ProductsListPhotoTest extends TestCase
 
     public function test_stored_photo_column_follows_sku_in_classic_and_new_without_changing_search_or_sort(): void
     {
+        $this->withoutVite();
         $owner = $this->responsibilityUser(EmployeeRole::Owner);
         $this->actingAs($owner);
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setCurrentPanel(Filament::getPanel('management'));
         $photo = Product::factory()->create(['sku' => 'PHOTO-A', 'name' => 'Demo notebook with photo']);
         $blank = Product::factory()->create(['sku' => 'PHOTO-B', 'name' => 'Demo notebook without photo']);
         $images = app(ProductImageService::class);

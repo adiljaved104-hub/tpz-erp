@@ -74,6 +74,11 @@
       "status": "M",
       "sha256": "4fab176a4229e3695e96015a8924ad23c13ba4b3615814b84870a3385405512c"
     },
+    "tests/Feature/AiAssistant/AiAssistantSettingsPermissionTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "21250f688704d33eb31290a0a92bb36ddbd06487a9471a5271b5d24a8a2af5e1"
+    },
     "tests/Feature/Authentication/MainPortalCompatibilityTest.php": {
       "kind": "protected",
       "status": "A",

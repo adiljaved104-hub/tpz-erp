@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reason": "B7.8 adds server-authorized Management entry for Owner/Admin/Manager and Employee entry for Staff/Technician, rejecting cross-portal requests while preserving existing permissions and QC record scope.",
-  "validation": "PortalAccessTest and PortalOtpLoginTest passed locally: 11 tests, 81 assertions covering five roles, password and OTP redirects, required management MFA, cross-portal 403 and Technician QC scope. Mandatory authentication CI includes both files. Locked Pint 1.30.3 passed. Reuse unchanged route boot and unrelated successful ERP CI from run 50609663590; mandatory final-head CI remains required.",
+  "validation": "PortalAccessTest and PortalOtpLoginTest passed locally: 13 tests, 89 assertions covering guest browser login redirects and JSON 401 for both portals, five roles, OTP redirects, management MFA, cross-portal 403 and Technician QC scope. Mandatory authentication CI includes both files. Locked Pint 1.30.3 passed. Reuse unchanged route boot and unrelated successful ERP CI from run 50612655815; mandatory final-head CI remains required.",
   "recovery": "Application-only release: no migrations, dependency changes or data writes. If portal acceptance fails, stop promotion and revert B7.8 through a reviewed protected release, retaining authentication, MFA, QC permissions, record scopes and audit history. No automatic deployment or database rollback is authorized.",
   "files": {
     ".github/workflows/enterprise-auth-staging-qa.yml": {
@@ -32,7 +32,7 @@
     "tests/Feature/Authentication/PortalAccessTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "24f1dba30f36f280a6fed5f18e3c4f9eb879e59a718eb8a28602d5310d8f1b5f"
+      "sha256": "1f8c25116d464d6fcd4e6f506269f8fee1252b273048e9b1567df79827a9d884"
     }
   }
 }

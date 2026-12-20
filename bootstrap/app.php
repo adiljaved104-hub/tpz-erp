@@ -20,7 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(ObserveIssueResponse::class);
-        $middleware->redirectGuestsTo(null);
+        $middleware->redirectGuestsTo(fn (Request $request): ?string => $request->routeIs('portal.*') && ! $request->expectsJson()
+            ? route('filament.admin.auth.login')
+            : null);
         $middleware->alias(['portal' => EnsurePortalAccess::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

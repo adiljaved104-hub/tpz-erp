@@ -17,6 +17,19 @@ use Tests\TestCase;
 
 class PortalAccessTest extends TestCase
 {
+    public static function portals(): array
+    {
+        return [['management'], ['employee']];
+    }
+
+    #[DataProvider('portals')]
+    public function test_guest_portal_visits_redirect_to_existing_login_and_json_remains_unauthenticated(string $portal): void
+    {
+        $this->get(route('portal.'.$portal))->assertRedirect(route('filament.admin.auth.login'));
+        $this->assertGuest();
+        $this->getJson(route('portal.'.$portal))->assertUnauthorized();
+    }
+
     public static function roles(): array
     {
         return [

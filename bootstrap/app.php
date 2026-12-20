@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Pages\IssueCenter;
+use App\Http\Middleware\EnsurePortalAccess;
 use App\Http\Middleware\ObserveIssueResponse;
 use App\Models\IssueReport;
 use App\Services\Issues\AutomaticIssueDetector;
@@ -9,7 +10,6 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
-use App\Http\Middleware\EnsurePortalAccess;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(

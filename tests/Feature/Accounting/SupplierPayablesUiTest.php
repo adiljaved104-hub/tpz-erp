@@ -28,7 +28,7 @@ class SupplierPayablesUiTest extends TestCase
         $this->withoutVite();
         $owner = $this->employee(EmployeeRole::Owner);
 
-        $this->actingAs($owner)->get(SupplierPayables::getUrl())
+        $this->actingAs($owner)->get(SupplierPayables::getUrl(panel: 'management'))
             ->assertOk()
             ->assertSee('tpz-accounting-workspace', false)
             ->assertSee('tpz-accounting-sidebar', false)
@@ -55,7 +55,7 @@ class SupplierPayablesUiTest extends TestCase
             $owner,
         );
 
-        $this->actingAs($staff)->get(SupplierPayables::getUrl())->assertForbidden();
+        $this->actingAs($staff)->get(SupplierPayables::getUrl(panel: 'employee'))->assertForbidden();
         $this->assertFalse(SupplierPayables::shouldRegisterNavigation());
         $this->assertFalse(AccountingHome::shouldRegisterNavigation());
     }
@@ -73,7 +73,7 @@ class SupplierPayablesUiTest extends TestCase
             $owner,
         );
 
-        $this->actingAs($staff)->get(SupplierPayables::getUrl())
+        $this->actingAs($staff)->get(SupplierPayables::getUrl(panel: 'employee'))
             ->assertOk()
             ->assertSee('Supplier Payables')
             ->assertSee('href="'.SupplierPayables::getUrl().'"', false)

@@ -272,9 +272,9 @@ class ResponsibilityOperationalAccessB1Test extends TestCase
         foreach ([$productPage, $orderPage, $webPage] as $page) {
             $page->call('$refresh')->assertForbidden();
         }
-        $this->get(ProductResource::getUrl('view', ['record' => $f['product']]))->assertNotFound();
-        $this->get(OrderResource::getUrl('view', ['record' => $standard]))->assertNotFound();
-        $this->get(WebSalesOrderResource::getUrl('view', ['record' => $order]))->assertNotFound();
+        $this->get(ProductResource::getUrl('view', ['record' => $f['product']], panel: 'employee'))->assertNotFound();
+        $this->get(OrderResource::getUrl('view', ['record' => $standard], panel: 'employee'))->assertNotFound();
+        $this->get(WebSalesOrderResource::getUrl('view', ['record' => $order], panel: 'employee'))->assertNotFound();
     }
 
     public function test_permissions_financial_isolation_and_owner_admin_access_remain_independent(): void

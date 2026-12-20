@@ -30,7 +30,7 @@ class AccountingUiPhaseOneTest extends TestCase
         $owner = $this->employee(EmployeeRole::Owner);
         $book = AccountingBook::query()->firstOrFail();
 
-        $response = $this->actingAs($owner)->get(AccountingHome::getUrl());
+        $response = $this->actingAs($owner)->get(AccountingHome::getUrl(panel: 'management'));
 
         $response->assertOk()
             ->assertSee($book->name)
@@ -145,7 +145,7 @@ class AccountingUiPhaseOneTest extends TestCase
         config()->set('accounting.posting_activation_approved', false);
         $owner = $this->employee(EmployeeRole::Owner);
 
-        $this->actingAs($owner)->get(AccountingPeriods::getUrl())
+        $this->actingAs($owner)->get(AccountingPeriods::getUrl(panel: 'management'))
             ->assertOk()
             ->assertSee('Posting activation locked')
             ->assertDontSee('Enable posting');

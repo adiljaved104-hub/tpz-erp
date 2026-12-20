@@ -58,11 +58,11 @@ class DashboardB74Test extends TestCase
         $preferences = app(UserUiPreferenceService::class);
         $this->actingAs($owner);
         $this->assertTrue($navigation->workspaceModeEnabled($owner));
-        $this->get('/admin')->assertOk()->assertSee('Recent Activity')->assertSee('Quick Actions')
+        $this->get('/management')->assertOk()->assertSee('Recent Activity')->assertSee('Quick Actions')
             ->assertSee('Sales Orders')->assertSeeHtml('tpz-b74-dashboard')->assertDontSeeHtml('class="tpz-interface-switcher"');
 
         $preferences->put($owner, UserUiPreferenceService::NAVIGATION_WORKSPACE_MODE, []);
-        $this->get('/admin?mode=classic&view=classic')->assertOk()->assertSee('Recent Activity')->assertSee('Quick Actions');
+        $this->get('/management?mode=classic&view=classic')->assertOk()->assertSee('Recent Activity')->assertSee('Quick Actions');
         $this->get('/admin/dashboard?view=classic')->assertRedirect(route('filament.admin.pages.dashboard'));
         $this->post(route('erp.interface-mode'), ['mode' => 'classic'])->assertRedirect();
         $this->assertSame([], $preferences->get($owner, UserUiPreferenceService::NAVIGATION_WORKSPACE_MODE));

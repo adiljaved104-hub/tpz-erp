@@ -1,9 +1,19 @@
 {
   "version": 1,
   "reason": "B7.8 adds server-authorized Management entry for Owner/Admin/Manager and Employee entry for Staff/Technician, rejecting cross-portal requests while preserving existing permissions and QC record scope.",
-  "validation": "PortalAccessTest passed: 6 tests, 43 assertions covering five roles, login redirects, cross-portal 403 responses and Technician QC assignment scope. AutomaticIssueDetector autoload and route boot passed (471 application routes). Locked Pint 1.30.3 passed. Reuse unrelated successful ERP CI from run 50593356440; mandatory final-head CI remains required.",
+  "validation": "PortalAccessTest and PortalOtpLoginTest passed locally: 11 tests, 81 assertions covering five roles, password and OTP redirects, required management MFA, cross-portal 403 and Technician QC scope. Mandatory authentication CI includes both files. Locked Pint 1.30.3 passed. Reuse unchanged route boot and unrelated successful ERP CI from run 50609663590; mandatory final-head CI remains required.",
   "recovery": "Application-only release: no migrations, dependency changes or data writes. If portal acceptance fails, stop promotion and revert B7.8 through a reviewed protected release, retaining authentication, MFA, QC permissions, record scopes and audit history. No automatic deployment or database rollback is authorized.",
   "files": {
+    ".github/workflows/enterprise-auth-staging-qa.yml": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "fab33035bdf15db282b6cc7eb4e3d92f26b523e32a54d5711a593a63de256f8b"
+    },
+    "app/Http/Controllers/Auth/EmailOtpAuthenticationController.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "bb2625d61b4918a08c7c1082a71d9e367762a040d2e5de180fc0f3b705c30e6d"
+    },
     "app/Http/Middleware/EnsurePortalAccess.php": {
       "kind": "protected",
       "status": "A",
@@ -13,6 +23,11 @@
       "kind": "protected",
       "status": "M",
       "sha256": "2501d5b5c4d58e3e36c85e18d2a68365f947add04418298fc3811dbe3a0d719a"
+    },
+    "tests/Feature/Authentication/PortalOtpLoginTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "08d2117d78f0f05a7dde74536b940ea1e0cd1c8e2deffcc0ba05571cad687d6b"
     },
     "tests/Feature/Authentication/PortalAccessTest.php": {
       "kind": "protected",

@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "reason": "Focused Main promotion of Owner-authenticated, browser-accepted PR359 R10 from deployed Staging 04ae32fcb4ca28d7cc9c327cfc20fc37c9fde924 onto protected Main d737b58b18fb6b3b41eacfac41ce774ec51121f4. Reuse successful recipe validation only within one match candidate, preserve first-valid ordering/fresh requests and all scopes. Include exact accepted regression/disposition records and required CI coverage; preserve Main-specific workflow tests/asset provenance.",
-  "validation": "Focused Main SQLite matching and portal/Weather/Health/Technician-QC compatibility PASS: 16 tests, 109 assertions. Artisan route boot PASS (928 routes), including canonical Employee/Management workspaces. Locked Pint format/test and mandatory staged commit gate required. Reuse accepted Staging 11-test/68-assertion, MySQL and browser/stock-preservation evidence. Mandatory final-head Main ERP/Pint/Access Control and exact target/candidate policy must pass.",
-  "recovery": "Draft Main review only; no merge/deployment authorized. Zero migrations, dependency/assets/live-setting/data changes. Preserve Main supervised guards: fresh coordinated 75-90-minute exclusive window, dual locks/stop markers, private completion/runtime/FPM/recovery checks, scoped Main scheduler/workers/owned maintenance, fresh verified paired backup, exact protected merge and preserved Weather/Health/Staging. Do not replay expired PR358 plans or generic Staging operator. Stop/retain failed receipts; no automatic retry, rollback, SQL restore or role changes. B9.2/B9.3 deferred.",
+  "reason": "Require a fresh physical fulfillment location when selecting a marketplace with its own warehouse, preventing shipment from an unreviewed Main Warehouse default.",
+  "validation": "Six focused disposable SQLite warehouse tests passed with 51 assertions. Mandatory workspace MySQL CI exercises live form selection and the warehouse-specific deduction.",
+  "recovery": "Code-only release with zero migrations. Preserve the stock ledger, authorization, invoice and fulfillment history. Revert the feature change through a protected PR if necessary.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "95ca2e8a35828f5fce0ea69b5712f01d6e13a97ddcd893f88c476b8ea5a18768"
+      "sha256": "81c2f3af0f46dfa5efd786cad47a49ebbcb30a6c3f8604ba2b30cc0d4b6e7fd7"
     },
-    "tests/Feature/ProductIntelligence/ProductMatchServiceTest.php": {
+    "tests/Feature/Orders/OrderFulfillmentLocationTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "0058a35585d0c640304b588504b365229e34ff0fd325478de0ffee24cdb3f305"
+      "sha256": "dbaaebcdf6e3e3a85e49da38e83d53de8cb7462c3f628b5234ce18b17f76c070"
     }
   }
 }

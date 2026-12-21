@@ -54,22 +54,23 @@ class OrderFulfillmentLocationTest extends TestCase
         $this->assertSame($main->id, $service->defaultId());
     }
 
-    public function test_form_defaults_main_and_reacts_to_location_stock_context_without_reloading(): void
+    public function test_marketplace_warehouse_requires_a_fresh_selection_and_ships_from_that_location(): void
     {
         $owner = $this->owner();
         $main = Warehouse::query()->where('code', 'MAIN')->sole();
         $platform = MarketplacePlatform::factory()->create(['name' => 'Amazon UAE']);
         $otherPlatform = MarketplacePlatform::factory()->create(['name' => 'Noon UAE']);
         $location = $this->marketplaceLocation($platform, 'Amazon FBA UAE', 'AMZ-FBA');
-        $product = Product::factory()->create();
-        ProductInventory::factory()->create([
+        $this->marketplaceLocation($otherPlatform, 'Noon FBN UAE', 'NOON-FBN');
+        $product = Product::factory()->create(['selling_price' => '300.00']);
+        $mainInventory = ProductInventory::factory()->create([
             'product_id' => $product->id,
             'warehouse_id' => $main->id,
             'available_quantity' => 20,
             'reserved_quantity' => 4,
             'average_cost' => '100.0000',
         ]);
-        ProductInventory::factory()->create([
+        $marketplaceInventory = ProductInventory::factory()->create([
             'product_id' => $product->id,
             'warehouse_id' => $location->id,
             'available_quantity' => 12,
@@ -86,16 +87,30 @@ class OrderFulfillmentLocationTest extends TestCase
 
         $component
             ->set('data.marketplace_platform_id', (string) $platform->id)
+            ->assertSet('data.warehouse_id', null)
+            ->set('data.warehouse_id', (string) $main->id)
             ->set("data.items.{$lineKey}.product_id", (string) $product->id)
             ->assertSee('Available: 20 | Reserved: 4 | Sellable: 16')
+            ->set('data.confirm_physical_shipment', true)
             ->set('data.warehouse_id', (string) $location->id)
+            ->assertSet('data.confirm_physical_shipment', false)
             ->assertSee('Available: 12 | Reserved: 3 | Sellable: 9')
             ->set('data.marketplace_platform_id', (string) $otherPlatform->id)
-            ->assertSee('Available: 20 | Reserved: 4 | Sellable: 16');
+            ->assertSet('data.warehouse_id', null)
+            ->set('data.marketplace_platform_id', (string) $platform->id)
+            ->set('data.external_order_number', 'LOCATION-FORM-TEST')
+            ->set("data.items.{$lineKey}.selling_price", '300.00')
+            ->call('create')
+            ->assertHasFormErrors(['warehouse_id' => 'required']);
 
-        $state = $component->instance()->form->getRawState();
-        $this->assertSame($main->id, (int) $state['warehouse_id']);
-        $this->assertSame($product->id, (int) $state['items'][$lineKey]['product_id']);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $component->set('data.warehouse_id', (string) $location->id)
+            ->set('data.confirm_physical_shipment', true)
+            ->call('create')->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('order_fulfillment_items', ['product_inventory_id' => $marketplaceInventory->id, 'quantity' => 1]);
+        $this->assertSame(20, $mainInventory->refresh()->available_quantity);
+        $this->assertSame(11, $marketplaceInventory->refresh()->available_quantity);
     }
 
     public function test_reservation_uses_only_the_selected_location_and_preserves_main_inventory(): void

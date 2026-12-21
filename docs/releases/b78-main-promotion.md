@@ -1,5 +1,11 @@
 # Focused B7.8 Main promotion
 
+## Recipient-scoped notification correction
+
+The final review found that task, warning and notice/announcement email actions inherited the sender's current Filament panel. Dispatchers now explicitly pass the recipient's role panel to the existing Resource URL generator. Recipient selection, channels, notification payloads, deduplication, queue-time authorization and record permissions are unchanged. Managers can send Staff tasks into Employee; Staff completion alerts send Management approvers into Management. Each HR recipient's own panel is used independently in mixed audiences. The recipient must still pass existing direct-URL permissions and scopes.
+
+New focused notification regressions are included in mandatory authentication CI and exercise generated mail actions against actual portal pages, sender panel preservation, cross-portal403, unrelated-record denial and revoked task assignment. Existing task and HR notification compatibility tests are reused with focused reruns; no frontend, schema or dependency change is introduced. The Owner authorized this correction after the protected review stop. Resolve the finding only after verification, recheck final-head CI/reviews, preserve the historical stopped receipts, and refresh expired operational evidence before promotion/deployment.
+
 Verified GitHub and deployed Main baseline: `8a6291b0bf3c6356f6992f5e08532a027faac128`.
 Owner-accepted deployed Staging: `7cf3b2ce67a936c442c13be88c2ff6aa03988ea1`.
 Acceptance provenance is recorded in `b78-owner-staging-acceptance.md`.

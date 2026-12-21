@@ -12,6 +12,7 @@ use App\Models\TaskCompletionSubmission;
 use App\Models\User;
 use App\Notifications\TaskDatabaseNotification;
 use App\Services\Authorization\TaskAuthorization;
+use App\Services\Portal\PortalAccess;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -213,7 +214,7 @@ class TaskNotificationDispatcher
                 $task->reference,
                 $message,
                 $task->status->getLabel(),
-                TaskResource::getUrl('view', ['record' => $task]),
+                TaskResource::getUrl('view', ['record' => $task], panel: app(PortalAccess::class)->portalFor($recipient)),
                 'task',
                 (int) $task->id,
                 [],

@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "reason": "Focused Main promotion of Owner-accepted B7.8 PR356/PR357 from deployed Staging 7cf3b2ce67a936c442c13be88c2ff6aa03988ea1 onto verified GitHub/live Main 8a6291b0bf3c6356f6992f5e08532a027faac128. Preserve Main Weather, Health Center, permissions, scoped records and business workflows; exclude unrelated Staging history and B9.1-B9.3.",
-  "validation": "Owner Staging acceptance is attested in the conversation, not independent agent browser observation. Reuse accepted PR357 portal/OTP/QC/scope/Livewire evidence and compatible Main assets. Main-based route boot and locked Pint passed. Run focused portal and Main Weather/Health role compatibility checks plus mandatory exact-head ERP/Pint before any protected merge. CI results and final immutable bindings are retained in the guarded review package.",
-  "recovery": "Preparation only: no Main merge or deployment authorization. No migrations, dependency upgrades, environment changes or operational data edits. Require fresh exact Main/live baseline, protected merge/tree identity, dual locks and stop markers, coordinated producer exclusion, bounded Main scheduler/three-worker drain, private verified database/storage/code/environment/runtime/assets recovery and unchanged Staging fence. Retain Weather/Health settings and credentials. No automatic retry, rollback, restore, activation or failed-job replay; separate exact Owner release authorization required.",
+  "reason": "Focused Main promotion of Owner-accepted B7.8 PR356/PR357 from deployed Staging 7cf3b2ce67a936c442c13be88c2ff6aa03988ea1 onto Main 8a6291b0bf3c6356f6992f5e08532a027faac128, with recipient-scoped task, warning, notice and announcement email URLs. Preserve notification recipients/channels/deduplication/job-time authorization, portal isolation, record scopes, Weather, Health Center and business workflows. Exclude unrelated Staging history and B9.1-B9.3.",
+  "validation": "Owner Staging acceptance is attested in chat, not independent agent browser observation. Reuse accepted portal/OTP/QC/Livewire and Main Weather/Health evidence and compatible Main assets. New notification regressions passed 6 tests/90 assertions: Manager-to-Staff task email pages, Staff-to-Management completion mail, all four authorized HR recipient roles, cross-portal 403, record scope and revoked-assignment job-time denial. Existing task recipient/idempotency tests passed 3 tests/20 assertions and HR email/deduplication/authorization tests passed 5 tests/16 assertions. Locked Pint, exact declaration and final-head mandatory ERP/Pint must pass before resolving review and protected merge; retain final results in the review package.",
+  "recovery": "Owner authorized the focused correction and protected Main release only after all guards pass. No migrations, dependency upgrades, environment changes or operational corrections. Require unchanged Main/live baseline, exact protected merge/tree, dual host locks/stop markers, coordinated producer exclusion, bounded Main scheduler/three-worker drain, private verified database/storage/code/environment/runtime/assets recovery and unchanged Staging fence. Earlier exact-candidate receipts remain historical evidence, never relabelled as new scope; refresh expired runtime/backup evidence and bind the final candidate/merge before deployment. Preserve Weather/Health settings and credentials. No automatic retry, rollback, SQL restore, activation, failed-job replay or safeguard weakening.",
   "files": {
     ".github/workflows/enterprise-auth-staging-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "40b85c44c9e4044e6a2e4b3b5b537b5ea36ee58d63176f1b95b17c02157a471c"
+      "sha256": "bef51324642abc10c7d8eaadf003b1c4c91be7f060f9f2e713c785187e124aa0"
     },
     "app/Http/Controllers/Auth/EmailOtpAuthenticationController.php": {
       "kind": "protected",
@@ -123,6 +123,11 @@
       "kind": "protected",
       "status": "M",
       "sha256": "7dded88e9e2718156da4a0ebabd7df8eda73d328c5bd1a04e1d1ad4b52267459"
+    },
+    "tests/Feature/Notifications/RecipientPortalLinksTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "9b1a88ee69943c34f3e4f5f814a73e67091274df9fdc000258038638346c5481"
     },
     "tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php": {
       "kind": "protected",

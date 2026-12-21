@@ -1,13 +1,13 @@
 {
   "version": 1,
   "reason": "B9.2 R01: add typed append-only invoice customer revisions while preserving corrected-customer projection/PDF, existing permissions, financial snapshots and all inventory/accounting history. Forward-only capture; legacy observations are never labelled original issuance.",
-  "validation": "Focused in-memory SQLite suite passed 17 tests / 165 assertions, including existing invoice amendment/PDF/scope tests and isolated additive migration upgrade/empty rollback/reapply. Final timestamp-boundary refinement passed 1 test / 13 assertions. Locked Pint format/test passed. Mandatory workspace CI adds MySQL 8.4 and SQLite coverage plus two independent MySQL connection races for different corrections and same-key retries. Final-head CI required.",
-  "recovery": "Draft Staging only; no merge/deployment/Main/VPS changes. Exactly one additive, empty history table; no historical backfill or applied migration edit. Populated history refuses down(); preserve revisions, audit and backup/recovery evidence. Later release must quiesce old writers, verify paired backup and use compatible forward correction, never silently revert to an old history-bypassing writer or drop populated history.",
+  "validation": "Reuse accepted R01 MySQL/SQLite 17 tests / 166 assertions each and MySQL concurrency 2 tests / 89 assertions. Reconciled latest deployed Staging PR363 without application changes, preserving its warehouse-selection QA invocation alongside R01 tests. Exact current-base release validation and final required CI/Pint must pass before protected integration.",
+  "recovery": "Owner-authorized Staging release only; no Main changes or automatic deployment. Exactly one additive empty history table; no backfill or applied migration change. Supervised operator must verify fresh runtime, exclude old writers, drain only Staging scheduler/workers, create and verify paired database/private-storage backup and retain recovery evidence. Preserve populated history and PR363 warehouse behavior; no automatic retry, SQL restore, history drop or old amendment writer rollback.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "691891c5617231265c192a78fbed7695ffdd45827bd2a00fc0b0ddeb59737e06"
+      "sha256": "c375f871ce9d919ef33366aa823e26b672c8d0a24e267494790f1e5cd939f6b9"
     },
     "app/Services/Invoices/TaxInvoiceService.php": {
       "kind": "protected",

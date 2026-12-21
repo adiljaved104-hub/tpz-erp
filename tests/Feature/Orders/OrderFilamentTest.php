@@ -471,9 +471,8 @@ class OrderFilamentTest extends TestCase
         int $quantity = 1,
     ): array {
         return [
-            'confirm_physical_shipment' => true,
-            'warehouse_id' => $warehouse->id,
             'marketplace_platform_id' => $platform?->id,
+            'warehouse_id' => $warehouse->id,
             'external_order_number' => $platform === null ? null : 'TEST-ORDER-1',
             'order_date' => now()->toDateString(),
             'handled_by_employee_id' => $actor->employee->id,
@@ -482,6 +481,7 @@ class OrderFilamentTest extends TestCase
                 'quantity' => $quantity,
                 'selling_price' => '300.00',
             ]],
+            'confirm_physical_shipment' => true,
         ];
     }
 

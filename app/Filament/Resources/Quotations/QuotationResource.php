@@ -8,10 +8,12 @@ use App\Enums\QuotationDocumentType;
 use App\Enums\QuotationItemSourceType;
 use App\Enums\QuotationPermission;
 use App\Enums\QuotationStatus;
+use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Quotations\Pages\CreateQuotation;
 use App\Filament\Resources\Quotations\Pages\EditQuotation;
 use App\Filament\Resources\Quotations\Pages\ListQuotations;
 use App\Filament\Resources\Quotations\Pages\ViewQuotation;
+use App\Filament\Resources\TaxInvoices\TaxInvoiceResource;
 use App\Models\Product;
 use App\Models\ProductBrand;
 use App\Models\ProductCategory;
@@ -480,7 +482,7 @@ class QuotationResource extends Resource
                         ->placeholder('—')
                         ->url(
                             fn (Quotation $r) => $r->order
-                                ? route('filament.admin.resources.orders.view', $r->order)
+                                ? OrderResource::getUrl('view', ['record' => $r->order])
                                 : null
                         ),
 
@@ -489,7 +491,7 @@ class QuotationResource extends Resource
                         ->placeholder('—')
                         ->url(
                             fn (Quotation $r) => $r->taxInvoice
-                                ? route('filament.admin.resources.tax-invoices.view', $r->taxInvoice)
+                                ? TaxInvoiceResource::getUrl('view', ['record' => $r->taxInvoice])
                                 : null
                         ),
                 ]),
@@ -910,9 +912,9 @@ class QuotationResource extends Resource
                         )
                         ->icon('heroicon-o-shopping-bag')
                         ->url(
-                            fn (Quotation $record): string => route(
-                                'filament.admin.resources.orders.view',
-                                $record->order
+                            fn (Quotation $record): string => OrderResource::getUrl(
+                                'view',
+                                ['record' => $record->order]
                             )
                         )
                         ->visible(
@@ -928,9 +930,9 @@ class QuotationResource extends Resource
                         )
                         ->icon('heroicon-o-document-text')
                         ->url(
-                            fn (Quotation $record): string => route(
-                                'filament.admin.resources.tax-invoices.view',
-                                $record->taxInvoice
+                            fn (Quotation $record): string => TaxInvoiceResource::getUrl(
+                                'view',
+                                ['record' => $record->taxInvoice]
                             )
                         )
                         ->visible(

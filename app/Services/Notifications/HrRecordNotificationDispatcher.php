@@ -10,6 +10,7 @@ use App\Models\EmployeeWarning;
 use App\Models\HrNotice;
 use App\Models\User;
 use App\Services\Authorization\HrRecordAuthorization;
+use App\Services\Portal\PortalAccess;
 use Illuminate\Support\Str;
 
 class HrRecordNotificationDispatcher
@@ -34,7 +35,7 @@ class HrRecordNotificationDispatcher
             'warning_reference' => $warning->reference,
             'acknowledgment_required' => $warning->acknowledgment_required,
             'sound' => true,
-        ], 'Warning Issued — '.$warning->reference, EmployeeWarningResource::getUrl('view', ['record' => $warning]), [
+        ], 'Warning Issued — '.$warning->reference, EmployeeWarningResource::getUrl('view', ['record' => $warning], panel: app(PortalAccess::class)->portalFor($recipient)), [
             'Category' => $warning->category?->name ?? 'Uncategorized',
             'Issue date' => $warning->issued_date?->format('d M Y'),
             'Subject' => Str::limit($warning->title, 160),
@@ -84,7 +85,7 @@ class HrRecordNotificationDispatcher
                 'notice_reference' => $notice->reference,
                 'acknowledgment_required' => $notice->acknowledgment_required,
                 'sound' => $important,
-            ], $label.' — '.$notice->reference, $resource::getUrl('view', ['record' => $notice]), [
+            ], $label.' — '.$notice->reference, $resource::getUrl('view', ['record' => $notice], panel: app(PortalAccess::class)->portalFor($recipient)), [
                 'Title' => Str::limit($notice->title, 160),
                 'Category' => $notice->category?->name ?? 'Uncategorized',
                 'Priority' => Str::headline($notice->priority),

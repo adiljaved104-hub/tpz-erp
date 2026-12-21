@@ -110,7 +110,7 @@ class NavigationPreferenceService
         $links = [];
         $append = function (NavigationItem $item, string $groupLabel) use (&$append, &$links, $workspace): void {
             $url = (string) $item->getUrl();
-            $path = trim((string) parse_url($url, PHP_URL_PATH), '/');
+            $path = $this->navigationPath($url);
             $target = $path === 'admin/products'
                 ? 'Inventory & Warehouse'
                 : $this->workspaceTarget($groupLabel);
@@ -196,7 +196,7 @@ class NavigationPreferenceService
             foreach ($group->getItems() as $item) {
                 // Product catalog is a Warehouse workflow in the new layout, even
                 // though its original resource is registered under Purchasing.
-                $path = trim((string) (parse_url((string) $item->getUrl(), PHP_URL_PATH) ?? ''), '/');
+                $path = $this->navigationPath((string) $item->getUrl());
                 $target = $path === 'admin/products' ? 'Inventory & Warehouse' : $label;
                 if ($path === 'admin' && $item->getLabel() === 'Dashboard') {
                     $target = 'Home';
@@ -382,7 +382,7 @@ class NavigationPreferenceService
 
     private function itemKey(NavigationItem $item, string $group, string $parent): string
     {
-        $path = (string) (parse_url((string) $item->getUrl(), PHP_URL_PATH) ?? '');
+        $path = $this->navigationPath((string) $item->getUrl());
 
         return 'item:'.hash('sha256', implode('|', [$group, $parent, $item->getLabel(), trim($path, '/')]));
     }
@@ -397,7 +397,7 @@ class NavigationPreferenceService
     private function compatibleItemKeys(NavigationItem $item, string $group, string $parent): array
     {
         $labels = [$item->getLabel()];
-        $path = trim((string) (parse_url((string) $item->getUrl(), PHP_URL_PATH) ?? ''), '/');
+        $path = $this->navigationPath((string) $item->getUrl());
         $labels = [...$labels, ...match ($path) {
             'admin/web-sales-orders' => ['Orders'],
             'admin/web-sales-dashboard' => ['Dashboard'],
@@ -530,6 +530,14 @@ class NavigationPreferenceService
         }
 
         return array_values(array_unique($keys));
+    }
+
+    /** Retain saved navigation choices across portal paths; never rewrite actual URLs. */
+    private function navigationPath(string $url): string
+    {
+        $path = trim((string) (parse_url($url, PHP_URL_PATH) ?? ''), '/');
+
+        return preg_replace('#^(employee|management)(/|$)#', 'admin$2', $path);
     }
 
     private function isProtected(NavigationItem $item): bool

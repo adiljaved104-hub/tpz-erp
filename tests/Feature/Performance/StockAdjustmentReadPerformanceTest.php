@@ -193,9 +193,10 @@ class StockAdjustmentReadPerformanceTest extends TestCase
     {
         [$owner] = $this->fixture();
         $this->actingAs($owner);
+        Filament::setCurrentPanel(Filament::getPanel('management'));
         $before = $this->inventoryState();
         $paths = [
-            'dashboard' => '/admin',
+            'dashboard' => '/management',
             'products' => ProductResource::getUrl(),
             'inventory' => InventoryWorkspace::getUrl(),
             'sales_orders' => SalesWorkspace::getUrl(['tab' => 'orders']),

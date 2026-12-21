@@ -9,6 +9,7 @@ use App\Filament\Pages\Qc\RecordedRenewedStockQueue;
 use App\Filament\Resources\QcInspections\QcInspectionResource;
 use App\Filament\Widgets\ErpDashboardOverview;
 use App\Http\Middleware\EnforceWebSecurityPolicy;
+use App\Http\Middleware\EnsureRolePortal;
 use App\Http\Middleware\EnsureTechnicianQcOnlyWeb;
 use App\Services\Branding\ApplicationBranding;
 use Filament\Http\Middleware\Authenticate;
@@ -32,12 +33,17 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
+    protected function portalId(): string
+    {
+        return 'admin';
+    }
+
     public function panel(Panel $panel): Panel
     {
         return $panel
-            ->default()
-            ->id('admin')
-            ->path('admin')
+            ->default($this->portalId() === 'admin')
+            ->id($this->portalId())
+            ->path($this->portalId())
             ->sidebarFullyCollapsibleOnDesktop()
             ->navigationGroups([
                 'Workspace', 'Sales', 'Purchasing', 'Inventory', 'Marketplace', 'Returns & Service',
@@ -52,11 +58,11 @@ class AdminPanelProvider extends PanelProvider
                     NavigationItem::make('Quality Control')
                         ->url(QcInspectionResource::getUrl('index'))
                         ->icon('heroicon-o-clipboard-document-check')
-                        ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.resources.qc-inspections.*')),
+                        ->isActiveWhen(fn (): bool => request()->routeIs('filament.*.resources.qc-inspections.*')),
                     NavigationItem::make('Purchase Stock QC')
                         ->url(RecordedRenewedStockQueue::getUrl())
                         ->icon('heroicon-o-clipboard-document-check')
-                        ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.pages.recorded-renewed-stock-awaiting-qc')),
+                        ->isActiveWhen(fn (): bool => request()->routeIs('filament.*.pages.recorded-renewed-stock-awaiting-qc')),
                 ]);
             })
             ->assets([
@@ -129,6 +135,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
+                EnsureRolePortal::class,
                 EnforceWebSecurityPolicy::class,
                 EnsureTechnicianQcOnlyWeb::class,
             ], isPersistent: true);

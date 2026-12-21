@@ -41,11 +41,12 @@ class ProductPhotoBatchTest extends TestCase
 
     public function test_products_entry_preview_apply_and_retry(): void
     {
+        $this->withoutVite();
         $owner = $this->responsibilityUser(EmployeeRole::Owner);
         $this->actingAs($owner);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         Livewire::test(ListProducts::class)->assertActionVisible('importPhotos')->assertSeeHtml(ProductResource::getUrl('import-photos'));
-        $this->get(ProductResource::getUrl('import-photos'))->assertOk()->assertSee('Preview photos');
+        $this->get(ProductResource::getUrl('import-photos', panel: 'management'))->assertOk()->assertSee('Preview photos');
         $skus = ['demo-A', 'demo-B', 'demo-C', 'demo-D', 'demo-E', 'demo-F'];
         foreach ($skus as $sku) {
             $products[$sku] = Product::factory()->create(['sku' => $sku]);

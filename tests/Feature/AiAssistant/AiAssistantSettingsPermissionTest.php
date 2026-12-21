@@ -19,6 +19,12 @@ class AiAssistantSettingsPermissionTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
     public static function accessCases(): array
     {
         return [
@@ -42,9 +48,10 @@ class AiAssistantSettingsPermissionTest extends TestCase
         }
         $this->actingAs($user);
         $this->assertSame($allowed, AiAssistantSettings::canAccess());
+        $panel = $role === EmployeeRole::Staff ? 'employee' : 'management';
 
         if ($allowed) {
-            $this->get(AiAssistantSettings::getUrl())->assertOk();
+            $this->get(AiAssistantSettings::getUrl(panel: $panel))->assertOk();
             Livewire::test(AiAssistantSettings::class)
                 ->set('provider', 'mock')
                 ->set('dailyBudget', 7)
@@ -52,7 +59,7 @@ class AiAssistantSettingsPermissionTest extends TestCase
                 ->assertHasNoErrors();
             $this->assertDatabaseHas('ai_assistant_settings', ['id' => 1, 'daily_budget_usd' => '7.00']);
         } else {
-            $this->get(AiAssistantSettings::getUrl())->assertForbidden();
+            $this->get(AiAssistantSettings::getUrl(panel: $panel))->assertForbidden();
             Livewire::test(AiAssistantSettings::class)->assertForbidden();
             // A forged save must fail even without passing through mount().
             try {

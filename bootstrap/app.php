@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Pages\IssueCenter;
+use App\Http\Middleware\EnsurePortalAccess;
 use App\Http\Middleware\ObserveIssueResponse;
 use App\Models\IssueReport;
 use App\Services\Issues\AutomaticIssueDetector;
@@ -19,7 +20,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(ObserveIssueResponse::class);
-        $middleware->redirectGuestsTo(null);
+        $middleware->redirectGuestsTo(fn (Request $request): ?string => $request->routeIs('portal.*') && ! $request->expectsJson()
+            ? route('filament.admin.auth.login')
+            : null);
+        $middleware->alias(['portal' => EnsurePortalAccess::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (ThrottleRequestsException $exception, Request $request) {

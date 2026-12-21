@@ -1,161 +1,153 @@
 {
   "version": 1,
-  "reason": "Owner authorizes independent accepted Weather preparation after deployed and operationally verified PR354/PR355. Preserve Main350 Issue Management, PR354 Health Center and all other Main functionality; no Staging wholesale merge or credential/settings copy. Target Main09b346078fce05985905c039eb867c1c380081d5 includes verified Health logging/monitoring repair.",
-  "validation": "Reuse accepted Islamabad/Dubai Weather behavior, visual, privacy and lifecycle evidence. Two Main-only forward migration identities retain accepted payload bytes; no applied history or integrity guard changes. Mandatory exact current-base ERP/Pint and artifact provenance required.",
-  "recovery": "Final Owner authorization and verified PR354 handback precede Main release. Retain dual locks, scoped scheduler/workers, fresh verified database plus private-storage/code/environment/runtime/assets recovery, FPM/health and unchanged Staging; no automatic restore or activation.",
+  "reason": "Focused Main promotion of Owner-accepted B7.8 PR356/PR357 from deployed Staging 7cf3b2ce67a936c442c13be88c2ff6aa03988ea1 onto Main 8a6291b0bf3c6356f6992f5e08532a027faac128, with recipient-scoped task, warning, notice and announcement email URLs. Preserve notification recipients/channels/deduplication/job-time authorization, portal isolation, record scopes, Weather, Health Center and business workflows. Exclude unrelated Staging history and B9.1-B9.3.",
+  "validation": "Owner Staging acceptance is attested in chat, not independent agent browser observation. Reuse accepted portal/OTP/QC/Livewire and Main Weather/Health evidence and compatible Main assets. New notification regressions passed 6 tests/90 assertions: Manager-to-Staff task email pages, Staff-to-Management completion mail, all four authorized HR recipient roles, cross-portal 403, record scope and revoked-assignment job-time denial. Existing task recipient/idempotency tests passed 3 tests/20 assertions and HR email/deduplication/authorization tests passed 5 tests/16 assertions. Locked Pint, exact declaration and final-head mandatory ERP/Pint must pass before resolving review and protected merge; retain final results in the review package.",
+  "recovery": "Owner authorized the focused correction and protected Main release only after all guards pass. No migrations, dependency upgrades, environment changes or operational corrections. Require unchanged Main/live baseline, exact protected merge/tree, dual host locks/stop markers, coordinated producer exclusion, bounded Main scheduler/three-worker drain, private verified database/storage/code/environment/runtime/assets recovery and unchanged Staging fence. Earlier exact-candidate receipts remain historical evidence, never relabelled as new scope; refresh expired runtime/backup evidence and bind the final candidate/merge before deployment. Preserve Weather/Health settings and credentials. No automatic retry, rollback, SQL restore, activation, failed-job replay or safeguard weakening.",
   "files": {
-    ".github/workflows/b77-workspaces-qa.yml": {
+    ".github/workflows/enterprise-auth-staging-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "c808e009bef12f4143f4624fb5372516104b78bd51c6e670699653df8a227689"
+      "sha256": "bef51324642abc10c7d8eaadf003b1c4c91be7f060f9f2e713c785187e124aa0"
     },
-    "app/Providers/AppServiceProvider.php": {
+    "app/Http/Controllers/Auth/EmailOtpAuthenticationController.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "761372c252966e30440bc8e963460c1239d1492b5735878f5719d173e3331e5f"
+      "sha256": "bb2625d61b4918a08c7c1082a71d9e367762a040d2e5de180fc0f3b705c30e6d"
+    },
+    "app/Http/Middleware/EnsurePortalAccess.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "aebba1f535d6e786c453b075e43966730022fb39ffaa871fe2a2c9b6e8af6148"
+    },
+    "app/Http/Middleware/EnsureRolePortal.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "5c643949b18e4d88282dea5d0775490e094259b7824050c5beef417a4d17f941"
+    },
+    "app/Http/Middleware/EnsureTechnicianQcOnlyWeb.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "6690d2a64f8ec041470dc245fac1408508f01654edd28b59daf8e5a99e824ffe"
     },
     "app/Providers/Filament/AdminPanelProvider.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "dccef767b8c6f1f12f47a79690c8556d425d8a032538feb82811c61e9c279d35"
+      "sha256": "7b68b9db152e2398137ea650b35fbf3c736ddbf8dbb778ff1ea3d8e5df9f8a1b"
     },
-    "config/header_weather.php": {
+    "app/Providers/Filament/EmployeePanelProvider.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "047f877789698f028dbda0bba4a5fe6e89b01750ff1575297fe67c6ca9a1df93"
+      "sha256": "a24b47ddbb5008ba0db8f905fb71554adf95a18bd46baa778cde9ffc09d9afcb"
     },
-    "routes/console.php": {
+    "app/Providers/Filament/ManagementPanelProvider.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "f0c92de1c5a6179c1159b4aa028aedb53d051a1ae76643462d8dffe30035160b"
+    },
+    "routes/web.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "31b70941a8151bba5c69b0f7027a0409c365f7f37b8cc7c699f3f2a247086332"
+      "sha256": "3e4d75a0eceec8bf32bab5a1f4f73a01827bd45ed154390a3e75abaaddf076ee"
     },
-    "tests/Feature/Weather/HeaderWeatherTest.php": {
+    "tests/Feature/AccessControl/AccessControlMatrixTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "d521dcc4864c72a0c091c6ddcd26dd93f486099f59f46c8dbc4da29d276041aa"
+    },
+    "tests/Feature/Accounting/AccountingNavigationTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "f117be6a4c02c889f112aeb9c1c2d75e4b0a073231bd72c5d1417d9e0e0a3412"
+    },
+    "tests/Feature/Accounting/AccountingUiPhaseOneTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "7911eff955ba450d80be40e3809cac9ae80589556e47f8ab61d3740de05d3e31"
+    },
+    "tests/Feature/Accounting/SupplierPayablesUiTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "a151ff44895557ac8b4d789a750e61968bf71b8f3f16b4e25814d59a792caa7d"
+    },
+    "tests/Feature/AiAssistant/AiAssistantAuthorizationEndpointTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "4fab176a4229e3695e96015a8924ad23c13ba4b3615814b84870a3385405512c"
+    },
+    "tests/Feature/AiAssistant/AiAssistantSettingsPermissionTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "21250f688704d33eb31290a0a92bb36ddbd06487a9471a5271b5d24a8a2af5e1"
+    },
+    "tests/Feature/Authentication/MainPortalCompatibilityTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "dcbefad0c0b2709577092ba0a721ba95eb1e473c34920a591141f1ce1deaee37"
+      "sha256": "d9604f22357c783c8358b4edf1993fa33c20407a2be58120ec7b7e2866d6b516"
     },
-    "tests/Frontend/header-weather.test.mjs": {
+    "tests/Feature/Authentication/PortalAccessTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "390b1b9c6e552b23069cfd31fe52c3a9acbf68c98930c6e7bd803c59ff4d9826"
+      "sha256": "5f1704de7008d1e5c29054fcd1986346ffb3d79baf90a7c60733167d74555deb"
     },
-    "database/migrations/2026_12_19_120000_create_header_weather_settings_table.php": {
-      "kind": "migration",
+    "tests/Feature/Authentication/PortalOtpLoginTest.php": {
+      "kind": "protected",
       "status": "A",
-      "sha256": "57ac899a67b0d4d3e8f2e468e04a78056c5509dd39e1758bee78e08d09178ae4"
+      "sha256": "2ad3c82aa190e5a96b3491921e1de2a1b25fdf14b86d3ac03564e74cc51e5b21"
     },
-    "database/migrations/2026_12_19_130000_add_encrypted_api_key_to_header_weather_settings.php": {
-      "kind": "migration",
+    "tests/Feature/Authentication/RolePortalWorkspaceTest.php": {
+      "kind": "protected",
       "status": "A",
-      "sha256": "2b6a1b2b10ecf665cbc575b9359465c8609b18275e476362af224f7248418410"
-    }
-  },
-  "migrations": {
-    "database/migrations/2026_12_19_120000_create_header_weather_settings_table.php": {
-      "upgrade": "Add the accepted dedicated header_weather_settings table with global/provider flags default false and no seeded settings. No operational table or data mutation. Main-only first application uses this forward identity after Health Center; accepted payload unchanged, Staging applied filename and ledger untouched.",
-      "compatibility": "Existing Main code ignores the new table. New weather code fails silently/off before table existence; source copied unchanged from accepted Staging migration.",
-      "recovery": "Retain table and data for forward code recovery; down refuses dropping a populated settings table. Fresh verified private DB/source/env/runtime/public-build recovery required before authorized migration."
+      "sha256": "8b91d88034233b530df4c8ab836f89e25586fcdad445064312898ec1e5b1fc58"
     },
-    "database/migrations/2026_12_19_130000_add_encrypted_api_key_to_header_weather_settings.php": {
-      "upgrade": "Add accepted nullable encrypted-key text column to the dedicated weather settings table. No key backfill, settings transfer or Staging ciphertext/credentials copied. Main-only first application uses this forward identity after Health Center; accepted payload unchanged, Staging applied filename and ledger untouched.",
-      "compatibility": "Existing Main code ignores the column; new UI stores masked write-only credentials using stable Main application-key encryption and preserves environment fallback.",
-      "recovery": "Retain saved-key column during forward recovery; down refuses dropping populated key data. Preserve Main APP_KEY and private backups, keep weather off during old-code fallback; never restore DB automatically."
-    }
-  },
-  "inherited_releases": {
-    "328c90213eae16c0ecfeb13cdf0e7f74a31b265f": {
-      "version": 1,
-      "reason": "Resolve only PR332 review findings: reject damaged-stock sources in generic warranty creation, and require authorized product lines with remaining returnable quantities. Preserve accepted after-sales corrections, PR323 stock requests and all existing inventory/accounting controls.",
-      "validation": "Reuse accepted PR327 implementation/Owner acceptance and unchanged successful Main evidence. Add focused MySQL API regressions for source rejection without records or stock changes, partial/exhausted returns, cancellation, unrestricted Owner access and expired scope. Require submitted-commit Pint and mandatory current-base CI; no unrelated test/build reruns.",
-      "recovery": "No schema, dependencies, assets, environment or historical data corrections. Main deployment requires one new exact Owner authorization, exclusive existing locks, fresh verified database backup and private paired runtime recovery. Preserve audit/inventory/financial history; no automatic restore or stock replay.",
-      "files": {
-        ".github/workflows/responsibility-b1-223-qa.yml": {
-          "kind": "protected",
-          "status": "M",
-          "sha256": "c95a9f158e7dc6883a8c23bb82676f0ef3157582319468121e39e0f152bba84c"
-        },
-        "app/Http/Controllers/Api/Mobile/V1/AfterSalesCaseController.php": {
-          "kind": "protected",
-          "status": "A",
-          "sha256": "7c6b09f41e67e4349105354bd5dfea6e6e0ea407ff3d3afd39c7a03c86dbaba8"
-        },
-        "app/Http/Controllers/Api/Mobile/V1/CaseController.php": {
-          "kind": "protected",
-          "status": "M",
-          "sha256": "8805793508e689b3f9ee178a925a5f4fef0d7b0ea4cd0096fcf0c95038f8d8c3"
-        },
-        "app/Http/Controllers/Api/Mobile/V1/ReturnController.php": {
-          "kind": "protected",
-          "status": "M",
-          "sha256": "df60ea2af8634c5a681ed731b80f0280791adcfbb0950b6a049111cbd47245b2"
-        },
-        "app/Http/Controllers/Api/Mobile/V1/WarrantyController.php": {
-          "kind": "protected",
-          "status": "M",
-          "sha256": "36b9e2454fad760729fe7012c0a482df0e8d2070a708008642333e3d7f65f2af"
-        },
-        "app/Services/Authorization/CustomerReturnAuthorization.php": {
-          "kind": "protected",
-          "status": "M",
-          "sha256": "77031b518f40961a1797a1ad7d661f1e1e9416d5f613dffd0b8b05d1a427b3dc"
-        },
-        "app/Services/Inventory/DamagedItemsQueueService.php": {
-          "kind": "protected",
-          "status": "M",
-          "sha256": "f82c3eb02a67193bddd1c503f562839ad9f35f3ed79f141c66aab13c2b1f72e8"
-        },
-        "app/Services/Orders/AfterSalesOrderReferenceService.php": {
-          "kind": "protected",
-          "status": "A",
-          "sha256": "914f38804cfd59720ecb6e41b251713058c1d266f3c06f41e98f5c970041f61c"
-        },
-        "app/Services/Orders/OrderResponsibilityScopeService.php": {
-          "kind": "protected",
-          "status": "M",
-          "sha256": "859e0e85714ffe96b31ae70a80649ebc56f98d271b049c8bdcf03de9c7941524"
-        },
-        "app/Services/Returns/CustomerReturnReadService.php": {
-          "kind": "protected",
-          "status": "M",
-          "sha256": "507ed105307f8cce80a03101e37c48a18514d715f5b6b41c11bdc13c1baf424c"
-        },
-        "app/Services/Returns/CustomerReturnService.php": {
-          "kind": "protected",
-          "status": "M",
-          "sha256": "5a1490c50cc5ca74e0cac15b9f55139422179642031314beec8e131b3ffcaa08"
-        },
-        "app/Services/Returns/CustomerReturnUnifiedWorkflowService.php": {
-          "kind": "protected",
-          "status": "M",
-          "sha256": "1d7e1bd05885a3eefedd4fe494217e0e0232979ff8a6c251cccec045ca191547"
-        },
-        "routes/api.php": {
-          "kind": "protected",
-          "status": "M",
-          "sha256": "fdaf1a3942d28e2659c6cffd9bf03447dd41da11b3eb73094e100d305a63e9c1"
-        },
-        "tests/Feature/Responsibilities/AfterSalesLineAuthorizationTest.php": {
-          "kind": "protected",
-          "status": "A",
-          "sha256": "715fab4750e1d78cbef77c10ff20c9cf3542b93f697ad92b4cd42327445fe46d"
-        },
-        "tests/Feature/Responsibilities/ResponsibilityOperationalAccessB2Test.php": {
-          "kind": "protected",
-          "status": "M",
-          "sha256": "567d4007860582f0e17bb4be85cd2724daee06d5af4c44a3f342867401f2a109"
-        },
-        "tests/Feature/ServiceCases/ServiceCaseResponsibilityOwnershipTest.php": {
-          "kind": "protected",
-          "status": "M",
-          "sha256": "2dd1a23dcc756b84dbdb51ff61b69ae0c2b8b05e17142d4fc43bdd7dce774bcc"
-        },
-        "tests/Support/AfterSalesConcurrencyProbe.php": {
-          "kind": "protected",
-          "status": "A",
-          "sha256": "31e391507d5f92c9e85d596acf7a869ab26f321cecc6b84d32971b1198077d1b"
-        }
-      },
-      "migrations": {}
+    "tests/Feature/Dashboard/DashboardB74Test.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "e0e50ccf1d64d684e84c9ebf8fb7a3edad5a21a305de68a1ae65da1f2df79e7e"
+    },
+    "tests/Feature/Inventory/ProductImageLinksTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "64a454cb06f7a928cf914a9de5033d1a7c83ef8f6cf08aecf78400c05890d81b"
+    },
+    "tests/Feature/Inventory/ProductPhotoBatchTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "bef4a19a0140a93e08f479e5a2e2da02b22f2377163d2d3c4bacfc7d6c64f837"
+    },
+    "tests/Feature/Inventory/ProductsListPhotoTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "4d78758da51fcf2e74054ec91b1b643d6b28f11883bfe7e37351a499e931a297"
+    },
+    "tests/Feature/Inventory/Workspace209Test.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "7dded88e9e2718156da4a0ebabd7df8eda73d328c5bd1a04e1d1ad4b52267459"
+    },
+    "tests/Feature/Notifications/RecipientPortalLinksTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "9b1a88ee69943c34f3e4f5f814a73e67091274df9fdc000258038638346c5481"
+    },
+    "tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "a88bd1f772871dff287f02c865289a75d80fb37d82ac50e9cdab34fc18d13471"
+    },
+    "tests/Feature/Phase1C/ProductResponsibilityVisibilityTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "829f0c847ae8ed78f124691b0c80dc582266dd1da5b86ad4184fc89432b64016"
+    },
+    "tests/Feature/Qc/TechnicianRoleSecurityTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "8fb1a13b9c40c01c8cbcfc456e2d8485d1de01262689441b554cab7a9d668a47"
+    },
+    "tests/Feature/Responsibilities/ResponsibilityOperationalAccessB1Test.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "a374d3b7c96518249e4a809c596a885ee78c588e742cfb8c9955fd76fa7e50ca"
     }
   }
 }

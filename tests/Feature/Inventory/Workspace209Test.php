@@ -804,7 +804,7 @@ class Workspace209Test extends TestCase
         $overrides->change($f['employee'], 'responsibility.view_own', EmployeePermissionEffect::Deny, 'Synthetic B5 independent read-path denial', $f['owner']);
         $this->getJson('/api/mobile/v1/workspace/products/'.$f['product']->id)->assertForbidden();
         Filament::setCurrentPanel(Filament::getPanel('admin'));
-        $this->get(ProductResource::getUrl('view', ['record' => $f['product']]))->assertForbidden();
+        $this->get(ProductResource::getUrl('view', ['record' => $f['product']], panel: 'employee'))->assertForbidden();
         Livewire::test(WorkspaceStockTable::class, ['mode' => 'unified'])->assertSee('View product')
             ->assertDontSee('Reserve stock')->call('details', $f['inventory']->id)->assertSet('detailsId', $f['inventory']->id);
         Livewire::test(WorkspaceReservations::class, ['inventoryId' => $f['inventory']->id, 'manualContext' => true])->call('prepareRelease', $hold->id)->assertForbidden();

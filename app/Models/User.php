@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\EmployeeAccessService;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\Portal\PortalAccess;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -139,6 +140,8 @@ class User extends Authenticatable implements FilamentUser
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return app(EmployeeAccessService::class)->canAccessPanel($this);
+        return app(EmployeeAccessService::class)->canAccessPanel($this)
+            && ($panel->getId() === 'admin'
+                || $panel->getId() === app(PortalAccess::class)->portalFor($this));
     }
 }

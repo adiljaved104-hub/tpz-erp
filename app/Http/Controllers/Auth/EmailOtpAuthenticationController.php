@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\AuthenticationOtpService;
 use App\Services\LoginBrandingService;
+use App\Services\Portal\PortalAccess;
 use App\Services\Security\MfaPolicy;
 use App\Services\Security\PasswordAgeService;
 use App\Services\Security\WebInactivityService;
@@ -98,7 +99,7 @@ class EmailOtpAuthenticationController extends Controller
         $request->session()->regenerate();
         $request->session()->put(WebInactivityService::SESSION_KEY, now()->timestamp);
 
-        return redirect()->to(filament()->getPanel('admin')->getUrl());
+        return redirect()->route('portal.'.app(PortalAccess::class)->portalFor($user));
     }
 
     public function resendLogin(Request $request, AuthenticationOtpService $challenges): RedirectResponse

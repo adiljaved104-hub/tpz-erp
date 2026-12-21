@@ -16,6 +16,7 @@ use App\Filament\Pages\Finance\AccountingTrialBalance;
 use App\Models\Employee;
 use App\Models\User;
 use App\Services\Authorization\EmployeePermissionOverrideService;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -50,6 +51,7 @@ class AccountingNavigationTest extends TestCase
         $overrides->change($staff, OfficeFinancePermission::View->value, EmployeePermissionEffect::Allow, 'Finance sidebar scope test', $owner->user);
 
         $this->actingAs($staff->user);
+        Filament::setCurrentPanel(Filament::getPanel('employee'));
         foreach ($this->accountingPages() as $page) {
             $this->assertFalse($page::shouldRegisterNavigation());
             $this->get($page::getUrl())->assertForbidden();
@@ -70,6 +72,7 @@ class AccountingNavigationTest extends TestCase
         );
 
         $this->actingAs($staff->user);
+        Filament::setCurrentPanel(Filament::getPanel('employee'));
         foreach ($this->accountingPages() as $page) {
             $allowed = in_array($page, [AccountingHome::class, AccountingChartOfAccounts::class], true);
             $this->assertSame($allowed, $page::shouldRegisterNavigation());

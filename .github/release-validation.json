@@ -9,6 +9,11 @@
       "status": "M",
       "sha256": "fbc9fd36efb0166481d1a0986f5851c17df1e93916c1df03cb0971bf5f9a274b"
     },
+    "tests/Feature/Orders/OrderFilamentTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "064c06bfb73fb4c1955b889a275c0199bbaf0d90a0e555b3700f09a57614fb01"
+    },
     "tests/Feature/Orders/OrderFulfillmentLocationTest.php": {
       "kind": "protected",
       "status": "M",

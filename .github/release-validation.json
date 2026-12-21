@@ -1,128 +1,18 @@
 {
   "version": 1,
-  "reason": "Correct PR356 entry-only routing with real Employee and Management Filament panels sharing all existing workflows. Enforce role isolation and legacy bookmark redirects on HTTP and Livewire while retaining Technician QC-only access, existing permission scopes and navigation preferences.",
-  "validation": "Focused portal/OTP/actual-page/navigation/Livewire suite passed: 21 tests, 210 assertions; Technician scope/workflow 1 test, 61 assertions; existing navigation permission checks 2 tests, 21 assertions. CI legacy-page assertions were migrated to canonical portal URLs without relaxing 200/403/404, query or state checks. Focused reruns passed: 11 affected page/scope tests (in two groups), 8 accounting/access-control tests (70 assertions), and the seven-document performance test (8 assertions). Locked Pint/staged gate and exact release validator required. Mandatory final-head CI and new Owner Staging browser acceptance remain required.",
-  "recovery": "No migrations, dependency versions, assets or operational data change. Release only after protected Staging review with a clean checkout and verified deployed baseline; retain all deployment guards. If acceptance fails, stop promotion and prepare a protected reviewed code revert without database rollback, permission edits or automatic retries. No Main promotion or deployment before Owner Staging acceptance.",
+  "reason": "B9.1 R10: reuse the real successful recipe-validation result only within one product match candidate, preserving first-valid ordering, permissions, record scopes and fresh validation on later searches. Reconcile accepted R01-R12 findings without schema, data or workflow changes.",
+  "validation": "Focused ProductMatchService suite passed on disposable SQLite: 11 tests, 68 assertions. Real-validator regression covers stale preferred selection, one validation per recipe, unchanged summary/buildability, no stock writes and fresh invalidation across searches on the same matcher. Locked Pint formatting and verification passed. Existing mandatory workspace MySQL CI now includes this test file; final-head ERP and Pint must pass.",
+  "recovery": "Draft Staging correction only; no merge or deployment authorized. Zero migrations, dependency/assets/settings/data changes. Preserve accepted portal access, Weather, Health Center and immutable history. Stop promotion on failure and use a separately reviewed code correction or revert; no database rollback, role edits, guard bypass or automatic retry.",
   "files": {
-    ".github/workflows/enterprise-auth-staging-qa.yml": {
+    ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "7c21f64f1e99d8d0d09968e3b8c3b11d3509dd8c683918e40d17ab1cc0c50325"
+      "sha256": "19403bc3f04b72ab6d7b8cbe809415a3e878776a2cb2f79ccbc902e9b21aa80b"
     },
-    "app/Http/Middleware/EnsureRolePortal.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "5c643949b18e4d88282dea5d0775490e094259b7824050c5beef417a4d17f941"
-    },
-    "app/Http/Middleware/EnsureTechnicianQcOnlyWeb.php": {
+    "tests/Feature/ProductIntelligence/ProductMatchServiceTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "6690d2a64f8ec041470dc245fac1408508f01654edd28b59daf8e5a99e824ffe"
-    },
-    "app/Providers/Filament/AdminPanelProvider.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "096d78a1f10067a4e1a40ed5c62c085342684c49faca5a4a4d309c71ef0f065f"
-    },
-    "app/Providers/Filament/EmployeePanelProvider.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "a24b47ddbb5008ba0db8f905fb71554adf95a18bd46baa778cde9ffc09d9afcb"
-    },
-    "app/Providers/Filament/ManagementPanelProvider.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "f0c92de1c5a6179c1159b4aa028aedb53d051a1ae76643462d8dffe30035160b"
-    },
-    "routes/web.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "3e4d75a0eceec8bf32bab5a1f4f73a01827bd45ed154390a3e75abaaddf076ee"
-    },
-    "tests/Feature/AccessControl/AccessControlMatrixTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "d521dcc4864c72a0c091c6ddcd26dd93f486099f59f46c8dbc4da29d276041aa"
-    },
-    "tests/Feature/Accounting/AccountingNavigationTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "f117be6a4c02c889f112aeb9c1c2d75e4b0a073231bd72c5d1417d9e0e0a3412"
-    },
-    "tests/Feature/Accounting/AccountingUiPhaseOneTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "7911eff955ba450d80be40e3809cac9ae80589556e47f8ab61d3740de05d3e31"
-    },
-    "tests/Feature/Accounting/SupplierPayablesUiTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "a151ff44895557ac8b4d789a750e61968bf71b8f3f16b4e25814d59a792caa7d"
-    },
-    "tests/Feature/AiAssistant/AiAssistantAuthorizationEndpointTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "4fab176a4229e3695e96015a8924ad23c13ba4b3615814b84870a3385405512c"
-    },
-    "tests/Feature/Authentication/PortalAccessTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "5f1704de7008d1e5c29054fcd1986346ffb3d79baf90a7c60733167d74555deb"
-    },
-    "tests/Feature/Authentication/PortalOtpLoginTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "2ad3c82aa190e5a96b3491921e1de2a1b25fdf14b86d3ac03564e74cc51e5b21"
-    },
-    "tests/Feature/Authentication/RolePortalWorkspaceTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "8b91d88034233b530df4c8ab836f89e25586fcdad445064312898ec1e5b1fc58"
-    },
-    "tests/Feature/Dashboard/DashboardB74Test.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "e0e50ccf1d64d684e84c9ebf8fb7a3edad5a21a305de68a1ae65da1f2df79e7e"
-    },
-    "tests/Feature/Inventory/ProductImageLinksTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "64a454cb06f7a928cf914a9de5033d1a7c83ef8f6cf08aecf78400c05890d81b"
-    },
-    "tests/Feature/Inventory/ProductPhotoBatchTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "bef4a19a0140a93e08f479e5a2e2da02b22f2377163d2d3c4bacfc7d6c64f837"
-    },
-    "tests/Feature/Inventory/ProductsListPhotoTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "4d78758da51fcf2e74054ec91b1b643d6b28f11883bfe7e37351a499e931a297"
-    },
-    "tests/Feature/Inventory/Workspace209Test.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "41aff23b026c2c4a82ef648d0c41a9cc744582cdff9e685fbd8b2419beee3d49"
-    },
-    "tests/Feature/Performance/StockAdjustmentReadPerformanceTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "a88bd1f772871dff287f02c865289a75d80fb37d82ac50e9cdab34fc18d13471"
-    },
-    "tests/Feature/Phase1C/ProductResponsibilityVisibilityTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "829f0c847ae8ed78f124691b0c80dc582266dd1da5b86ad4184fc89432b64016"
-    },
-    "tests/Feature/Qc/TechnicianRoleSecurityTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "8fb1a13b9c40c01c8cbcfc456e2d8485d1de01262689441b554cab7a9d668a47"
-    },
-    "tests/Feature/Responsibilities/ResponsibilityOperationalAccessB1Test.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "a374d3b7c96518249e4a809c596a885ee78c588e742cfb8c9955fd76fa7e50ca"
+      "sha256": "0058a35585d0c640304b588504b365229e34ff0fd325478de0ffee24cdb3f305"
     }
   }
 }

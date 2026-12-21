@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "reason": "B9.1 R10: reuse the real successful recipe-validation result only within one product match candidate, preserving first-valid ordering, permissions, record scopes and fresh validation on later searches. Reconcile accepted R01-R12 findings without schema, data or workflow changes.",
-  "validation": "Focused ProductMatchService suite passed on disposable SQLite: 11 tests, 68 assertions. Real-validator regression covers stale preferred selection, one validation per recipe, unchanged summary/buildability, no stock writes and fresh invalidation across searches on the same matcher. Locked Pint formatting and verification passed. Existing mandatory workspace MySQL CI now includes this test file; final-head ERP and Pint must pass.",
-  "recovery": "Draft Staging correction only; no merge or deployment authorized. Zero migrations, dependency/assets/settings/data changes. Preserve accepted portal access, Weather, Health Center and immutable history. Stop promotion on failure and use a separately reviewed code correction or revert; no database rollback, role edits, guard bypass or automatic retry.",
+  "reason": "Require a fresh physical fulfillment location when selecting a marketplace with its own warehouse, preventing shipment from an unreviewed Main Warehouse default.",
+  "validation": "Six focused disposable SQLite warehouse tests passed with 51 assertions. Mandatory workspace MySQL CI exercises live form selection and the warehouse-specific deduction.",
+  "recovery": "Code-only release with zero migrations. Preserve the stock ledger, authorization, invoice and fulfillment history. Revert the feature change through a protected PR if necessary.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "19403bc3f04b72ab6d7b8cbe809415a3e878776a2cb2f79ccbc902e9b21aa80b"
+      "sha256": "fbc9fd36efb0166481d1a0986f5851c17df1e93916c1df03cb0971bf5f9a274b"
     },
-    "tests/Feature/ProductIntelligence/ProductMatchServiceTest.php": {
+    "tests/Feature/Orders/OrderFulfillmentLocationTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "0058a35585d0c640304b588504b365229e34ff0fd325478de0ffee24cdb3f305"
+      "sha256": "dbaaebcdf6e3e3a85e49da38e83d53de8cb7462c3f628b5234ce18b17f76c070"
     }
   }
 }

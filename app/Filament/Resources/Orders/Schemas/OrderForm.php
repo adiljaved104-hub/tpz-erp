@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Orders\Schemas;
 
 use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\Enums\EmployeeRole;
+use App\Enums\InventoryLocationType;
 use App\Enums\OrderPermission;
 use App\Enums\ProductMatchContext;
 use App\Models\Employee;
@@ -14,6 +15,7 @@ use App\Models\ProductInventory;
 use App\Models\SalesConfiguration;
 use App\Models\UpgradeRecipe;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Invoices\MarketplaceInvoiceMetadata;
@@ -64,6 +66,8 @@ class OrderForm
                     ->afterStateUpdated(fn ($state, Get $get, Set $set): mixed => self::platformChanged($state, $get, $set)),
                 Select::make('warehouse_id')
                     ->label('Fulfilled From')
+                    ->placeholder('Select the warehouse that shipped the products')
+                    ->helperText('Stock is deducted from this warehouse when you save the shipment.')
                     ->options(fn (Get $get): array => app(OrderFulfillmentLocationService::class)->options(
                         filled($get('marketplace_platform_id')) ? (int) $get('marketplace_platform_id') : null,
                     ))
@@ -71,10 +75,7 @@ class OrderForm
                     ->required()
                     ->searchable()
                     ->live()
-                    ->afterStateUpdated(function ($state, Get $get, Set $set): void {
-                        self::refreshStockContexts($get, $set);
-                        self::clearIneligibleOverride($get, $set);
-                    }),
+                    ->afterStateUpdated(fn (Get $get, Set $set) => self::shipmentLocationChanged($get, $set)),
                 TextInput::make('external_order_number')->label('External / Marketplace Order Number')->maxLength(255)
                     ->live(debounce: 500)
                     ->rules(fn (Get $get, ?Order $record): array => [function (string $attribute, mixed $value, \Closure $fail) use ($get, $record): void {
@@ -254,7 +255,7 @@ class OrderForm
                     Textarea::make('qc_override_reason')->label('QC Override Reason')->maxLength(2000),
                     Checkbox::make('confirm_qc_override')->label('I confirm QC assignment / QR requirements are waived and physical stock will be deducted'),
                 ]),
-            Checkbox::make('confirm_physical_shipment')->label('I confirm the products have physically left the warehouse')
+            Checkbox::make('confirm_physical_shipment')->label('I confirm the products physically left the selected Fulfilled From warehouse')
                 ->visible(fn (Get $get): bool => ! self::containsRenewed($get('items') ?? [])),
             Placeholder::make('normal_qc_route')->hiddenLabel()->content('Renewed stock: use Stock Reservations, then QC Pending Dispatch.')
                 ->visible(fn (Get $get): bool => self::containsRenewed($get('items') ?? []) && ! self::eligibleQcOverride(self::creationState($get), auth()->user())),
@@ -638,23 +639,43 @@ class OrderForm
 
     private static function platformChanged(mixed $state, Get $get, Set $set): void
     {
-        self::clearIneligibleOverride($get, $set);
         $platformId = filled($state) ? (int) $state : null;
         $set('invoice_customer_name', null);
         $set('invoice_customer_address', null);
         $set('invoice_customer_trn', null);
-        $enabled = app(MarketplaceInvoiceMetadata::class)->enabled($platformId);
-        foreach (($get('items') ?? []) as $key => $item) {
-            $title = $enabled ? app(OrderResponsibilityScopeService::class)->applyProducts(
-                Product::query()->active()->products()->whereKey((int) ($item['product_id'] ?? 0)), auth()->user(), $platformId, (int) $get('warehouse_id'),
-            )->value('name') : null;
-            $set('items.'.$key.'.invoice_description', $title);
-        }
         $locations = app(OrderFulfillmentLocationService::class)->options($platformId);
         $currentLocation = (int) $get('warehouse_id');
+        $hasMarketplaceWarehouse = $platformId !== null && Warehouse::query()->active()
+            ->where('location_type', InventoryLocationType::MarketplaceFulfilment)
+            ->where('marketplace_platform_id', $platformId)->exists();
 
-        if (! array_key_exists($currentLocation, $locations)) {
-            $set('warehouse_id', app(OrderFulfillmentLocationService::class)->defaultId());
+        if ($hasMarketplaceWarehouse || ! array_key_exists($currentLocation, $locations)) {
+            $set('warehouse_id', $platformId === null ? app(OrderFulfillmentLocationService::class)->defaultId() : null);
+        }
+
+        foreach (array_keys($get('items') ?? []) as $key) {
+            $set("items.{$key}.invoice_description", null);
+        }
+
+        self::shipmentLocationChanged($get, $set);
+    }
+
+    private static function shipmentLocationChanged(Get $get, Set $set): void
+    {
+        $set('confirm_physical_shipment', false);
+        $set('confirm_qc_override', false);
+        self::clearIneligibleOverride($get, $set);
+        $platformId = filled($get('marketplace_platform_id')) ? (int) $get('marketplace_platform_id') : null;
+        $warehouseId = (int) $get('warehouse_id');
+        $canPrefillTitle = $warehouseId > 0 && app(MarketplaceInvoiceMetadata::class)->enabled($platformId);
+        foreach ($get('items') ?? [] as $key => $item) {
+            $set("items.{$key}.allocation_sources", []);
+            if ($canPrefillTitle && filled($item['product_id'] ?? null) && blank($item['invoice_description'] ?? null)) {
+                $title = app(OrderResponsibilityScopeService::class)->applyProducts(
+                    Product::query()->active()->products()->whereKey((int) $item['product_id']), auth()->user(), $platformId, $warehouseId,
+                )->value('name');
+                $set("items.{$key}.invoice_description", $title);
+            }
         }
 
         self::refreshStockContexts($get, $set);
@@ -680,7 +701,7 @@ class OrderForm
             $productId = (int) ($item['product_id'] ?? 0);
             $set(
                 "items.{$key}.stock_context",
-                $productId > 0 ? self::stockContextFromInventory($inventories->get($productId)) : null,
+                $productId > 0 && $warehouseId > 0 ? self::stockContextFromInventory($inventories->get($productId)) : null,
             );
         }
     }

@@ -1,18 +1,50 @@
 {
   "version": 1,
-  "reason": "B9.1 R10: reuse the real successful recipe-validation result only within one product match candidate, preserving first-valid ordering, permissions, record scopes and fresh validation on later searches. Reconcile accepted R01-R12 findings without schema, data or workflow changes.",
-  "validation": "Focused ProductMatchService suite passed on disposable SQLite: 11 tests, 68 assertions. Real-validator regression covers stale preferred selection, one validation per recipe, unchanged summary/buildability, no stock writes and fresh invalidation across searches on the same matcher. Locked Pint formatting and verification passed. Existing mandatory workspace MySQL CI now includes this test file; final-head ERP and Pint must pass.",
-  "recovery": "Draft Staging correction only; no merge or deployment authorized. Zero migrations, dependency/assets/settings/data changes. Preserve accepted portal access, Weather, Health Center and immutable history. Stop promotion on failure and use a separately reviewed code correction or revert; no database rollback, role edits, guard bypass or automatic retry.",
+  "reason": "B9.2 R01: add typed append-only invoice customer revisions while preserving corrected-customer projection/PDF, existing permissions, financial snapshots and all inventory/accounting history. Forward-only capture; legacy observations are never labelled original issuance.",
+  "validation": "Focused in-memory SQLite suite passed 17 tests / 165 assertions, including existing invoice amendment/PDF/scope tests and isolated additive migration upgrade/empty rollback/reapply. Final timestamp-boundary refinement passed 1 test / 13 assertions. Locked Pint format/test passed. Mandatory workspace CI adds MySQL 8.4 and SQLite coverage plus two independent MySQL connection races for different corrections and same-key retries. Final-head CI required.",
+  "recovery": "Draft Staging only; no merge/deployment/Main/VPS changes. Exactly one additive, empty history table; no historical backfill or applied migration edit. Populated history refuses down(); preserve revisions, audit and backup/recovery evidence. Later release must quiesce old writers, verify paired backup and use compatible forward correction, never silently revert to an old history-bypassing writer or drop populated history.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "19403bc3f04b72ab6d7b8cbe809415a3e878776a2cb2f79ccbc902e9b21aa80b"
+      "sha256": "691891c5617231265c192a78fbed7695ffdd45827bd2a00fc0b0ddeb59737e06"
     },
-    "tests/Feature/ProductIntelligence/ProductMatchServiceTest.php": {
+    "app/Services/Invoices/TaxInvoiceService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "0058a35585d0c640304b588504b365229e34ff0fd325478de0ffee24cdb3f305"
+      "sha256": "0af42220192a03e60ad1a510c838eeb72991144263e864ecb4eb81d5e25cd70d"
+    },
+    "database/migrations/2026_12_21_150000_create_tax_invoice_customer_revisions.php": {
+      "kind": "migration",
+      "status": "A",
+      "sha256": "742260451c97e53daa5a0498d82bc3bdafe652d20573129808a365493746321a"
+    },
+    "tests/Feature/Invoices/TaxInvoiceCustomerRevisionConcurrencyTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "fa898cd1a1f47de22e4697d54a08a736946b176e1b449b6de5f39f2aa5910a71"
+    },
+    "tests/Feature/Invoices/TaxInvoiceCustomerRevisionMigrationTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "debf5cf831d32c7410e371b9a4b12958f28e020552766e6c2619c4daae8c1df6"
+    },
+    "tests/Feature/Invoices/TaxInvoiceCustomerRevisionTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "d8e3e825ada0f077cf92f0ec4fd8950db95e94f03179b23b62cf6c3db5818bfe"
+    },
+    "tests/Support/TaxInvoiceCustomerRevisionWorker.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "7ee0db4d52eccb564ff9b0d60f4fc379f02d4e8e593dca6cb08b756bbb8749e6"
+    }
+  },
+  "migrations": {
+    "database/migrations/2026_12_21_150000_create_tax_invoice_customer_revisions.php": {
+      "upgrade": "Create only the new empty customer revision table with restrictive parent/actor FKs and per-invoice revision/request uniqueness; no existing invoice or business rows changed. Rehearse complete SQLite and MySQL migration chains in disposable CI.",
+      "compatibility": "Existing invoice fields, financial storage, display/PDF, scopes and unkeyed mobile/API calls remain compatible. Separate SQLite upgrade/empty rollback/reapply test preserves legacy rows. Old readers remain compatible; mixed old amendment writers are not supported once revisions exist.",
+      "recovery": "No live migration execution authorized. Before any later Staging release verify exact baseline, migration name, paired database/private-storage backup and old-writer exclusion. down refuses populated history; stop on failure and retain history with a compatible forward fix/rollback rather than deleting revisions or reconstructing legacy facts."
     }
   }
 }

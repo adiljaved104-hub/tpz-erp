@@ -1,23 +1,50 @@
 {
   "version": 1,
-  "reason": "Require a fresh physical fulfillment location when selecting a marketplace with its own warehouse, preventing shipment from an unreviewed Main Warehouse default.",
-  "validation": "Six focused disposable SQLite warehouse tests passed with 51 assertions. Mandatory workspace MySQL CI exercises live form selection and the warehouse-specific deduction.",
-  "recovery": "Code-only release with zero migrations. Preserve the stock ledger, authorization, invoice and fulfillment history. Revert the feature change through a protected PR if necessary.",
+  "reason": "B9.2 R01: add typed append-only invoice customer revisions while preserving corrected-customer projection/PDF, existing permissions, financial snapshots and all inventory/accounting history. Forward-only capture; legacy observations are never labelled original issuance.",
+  "validation": "Reuse accepted R01 MySQL/SQLite 17 tests / 166 assertions each and MySQL concurrency 2 tests / 89 assertions. Reconciled latest deployed Staging PR363 without application changes, preserving its warehouse-selection QA invocation alongside R01 tests. Exact current-base release validation and final required CI/Pint must pass before protected integration.",
+  "recovery": "Owner-authorized Staging release only; no Main changes or automatic deployment. Exactly one additive empty history table; no backfill or applied migration change. Supervised operator must verify fresh runtime, exclude old writers, drain only Staging scheduler/workers, create and verify paired database/private-storage backup and retain recovery evidence. Preserve populated history and PR363 warehouse behavior; no automatic retry, SQL restore, history drop or old amendment writer rollback.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "fbc9fd36efb0166481d1a0986f5851c17df1e93916c1df03cb0971bf5f9a274b"
+      "sha256": "c375f871ce9d919ef33366aa823e26b672c8d0a24e267494790f1e5cd939f6b9"
     },
-    "tests/Feature/Orders/OrderFilamentTest.php": {
+    "app/Services/Invoices/TaxInvoiceService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "064c06bfb73fb4c1955b889a275c0199bbaf0d90a0e555b3700f09a57614fb01"
+      "sha256": "0af42220192a03e60ad1a510c838eeb72991144263e864ecb4eb81d5e25cd70d"
     },
-    "tests/Feature/Orders/OrderFulfillmentLocationTest.php": {
+    "database/migrations/2026_12_21_150000_create_tax_invoice_customer_revisions.php": {
+      "kind": "migration",
+      "status": "A",
+      "sha256": "742260451c97e53daa5a0498d82bc3bdafe652d20573129808a365493746321a"
+    },
+    "tests/Feature/Invoices/TaxInvoiceCustomerRevisionConcurrencyTest.php": {
       "kind": "protected",
-      "status": "M",
-      "sha256": "dbaaebcdf6e3e3a85e49da38e83d53de8cb7462c3f628b5234ce18b17f76c070"
+      "status": "A",
+      "sha256": "fa898cd1a1f47de22e4697d54a08a736946b176e1b449b6de5f39f2aa5910a71"
+    },
+    "tests/Feature/Invoices/TaxInvoiceCustomerRevisionMigrationTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "debf5cf831d32c7410e371b9a4b12958f28e020552766e6c2619c4daae8c1df6"
+    },
+    "tests/Feature/Invoices/TaxInvoiceCustomerRevisionTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "d8e3e825ada0f077cf92f0ec4fd8950db95e94f03179b23b62cf6c3db5818bfe"
+    },
+    "tests/Support/TaxInvoiceCustomerRevisionWorker.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "7ee0db4d52eccb564ff9b0d60f4fc379f02d4e8e593dca6cb08b756bbb8749e6"
+    }
+  },
+  "migrations": {
+    "database/migrations/2026_12_21_150000_create_tax_invoice_customer_revisions.php": {
+      "upgrade": "Create only the new empty customer revision table with restrictive parent/actor FKs and per-invoice revision/request uniqueness; no existing invoice or business rows changed. Rehearse complete SQLite and MySQL migration chains in disposable CI.",
+      "compatibility": "Existing invoice fields, financial storage, display/PDF, scopes and unkeyed mobile/API calls remain compatible. Separate SQLite upgrade/empty rollback/reapply test preserves legacy rows. Old readers remain compatible; mixed old amendment writers are not supported once revisions exist.",
+      "recovery": "No live migration execution authorized. Before any later Staging release verify exact baseline, migration name, paired database/private-storage backup and old-writer exclusion. down refuses populated history; stop on failure and retain history with a compatible forward fix/rollback rather than deleting revisions or reconstructing legacy facts."
     }
   }
 }

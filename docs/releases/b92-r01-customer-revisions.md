@@ -1,0 +1,25 @@
+# B9.2 R01 first batch: invoice customer revision history
+
+Owner-approved scope: preserve corrected-customer PDF/display behavior and existing permissions, while capturing immutable customer history forward-only. Staging base `c62cb0230e840c6882244f31d35adbf3b7c0d5b8`. Reuses accepted B9.1 disposition and R10 acceptance; no repeated database audit, cleanup investigation or Inventory Workspace redesign.
+
+## Change and preservation
+
+One additive migration: `2026_12_21_150000_create_tax_invoice_customer_revisions`. The table starts empty; no bulk backfill, legacy reconstruction, applied migration edits, dependency upgrades or existing column/type changes. Typed customer fields preserve current storage widths, including legacy TRNs. Invoice/revision and request keys are unique within each invoice; invoice/actor deletion is restricted as with existing invoice history.
+
+New invoices capture revision 0 as `issued` inside the existing issuance transaction. The first subsequent amendment of an older invoice captures its current values as `legacy_baseline`, never as reconstructed original issuance. Corrections append complete revisions, update only the existing customer projection and link the existing activity event in one authorized, parent-row-locked transaction. Existing unkeyed callers remain supported. Optional keyed retries are scoped to the invoice/actor/submitted intent, do not duplicate rows/audit and cannot rewind a newer corrected projection. Unknown changes to a projection already covered by history fail closed on a new amendment, requiring review.
+
+Model update/delete guards retain append-only revision rows. These are application guardrails, not a claim that arbitrary privileged SQL is prevented. Revision history is not newly exposed through public verification/API endpoints. Current corrected-customer PDF, internal amendment-history action, search, mobile delegation and permission/record scopes remain intact. Financial/seller/line snapshots, historical costs, inventory provenance, accounting books/postings and Owner financial visibility are outside the code delta. No frontend, route, policy, role, Inventory Workspace, Weather or Health Center changes.
+
+## Validation
+
+Focused local in-memory SQLite suite passed: 17 tests / 165 assertions before the final timestamp-boundary assertion refinement; the changed issuance case is verified separately. Existing `ReservationSqliteBootstrap` migrates only an in-memory database and keeps the PDO for rollback-only tests, without resetting an existing database. Coverage includes issued/legacy revision semantics, exact unvalidated legacy values, untouched legacy invoices, current PDF, permission/scope/void rejection, keyed/stale retries, transaction rollback, drift detection, immutable revisions and refusal to drop populated history. A separate isolated SQLite connection rehearses additive upgrade, empty-table rollback/reapply and preservation of old invoice columns/rows.
+
+The existing mandatory workspace CI job now runs these tests and the existing customer-amendment tests on MySQL 8.4 and SQLite. Two independent MySQL worker processes test different concurrent corrections and same-key retries while the parent test holds the invoice lock, proving one legacy baseline and serialized revision numbering. MySQL concurrency is a hosted-CI result, not a local SQLite claim. Existing unrelated successful evidence is reused; no extra local builds/audits. Locked Pint, the staged hook, exact target/candidate release validation and mandatory final-head CI remain required.
+
+## Review and later release/recovery gates
+
+Draft Staging implementation PR only. No merge, deployment, Main/VPS change or live record/migration operation is authorized. Cleanup remains paused. Inventory Workspace development stays independent; this branch owns only invoice-history model/service/migration/tests and its own release declaration. Reuse matching retained package dependencies, with separate Composer App/Database mappings and local runtime/test resources; never alter the shared provider.
+
+Any later Staging deployment must reverify the deployed baseline, expect exactly the named new migration, quiesce old invoice writers/workers, obtain a fresh verified paired database/private-storage backup, and verify upgrade plus authorized issuance/amendment/legacy behavior. The schema is compatible with old readers and existing columns, but old writers do not capture revisions: do not run mixed writer versions or silently roll back to an old amendment writer after history exists. A drift signal requires stopping the affected amendment and reviewing, not automatic repair.
+
+`down()` refuses to remove a populated revision table. On failure retain the table, revisions, activity logs, receipts and recovery material; stop promotion and use an approved forward correction or a compatible application rollback preserving history. No automatic SQL restore, history deletion, bulk reconstruction, posting activation or safeguard bypass. Other R01 domains and B9.3 remain outside this batch; it does not close all historical-preservation gates.

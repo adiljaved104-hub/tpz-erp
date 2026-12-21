@@ -3,6 +3,7 @@
 namespace Tests\Feature\ProductIntelligence;
 
 use App\DTOs\ProductIntelligence\ProductMatchRequest;
+use App\DTOs\Upgrades\UpgradeRecipeValidationResult;
 use App\Enums\ComponentType;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
@@ -28,6 +29,7 @@ use App\Services\Authorization\OrderAuthorization;
 use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\ProductIntelligence\ProductMatchService;
 use App\Services\Responsibilities\ResponsibilityAssignmentService;
+use App\Services\Upgrades\UpgradeRecipeValidationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -221,6 +223,20 @@ class ProductMatchServiceTest extends TestCase
 
     public function test_valid_current_configuration_is_reported_as_buildable_without_side_effects(): void
     {
+        $validator = new class extends UpgradeRecipeValidationService
+        {
+            /** @var array<int, int> */
+            public array $calls = [];
+
+            public function validate(UpgradeRecipe $recipe): UpgradeRecipeValidationResult
+            {
+                $this->calls[$recipe->id] = ($this->calls[$recipe->id] ?? 0) + 1;
+
+                return parent::validate($recipe);
+            }
+        };
+        $this->app->instance(UpgradeRecipeValidationService::class, $validator);
+        $this->app->instance(ProductMatchService::class, app(ProductMatchService::class));
         $owner = $this->owner();
         $warehouse = Warehouse::factory()->create();
         $baseRam = Component::factory()->create(['component_type' => ComponentType::Ram, 'specification' => '8GB DDR4 3200', 'capacity_value' => 8, 'capacity_unit' => 'gb', 'interface_type' => 'DDR4']);
@@ -248,6 +264,9 @@ class ProductMatchServiceTest extends TestCase
         ]);
         $recipe->lines()->create(['sequence' => 1, 'operation' => UpgradeRecipeOperation::Keep, 'source_slot_key' => 'RAM-1', 'quantity_per_laptop' => 1]);
         $recipe->lines()->create(['sequence' => 2, 'operation' => UpgradeRecipeOperation::Install, 'target_slot_key' => 'RAM-2', 'install_component_id' => $upgradeRam->id, 'quantity_per_laptop' => 1]);
+        $invalidRecipe = $recipe->replicate()->fill(['name' => 'Stale preferred recipe', 'priority' => 0, 'hardware_profile_version' => 99]);
+        $invalidRecipe->save();
+        $expectedSummary = (new UpgradeRecipeValidationService)->validate($recipe)->buildSummary;
         ProductInventory::factory()->create(['product_id' => $product->id, 'warehouse_id' => $warehouse->id, 'available_quantity' => 4]);
         ProductInventory::factory()->create(['product_id' => $upgradeRam->product_id, 'warehouse_id' => $warehouse->id, 'available_quantity' => 2]);
         $beforeInventory = ProductInventory::query()->orderBy('id')->get()->map->only(['id', 'available_quantity', 'reserved_quantity', 'average_cost'])->all();
@@ -261,6 +280,8 @@ class ProductMatchServiceTest extends TestCase
         $this->assertSame(ProductMatchClassification::BuildableConfiguration, $result->classification);
         $this->assertSame($configuration->id, $result->salesConfigurationId);
         $this->assertSame($recipe->id, $result->upgradeRecipeId);
+        $this->assertSame([$invalidRecipe->id => 1, $recipe->id => 1], $validator->calls);
+        $this->assertSame($expectedSummary, $result->buildSummary);
         $this->assertSame(2, $result->buildableQuantity);
         $this->assertSame($beforeInventory, ProductInventory::query()->orderBy('id')->get()->map->only(['id', 'available_quantity', 'reserved_quantity', 'average_cost'])->all());
         $this->assertDatabaseCount('inventory_reservations', 0);
@@ -276,12 +297,23 @@ class ProductMatchServiceTest extends TestCase
         $this->assertSame($configuration->id, $unavailableBuild?->salesConfigurationId);
         $this->assertSame(0, $unavailableBuild?->buildableQuantity);
         $this->assertTrue(collect($unavailableBuild?->reasons)->contains(fn ($reason): bool => str_contains($reason->message, 'required stock is unavailable')));
+        $this->assertSame([$invalidRecipe->id => 2, $recipe->id => 2], $validator->calls);
+
+        $recipe->forceFill(['hardware_profile_version' => 99])->save();
+        $invalidBuild = $this->match($owner, 'Lenovo T14 Gen 2 i5 1135G7 16GB 512 SSD', ProductMatchContext::Order, $warehouse)
+            ->first(fn ($candidate): bool => $candidate->productId === $product->id);
+        $this->assertNotNull($invalidBuild);
+        $this->assertNull($invalidBuild->upgradeRecipeId);
+        $this->assertNull($invalidBuild->buildSummary);
+        $this->assertNull($invalidBuild->buildableQuantity);
+        $this->assertSame([$invalidRecipe->id => 3, $recipe->id => 3], $validator->calls);
 
         $configuration->forceFill(['hardware_profile_version' => 99])->save();
         $stale = $this->match($owner, 'Lenovo T14 Gen 2 i5 1135G7 16GB 512 SSD', ProductMatchContext::Order, $warehouse)
             ->first(fn ($candidate): bool => $candidate->productId === $product->id);
         $this->assertNull($stale?->salesConfigurationId);
         $this->assertNotSame(ProductMatchClassification::BuildableConfiguration, $stale?->classification);
+        $this->assertSame([$invalidRecipe->id => 3, $recipe->id => 3], $validator->calls);
     }
 
     public function test_inactive_employee_cannot_search(): void

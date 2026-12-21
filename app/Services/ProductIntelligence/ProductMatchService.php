@@ -97,7 +97,20 @@ class ProductMatchService
                 $scored['classification'] = ProductMatchClassification::Similar;
                 $scored['reasons'][] = new ProductMatchReason('operational_metadata', 'match', 'Recorded title / identifier matches; verify this variant and its specifications.');
             }
-            $recipe = $configuration?->recipes->first(fn (UpgradeRecipe $recipe): bool => $recipe->active && $this->recipeValidator->validate($recipe)->valid);
+            $recipe = null;
+            $recipeValidation = null;
+            foreach ($configuration?->recipes ?? [] as $candidateRecipe) {
+                if (! $candidateRecipe->active) {
+                    continue;
+                }
+
+                $validation = $this->recipeValidator->validate($candidateRecipe);
+                if ($validation->valid) {
+                    $recipe = $candidateRecipe;
+                    $recipeValidation = $validation;
+                    break;
+                }
+            }
             $buildable = $configuration && $recipe && $request->warehouseId
                 ? $this->buildableQuantity($product, $recipe, $stock)
                 : null;
@@ -125,7 +138,7 @@ class ProductMatchService
                 salesConfigurationId: $configuration?->id,
                 salesConfigurationName: $configuration?->display_name,
                 upgradeRecipeId: $recipe?->id,
-                buildSummary: $recipe ? $this->recipeValidator->validate($recipe)->buildSummary : null,
+                buildSummary: $recipeValidation?->buildSummary,
                 buildableQuantity: $buildable,
                 operationalLabel: $this->usesOperationalMetadata($request)
                     ? implode("\n", array_filter(array_intersect_key(app(OperationalProductDisplay::class)->format($product), array_flip(['heading', 'specifications', 'details', 'identifiers']))))

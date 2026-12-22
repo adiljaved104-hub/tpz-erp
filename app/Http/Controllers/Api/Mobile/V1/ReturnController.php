@@ -17,6 +17,7 @@ use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Orders\AfterSalesOrderReferenceService;
 use App\Services\Orders\OrderResponsibilityScopeService;
+use App\Services\Orders\OrderShipmentStockCorrectionService;
 use App\Services\Returns\CustomerReturnReadService;
 use App\Services\Returns\CustomerReturnService;
 use Illuminate\Http\JsonResponse;
@@ -105,7 +106,6 @@ class ReturnController extends MobileController
         $references = app(AfterSalesOrderReferenceService::class);
         $order = $references->findAuthorized($request->user(), (int) $d['order_id']);
         abort_unless($order, 404);
-        $order->load('warehouse');
         $order->setRelation('items', $references->items($order, $request->user())->with('fulfillmentItem')->get());
         app(CustomerReturnAuthorization::class)->authorize($request->user(), CustomerReturnPermission::Create);
         abort_unless($order->status === OrderStatus::Fulfilled, 404);
@@ -121,7 +121,7 @@ class ReturnController extends MobileController
             $this->field('quantity', 'Return quantity', 'number', true, 1),
             $this->field('return_reason', 'Reason', 'select', true, null, array_map(fn ($r) => ['value' => $r->value, 'label' => $r->label()], CustomerReturnReason::cases())),
             $this->field('notes', 'Remarks', 'multiline')];
-        if ($order->warehouse->location_type !== InventoryLocationType::MarketplaceFulfilment) {
+        if (app(OrderShipmentStockCorrectionService::class)->effectiveWarehouse($order)->location_type !== InventoryLocationType::MarketplaceFulfilment) {
             $fields[] = $this->field('receiving_warehouse_id', 'Receiving location', 'select', true, null,
                 Warehouse::query()->where('status', true)->whereNotIn('location_type', [InventoryLocationType::Transit->value, InventoryLocationType::MarketplaceFulfilment->value])->get(['id', 'name'])->map(fn ($w) => ['value' => $w->id, 'label' => $w->name])->all());
         }

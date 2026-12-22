@@ -11,6 +11,7 @@ use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Invoices\MarketplaceOrderInvoiceService;
 use App\Services\Orders\OrderAmendmentService;
+use App\Services\Orders\OrderShipmentStockCorrectionService;
 use App\Services\UserTimezoneResolver;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\RepeatableEntry\TableColumn;
@@ -54,7 +55,14 @@ class OrderInfolist
                 TextEntry::make('platform.name')->label('Platform')->placeholder('Manual / No Platform'),
                 TextEntry::make('external_order_number')->label('External Order Number')->placeholder('Not provided'),
                 TextEntry::make('order_date')->date('d M Y'),
-                TextEntry::make('warehouse.name')->label(fn (?Order $record): string => $record !== null && app(OrderAmendmentService::class)->correctedWarehouseId($record) !== null ? 'Shipped From (historical)' : 'Fulfilled From'),
+                TextEntry::make('warehouse.name')->label(fn (?Order $record): string => $record !== null
+                    && (app(OrderAmendmentService::class)->correctedWarehouseId($record) !== null
+                        || app(OrderShipmentStockCorrectionService::class)->correctedWarehouseId($record) !== null)
+                    ? 'Shipped From (historical)' : 'Fulfilled From'),
+                TextEntry::make('stock_corrected_warehouse')->label('Stock Reconciled To')
+                    ->state(fn (Order $record): string => app(OrderShipmentStockCorrectionService::class)->effectiveWarehouse($record)->name)
+                    ->visible(fn (?Order $record): bool => $record?->status?->value === 'fulfilled'
+                        && app(OrderShipmentStockCorrectionService::class)->correctedWarehouseId($record) !== null),
                 TextEntry::make('corrected_warehouse')->label('Corrected Warehouse (documentary only)')
                     ->state(fn (Order $record): ?string => app(OrderAmendmentService::class)->correctedWarehouseName($record))
                     ->visible(fn (?Order $record): bool => $record !== null && app(OrderAmendmentService::class)->correctedWarehouseId($record) !== null),

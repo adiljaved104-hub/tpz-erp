@@ -22,6 +22,7 @@ use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Authorization\PurchaseAuthorization;
 use App\Services\ReferenceSequenceService;
 use App\Services\Responsibilities\WarehouseStockActionScopeService;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -54,9 +55,11 @@ class InventoryAdjustmentService
 
     /**
      * @param  array<int, InventoryAdjustmentData>  $lines
+     * @param  (Closure(): void)|null  $validateLockedContext  Revalidate related records before posting.
+     * @param  (Closure(array<int, InventoryAdjustment>): void)|null  $recordLockedContext  Append the related audit in the same transaction.
      * @return array<int, InventoryAdjustment>
      */
-    public function postBatch(array $lines, User $actor): array
+    public function postBatch(array $lines, User $actor, ?Closure $validateLockedContext = null, ?Closure $recordLockedContext = null): array
     {
         if ($lines === []) {
             throw ValidationException::withMessages(['lines' => 'Add at least one inventory adjustment.']);
@@ -96,7 +99,8 @@ class InventoryAdjustmentService
         }
         unset($entry);
 
-        return DB::transaction(function () use ($prepared, $actor, $group): array {
+        return DB::transaction(function () use ($prepared, $actor, $group, $validateLockedContext, $recordLockedContext): array {
+            $validateLockedContext?->__invoke();
             $posted = [];
             foreach ($prepared as $index => $entry) {
                 $data = $entry['data'];
@@ -172,6 +176,8 @@ class InventoryAdjustmentService
                 ]);
                 $posted[] = $adjustment;
             }
+
+            $recordLockedContext?->__invoke($posted);
 
             $detailsByRecipient = [];
             $allDetails = [];

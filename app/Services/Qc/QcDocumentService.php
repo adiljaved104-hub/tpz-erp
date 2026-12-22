@@ -82,6 +82,24 @@ class QcDocumentService
         return $pdf;
     }
 
+    public function labelFilename(array $labels): string
+    {
+        $first = $labels[0]['snapshot'];
+        $serial = trim(preg_replace('/[^A-Za-z0-9._-]+/', '-', $first['serial']), '.-');
+        $batch = count($labels) > 1 ? '-'.count($labels).'-labels' : '';
+
+        return 'TPZ-QC-'.($serial === '' ? $first['reference'] : $serial).$batch.'.pdf';
+    }
+
+    public function labelsPdf(array $labels): \Barryvdh\DomPDF\PDF
+    {
+        $pointsPerMillimeter = 72 / 25.4;
+
+        return Pdf::loadView('qc.labels', ['labels' => $labels, 'pdf' => true])
+            ->setOption('defaultMediaType', 'print')
+            ->setPaper([0, 0, 100 * $pointsPerMillimeter, 50 * $pointsPerMillimeter]);
+    }
+
     public function labels(array $ids, User $actor): array
     {
         Validator::make(['ids' => $ids], ['ids' => ['required', 'array', 'min:1', 'max:50'], 'ids.*' => ['required', 'integer', 'distinct', 'exists:qc_inspections,id']])->validate();

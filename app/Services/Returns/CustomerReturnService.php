@@ -34,6 +34,7 @@ use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\InventoryBalanceService;
 use App\Services\Inventory\WeightedAverageCostCalculator;
 use App\Services\Orders\OrderResponsibilityScopeService;
+use App\Services\Orders\OrderShipmentStockCorrectionService;
 use App\Services\ReferenceSequenceService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -77,7 +78,8 @@ class CustomerReturnService
             if ($existing = CustomerReturn::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
                 return $this->replay($existing, $data, $actor);
             }
-            $fulfillmentWarehouse = Warehouse::query()->lockForUpdate()->findOrFail($order->warehouse_id);
+            $correctedWarehouseId = app(OrderShipmentStockCorrectionService::class)->correctedWarehouseId($order);
+            $fulfillmentWarehouse = Warehouse::query()->lockForUpdate()->findOrFail($correctedWarehouseId ?? $order->warehouse_id);
             $marketplaceReturn = $fulfillmentWarehouse->location_type === InventoryLocationType::MarketplaceFulfilment;
             $warehouse = $data->receivingWarehouseId === null ? null : Warehouse::query()->lockForUpdate()->findOrFail($data->receivingWarehouseId);
             if ($marketplaceReturn && $warehouse !== null) {
@@ -87,7 +89,7 @@ class CustomerReturnService
                 throw new CustomerReturnException('Select an active company receiving location.');
             }
             $return = CustomerReturn::query()->create(['reference' => $reference, 'order_id' => $order->id, 'marketplace_platform_id' => $order->marketplace_platform_id,
-                'fulfillment_warehouse_id' => $order->warehouse_id, 'status' => CustomerReturnStatus::Draft, 'return_source' => CustomerReturnSource::Manual,
+                'fulfillment_warehouse_id' => $fulfillmentWarehouse->id, 'status' => CustomerReturnStatus::Draft, 'return_source' => CustomerReturnSource::Manual,
                 'receiving_warehouse_id' => $warehouse?->id, 'reported_at' => now(), 'created_by_user_id' => $actor->id, 'notes' => $data->notes, 'idempotency_key' => $data->idempotencyKey]);
             foreach ($validated['items'] as $input) {
                 $fulfillmentItem = OrderFulfillmentItem::query()->with(['orderItem.product'])->lockForUpdate()->findOrFail($input['order_fulfillment_item_id']);

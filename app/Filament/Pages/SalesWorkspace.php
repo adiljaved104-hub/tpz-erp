@@ -53,6 +53,7 @@ use App\Services\Orders\OrderFulfillmentLocationService;
 use App\Services\Orders\OrderReadService;
 use App\Services\Orders\OrderReservationReleaseService;
 use App\Services\Orders\OrderService;
+use App\Services\Orders\OrderShipmentStockCorrectionService;
 use App\Services\Orders\SalesOrderQueryService;
 use App\Services\Orders\WebSalesReadService;
 use App\Services\Orders\WebSalesService;
@@ -258,6 +259,7 @@ class SalesWorkspace extends Page
                     Hidden::make('idempotency_key'),
                     DatePicker::make('order_date')->label('Corrected Order Date')->required(),
                     Select::make('warehouse_id')->label('Corrected Warehouse (documentary only)')
+                        ->helperText('For a wrong stock deduction, open the order and use Correct Shipment Stock Warehouse.')
                         ->options(function (array $arguments): array {
                             $order = $this->authorizedWorkspaceShippedOrder((int) ($arguments['orderId'] ?? 0));
 
@@ -1183,7 +1185,9 @@ class SalesWorkspace extends Page
             'status' => $type === 'webSales' ? $order->webSalesStatusLabel() : ($order->status?->getLabel() ?? 'Unknown'),
             'deliveredAt' => $type === 'webSales' ? $order->delivered_at?->format('d M Y, h:i A') : null,
             'date' => $order->order_date?->format('d M Y') ?? '—',
-            'warehouse' => $order->warehouse?->name ?? '—',
+            'warehouse' => $type === 'webSales'
+                ? ($order->warehouse?->name ?? '—')
+                : app(OrderShipmentStockCorrectionService::class)->effectiveWarehouse($order)->name,
             'customer' => $type === 'webSales' ? ($order->customer_name ?? '—') : null,
             'channel' => $type === 'webSales' ? ($order->web_sales_channel?->getLabel() ?? '—') : null,
             'items' => $order->items->map(fn ($item): array => [

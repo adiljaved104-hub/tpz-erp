@@ -49,7 +49,9 @@ class TaxInvoiceFoundationTest extends TestCase
         $owner = $this->user(EmployeeRole::Owner);
         $staff = $this->user(EmployeeRole::Staff);
 
-        $this->actingAs($staff)->get(CompanyProfilePage::getUrl())->assertForbidden();
+        $employeeUrl = CompanyProfilePage::getUrl(panel: 'employee');
+        $this->actingAs($staff)->get(CompanyProfilePage::getUrl(panel: 'admin'))->assertRedirect($employeeUrl);
+        $this->get($employeeUrl)->assertForbidden();
         Livewire::actingAs($owner)->test(CompanyProfilePage::class)
             ->set('data.company_name_en', 'Tech Point Zone')
             ->set('logo', UploadedFile::fake()->create('document.pdf', 20, 'application/pdf'))
@@ -142,8 +144,10 @@ class TaxInvoiceFoundationTest extends TestCase
         app(CompanyProfileService::class)->save($this->profileData('Tech Point Zone'), $owner);
         $mine = $this->invoice($staff, [['description' => 'Laptop', 'quantity' => 1, 'unit_price_including_vat' => '100.00']], 'ORDER-MINE');
         $hidden = $this->invoice($other, [['description' => 'Other', 'quantity' => 1, 'unit_price_including_vat' => '100.00']], 'ORDER-HIDDEN');
-        $this->actingAs($staff)->get('/admin/tax-invoices/'.$mine->id)->assertOk();
-        $this->actingAs($staff)->get('/admin/tax-invoices/'.$hidden->id)->assertNotFound();
+        $this->actingAs($staff)->get('/admin/tax-invoices/'.$mine->id)
+            ->assertRedirect(url('/employee/tax-invoices/'.$mine->id));
+        $this->get('/employee/tax-invoices/'.$mine->id)->assertOk();
+        $this->get('/employee/tax-invoices/'.$hidden->id)->assertNotFound();
         $results = app(GlobalSearchService::class)->search($staff, 'ORDER');
         $labels = $results->flatten()->pluck('label')->all();
         $this->assertContains($mine->invoice_number, $labels);

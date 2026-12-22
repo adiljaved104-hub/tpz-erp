@@ -644,7 +644,7 @@ class SalesWorkflowB4Test extends TestCase
 
     private function formData(array $f): array
     {
-        return ['warehouse_id' => $f['inventory']->warehouse_id, 'marketplace_platform_id' => $f['platform']->id,
+        return ['marketplace_platform_id' => $f['platform']->id, 'warehouse_id' => $f['inventory']->warehouse_id,
             'external_order_number' => 'SYNTHETIC-B4-'.$f['key'], 'order_date' => today()->toDateString(), 'handled_by_employee_id' => $f['actor']->employee->id,
             'idempotency_key' => $f['key'], 'items' => [['product_id' => $f['product']->id, 'quantity' => 1, 'selling_price' => '1500.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000']],
             'qc_override_reason' => 'Synthetic authorized B4 shipment', 'confirm_qc_override' => true, 'confirm_physical_shipment' => true];

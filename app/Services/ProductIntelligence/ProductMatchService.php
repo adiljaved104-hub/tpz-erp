@@ -140,9 +140,6 @@ class ProductMatchService
                 upgradeRecipeId: $recipe?->id,
                 buildSummary: $recipeValidation?->buildSummary,
                 buildableQuantity: $buildable,
-                operationalLabel: $this->usesOperationalMetadata($request)
-                    ? implode("\n", array_filter(array_intersect_key(app(OperationalProductDisplay::class)->format($product), array_flip(['heading', 'specifications', 'details', 'identifiers']))))
-                    : null,
             );
         })->filter(fn (ProductMatchResult $result): bool => strcasecmp($result->sku, trim($request->query)) === 0
             || $result->score >= 15 || $result->classification === ProductMatchClassification::BuildableConfiguration)
@@ -150,6 +147,18 @@ class ProductMatchService
                 strcasecmp($result->sku, trim($request->query)) === 0 ? 0 : 1, -$result->score, $result->productId,
             ])
             ->take(max(1, min($request->limit, 30)))->values();
+
+        if ($this->usesOperationalMetadata($request)) {
+            // Labels do not affect matching/ranking. Format only the selected
+            // authorized results, retaining each candidate's loaded relations.
+            $productsById = $candidates->keyBy('id');
+            $results = $results->map(fn (ProductMatchResult $result): ProductMatchResult => $result->withOperationalLabel(
+                implode("\n", array_filter(array_intersect_key(
+                    app(OperationalProductDisplay::class)->format($productsById->get($result->productId)),
+                    array_flip(['heading', 'specifications', 'details', 'identifiers']),
+                ))),
+            ));
+        }
 
         $this->lastMetrics = [
             'query_count' => $this->metricQueries,
@@ -299,6 +308,10 @@ class ProductMatchService
 
     private function matchingConfiguration(ParsedProductQuery $parsed, Product $product, Collection $configurations): ?SalesConfiguration
     {
+        if ($configurations->isEmpty()) {
+            return null;
+        }
+
         $base = $this->interpreter->interpret($product->name, $this->candidateAttributes($product), [$product->displayBrandName()]);
         $baseMatches = ($parsed->ramMb === null || $parsed->ramMb === $base->ramMb)
             && ($parsed->storageGb === null || $parsed->storageGb === $base->storageGb);

@@ -83,7 +83,7 @@ jobs:
         if: github.base_ref != 'main' && github.ref_name != 'main'
         run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b77-h3-mysql.xml tests/Feature/Navigation/WorkspaceRecordDialogRuntimeTest.php tests/Feature/Navigation/SalesOverviewReferenceTest.php
       - name: B9.1 recipe validation reuse and existing product matching contracts
-        run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b91-product-matching.xml tests/Feature/ProductIntelligence/ProductMatchServiceTest.php
+        run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b91-product-matching.xml tests/Feature/ProductIntelligence/ProductMatchServiceTest.php tests/Feature/ProductIntelligence/ProductMatchReadPerformanceTest.php
       - name: R01 customer revision history and existing invoice amendments (MySQL)
         run: |
           vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b77-r01-revisions-mysql.xml tests/Feature/Invoices/TaxInvoiceCustomerRevisionTest.php tests/Feature/Invoices/TaxInvoiceCustomerDetailsAmendmentTest.php tests/Feature/Invoices/TaxInvoiceCustomerRevisionMigrationTest.php

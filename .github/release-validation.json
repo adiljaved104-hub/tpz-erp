@@ -1,68 +1,23 @@
 {
   "version": 1,
-  "reason": "Require explicit marketplace dispatch selection and reconcile a proven wrong warehouse deduction as one paired, permission-checked stock adjustment with linked order history. Preserve shipment, costs and invoice records, and route subsequent returns through the reconciled location.",
-  "validation": "Verify both directions, replay, permission denial, valuation and allocation exceptions, rollback, marketplace return routing and warehouse selection changes with disposable databases. Require current-base release validation, ERP regression and Pint gates. Phase 2C verifies invoice authorization on the employee portal after the legacy admin redirect.",
-  "recovery": "Code-only Staging candidate. Confirm exact live baseline and zero candidate migrations, coordinate an exclusive supervised window, and verify fresh paired database and private-storage recovery before deployment. Preserve any posted adjustment audit on recovery and stop on failed verification.",
+  "reason": "Consolidated B9 evidence-led product-selector correction: format only returned advisory labels and avoid base parsing for empty configuration sets; preserve authorization, ranking, stock, invoice snapshots and accepted PR362 revisions.",
+  "validation": "Unchanged-baseline counters reproduced redundant work. Final focused disposable SQLite suite passed 17 tests / 198 assertions; result fingerprints identical, SQL stays six queries, label calls 150 to 10 and interpreter 301 to 151. Locked Pint passed; current-head MySQL QA and mandatory CI/Pint required. Combined CI exposed one committed B6 fixture normalized-name collision; use a synthetic UUID for that fixture identity without changing display names or assertions. Mandatory MySQL B6 rerun on the new head is required.",
+  "recovery": "Zero new migrations or data backfill; keep accepted PR362 customer history, financial snapshots, stock provenance and existing permissions intact. Use normal protected Staging integration, fresh source/runtime/recovery guards and retained receipts; no automatic retry, SQL restore, populated history drop or Main deployment.",
   "files": {
-    "app/Http/Controllers/Api/Mobile/V1/ReturnController.php": {
+    ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "a914eafbf908d46d32b8e95bbd4548dc287148671eb286d3d73ff740f709506e"
+      "sha256": "aaa60791d569907cfa36797e1b68ed61c0a14c7bf574943e65b565b6beee4f8f"
     },
-    "app/Services/Inventory/InventoryAdjustmentService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "401c2939daaf24b0aa1542c30bc816ff476ba10f1bb219ba16d72aaa4b60b129"
-    },
-    "app/Services/Inventory/InventoryAllocationService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "c94fdc3aa2a3a529af0d7eb1a33057ae8930e776bd8e4596797f1e7bd3f6af7a"
-    },
-    "app/Services/Orders/OrderShipmentStockCorrectionService.php": {
+    "tests/Feature/ProductIntelligence/ProductMatchReadPerformanceTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "cc489776ac8ee11a9a9c6ad7383098e7a0f5622c52934d4bae352d1352e9fa67"
-    },
-    "app/Services/Returns/CustomerReturnService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "348c8f47c4cb35ec04a002b02f91b6829eabbf72ac25e3edf2cce3b302af7638"
-    },
-    "app/Services/Returns/CustomerReturnUnifiedWorkflowService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "79ebd4ae8d44992202050175d367d5ee10ffd85fc04fecd160fe67e2c778aadb"
-    },
-    "app/Services/Returns/ReturnRefundService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "e278483985197e4759a2cda65a757caf6e851097500a1810ebaa19946b117be9"
+      "sha256": "b51c4ab1e837dc90a97b59c5f121e576b4784ff9b271cfc37a9888d05573a925"
     },
     "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "0356efcb9fbe4ab18f06c56d298b83a93bb9301c1c0d7e4960fd028129015811"
-    },
-    "tests/Feature/Invoices/TaxInvoiceFoundationTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "1a1788b8c9c1a1c9c21f3962ed29947e9fabc82c89eadd89cc37dd69ab5366ad"
-    },
-    "tests/Feature/Orders/OrderFulfillmentLocationTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "506ac64be3bff60fd34a53659c1507ccd50a7e338d5030178625dca557c27cea"
-    },
-    "tests/Feature/Orders/OrderStockVisibilityDiagnosticTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "c9abacdd1c1180f33ef90510bae39e62ff2bf6956a4af153046baaaf2359e715"
-    },
-    "tests/Feature/Orders/SalesWorkflowB4Test.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "6eaf31a617764b1eaa47146f5c5fe21106a2b9f9ad67d374f9c7bd005db55cee"
+      "sha256": "f7a66a9d249ee1154c613a64124a2d4872e9ab816317349ed26f3d17c483ec06"
     }
   }
 }

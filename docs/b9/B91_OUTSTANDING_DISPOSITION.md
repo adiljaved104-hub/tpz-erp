@@ -2,6 +2,10 @@
 
 Originally reconciled against Staging `7cf3b2ce67a936c442c13be88c2ff6aa03988ea1`; disposition refreshed 21 December 2026 against verified GitHub Staging `04ae32fcb4ca28d7cc9c327cfc20fc37c9fde924` and Main `0ab8dfb13fad08cfb79ae4a592520710e36637bf`. Source assessment: [accepted B9.1 report and published evidence](https://github.com/adiljaved104-hub/tpz-erp/blob/1b377a59e3757f66ab737b866a18350e1a3c0406/docs/b9/B91_DATABASE_ARCHITECTURE_REPORT.md), audit branch `audit/b91-database-architecture-20261210`. That report's physical-schema measurements remain tied to its 10 December observation; they are not a current Main/Staging schema certification. No new remote audit or business-record inspection was performed.
 
+## Consolidated authorization and accepted R01 update
+
+On 22 December 2026 the Owner accepted PR362 Staging at `cf0bf272d729c00d0766ba057c087e006a188833` and authorized an evidence-led consolidated B9.1/B9.2/B9.3 workstream. The earlier deferral/draft gates below are historical and are superseded by [the implementation-linked reconciliation and acceptance](CONSOLIDATED_WORKSTREAM.md). This does not authorize Main integration/deployment or historical/destructive changes. R10 remains closed; accepted schema samples are not rerun or relabelled as current certification.
+
 ## Prior release closure
 
 B7.8 is closed following the Owner-run Main deployment and Owner attestation that all browser acceptance passed at `d737b58b18fb6b3b41eacfac41ce774ec51121f4`. Canonical deployment receipt SHA-256: `819eba613b7235bf3a2856c4835012649a83d46f93132b64037a7508497864d8`. The receipt reports fresh paired backup verified, zero migrations, scheduler/workers restored, maintenance inactive, clean worktree, Weather/Health preserved and Staging unchanged. This records Owner evidence, not new agent browser testing. Original stopped-window and recovery receipts remain retained in the release package.

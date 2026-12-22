@@ -1,0 +1,81 @@
+{
+  "baseline_commit": "cf0bf272d729c00d0766ba057c087e006a188833",
+  "database": "disposable in-memory SQLite",
+  "before": [
+    {
+      "catalog_size": 25,
+      "returned": 10,
+      "format_calls": 25,
+      "interpreter_calls": 51,
+      "query_count": 6,
+      "sql_ms": 1.29,
+      "elapsed_ms": 445.81,
+      "result_fingerprint": "507f4cd71e95932e21a6dc178dc0ef9a7b093c9666f800967b661b9c915db038"
+    },
+    {
+      "catalog_size": 150,
+      "returned": 10,
+      "format_calls": 150,
+      "interpreter_calls": 301,
+      "query_count": 6,
+      "sql_ms": 3.03,
+      "elapsed_ms": 204.116,
+      "result_fingerprint": "507f4cd71e95932e21a6dc178dc0ef9a7b093c9666f800967b661b9c915db038"
+    }
+  ],
+  "after": [
+    {
+      "catalog_size": 25,
+      "requested_limit": 10,
+      "returned": 10,
+      "format_calls": 10,
+      "interpreter_calls": 26,
+      "query_count": 6,
+      "sql_ms": 1.2400000000000002,
+      "elapsed_ms": 63.764,
+      "result_fingerprint": "507f4cd71e95932e21a6dc178dc0ef9a7b093c9666f800967b661b9c915db038"
+    },
+    {
+      "catalog_size": 150,
+      "requested_limit": 10,
+      "returned": 10,
+      "format_calls": 10,
+      "interpreter_calls": 151,
+      "query_count": 6,
+      "sql_ms": 2.67,
+      "elapsed_ms": 159.144,
+      "result_fingerprint": "507f4cd71e95932e21a6dc178dc0ef9a7b093c9666f800967b661b9c915db038"
+    },
+    {
+      "catalog_size": 25,
+      "requested_limit": 1,
+      "returned": 1,
+      "format_calls": 1,
+      "interpreter_calls": 26,
+      "query_count": 6,
+      "sql_ms": 0.85,
+      "elapsed_ms": 21.365,
+      "result_fingerprint": "6260202df9e10b4804159c2a1642d57adb276f059c569b985601471763a8c523"
+    },
+    {
+      "catalog_size": 25,
+      "requested_limit": 99,
+      "returned": 25,
+      "format_calls": 25,
+      "interpreter_calls": 26,
+      "query_count": 6,
+      "sql_ms": 2.1,
+      "elapsed_ms": 45.252,
+      "result_fingerprint": "f92db801be1a3205e594a0936c787d7e85046f5d57b9a1d62659291a08ad733e"
+    }
+  ],
+  "focused_tests": 17,
+  "assertions": 198,
+  "result": "PASS",
+  "baseline_new_budget_tests": "EXPECTED_FAILURE_WITH_UNCHANGED_APPLICATION",
+  "comparison": "Exact result/compact-label fingerprints match for both original 10-result workloads. SQL stays at six; no N+1 or index improvement claimed.",
+  "timing_limit": "Single local elapsed/SQL timings are observations, not a production latency guarantee or controlled benchmark.",
+  "source_audit": "Accepted 1b377a59 B9.1 assessment reused; no live audit repeated.",
+  "b9-selector-baseline.log_sha256": "286e4d8c23e6f3751f3516db3959aa404556f944bbd30827682e482f22936bb1",
+  "b9-selector-final.log_sha256": "e977a825b67ebbb1ca50a6f5b16c6d025852cd1fd6f035525d443a623ac3ea9d"
+}

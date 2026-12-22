@@ -1,18 +1,78 @@
 {
   "version": 1,
-  "reason": "Focused Main promotion of Owner-authenticated, browser-accepted PR359 R10 from deployed Staging 04ae32fcb4ca28d7cc9c327cfc20fc37c9fde924 onto protected Main d737b58b18fb6b3b41eacfac41ce774ec51121f4. Reuse successful recipe validation only within one match candidate, preserve first-valid ordering/fresh requests and all scopes. Include exact accepted regression/disposition records and required CI coverage; preserve Main-specific workflow tests/asset provenance.",
-  "validation": "Focused Main SQLite matching and portal/Weather/Health/Technician-QC compatibility PASS: 16 tests, 109 assertions. Artisan route boot PASS (928 routes), including canonical Employee/Management workspaces. Locked Pint format/test and mandatory staged commit gate required. Reuse accepted Staging 11-test/68-assertion, MySQL and browser/stock-preservation evidence. Mandatory final-head Main ERP/Pint/Access Control and exact target/candidate policy must pass.",
-  "recovery": "Draft Main review only; no merge/deployment authorized. Zero migrations, dependency/assets/live-setting/data changes. Preserve Main supervised guards: fresh coordinated 75-90-minute exclusive window, dual locks/stop markers, private completion/runtime/FPM/recovery checks, scoped Main scheduler/workers/owned maintenance, fresh verified paired backup, exact protected merge and preserved Weather/Health/Staging. Do not replay expired PR358 plans or generic Staging operator. Stop/retain failed receipts; no automatic retry, rollback, SQL restore or role changes. B9.2/B9.3 deferred.",
+  "reason": "Promote the accepted PR365 marketplace warehouse selection and paired shipment-stock correction through PR364. Preserve Main-specific invoice coverage, warehouse authorization, valuation controls and document history.",
+  "validation": "Reuse PR365 focused and Staging browser evidence. Require current-base ERP regression, Pint, and workspace QA. Accepted application and regression blobs match Staging, with the existing populated TRN test assertions and Main CI tasks preserved.",
+  "recovery": "Main release only through the approved protected PR. Require both deployment locks, current Main and Staging fences, scoped worker and scheduler drain, fresh verified database/private-storage backup, and retained source and runtime recovery. Apply zero migrations and preserve environment, assets and dependencies. Stop and retain the receipt on any failure.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "95ca2e8a35828f5fce0ea69b5712f01d6e13a97ddcd893f88c476b8ea5a18768"
+      "sha256": "81c2f3af0f46dfa5efd786cad47a49ebbcb30a6c3f8604ba2b30cc0d4b6e7fd7"
     },
-    "tests/Feature/ProductIntelligence/ProductMatchServiceTest.php": {
+    "app/Http/Controllers/Api/Mobile/V1/ReturnController.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "0058a35585d0c640304b588504b365229e34ff0fd325478de0ffee24cdb3f305"
+      "sha256": "a914eafbf908d46d32b8e95bbd4548dc287148671eb286d3d73ff740f709506e"
+    },
+    "app/Services/Inventory/InventoryAdjustmentService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "401c2939daaf24b0aa1542c30bc816ff476ba10f1bb219ba16d72aaa4b60b129"
+    },
+    "app/Services/Inventory/InventoryAllocationService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "c94fdc3aa2a3a529af0d7eb1a33057ae8930e776bd8e4596797f1e7bd3f6af7a"
+    },
+    "app/Services/Orders/OrderShipmentStockCorrectionService.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "cc489776ac8ee11a9a9c6ad7383098e7a0f5622c52934d4bae352d1352e9fa67"
+    },
+    "app/Services/Returns/CustomerReturnService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "348c8f47c4cb35ec04a002b02f91b6829eabbf72ac25e3edf2cce3b302af7638"
+    },
+    "app/Services/Returns/CustomerReturnUnifiedWorkflowService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "79ebd4ae8d44992202050175d367d5ee10ffd85fc04fecd160fe67e2c778aadb"
+    },
+    "app/Services/Returns/ReturnRefundService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "e278483985197e4759a2cda65a757caf6e851097500a1810ebaa19946b117be9"
+    },
+    "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "4cfea2d6006714dae9688202518985b885fe360a5fbd7ed6968ae852ba720f38"
+    },
+    "tests/Feature/Invoices/TaxInvoiceFoundationTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "1a1788b8c9c1a1c9c21f3962ed29947e9fabc82c89eadd89cc37dd69ab5366ad"
+    },
+    "tests/Feature/Orders/OrderFilamentTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "064c06bfb73fb4c1955b889a275c0199bbaf0d90a0e555b3700f09a57614fb01"
+    },
+    "tests/Feature/Orders/OrderFulfillmentLocationTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "506ac64be3bff60fd34a53659c1507ccd50a7e338d5030178625dca557c27cea"
+    },
+    "tests/Feature/Orders/OrderStockVisibilityDiagnosticTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "c9abacdd1c1180f33ef90510bae39e62ff2bf6956a4af153046baaaf2359e715"
+    },
+    "tests/Feature/Orders/SalesWorkflowB4Test.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "6eaf31a617764b1eaa47146f5c5fe21106a2b9f9ad67d374f9c7bd005db55cee"
     }
   }
 }

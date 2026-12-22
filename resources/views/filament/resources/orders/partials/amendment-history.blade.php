@@ -10,6 +10,9 @@
                         @if ($line->field === 'warehouse_correction')
                             {{ json_decode($line->old_value, true)['name'] ?? 'Unknown warehouse' }} → {{ json_decode($line->new_value, true)['name'] ?? 'Unknown warehouse' }}
                             <span class="text-xs text-gray-500">(documentary correction; original shipment unchanged)</span>
+                        @elseif ($line->field === 'shipment_stock_warehouse')
+                            {{ json_decode($line->old_value, true)['name'] ?? 'Unknown warehouse' }} → {{ json_decode($line->new_value, true)['name'] ?? 'Unknown warehouse' }}
+                            <span class="text-xs text-gray-500">Stock adjustments: {{ implode(', ', json_decode($line->new_value, true)['adjustments'] ?? []) }}</span>
                         @else
                             {{ $line->old_value ?? '—' }} → {{ $line->new_value ?? '—' }}
                         @endif

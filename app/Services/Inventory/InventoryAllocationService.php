@@ -15,6 +15,7 @@ use App\Models\InventoryAllocationReservationLine;
 use App\Models\InventoryAllocationTransitionLine;
 use App\Models\InventoryReservation;
 use App\Models\MarketplaceReturnRemovalItem;
+use App\Models\OrderFulfillmentItem;
 use App\Models\OrderItem;
 use App\Models\ProductInventory;
 use App\Models\PurchaseReceiptAllocationLine;
@@ -24,6 +25,7 @@ use App\Models\User;
 use App\Models\WarrantyRepair;
 use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Orders\OrderResponsibilityScopeService;
+use App\Services\Orders\OrderShipmentStockCorrectionService;
 use App\Services\Responsibilities\ResponsibilityProductScopeService;
 use App\Services\Responsibilities\WarehouseStockActionScopeService;
 use Illuminate\Database\Eloquent\Model;
@@ -1024,9 +1026,16 @@ class InventoryAllocationService
     public function restoreCustomerReturn(Model $returnItem, ProductInventory $inventory, int $quantity, Model $source, User $actor): void
     {
         $remaining = $quantity;
+        $sourceInventoryId = $inventory->id;
+        $fulfilled = OrderFulfillmentItem::query()->with('fulfillment.order')->find($returnItem->order_fulfillment_item_id);
+        if ($fulfilled !== null
+            && app(OrderShipmentStockCorrectionService::class)->correctedWarehouseId($fulfilled->fulfillment->order) === $inventory->warehouse_id) {
+            // A routine correction preserves each proven allocation account at the new warehouse.
+            $sourceInventoryId = $fulfilled->product_inventory_id;
+        }
         $reservationIds = InventoryReservation::query()->where('order_item_id', $returnItem->order_item_id)->pluck('id');
         $sources = InventoryAllocationEvent::query()
-            ->where('product_inventory_id', $inventory->id)
+            ->where('product_inventory_id', $sourceInventoryId)
             ->where(function ($query) use ($reservationIds, $returnItem): void {
                 $query->where(function ($reserved) use ($reservationIds): void {
                     $reserved->where('event_type', 'fulfilment_consumption')->whereIn('source_id', $reservationIds);

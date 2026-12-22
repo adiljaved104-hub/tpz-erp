@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Orders\AfterSalesOrderReferenceService;
+use App\Services\Orders\OrderShipmentStockCorrectionService;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -108,12 +109,19 @@ class CustomerReturnForm
 
     private static function isMarketplaceOrder(mixed $orderId): bool
     {
-        return $orderId !== null && self::authorizedOrderQuery()->whereKey($orderId)->whereHas('warehouse', fn ($query) => $query->where('location_type', InventoryLocationType::MarketplaceFulfilment->value))->exists();
+        return self::fulfillmentWarehouse($orderId)?->location_type === InventoryLocationType::MarketplaceFulfilment;
     }
 
     private static function fulfillmentLocationName(mixed $orderId): ?string
     {
-        return self::authorizedOrderQuery()->whereKey($orderId)->with('warehouse:id,name')->first()?->warehouse?->name;
+        return self::fulfillmentWarehouse($orderId)?->name;
+    }
+
+    private static function fulfillmentWarehouse(mixed $orderId): ?Warehouse
+    {
+        $order = $orderId === null ? null : self::authorizedOrderQuery()->whereKey($orderId)->first();
+
+        return $order === null ? null : app(OrderShipmentStockCorrectionService::class)->effectiveWarehouse($order);
     }
 
     /** @return array<int, string> */

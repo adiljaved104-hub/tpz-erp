@@ -1,23 +1,18 @@
 {
   "version": 1,
-  "reason": "Consolidated B9 evidence-led product-selector correction: format only returned advisory labels and avoid base parsing for empty configuration sets; preserve authorization, ranking, stock, invoice snapshots and accepted PR362 revisions.",
-  "validation": "Unchanged-baseline counters reproduced redundant work. Final focused disposable SQLite suite passed 17 tests / 198 assertions; result fingerprints identical, SQL stays six queries, label calls 150 to 10 and interpreter 301 to 151. Locked Pint passed; current-head MySQL QA and mandatory CI/Pint required. Combined CI exposed one committed B6 fixture normalized-name collision; use a synthetic UUID for that fixture identity without changing display names or assertions. Mandatory MySQL B6 rerun on the new head is required.",
-  "recovery": "Zero new migrations or data backfill; keep accepted PR362 customer history, financial snapshots, stock provenance and existing permissions intact. Use normal protected Staging integration, fresh source/runtime/recovery guards and retained receipts; no automatic retry, SQL restore, populated history drop or Main deployment.",
+  "reason": "Allow technicians to use the existing scoped QC label action and reduce renewed-device QR print size from 35 mm to 26 mm on the existing 100 x 50 mm stock.",
+  "validation": "Verify technician bulk selection, authorized labels, stale and unrelated record rejection, explicit permission denial, unchanged verification payload, and print layout with synthetic labels; require current-base protected Staging checks.",
+  "recovery": "Code and template only. No schema, data, dependency or asset migration. Retain the existing QC records and certificates. Use the existing guarded release and recovery procedure for the authorized environment.",
   "files": {
-    ".github/workflows/b77-workspaces-qa.yml": {
+    "app/Services/Authorization/TechnicianPermissionPolicy.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "aaa60791d569907cfa36797e1b68ed61c0a14c7bf574943e65b565b6beee4f8f"
+      "sha256": "4bf9e9a7db1d90390b6b2069f5c85552f8a0699717ef0dd2fca585ea396f646d"
     },
-    "tests/Feature/ProductIntelligence/ProductMatchReadPerformanceTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "b51c4ab1e837dc90a97b59c5f121e576b4784ff9b271cfc37a9888d05573a925"
-    },
-    "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
+    "tests/Feature/Qc/QcDevicePassportTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "f7a66a9d249ee1154c613a64124a2d4872e9ab816317349ed26f3d17c483ec06"
+      "sha256": "ab065841d6dff3879d5d4d24fc5efe6e7bcc78b81696e49c46cf390c4475a9e2"
     }
   }
 }

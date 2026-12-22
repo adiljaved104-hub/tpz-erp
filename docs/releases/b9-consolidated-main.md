@@ -1,6 +1,6 @@
 # Consolidated B9 Main promotion — review only
 
-Protected Main source base: `5af175ae520656c88e161a89775eddcefe92398c` (independent PR364 hotfix). Preserve all of that baseline, including Main-specific QA and asset provenance. This promotion imports only the accepted B9 changes from PR362 and PR366, not a merge of Staging or another stock/UI feature.
+Protected Main source base: `b76d81b1dbc94cc836c03fd20f78b9ffa3e292a3` (preserves independent PR364 shipment and PR369/PR371 QC label fixes). Preserve all of that baseline, including Main-specific QA and asset provenance. This promotion imports only the accepted B9 changes from PR362 and PR366, not a merge of Staging or another stock/UI feature.
 
 ## Accepted scope and evidence
 
@@ -18,7 +18,7 @@ Current invoice columns remain the corrected display/PDF projection; issued/lega
 
 ## Guarded release and recovery — not authorized or armed
 
-No Main merge or deployment until final separate Owner authorization. The PR head/test merge is not an approved deployment commit. After authorization, require normal protection/current required checks, actual protected merge parents/tree and a plan bound to its full SHA. Refresh actual deployed Main baseline independently: if the preceding PR364 hotfix is not deployed at the expected baseline, stop rather than bundling or silently deploying it. Do not equate a GitHub Main SHA with a live receipt.
+No Main merge or deployment until final separate Owner authorization. The PR head/test merge is not an approved deployment commit. After authorization, require normal protection/current required checks, actual protected merge parents/tree and a plan bound to its full SHA. Refresh actual deployed Main baseline independently: if the preceding protected Main fixes is not deployed at the expected baseline, stop rather than bundling or silently deploying it. Do not equate a GitHub Main SHA with a live receipt.
 
 Require a real exclusive Main window with 75–90 minutes remaining, competing releases/external writers excluded, stop markers and existing cross-environment locks, current service/queue/scheduler identities, effective private FPM/runtime, database/migration identity and disk/backup readiness. Owner sudo authentication and privileged commands must use the same visible SSH session. Capture and verify private code/environment/runtime/assets/scheduler recovery. Create and restore-verify a fresh paired Main database/private-storage backup after natural scoped scheduler/worker drain and owned maintenance. Never reuse Staging data, secrets, runtime clearance or backup as Main clearance.
 

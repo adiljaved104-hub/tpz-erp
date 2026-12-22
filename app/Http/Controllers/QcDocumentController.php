@@ -20,17 +20,27 @@ class QcDocumentController extends Controller
 
     public function labels(Request $request)
     {
+        $documents = app(QcDocumentService::class);
         try {
             $ids = $request->query('ids', []);
             if (! is_array($ids)) {
                 throw ValidationException::withMessages(['ids' => 'Select one or more completed QC records.']);
             }
-            $labels = app(QcDocumentService::class)->labels($ids, $request->user());
+            $labels = $documents->labels($ids, $request->user());
         } catch (ValidationException $exception) {
             return response()->view('qc.document-error', ['message' => collect($exception->errors())->flatten()->first()], 422);
         }
 
-        return response()->view('qc.labels', compact('labels'));
+        $filename = $documents->labelFilename($labels);
+        if ($request->query('format') === 'pdf') {
+            return $documents->labelsPdf($labels)->download($filename);
+        }
+
+        return response()->view('qc.labels', [
+            'labels' => $labels,
+            'filename' => $filename,
+            'downloadUrl' => route('qc.labels', ['ids' => $ids, 'format' => 'pdf']),
+        ]);
     }
 
     public function evidence(Request $request, QcEvidence $evidence)

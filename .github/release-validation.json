@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "reason": "Allow technicians to use the existing scoped QC label action. Reduce renewed-device text sizes and QR print size from 35 mm to 26 mm on the existing 100 x 50 mm stock.",
+  "reason": "Allow technicians to use the existing scoped QC label action, reduce renewed-device text and QR size, and provide a four-sided trim guide inside the existing 100 x 50 mm label.",
   "validation": "Verify technician bulk selection, authorized labels, stale and unrelated record rejection, explicit permission denial, unchanged verification payload, and print layout with synthetic labels; require current-base protected Staging checks.",
   "recovery": "Code and template only. No schema, data, dependency or asset migration. Retain the existing QC records and certificates. Use the existing guarded release and recovery procedure for the authorized environment.",
   "files": {

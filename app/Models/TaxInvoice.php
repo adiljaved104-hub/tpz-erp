@@ -72,6 +72,11 @@ class TaxInvoice extends Model
         return $this->belongsTo(User::class, 'voided_by_user_id');
     }
 
+    public function customerRevisions(): HasMany
+    {
+        return $this->hasMany(TaxInvoiceCustomerRevision::class)->orderBy('revision_number');
+    }
+
     public function customerDetailAmendments(): MorphMany
     {
         return $this->morphMany(ActivityLog::class, 'subject')

@@ -1,78 +1,60 @@
 {
   "version": 1,
-  "reason": "Promote the accepted PR365 marketplace warehouse selection and paired shipment-stock correction through PR364. Preserve Main-specific invoice coverage, warehouse authorization, valuation controls and document history.",
-  "validation": "Reuse PR365 focused and Staging browser evidence. Require current-base ERP regression, Pint, and workspace QA. Accepted application and regression blobs match Staging, with the existing populated TRN test assertions and Main CI tasks preserved.",
-  "recovery": "Main release only through the approved protected PR. Require both deployment locks, current Main and Staging fences, scoped worker and scheduler drain, fresh verified database/private-storage backup, and retained source and runtime recovery. Apply zero migrations and preserve environment, assets and dependencies. Stop and retain the receipt on any failure.",
+  "reason": "Consolidated accepted B9 promotion: additive forward-only invoice customer revision history and measured selector processing reduction; preserve current Main hotfix, PDF, permission/scopes, financial/stock/accounting history, Weather and Health.",
+  "validation": "Reuse accepted PR362/MySQL/SQLite/concurrency and PR366 exact-result/query/processing evidence. Focused Main compatibility, exact target/candidate release hashes, mandatory final-head CI/Pint and unchanged Main-specific QA/provenance remain required.",
+  "recovery": "Review only; no Main merge/deployment authorized. One additive empty table, no backfill or old migration changes. Later require fresh supervised Main runtime, real 75\u201390 minute window, paired database/private-storage backup after scoped drain, private recovery and actual protected merge binding. Stop without automatic retry/restore and preserve populated history.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "81c2f3af0f46dfa5efd786cad47a49ebbcb30a6c3f8604ba2b30cc0d4b6e7fd7"
+      "sha256": "c05da586bada97ba5daccfbfebd58b3f708c577c2f690bd1f9b4fa3d5485392e"
     },
-    "app/Http/Controllers/Api/Mobile/V1/ReturnController.php": {
+    "app/Services/Invoices/TaxInvoiceService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "a914eafbf908d46d32b8e95bbd4548dc287148671eb286d3d73ff740f709506e"
+      "sha256": "0af42220192a03e60ad1a510c838eeb72991144263e864ecb4eb81d5e25cd70d"
     },
-    "app/Services/Inventory/InventoryAdjustmentService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "401c2939daaf24b0aa1542c30bc816ff476ba10f1bb219ba16d72aaa4b60b129"
-    },
-    "app/Services/Inventory/InventoryAllocationService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "c94fdc3aa2a3a529af0d7eb1a33057ae8930e776bd8e4596797f1e7bd3f6af7a"
-    },
-    "app/Services/Orders/OrderShipmentStockCorrectionService.php": {
-      "kind": "protected",
+    "database/migrations/2026_12_21_150000_create_tax_invoice_customer_revisions.php": {
+      "kind": "migration",
       "status": "A",
-      "sha256": "cc489776ac8ee11a9a9c6ad7383098e7a0f5622c52934d4bae352d1352e9fa67"
-    },
-    "app/Services/Returns/CustomerReturnService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "348c8f47c4cb35ec04a002b02f91b6829eabbf72ac25e3edf2cce3b302af7638"
-    },
-    "app/Services/Returns/CustomerReturnUnifiedWorkflowService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "79ebd4ae8d44992202050175d367d5ee10ffd85fc04fecd160fe67e2c778aadb"
-    },
-    "app/Services/Returns/ReturnRefundService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "e278483985197e4759a2cda65a757caf6e851097500a1810ebaa19946b117be9"
+      "sha256": "742260451c97e53daa5a0498d82bc3bdafe652d20573129808a365493746321a"
     },
     "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "4cfea2d6006714dae9688202518985b885fe360a5fbd7ed6968ae852ba720f38"
+      "sha256": "1ff80e2ea1eacb0e2d3b4f20386257d3c316c904cacb93d7094fd0085427421d"
     },
-    "tests/Feature/Invoices/TaxInvoiceFoundationTest.php": {
+    "tests/Feature/Invoices/TaxInvoiceCustomerRevisionConcurrencyTest.php": {
       "kind": "protected",
-      "status": "M",
-      "sha256": "1a1788b8c9c1a1c9c21f3962ed29947e9fabc82c89eadd89cc37dd69ab5366ad"
+      "status": "A",
+      "sha256": "fa898cd1a1f47de22e4697d54a08a736946b176e1b449b6de5f39f2aa5910a71"
     },
-    "tests/Feature/Orders/OrderFilamentTest.php": {
+    "tests/Feature/Invoices/TaxInvoiceCustomerRevisionMigrationTest.php": {
       "kind": "protected",
-      "status": "M",
-      "sha256": "064c06bfb73fb4c1955b889a275c0199bbaf0d90a0e555b3700f09a57614fb01"
+      "status": "A",
+      "sha256": "debf5cf831d32c7410e371b9a4b12958f28e020552766e6c2619c4daae8c1df6"
     },
-    "tests/Feature/Orders/OrderFulfillmentLocationTest.php": {
+    "tests/Feature/Invoices/TaxInvoiceCustomerRevisionTest.php": {
       "kind": "protected",
-      "status": "M",
-      "sha256": "506ac64be3bff60fd34a53659c1507ccd50a7e338d5030178625dca557c27cea"
+      "status": "A",
+      "sha256": "d8e3e825ada0f077cf92f0ec4fd8950db95e94f03179b23b62cf6c3db5818bfe"
     },
-    "tests/Feature/Orders/OrderStockVisibilityDiagnosticTest.php": {
+    "tests/Feature/ProductIntelligence/ProductMatchReadPerformanceTest.php": {
       "kind": "protected",
-      "status": "M",
-      "sha256": "c9abacdd1c1180f33ef90510bae39e62ff2bf6956a4af153046baaaf2359e715"
+      "status": "A",
+      "sha256": "b51c4ab1e837dc90a97b59c5f121e576b4784ff9b271cfc37a9888d05573a925"
     },
-    "tests/Feature/Orders/SalesWorkflowB4Test.php": {
+    "tests/Support/TaxInvoiceCustomerRevisionWorker.php": {
       "kind": "protected",
-      "status": "M",
-      "sha256": "6eaf31a617764b1eaa47146f5c5fe21106a2b9f9ad67d374f9c7bd005db55cee"
+      "status": "A",
+      "sha256": "7ee0db4d52eccb564ff9b0d60f4fc379f02d4e8e593dca6cb08b756bbb8749e6"
+    }
+  },
+  "migrations": {
+    "database/migrations/2026_12_21_150000_create_tax_invoice_customer_revisions.php": {
+      "upgrade": "Create only the new empty customer revision table with restrictive parent/actor FKs and per-invoice revision/request uniqueness; no existing invoice or business rows changed. Rehearse complete SQLite and MySQL migration chains in disposable CI.",
+      "compatibility": "Existing invoice fields, financial storage, display/PDF, scopes and unkeyed mobile/API calls remain compatible. Separate SQLite upgrade/empty rollback/reapply test preserves legacy rows. Old readers remain compatible; mixed old amendment writers are not supported once revisions exist.",
+      "recovery": "Main review only, no execution authorized. Require fresh exact runtime/baseline and paired database/private-storage backup after old-writer exclusion and scoped drain; preserve populated revisions, stop on failure and use compatible approved forward recovery without automatic restore or history drop."
     }
   }
 }

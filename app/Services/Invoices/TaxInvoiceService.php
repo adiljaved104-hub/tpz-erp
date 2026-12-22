@@ -13,6 +13,7 @@ use App\Models\MarketplaceOrderInvoice;
 use App\Models\Order;
 use App\Models\TaxInvoice;
 use App\Models\TaxInvoiceAdjustmentDocument;
+use App\Models\TaxInvoiceCustomerRevision;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\Authorization\InvoiceAuthorization;
@@ -21,6 +22,7 @@ use App\Services\CompanyProfileService;
 use App\Services\ReferenceSequenceService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -234,6 +236,7 @@ class TaxInvoiceService
                 'status' => 'issued', 'created_by_user_id' => $actor->id, 'issued_at' => now(), 'idempotency_key' => $validated['idempotency_key'],
                 'verification_token' => bin2hex(random_bytes(32)),
             ]);
+            $this->recordCustomerRevision($invoice, $actor, 0, 'issued', $this->customerFields($invoice));
             foreach (array_values($validated['items']) as $index => $item) {
                 $lineGross = bcmul((string) $item['quantity'], (string) $item['unit_price_including_vat'], 2);
                 $lineNet = bcadd(bcdiv($lineGross, $divisor, 4), '0.005', 2);
@@ -363,6 +366,7 @@ class TaxInvoiceService
             'customer_phone' => ['nullable', 'string', 'max:40'],
             'customer_address' => ['required', 'string', 'max:2000'],
             'amendment_reason' => ['required', 'string', 'max:2000'],
+            'amendment_idempotency_key' => ['sometimes', 'required', 'uuid'],
         ])->validate();
 
         $this->authorization->authorize($actor, InvoicePermission::EditCustomerDetails, $invoice);
@@ -377,12 +381,7 @@ class TaxInvoiceService
                 ]);
             }
 
-            $previous = [
-                'customer_name' => $locked->customer_name,
-                'customer_phone' => $locked->customer_phone,
-                'customer_trn' => $locked->customer_trn,
-                'customer_address' => $locked->customer_address,
-            ];
+            $previous = $this->customerFields($locked);
             $updated = [
                 'customer_name' => trim($validated['customer_name']),
                 'customer_phone' => array_key_exists('customer_phone', $validated)
@@ -393,12 +392,45 @@ class TaxInvoiceService
                 'updated_at' => now(),
             ];
 
+            // Fingerprint the submitted intent, including omission of phone, not
+            // the current projection (which may have advanced after a retry).
+            $intent = array_intersect_key($updated, array_flip(['customer_name', 'customer_address', 'customer_trn']));
+            $intent['phone_supplied'] = array_key_exists('customer_phone', $validated);
+            $intent['customer_phone'] = $intent['phone_supplied'] ? $updated['customer_phone'] : null;
+            $intent['reason'] = trim($validated['amendment_reason']);
+            $fingerprint = hash('sha256', json_encode($intent, JSON_THROW_ON_ERROR));
+            $requestKey = isset($validated['amendment_idempotency_key'])
+                ? strtolower($validated['amendment_idempotency_key']) : (string) Str::uuid();
+            $existing = $locked->customerRevisions()->where('idempotency_key', $requestKey)->first();
+            if ($existing !== null) {
+                if ($existing->origin_kind !== 'amendment'
+                    || (int) $existing->recorded_by_user_id !== (int) $actor->id
+                    || ! hash_equals((string) $existing->request_fingerprint, $fingerprint)) {
+                    throw ValidationException::withMessages(['amendment_idempotency_key' => 'This amendment key was already used for different content.']);
+                }
+
+                // Never roll a later valid projection back to an earlier retry.
+                return $locked;
+            }
+
+            $last = $locked->customerRevisions()->reorder()->orderByDesc('revision_number')->first();
+            if ($last === null) {
+                // This is what we observe now, not a reconstructed issued fact.
+                $last = $this->recordCustomerRevision($locked, $actor, 0, 'legacy_baseline', $previous);
+            } elseif ($this->customerFields($last) !== $previous) {
+                throw ValidationException::withMessages(['amendment_reason' => 'Customer details and revision history disagree. Stop and review before another correction.']);
+            }
+            $revision = $this->recordCustomerRevision($locked, $actor, $last->revision_number + 1,
+                'amendment', array_intersect_key($updated, $previous), $intent['reason'], $requestKey, $fingerprint);
+
             DB::table('tax_invoices')->where('id', $locked->id)->update($updated);
             $locked->refresh();
 
             $this->activity->log('tax_invoice.customer_details_updated', $actor, $locked, [
                 'invoice_id' => $locked->id,
                 'invoice_reference' => $locked->invoice_number,
+                'customer_revision_id' => $revision->id,
+                'customer_revision_number' => $revision->revision_number,
                 'previous_customer_name' => $previous['customer_name'],
                 'new_customer_name' => $locked->customer_name,
                 'previous_customer_phone' => $previous['customer_phone'],
@@ -413,6 +445,29 @@ class TaxInvoiceService
 
             return $locked;
         });
+    }
+
+    /** @return array{customer_name: string, customer_phone: ?string, customer_trn: ?string, customer_address: ?string} */
+    private function customerFields(TaxInvoice|TaxInvoiceCustomerRevision $record): array
+    {
+        return [
+            'customer_name' => $record->customer_name,
+            'customer_phone' => $record->customer_phone,
+            'customer_trn' => $record->customer_trn,
+            'customer_address' => $record->customer_address,
+        ];
+    }
+
+    /** Called only inside the authorized invoice issuance/amendment transaction. */
+    private function recordCustomerRevision(TaxInvoice $invoice, User $actor, int $number, string $origin,
+        array $customer, ?string $reason = null, ?string $key = null, ?string $fingerprint = null): TaxInvoiceCustomerRevision
+    {
+        return $invoice->customerRevisions()->create([
+            ...$customer, 'revision_number' => $number, 'origin_kind' => $origin,
+            'recorded_by_user_id' => $actor->id, 'recorded_at' => now('UTC'),
+            'reason' => $reason, 'idempotency_key' => $key ?? (string) Str::uuid(),
+            'request_fingerprint' => $fingerprint,
+        ]);
     }
 
     /** @param array<int|string, array<string, mixed>> $items @return array{subtotal: string, vat: string, grand_total: string, vat_rate: string} */

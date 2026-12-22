@@ -25,6 +25,11 @@ final readonly class ProductMatchResult
         public ?string $operationalLabel = null,
     ) {}
 
+    public function withOperationalLabel(string $label): self
+    {
+        return new self(...array_replace(get_object_vars($this), ['operationalLabel' => $label]));
+    }
+
     public function hasHardConflict(): bool
     {
         foreach ($this->reasons as $reason) {

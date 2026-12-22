@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "reason": "Allow technicians to use the existing scoped QC label action, reduce renewed-device text and QR size, and provide a four-sided trim guide inside the existing 100 x 50 mm label.",
-  "validation": "Verify technician bulk selection, authorized labels, stale and unrelated record rejection, explicit permission denial, unchanged verification payload, and print layout with synthetic labels; require current-base protected Staging checks.",
-  "recovery": "Code and template only. No schema, data, dependency or asset migration. Retain the existing QC records and certificates. Use the existing guarded release and recovery procedure for the authorized environment.",
+  "reason": "Fix QC labels printing with a trailing blank page and add direct serial-named thermal PDF export through the existing scoped document authorization.",
+  "validation": "Verify technician access, rejected incomplete and unrelated selections, filename and QR mapping. Compare Chromium and direct PDF page counts and dimensions for single labels, batches and long serials. Verify current-base protected Staging checks.",
+  "recovery": "Code and template only. No migrations, data edits, dependencies or asset changes. Keep the existing protected release workflow and retain existing QC records and certificate snapshots.",
   "files": {
-    "app/Services/Authorization/TechnicianPermissionPolicy.php": {
+    "app/Http/Controllers/QcDocumentController.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "4bf9e9a7db1d90390b6b2069f5c85552f8a0699717ef0dd2fca585ea396f646d"
+      "sha256": "07dd8e6bf734205740add5691327599255c5bd0700fd9bdabbc05f0d69795112"
     },
     "tests/Feature/Qc/QcDevicePassportTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "ab065841d6dff3879d5d4d24fc5efe6e7bcc78b81696e49c46cf390c4475a9e2"
+      "sha256": "196cba88f52c33fab98a86dab760b59bf1376ae480655117e588b059ee44eb7a"
     }
   }
 }

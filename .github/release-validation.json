@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "reason": "Allow technicians to use the existing scoped QC label action. Reduce renewed-device text sizes and QR print size from 35 mm to 26 mm on the existing 100 x 50 mm stock.",
+  "reason": "Promote scoped technician label printing, compact renewed-item text and QR, and a four-sided trim guide on the existing 100 x 50 mm stock.",
   "validation": "Reuse the five focused technician and document regressions and the 203 dpi rendered and decoded print proof for the exact QC files. Verify current-base Main CI and locked Pint. Promote from protected Staging after the guarded release is verified.",
   "recovery": "Code and template only with zero migrations. Apply the established supervised Main release with both locks, exact deployment fences, scoped worker and scheduler drain, verified database/private-storage backup and runtime preservation checks.",
   "files": {

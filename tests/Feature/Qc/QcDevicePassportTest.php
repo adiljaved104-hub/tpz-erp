@@ -7,6 +7,7 @@ use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryPermission;
+use App\Enums\ProductCondition;
 use App\Enums\QcPermission;
 use App\Filament\Resources\QcInspections\Pages\CreateQcInspection;
 use App\Filament\Resources\QcInspections\Pages\EditQcInspection;
@@ -414,7 +415,7 @@ class QcDevicePassportTest extends TestCase
             $this->grant($permission, $other);
         }
         $this->assertFalse(app(QcInspectionService::class)->visible($other)->whereKey($inspection->id)->exists());
-        $this->actingAs($other)->get(QcInspectionResource::getUrl('view', ['record' => $inspection]))->assertNotFound();
+        $this->actingAs($other)->get(QcInspectionResource::getUrl('view', ['record' => $inspection], panel: 'employee'))->assertNotFound();
         $this->actingAs($other)->get(route('qc.certificate', $inspection))->assertForbidden();
         $this->actingAs($other)->get(route('qc.labels', ['ids' => [$inspection->id]]))->assertForbidden();
     }
@@ -446,6 +447,37 @@ class QcDevicePassportTest extends TestCase
         $component = Livewire::actingAs($this->technician)->test(ListQcInspections::class)->set('selectedTableRecords', [$inspection->id]);
         $action = $component->instance()->getTable()->getBulkAction('printSelectedLabels');
         $this->assertSame(route('qc.labels', ['ids' => [$inspection->id]]), $action->getUrl());
+    }
+
+    public function test_technician_role_can_print_selected_current_labels_only_within_record_scope(): void
+    {
+        $actor = $this->actor(EmployeeRole::Technician);
+        $service = app(QcInspectionService::class);
+        $own = $service->start($this->startData(['serial' => 'OWN-LABEL']), $actor);
+        $this->ready($own, $actor);
+        $this->proofs($own, actor: $actor);
+        $service->complete($own, $actor);
+        $pending = $service->start($this->startData(['serial' => 'PENDING-LABEL']), $actor);
+        [$foreign] = $this->certified(['serial' => 'UNRELATED-LABEL']);
+
+        $component = Livewire::actingAs($actor)->test(ListQcInspections::class)
+            ->assertCanSeeTableRecords([$own, $pending])
+            ->assertCanNotSeeTableRecords([$foreign]);
+        $table = $component->instance()->getTable();
+        $this->assertTrue($table->getBulkAction('printSelectedLabels')->isVisible(), 'The technician sees the selected-label action.');
+        $this->assertTrue($table->isRecordSelectable($component->instance()->getTableRecords()->firstWhere('id', $own->id)), 'The completed table row can be selected.');
+        $this->assertFalse($table->isRecordSelectable($component->instance()->getTableRecords()->firstWhere('id', $pending->id)));
+        $component->set('selectedTableRecords', [$own->id]);
+        $url = route('qc.labels', ['ids' => [$own->id]]);
+        $this->assertSame($url, $component->instance()->getTable()->getBulkAction('printSelectedLabels')->getUrl());
+
+        $this->actingAs($actor)->get($url)->assertOk()->assertSee('Print / Save as PDF')->assertSee('OWN-LABEL');
+        $this->get(route('qc.labels', ['ids' => [$pending->id]]))->assertStatus(422);
+        $this->get(route('qc.labels', ['ids' => [$own->id, $foreign->id]]))->assertForbidden();
+        $this->get(route('qc.certificate', $own))->assertForbidden();
+
+        app(EmployeePermissionOverrideService::class)->change($actor->employee, QcPermission::PrintLabel->value, EmployeePermissionEffect::Deny, 'Block label printing', $this->owner);
+        $this->get($url)->assertForbidden();
     }
 
     public function test_certified_history_blocks_migration_rollback(): void
@@ -537,7 +569,9 @@ class QcDevicePassportTest extends TestCase
     public function test_thermal_labels_keep_distinct_device_qr_mapping_and_concise_long_titles(): void
     {
         $this->product->update(['name' => str_repeat('Detailed customer marketplace laptop title ', 15), 'model' => str_repeat('Long laptop model ', 12)]);
+        $this->product->update(['condition' => ProductCondition::Renewed]);
         [$one, $first] = $this->certified(['serial' => str_repeat('A', 100)]);
+        $this->product->update(['condition' => ProductCondition::New]);
         [$two, $second] = $this->certified(['serial' => 'SECOND-LABEL-SERIAL']);
         $labels = app(QcDocumentService::class)->labels([$one->id, $two->id], $this->technician);
         $html = view('qc.labels', ['labels' => $labels])->render();
@@ -546,8 +580,11 @@ class QcDevicePassportTest extends TestCase
         $dom = new \DOMDocument;
         @$dom->loadHTML($html);
         $xpath = new \DOMXPath($dom);
-        $sections = $xpath->query('//section[@class="label"]');
+        $sections = $xpath->query('//section[contains(concat(" ", normalize-space(@class), " "), " label ")]');
         $this->assertCount(2, $sections);
+        $this->assertStringContainsString('.label-renewed .qr{width:26mm;height:26mm}', $html);
+        $this->assertSame('label label-renewed', $sections->item(0)->getAttribute('class'));
+        $this->assertSame('label', $sections->item(1)->getAttribute('class'));
         foreach ([$first, $second] as $index => $certificate) {
             $section = $sections->item($index);
             $this->assertStringContainsString($certificate->snapshot['serial'], $section->textContent);

@@ -17,6 +17,7 @@ final class TechnicianPermissionPolicy
             QcPermission::Start->value,
             QcPermission::Update->value,
             QcPermission::Complete->value,
+            QcPermission::PrintLabel->value,
             QcPermission::ViewCustomerEvidence->value,
             QcPermission::ViewDispatchQueue->value,
             QcPermission::ScanDispatch->value,

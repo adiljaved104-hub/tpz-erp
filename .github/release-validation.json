@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reason": "Consolidated B9 evidence-led product-selector correction: format only returned advisory labels and avoid base parsing for empty configuration sets; preserve authorization, ranking, stock, invoice snapshots and accepted PR362 revisions.",
-  "validation": "Unchanged-baseline counters reproduced redundant work. Final focused disposable SQLite suite passed 17 tests / 198 assertions; result fingerprints identical, SQL stays six queries, label calls 150 to 10 and interpreter 301 to 151. Locked Pint passed; current-head MySQL QA and mandatory CI/Pint required.",
+  "validation": "Unchanged-baseline counters reproduced redundant work. Final focused disposable SQLite suite passed 17 tests / 198 assertions; result fingerprints identical, SQL stays six queries, label calls 150 to 10 and interpreter 301 to 151. Locked Pint passed; current-head MySQL QA and mandatory CI/Pint required. Combined CI exposed one committed B6 fixture normalized-name collision; use a synthetic UUID for that fixture identity without changing display names or assertions. Mandatory MySQL B6 rerun on the new head is required.",
   "recovery": "Zero new migrations or data backfill; keep accepted PR362 customer history, financial snapshots, stock provenance and existing permissions intact. Use normal protected Staging integration, fresh source/runtime/recovery guards and retained receipts; no automatic retry, SQL restore, populated history drop or Main deployment.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
@@ -13,6 +13,11 @@
       "kind": "protected",
       "status": "A",
       "sha256": "b51c4ab1e837dc90a97b59c5f121e576b4784ff9b271cfc37a9888d05573a925"
+    },
+    "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "f7a66a9d249ee1154c613a64124a2d4872e9ab816317349ed26f3d17c483ec06"
     }
   }
 }

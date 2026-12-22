@@ -514,7 +514,8 @@ class MarketplaceAutomaticInvoiceTest extends TestCase
         $actor = $this->user(EmployeeRole::Staff);
         $product = Product::factory()->create(['condition' => ProductCondition::New]);
         // Changing a display name must never determine invoice eligibility.
-        $platform = MarketplacePlatform::factory()->create(['name' => $name, 'code' => 'b6_'.Str::lower(Str::random(15)), 'automatic_tax_invoice_enabled' => $enabled]);
+        // Records intentionally survive test cases; refreshed Faker caches do not.
+        $platform = MarketplacePlatform::factory()->create(['name' => $name, 'normalized_name' => 'synthetic-b6-'.Str::uuid(), 'code' => 'b6_'.Str::lower(Str::random(15)), 'automatic_tax_invoice_enabled' => $enabled]);
         $inventory = ProductInventory::factory()->create(['product_id' => $product->id,
             'warehouse_id' => Warehouse::query()->where('code', 'MAIN')->sole()->id,
             'available_quantity' => 5, 'reserved_quantity' => 0, 'average_cost' => '1000.0000']);

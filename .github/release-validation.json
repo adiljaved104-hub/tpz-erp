@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "reason": "Promote scoped technician label printing, compact renewed-item text and QR, and a four-sided trim guide on the existing 100 x 50 mm stock.",
-  "validation": "Reuse the five focused technician and document regressions and the 203 dpi rendered and decoded print proof for the exact QC files. Verify current-base Main CI and locked Pint. Promote from protected Staging after the guarded release is verified.",
-  "recovery": "Code and template only with zero migrations. Apply the established supervised Main release with both locks, exact deployment fences, scoped worker and scheduler drain, verified database/private-storage backup and runtime preservation checks.",
+  "reason": "Fix QC labels printing with a trailing blank page and add direct serial-named thermal PDF export through the existing scoped document authorization.",
+  "validation": "Promote the exact application and regression files from Staging PR370. Reuse technician access, serial filename, one-page-per-label paper measurements and QR rendering evidence. Require current-base Main CI and guarded Staging verification.",
+  "recovery": "Code and template only with zero migrations. Use the existing supervised Main procedure with the two locks, fresh verified paired database and private-storage backup, scoped worker and scheduler drain, and runtime preservation checks.",
   "files": {
-    "app/Services/Authorization/TechnicianPermissionPolicy.php": {
+    "app/Http/Controllers/QcDocumentController.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "4bf9e9a7db1d90390b6b2069f5c85552f8a0699717ef0dd2fca585ea396f646d"
+      "sha256": "07dd8e6bf734205740add5691327599255c5bd0700fd9bdabbc05f0d69795112"
     },
     "tests/Feature/Qc/QcDevicePassportTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "ab065841d6dff3879d5d4d24fc5efe6e7bcc78b81696e49c46cf390c4475a9e2"
+      "sha256": "196cba88f52c33fab98a86dab760b59bf1376ae480655117e588b059ee44eb7a"
     }
   }
 }

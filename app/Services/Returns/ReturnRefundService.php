@@ -21,6 +21,7 @@ use App\Models\WarrantyRepair;
 use App\Services\ActivityLogger;
 use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Orders\OrderResponsibilityScopeService;
+use App\Services\Orders\OrderShipmentStockCorrectionService;
 use App\Services\ReferenceSequenceService;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -218,7 +219,7 @@ class ReturnRefundService
             'reference' => $reference,
             'order_id' => $order->id,
             'marketplace_platform_id' => $order->marketplace_platform_id,
-            'fulfillment_warehouse_id' => $order->warehouse_id,
+            'fulfillment_warehouse_id' => app(OrderShipmentStockCorrectionService::class)->correctedWarehouseId($order) ?? $order->warehouse_id,
             'status' => CustomerReturnStatus::Completed,
             'return_source' => CustomerReturnSource::Manual,
             'receiving_warehouse_id' => null,

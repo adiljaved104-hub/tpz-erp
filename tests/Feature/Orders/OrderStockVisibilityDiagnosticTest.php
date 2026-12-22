@@ -41,8 +41,8 @@ class OrderStockVisibilityDiagnosticTest extends TestCase
 
         $component = Livewire::actingAs($fixture['staff'])->test(CreateOrder::class)
             ->fillForm([
-                'warehouse_id' => $fixture['warehouse']->id,
                 'marketplace_platform_id' => $fixture['platform']->id,
+                'warehouse_id' => $fixture['warehouse']->id,
                 'items' => [[
                     'product_id' => null,
                     'quantity' => 1,

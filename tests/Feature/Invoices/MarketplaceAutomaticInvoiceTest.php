@@ -303,7 +303,7 @@ class MarketplaceAutomaticInvoiceTest extends TestCase
         $f = $this->fixture();
         $this->actingAs($f['actor']);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
-        $data = ['warehouse_id' => $f['inventory']->warehouse_id, 'marketplace_platform_id' => $f['platform']->id,
+        $data = ['marketplace_platform_id' => $f['platform']->id, 'warehouse_id' => $f['inventory']->warehouse_id,
             'external_order_number' => 'B6-'.$f['key'], 'order_date' => today()->toDateString(), 'handled_by_employee_id' => $f['actor']->employee->id,
             'idempotency_key' => $f['key'], 'invoice_customer_name' => 'Synthetic customer', 'invoice_customer_address' => 'Synthetic address',
             'invoice_customer_trn' => '100123456789012',
@@ -753,7 +753,7 @@ class MarketplaceAutomaticInvoiceTest extends TestCase
         $f = $this->fixture();
         $this->actingAs($f['actor']);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
-        $data = ['warehouse_id' => $f['inventory']->warehouse_id, 'marketplace_platform_id' => $f['platform']->id,
+        $data = ['marketplace_platform_id' => $f['platform']->id, 'warehouse_id' => $f['inventory']->warehouse_id,
             'external_order_number' => 'B6-'.$f['key'], 'order_date' => today()->subDays(3)->toDateString(),
             'handled_by_employee_id' => $f['actor']->employee->id, 'idempotency_key' => $f['key'],
             'invoice_customer_name' => 'Synthetic customer', 'invoice_customer_address' => 'Synthetic address', 'invoice_customer_trn' => $trn,

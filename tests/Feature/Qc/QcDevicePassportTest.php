@@ -471,13 +471,16 @@ class QcDevicePassportTest extends TestCase
         $url = route('qc.labels', ['ids' => [$own->id]]);
         $this->assertSame($url, $component->instance()->getTable()->getBulkAction('printSelectedLabels')->getUrl());
 
-        $this->actingAs($actor)->get($url)->assertOk()->assertSee('Print / Save as PDF')->assertSee('OWN-LABEL');
-        $this->get(route('qc.labels', ['ids' => [$pending->id]]))->assertStatus(422);
-        $this->get(route('qc.labels', ['ids' => [$own->id, $foreign->id]]))->assertForbidden();
+        $this->actingAs($actor)->get($url)->assertOk()->assertSee('Download PDF')->assertSee('OWN-LABEL');
+        $download = route('qc.labels', ['ids' => [$own->id], 'format' => 'pdf']);
+        $pdf = $this->get($download)->assertOk()->assertDownload('TPZ-QC-OWN-LABEL.pdf');
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+        $this->get(route('qc.labels', ['ids' => [$pending->id], 'format' => 'pdf']))->assertStatus(422);
+        $this->get(route('qc.labels', ['ids' => [$own->id, $foreign->id], 'format' => 'pdf']))->assertForbidden();
         $this->get(route('qc.certificate', $own))->assertForbidden();
 
         app(EmployeePermissionOverrideService::class)->change($actor->employee, QcPermission::PrintLabel->value, EmployeePermissionEffect::Deny, 'Block label printing', $this->owner);
-        $this->get($url)->assertForbidden();
+        $this->get($download)->assertForbidden();
     }
 
     public function test_certified_history_blocks_migration_rollback(): void
@@ -576,13 +579,16 @@ class QcDevicePassportTest extends TestCase
         $labels = app(QcDocumentService::class)->labels([$one->id, $two->id], $this->technician);
         $html = view('qc.labels', ['labels' => $labels])->render();
         $this->assertStringContainsString('@page{size:100mm 50mm;margin:0}', $html);
-        $this->assertStringContainsString('break-after:page', $html);
+        $this->assertStringContainsString('body > :not(.qc-label-sheet), .qc-label-sheet > :not(.label) { display:none!important; }', $html);
+        $this->assertStringContainsString('.qc-label-sheet > .label ~ .label { page-break-before:always; break-before:page; }', $html);
+        $this->assertStringNotContainsString('break-after:', $html);
         $dom = new \DOMDocument;
         @$dom->loadHTML($html);
         $xpath = new \DOMXPath($dom);
-        $sections = $xpath->query('//section[contains(concat(" ", normalize-space(@class), " "), " label ")]');
+        $sections = $xpath->query('//main[@class="qc-label-sheet"]/section[contains(concat(" ", normalize-space(@class), " "), " label ")]');
         $this->assertCount(2, $sections);
-        $this->assertStringContainsString('.label-renewed .qr{width:26mm;height:26mm}', $html);
+        $this->assertStringContainsString('.label-renewed .qr { width:26mm; height:26mm; }', $html);
+        $this->assertSame('TPZ-QC-'.str_repeat('A', 100).'-2-labels.pdf', app(QcDocumentService::class)->labelFilename($labels));
         $this->assertSame('label label-renewed', $sections->item(0)->getAttribute('class'));
         $this->assertSame('label', $sections->item(1)->getAttribute('class'));
         foreach ([$first, $second] as $index => $certificate) {

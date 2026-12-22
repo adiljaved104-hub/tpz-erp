@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reason": "Require explicit marketplace dispatch selection and reconcile a proven wrong warehouse deduction as one paired, permission-checked stock adjustment with linked order history. Preserve shipment, costs and invoice records, and route subsequent returns through the reconciled location.",
-  "validation": "Verify both directions, replay, permission denial, valuation and allocation exceptions, rollback, marketplace return routing and warehouse selection changes with disposable databases. Require current-base release validation, ERP regression and Pint gates.",
+  "validation": "Verify both directions, replay, permission denial, valuation and allocation exceptions, rollback, marketplace return routing and warehouse selection changes with disposable databases. Require current-base release validation, ERP regression and Pint gates. Phase 2C verifies invoice authorization on the employee portal after the legacy admin redirect.",
   "recovery": "Code-only Staging candidate. Confirm exact live baseline and zero candidate migrations, coordinate an exclusive supervised window, and verify fresh paired database and private-storage recovery before deployment. Preserve any posted adjustment audit on recovery and stop on failed verification.",
   "files": {
     "app/Http/Controllers/Api/Mobile/V1/ReturnController.php": {
@@ -44,10 +44,15 @@
       "status": "M",
       "sha256": "0356efcb9fbe4ab18f06c56d298b83a93bb9301c1c0d7e4960fd028129015811"
     },
+    "tests/Feature/Invoices/TaxInvoiceFoundationTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "1a1788b8c9c1a1c9c21f3962ed29947e9fabc82c89eadd89cc37dd69ab5366ad"
+    },
     "tests/Feature/Orders/OrderFulfillmentLocationTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "cbfa770b09847761369201189032a43c30c2d9525148bfb9e512b16be18d1b9e"
+      "sha256": "506ac64be3bff60fd34a53659c1507ccd50a7e338d5030178625dca557c27cea"
     },
     "tests/Feature/Orders/OrderStockVisibilityDiagnosticTest.php": {
       "kind": "protected",

@@ -16,6 +16,7 @@ use App\Enums\InventoryPermission;
 use App\Exceptions\ImmutableOrderException;
 use App\Exceptions\InventoryInvariantException;
 use App\Filament\Resources\Orders\Pages\CreateOrder;
+use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Models\Employee;
 use App\Models\InventoryAllocationBalance;
 use App\Models\InventoryAllocationEvent;
@@ -202,6 +203,12 @@ class OrderFulfillmentLocationTest extends TestCase
         } catch (ValidationException $exception) {
             $this->assertStringContainsString('valuation differs', $exception->errors()['warehouse_id'][0]);
         }
+
+        Livewire::actingAs($owner)->test(ViewOrder::class, ['record' => $order->getRouteKey()])
+            ->mountAction('correctShipmentStockWarehouse')
+            ->fillForm(['warehouse_id' => $main->id, 'reason' => 'Company dispatch evidence confirmed', 'confirmed_dispatch' => true])
+            ->callMountedAction()
+            ->assertNotified('Shipment stock correction blocked');
 
         $this->assertSame(20, $mainInventory->refresh()->available_quantity);
         $this->assertSame(8, $locationInventory->refresh()->available_quantity);

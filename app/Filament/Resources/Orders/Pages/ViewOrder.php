@@ -135,8 +135,15 @@ class ViewOrder extends ViewRecord
                     Checkbox::make('confirmed_dispatch')
                         ->label('I verified the actual dispatch warehouse and confirm both stock entries.')->accepted(),
                 ])
-                ->action(function (array $data): void {
-                    app(OrderShipmentStockCorrectionService::class)->post($this->record, $data, auth()->user());
+                ->action(function (array $data, Action $action): void {
+                    try {
+                        app(OrderShipmentStockCorrectionService::class)->post($this->record, $data, auth()->user());
+                    } catch (ValidationException $exception) {
+                        Notification::make()->warning()->title('Shipment stock correction blocked')
+                            ->body(collect($exception->errors())->flatten()->first())->send();
+                        $action->halt();
+                    }
+
                     $this->record->refresh();
                     Notification::make()->success()->title('Shipment warehouse stock corrected')->send();
                 }),

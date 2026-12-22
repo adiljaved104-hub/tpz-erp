@@ -20,7 +20,9 @@ use App\Services\Invoices\MarketplaceOrderInvoiceService;
 use App\Services\Orders\OrderAmendmentService;
 use App\Services\Orders\OrderFulfillmentLocationService;
 use App\Services\Orders\OrderService;
+use App\Services\Orders\OrderShipmentStockCorrectionService;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
@@ -112,6 +114,32 @@ class ViewOrder extends ViewRecord
                     $this->record->refresh();
                     Notification::make()->success()->title('Order amendment recorded')->send();
                 }),
+            Action::make('correctShipmentStockWarehouse')
+                ->label('Correct Shipment Stock Warehouse')
+                ->modalHeading('Correct Shipment Stock Warehouse')
+                ->modalDescription('Choose the warehouse that actually dispatched this order. ERP restores the original deduction and deducts the same units from the correct warehouse. The original shipment, invoice and recorded costs remain in history.')
+                ->modalSubmitActionLabel('Apply Paired Stock Correction')
+                ->visible(fn (): bool => app(OrderShipmentStockCorrectionService::class)->canPost($this->record, auth()->user()))
+                ->fillForm(fn (): array => [
+                    'warehouse_id' => app(OrderAmendmentService::class)->correctedWarehouseId($this->record),
+                    'idempotency_key' => (string) Str::uuid(),
+                ])
+                ->schema([
+                    Hidden::make('idempotency_key'),
+                    Select::make('warehouse_id')->label('Actual Dispatch Warehouse')->required()->searchable()
+                        ->options(fn (): array => array_diff_key(
+                            app(OrderFulfillmentLocationService::class)->options($this->record->marketplace_platform_id),
+                            [$this->record->warehouse_id => true],
+                        )),
+                    Textarea::make('reason')->label('Reason and dispatch evidence')->required()->minLength(5)->maxLength(1500),
+                    Checkbox::make('confirmed_dispatch')
+                        ->label('I verified the actual dispatch warehouse and confirm both stock entries.')->accepted(),
+                ])
+                ->action(function (array $data): void {
+                    app(OrderShipmentStockCorrectionService::class)->post($this->record, $data, auth()->user());
+                    $this->record->refresh();
+                    Notification::make()->success()->title('Shipment warehouse stock corrected')->send();
+                }),
             Action::make('postShipmentCorrection')
                 ->label('Post-Shipment Correction')
                 ->visible(fn (): bool => app(OrderAmendmentService::class)->canCorrectShipped($this->record, auth()->user()))
@@ -142,6 +170,7 @@ class ViewOrder extends ViewRecord
                     Hidden::make('idempotency_key'),
                     DatePicker::make('order_date')->label('Corrected Order Date')->required()->live(),
                     Select::make('warehouse_id')->label('Corrected Warehouse (shipment stays at original location)')
+                        ->helperText('For a stock deduction posted at the wrong warehouse, use Correct Shipment Stock Warehouse.')
                         ->options(fn (): array => app(OrderFulfillmentLocationService::class)->options($this->record->marketplace_platform_id))
                         ->required()->searchable()->live(),
                     TextInput::make('external_order_number')->label('External Order Number')->maxLength(255)->live(onBlur: true),

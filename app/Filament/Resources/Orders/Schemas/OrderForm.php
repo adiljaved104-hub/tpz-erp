@@ -4,7 +4,6 @@ namespace App\Filament\Resources\Orders\Schemas;
 
 use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\Enums\EmployeeRole;
-use App\Enums\InventoryLocationType;
 use App\Enums\OrderPermission;
 use App\Enums\ProductMatchContext;
 use App\Models\Employee;
@@ -15,7 +14,6 @@ use App\Models\ProductInventory;
 use App\Models\SalesConfiguration;
 use App\Models\UpgradeRecipe;
 use App\Models\User;
-use App\Models\Warehouse;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Invoices\MarketplaceInvoiceMetadata;
@@ -645,11 +643,7 @@ class OrderForm
         $set('invoice_customer_trn', null);
         $locations = app(OrderFulfillmentLocationService::class)->options($platformId);
         $currentLocation = (int) $get('warehouse_id');
-        $hasMarketplaceWarehouse = $platformId !== null && Warehouse::query()->active()
-            ->where('location_type', InventoryLocationType::MarketplaceFulfilment)
-            ->where('marketplace_platform_id', $platformId)->exists();
-
-        if ($hasMarketplaceWarehouse || ! array_key_exists($currentLocation, $locations)) {
+        if ($platformId !== null || ! array_key_exists($currentLocation, $locations)) {
             $set('warehouse_id', $platformId === null ? app(OrderFulfillmentLocationService::class)->defaultId() : null);
         }
 

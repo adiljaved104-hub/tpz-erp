@@ -80,7 +80,16 @@ jobs:
       - name: B7.7 entry points, dates, confirmation, invoices and scopes (MySQL)
         run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b77-workspaces-mysql.xml tests/Feature/Dashboard/DashboardB77Test.php tests/Feature/Dashboard/KpiSparklinePresentationTest.php tests/Feature/Dashboard/InventoryHistoryTest.php tests/Feature/Dashboard/InventoryHistoryReadTest.php tests/Feature/Dashboard/DashboardB74Test.php tests/Feature/Navigation/NativeWorkspacesTest.php tests/Feature/Navigation/WorkspaceB7AdaptersTest.php tests/Feature/Orders/OrderFilamentTest.php tests/Feature/Navigation/SalesOverviewReferenceTest.php tests/Feature/Navigation/WorkspaceRecordDialogRuntimeTest.php tests/Unit/WorkspaceCsvDownloadTest.php tests/Feature/Orders/OrderFulfillmentLocationTest.php
       - name: B9.1 recipe validation reuse and existing product matching contracts
-        run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b91-product-matching.xml tests/Feature/ProductIntelligence/ProductMatchServiceTest.php
+        run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b91-product-matching.xml tests/Feature/ProductIntelligence/ProductMatchServiceTest.php tests/Feature/ProductIntelligence/ProductMatchReadPerformanceTest.php
+      - name: R01 customer revision history and existing invoice amendments (MySQL)
+        run: |
+          vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b77-r01-revisions-mysql.xml tests/Feature/Invoices/TaxInvoiceCustomerRevisionTest.php tests/Feature/Invoices/TaxInvoiceCustomerDetailsAmendmentTest.php tests/Feature/Invoices/TaxInvoiceCustomerRevisionMigrationTest.php
+          vendor/bin/phpunit --fail-on-empty-test-suite --log-junit b77-r01-concurrency-mysql.xml tests/Feature/Invoices/TaxInvoiceCustomerRevisionConcurrencyTest.php
+      - name: R01 customer revision SQLite compatibility
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+        run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/ReservationSqliteBootstrap.php --log-junit b77-r01-revisions-sqlite.xml tests/Feature/Invoices/TaxInvoiceCustomerRevisionTest.php tests/Feature/Invoices/TaxInvoiceCustomerDetailsAmendmentTest.php tests/Feature/Invoices/TaxInvoiceCustomerRevisionMigrationTest.php
       - name: B7.7 SQLite compatibility
         env:
           DB_CONNECTION: sqlite

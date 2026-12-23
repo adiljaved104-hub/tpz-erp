@@ -1,18 +1,13 @@
 {
   "version": 1,
-  "reason": "Fix QC labels printing with a trailing blank page and add direct serial-named thermal PDF export through the existing scoped document authorization.",
-  "validation": "Verify technician access, rejected incomplete and unrelated selections, filename and QR mapping. Compare Chromium and direct PDF page counts and dimensions for single labels, batches and long serials. Verify current-base protected Staging checks.",
-  "recovery": "Code and template only. No migrations, data edits, dependencies or asset changes. Keep the existing protected release workflow and retain existing QC records and certificate snapshots.",
+  "reason": "Reduce parameter binding and duplicate collection work in bounded Dashboard inventory history reads. Keep scopes, historic coverage, stock quantities and valuation behavior intact.",
+  "validation": "Compare the same scoped SQLite fixture with baseline and candidate. Confirm five history queries, six baseline bindings versus zero candidate bindings, and unchanged valuation and quantity assertions. Existing mandatory workspace CI exercises this regression on MySQL and SQLite. Run locked Pint and the exact release validator.",
+  "recovery": "Code-only read-path change. No migration or data repair. If historical output regresses, stop promotion and review a protected source revert while preserving the ledger and its projections.",
   "files": {
-    "app/Http/Controllers/QcDocumentController.php": {
+    "tests/Feature/Dashboard/InventoryHistoryReadTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "07dd8e6bf734205740add5691327599255c5bd0700fd9bdabbc05f0d69795112"
-    },
-    "tests/Feature/Qc/QcDevicePassportTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "196cba88f52c33fab98a86dab760b59bf1376ae480655117e588b059ee44eb7a"
+      "sha256": "1fe2d4f842b2fd6d7b15e61eb0a65edc572b1abf7ab48671f087f3211c122e70"
     }
   }
 }

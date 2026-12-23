@@ -1,60 +1,13 @@
 {
   "version": 1,
-  "reason": "Consolidated accepted B9 promotion: additive forward-only invoice customer revision history and measured selector processing reduction; preserve current Main hotfix, PDF, permission/scopes, financial/stock/accounting history, Weather and Health.",
-  "validation": "Reuse accepted PR362/MySQL/SQLite/concurrency and PR366 exact-result/query/processing evidence. Focused Main compatibility, exact target/candidate release hashes, mandatory final-head CI/Pint and unchanged Main-specific QA/provenance remain required.",
-  "recovery": "Review only; no Main merge/deployment authorized. One additive empty table, no backfill or old migration changes. Later require fresh supervised Main runtime, real 75\u201390 minute window, paired database/private-storage backup after scoped drain, private recovery and actual protected merge binding. Stop without automatic retry/restore and preserve populated history.",
+  "reason": "Promote the Owner-accepted PR372 dashboard inventory history optimization from Staging. Reduce internal ID bind parameters while preserving quantity, valuation, access, and ledger coverage.",
+  "validation": "Owner accepted Staging merge 8f1cf96f. Ready-event ERP CI 51258456347 passed 21/21, Pint 51258456027 passed, and the identical source/test blobs passed 15 local tests with 66 assertions. Fixture uses five history queries with six baseline bindings and zero candidate bindings. Preserve existing Main workspace coverage and require fresh Main CI/Pint.",
+  "recovery": "Zero migrations, assets, dependencies, or data operations. Later verify protected merge, exact deployed Main baseline, Staging fence and private source/environment/runtime recovery using unchanged release policy. Stop and retain receipts on guard failure. If behavior regresses, review a protected code-only correction or revert without changing historical data.",
   "files": {
-    ".github/workflows/b77-workspaces-qa.yml": {
+    "tests/Feature/Dashboard/InventoryHistoryReadTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "c05da586bada97ba5daccfbfebd58b3f708c577c2f690bd1f9b4fa3d5485392e"
-    },
-    "app/Services/Invoices/TaxInvoiceService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "0af42220192a03e60ad1a510c838eeb72991144263e864ecb4eb81d5e25cd70d"
-    },
-    "database/migrations/2026_12_21_150000_create_tax_invoice_customer_revisions.php": {
-      "kind": "migration",
-      "status": "A",
-      "sha256": "742260451c97e53daa5a0498d82bc3bdafe652d20573129808a365493746321a"
-    },
-    "tests/Feature/Invoices/MarketplaceAutomaticInvoiceTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "1ff80e2ea1eacb0e2d3b4f20386257d3c316c904cacb93d7094fd0085427421d"
-    },
-    "tests/Feature/Invoices/TaxInvoiceCustomerRevisionConcurrencyTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "fa898cd1a1f47de22e4697d54a08a736946b176e1b449b6de5f39f2aa5910a71"
-    },
-    "tests/Feature/Invoices/TaxInvoiceCustomerRevisionMigrationTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "debf5cf831d32c7410e371b9a4b12958f28e020552766e6c2619c4daae8c1df6"
-    },
-    "tests/Feature/Invoices/TaxInvoiceCustomerRevisionTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "d8e3e825ada0f077cf92f0ec4fd8950db95e94f03179b23b62cf6c3db5818bfe"
-    },
-    "tests/Feature/ProductIntelligence/ProductMatchReadPerformanceTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "b51c4ab1e837dc90a97b59c5f121e576b4784ff9b271cfc37a9888d05573a925"
-    },
-    "tests/Support/TaxInvoiceCustomerRevisionWorker.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "7ee0db4d52eccb564ff9b0d60f4fc379f02d4e8e593dca6cb08b756bbb8749e6"
-    }
-  },
-  "migrations": {
-    "database/migrations/2026_12_21_150000_create_tax_invoice_customer_revisions.php": {
-      "upgrade": "Create only the new empty customer revision table with restrictive parent/actor FKs and per-invoice revision/request uniqueness; no existing invoice or business rows changed. Rehearse complete SQLite and MySQL migration chains in disposable CI.",
-      "compatibility": "Existing invoice fields, financial storage, display/PDF, scopes and unkeyed mobile/API calls remain compatible. Separate SQLite upgrade/empty rollback/reapply test preserves legacy rows. Old readers remain compatible; mixed old amendment writers are not supported once revisions exist.",
-      "recovery": "Main review only, no execution authorized. Require fresh exact runtime/baseline and paired database/private-storage backup after old-writer exclusion and scoped drain; preserve populated revisions, stop on failure and use compatible approved forward recovery without automatic restore or history drop."
+      "sha256": "1fe2d4f842b2fd6d7b15e61eb0a65edc572b1abf7ab48671f087f3211c122e70"
     }
   }
 }

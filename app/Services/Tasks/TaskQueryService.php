@@ -167,11 +167,19 @@ class TaskQueryService
     {
         $base = clone $query;
         $base->active();
+        $source = $query->getQuery();
+        $counts = $source->groups === null && $source->limit === null && $source->offset === null
+            ? (clone $base)->reorder()->select('tasks.status')->selectRaw('COUNT(*) AS total')
+                ->groupBy('tasks.status')->toBase()->pluck('total', 'status')
+            : null;
 
         return [
-            'pending' => (clone $base)->whereIn('status', [TaskStatus::Pending->value, TaskStatus::Assigned->value])->count(),
-            'in_progress' => (clone $base)->where('status', TaskStatus::InProgress->value)->count(),
-            'waiting' => (clone $base)->where('status', TaskStatus::Waiting->value)->count(),
+            'pending' => $counts === null ? (clone $base)->whereIn('status', [TaskStatus::Pending->value, TaskStatus::Assigned->value])->count()
+                : (int) ($counts[TaskStatus::Pending->value] ?? 0) + (int) ($counts[TaskStatus::Assigned->value] ?? 0),
+            'in_progress' => $counts === null ? (clone $base)->where('status', TaskStatus::InProgress->value)->count()
+                : (int) ($counts[TaskStatus::InProgress->value] ?? 0),
+            'waiting' => $counts === null ? (clone $base)->where('status', TaskStatus::Waiting->value)->count()
+                : (int) ($counts[TaskStatus::Waiting->value] ?? 0),
             'awaiting_confirmation' => (clone $query)->whereHas('completionSubmissions', fn (Builder $submission) => $submission->where('status', 'pending'))->count(),
             'overdue' => (clone $base)->whereDoesntHave('completionSubmissions', fn (Builder $submission) => $submission->where('status', 'pending'))->whereNotNull('due_at')->where('due_at', '<', now())->count(),
             'due_soon' => (clone $base)->whereBetween('due_at', [now(), now()->addHours(24)])->count(),

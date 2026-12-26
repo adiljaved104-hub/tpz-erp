@@ -1,5 +1,10 @@
 <x-filament-panels::page>
     <div class="mx-auto w-full max-w-3xl space-y-6">
+        @if(\App\Services\Security\Passkeys::enabled(request()))
+            <x-filament::section heading="Passkeys" description="Use a registered device or security key to sign in.">
+                <x-filament::button tag="a" :href="route('auth.passkeys.manage')" outlined>Manage passkeys</x-filament::button>
+            </x-filament::section>
+        @endif
         <x-filament::section heading="Login Email" description="Your login email is the authoritative address for sign-in and authentication codes.">
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <div>

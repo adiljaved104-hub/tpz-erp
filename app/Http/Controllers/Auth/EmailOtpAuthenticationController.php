@@ -11,6 +11,7 @@ use App\Services\AuthenticationOtpService;
 use App\Services\LoginBrandingService;
 use App\Services\Portal\PortalAccess;
 use App\Services\Security\MfaPolicy;
+use App\Services\Security\Passkeys;
 use App\Services\Security\PasswordAgeService;
 use App\Services\Security\WebInactivityService;
 use Illuminate\Http\RedirectResponse;
@@ -41,6 +42,8 @@ class EmailOtpAuthenticationController extends Controller
         $challengeId = $this->issueForEmail($email, AuthenticationOtpPurpose::Login, $request, $challenges);
         $request->session()->put('auth_otp.login_challenge', $challengeId ?? (string) Str::uuid());
         $request->session()->put('auth_otp.login_display_email', $this->maskSubmittedEmail($email));
+        $request->session()->forget(['auth_security.passwordless_mfa_proof', 'passkey.challenge']);
+        $request->session()->put('auth_otp.choose_passkey', Passkeys::enabled($request) && $request->boolean('passkey'));
 
         return redirect()->route('auth.otp.verify')->with('status', self::GENERIC_RESPONSE);
     }
@@ -82,12 +85,17 @@ class EmailOtpAuthenticationController extends Controller
                 ->with('status', 'Your password has expired. Reset it before signing in again.');
         }
 
-        if ($mfaPolicy->requires($user)) {
+        $choosePasskey = $request->session()->pull('auth_otp.choose_passkey') && Passkeys::enabled($request);
+        if ($mfaPolicy->requires($user) || $choosePasskey) {
             $request->session()->forget('auth_otp.login_challenge');
             $request->session()->put('auth_security.passwordless_mfa_proof', [
                 'user_id' => $user->id,
                 'expires_at' => now()->addMinutes(AuthenticationOtpService::EXPIRY_MINUTES)->timestamp,
             ]);
+
+            if ($choosePasskey) {
+                return redirect()->route('auth.passkeys.login');
+            }
 
             return redirect()->route('filament.admin.auth.login')
                 ->with('status', 'Enter your password to complete secure sign-in.');

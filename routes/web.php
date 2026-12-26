@@ -4,6 +4,7 @@ use App\Http\Controllers\AiAssistantController;
 use App\Http\Controllers\Api\Mobile\V1\ReturnEvidenceController;
 use App\Http\Controllers\Auth\EmailOtpAuthenticationController;
 use App\Http\Controllers\Auth\LoginBrandingAssetController;
+use App\Http\Controllers\Auth\PasskeyController;
 use App\Http\Controllers\Auth\WebSessionActivityController;
 use App\Http\Controllers\IssueReportController;
 use App\Http\Controllers\ProductImageController;
@@ -78,6 +79,9 @@ Route::middleware(['auth', EnforceWebSecurityPolicy::class])->group(function ():
 });
 
 Route::middleware(['guest', 'panel:admin'])->group(function (): void {
+    Route::get('/admin/login/passkey', [PasskeyController::class, 'login'])->name('auth.passkeys.login');
+    Route::post('/admin/login/passkey/start', [PasskeyController::class, 'start'])->middleware('throttle:10,1')->block()->name('auth.passkeys.start');
+    Route::post('/admin/login/passkey/finish', [PasskeyController::class, 'finish'])->middleware('throttle:10,1')->block()->name('auth.passkeys.finish');
     Route::get('/admin/login/email-otp', [EmailOtpAuthenticationController::class, 'requestLogin'])->name('auth.otp.request');
     Route::post('/admin/login/email-otp', [EmailOtpAuthenticationController::class, 'sendLogin'])->name('auth.otp.send');
     Route::get('/admin/login/email-otp/verify', [EmailOtpAuthenticationController::class, 'verifyLoginForm'])->name('auth.otp.verify');
@@ -90,6 +94,14 @@ Route::middleware(['guest', 'panel:admin'])->group(function (): void {
     Route::post('/admin/forgot-password/resend', [EmailOtpAuthenticationController::class, 'resendPasswordReset'])->name('auth.password.resend');
     Route::get('/admin/reset-password', [EmailOtpAuthenticationController::class, 'resetPasswordForm'])->name('auth.password.reset');
     Route::post('/admin/reset-password', [EmailOtpAuthenticationController::class, 'resetPassword'])->name('auth.password.update');
+});
+
+Route::middleware(['auth', EnforceWebSecurityPolicy::class, 'panel:admin', 'throttle:10,1'])->prefix('admin/security/passkeys')->name('auth.passkeys.')->controller(PasskeyController::class)->group(function (): void {
+    Route::get('/', 'manage')->name('manage');
+    Route::post('/authorize', 'authorizeChange')->block()->name('authorize');
+    Route::post('/enroll', 'enroll')->block()->name('enroll');
+    Route::post('/save', 'save')->block()->name('save');
+    Route::post('/remove', 'remove')->block()->name('remove');
 });
 
 // Legacy Dashboard bookmarks resolve to the single New ERP Dashboard.

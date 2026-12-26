@@ -17,6 +17,8 @@ use App\Services\AuthenticationOtpService;
 use App\Services\LoginBrandingService;
 use App\Services\Notifications\EmailConfigurationService;
 use App\Services\TwoFactorService;
+use DOMDocument;
+use DOMXPath;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Events\NotificationSending;
@@ -150,7 +152,7 @@ class BrandedOtpAuthenticationTest extends TestCase
 
         $response = $this->get(route('auth.otp.verify'))
             ->assertOk()
-            ->assertSee('It expires in 5 minutes.')
+            ->assertSee('This code expires in 5 minutes.')
             ->assertSee('Resend code in 60s')
             ->assertSee('name="code"', false)
             ->assertSee('aria-label="Digit 1 of 6"', false)
@@ -172,6 +174,33 @@ class BrandedOtpAuthenticationTest extends TestCase
         $this->post(route('auth.otp.resend'))->assertRedirect();
         $this->assertDatabaseCount('authentication_otp_challenges', 2);
         $this->get(route('auth.otp.verify'))->assertOk()->assertSee('Resend code in 60s');
+    }
+
+    public function test_verify_and_resend_buttons_target_separate_csrf_protected_forms_in_both_flows(): void
+    {
+        Notification::fake();
+        $user = $this->user();
+
+        foreach (['auth.otp', 'auth.password'] as $prefix) {
+            $this->post(route($prefix.'.send'), ['email' => $user->email])
+                ->assertRedirect(route($prefix.'.verify'));
+
+            $response = $this->get(route($prefix.'.verify'))->assertOk();
+            $document = new DOMDocument;
+            $this->assertTrue($document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET));
+            $xpath = new DOMXPath($document);
+            $verify = '//form[@id="tpz-auth-otp-verify" and @method="POST"]';
+            $resend = $verify.'/following-sibling::div/form[@method="POST"]';
+
+            $this->assertSame(route($prefix.'.verify.submit'), $xpath->evaluate('string('.$verify.'/@action)'));
+            $this->assertSame(route($prefix.'.resend'), $xpath->evaluate('string('.$resend.'/@action)'));
+            $this->assertSame(1.0, $xpath->evaluate('count('.$verify.'//input[@name="code"])'));
+            $this->assertSame(0.0, $xpath->evaluate('count('.$resend.'//input[@name="code"])'));
+            $this->assertSame(1.0, $xpath->evaluate('count('.$verify.'//input[@name="_token"])'));
+            $this->assertSame(1.0, $xpath->evaluate('count('.$resend.'//input[@name="_token"])'));
+            $this->assertSame(1.0, $xpath->evaluate('count('.$verify.'/following-sibling::button[@type="submit" and @form="tpz-auth-otp-verify" and contains(normalize-space(.), "Verify Code")])'));
+            $this->assertSame(1.0, $xpath->evaluate('count('.$resend.'//button[@type="submit" and not(@form) and contains(normalize-space(.), "Resend Code")])'));
+        }
     }
 
     public function test_public_authentication_pages_use_only_tpz_branding(): void

@@ -248,10 +248,8 @@ class OrderAmendmentService
                 $external = trim((string) $data['external_order_number']) ?: null;
                 if ($external !== $order->external_order_number) {
                     $hash = $this->externalIdentity->hash($order->marketplace_platform_id, $external);
-                    $duplicate = $hash !== null
-                        ? Order::query()->where('external_identity_hash', $hash)->where('id', '!=', $order->id)->exists()
-                        : ($this->isWebSalesOrder($order) && Order::query()->webSales()->where('external_order_number', $external)->where('id', '!=', $order->id)->exists());
-                    if ($duplicate) {
+                    $this->externalIdentity->assertAvailableForPosting($order->marketplace_platform_id, $hash, $order->id);
+                    if ($hash === null && $this->isWebSalesOrder($order) && Order::query()->webSales()->where('external_order_number', $external)->where('id', '!=', $order->id)->exists()) {
                         throw ValidationException::withMessages(['external_order_number' => 'This external order number already belongs to another Order in the same sales channel.']);
                     }
                     $this->line($amendment, null, 'external_order_number', $order->external_order_number, $external);
@@ -373,7 +371,7 @@ class OrderAmendmentService
                     if ($delta > 0) {
                         if ($canSelectSources && empty($change['allocation_sources'])) {
                             throw ValidationException::withMessages([
-                                'items' => "{$item->sku} — Select an additional Stock Source for the {$delta}-unit increase.",
+                                'items' => "{$item->sku} â€” Select an additional Stock Source for the {$delta}-unit increase.",
                             ]);
                         }
                         $stock = ProductInventory::query()->lockForUpdate()->findOrFail($reservation->product_inventory_id);
@@ -431,9 +429,7 @@ class OrderAmendmentService
                 $external = trim((string) $data['external_order_number']) ?: null;
                 if ($external !== $order->external_order_number) {
                     $hash = $this->externalIdentity->hash($order->marketplace_platform_id, $external);
-                    if ($hash !== null && Order::query()->where('external_identity_hash', $hash)->where('id', '!=', $order->id)->exists()) {
-                        throw ValidationException::withMessages(['external_order_number' => 'This external order number already belongs to another Order on this Platform.']);
-                    }
+                    $this->externalIdentity->assertAvailableForPosting($order->marketplace_platform_id, $hash, $order->id);
                     $this->line($amendment, null, 'external_order_number', $order->external_order_number, $external);
                     $order->forceFill(['external_order_number' => $external, 'external_identity_hash' => $hash])->save();
                 }

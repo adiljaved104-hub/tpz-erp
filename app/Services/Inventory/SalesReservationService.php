@@ -11,6 +11,7 @@ use App\Enums\InventoryReservationKind;
 use App\Enums\InventoryReservationStatus;
 use App\Enums\OrderPermission;
 use App\Enums\OrderStatus;
+use App\Models\MarketplacePlatform;
 use App\Models\Order;
 use App\Models\OrderStatusEvent;
 use App\Models\ProductInventory;
@@ -19,6 +20,7 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Authorization\OrderAuthorization;
+use App\Services\Orders\ExternalOrderIdentityService;
 use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Orders\OrderService;
 use App\Services\Orders\OrderUpgradePlanningService;
@@ -38,6 +40,7 @@ class SalesReservationService
         private readonly InventoryAuthorization $inventoryAuthorization,
         private readonly OrderAuthorization $orderAuthorization,
         private readonly OrderService $orders,
+        private readonly ExternalOrderIdentityService $externalIdentity,
         private readonly OrderUpgradePlanningService $upgrades,
         private readonly InventoryService $inventory,
         private readonly InventoryAllocationService $allocations,
@@ -102,6 +105,7 @@ class SalesReservationService
                     return $this->existing($previous, $actor, $fingerprint);
                 }
                 $this->orders->validateReservationForm($data, $actor);
+                $this->externalIdentity->assertAvailableForPosting($data->platformId, $validated['external_identity_hash']);
                 $inventories = ProductInventory::query()->where('warehouse_id', $data->warehouseId)
                     ->whereIn('product_id', array_column($requirements, 'product'))
                     ->orderBy('product_id')->lockForUpdate()->get()->keyBy('product_id');
@@ -172,6 +176,9 @@ class SalesReservationService
 
         try {
             return DB::transaction(function () use ($id, $actor, $data, $reference): Order {
+                if ($data->platformId !== null && filled($data->externalOrderNumber)) {
+                    MarketplacePlatform::query()->lockForUpdate()->findOrFail($data->platformId);
+                }
                 $group = $this->visible($actor)->lockForUpdate()->findOrFail($id);
                 if ($group->converted_order_id !== null) {
                     return $this->convertedOrder($group, $actor);
@@ -216,6 +223,12 @@ class SalesReservationService
                     }
                 }
 
+                if ($group->open_external_identity_hash !== $this->externalIdentity->hash($data->platformId, $data->externalOrderNumber)) {
+                    $this->incompleteHold();
+                }
+                // Transfer only this locked group's identity. A failed draft rolls it back with the holds.
+                $group->open_external_identity_hash = null;
+                $group->save();
                 $order = $this->orders->saveDraft($data, $actor, preallocatedReference: $reference);
                 $this->orderAuthorization->authorize($actor, OrderPermission::Reserve, $order);
                 $items = $order->items()->with('upgradeSelection')->get()->keyBy('line_number');
@@ -242,7 +255,7 @@ class SalesReservationService
                     'context' => ['sales_reservation_id' => $group->id],
                     'created_at' => now(),
                 ]);
-                $group->forceFill(['converted_order_id' => $order->id, 'open_external_identity_hash' => null])->save();
+                $group->forceFill(['converted_order_id' => $order->id])->save();
                 $this->activity->log('sales_reservation.converted', $actor, $group, ['order_id' => $order->id, 'order_reference' => $order->reference]);
 
                 return $order;

@@ -30,6 +30,7 @@ use App\Services\Orders\OrderService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\Support\ResponsibilityTestFoundation;
 use Tests\TestCase;
@@ -72,7 +73,25 @@ class SalesReservationTest extends TestCase
         $this->assertFalse($service->visible($handler)->whereKey($group->id)->exists());
 
         $before = StockMovement::count();
+        $duplicate = new SaveAndReserveOrderData(
+            $first->warehouse_id, $platform->id, ' '.strtolower($data->externalOrderNumber).' ', $data->orderDate,
+            $owner->employee->id, null, [new OrderItemData($second->product_id, 1, '150.00')], (string) Str::uuid(),
+        );
+        foreach (['saveDraft', 'saveAndReserve', 'saveAsShipped'] as $action) {
+            try {
+                app(OrderService::class)->{$action}($duplicate, $owner);
+                $this->fail('A normal order reused a marketplace number held by a Sales Reservation.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey('external_order_number', $exception->errors());
+            }
+        }
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame($before, StockMovement::count());
+        $this->assertSame([2, 1], [$first->fresh()->reserved_quantity, $second->fresh()->reserved_quantity]);
+
         $order = $service->convert($group->id, $owner);
+        $this->assertNull($group->fresh()->open_external_identity_hash);
+        $this->assertNotNull($order->external_identity_hash);
         $this->assertSame($order->id, $service->convert($group->id, $owner)->id);
         $this->assertSame(OrderStatus::Reserved, $order->status);
         $this->assertSame($handler->employee->id, $order->handled_by_employee_id);

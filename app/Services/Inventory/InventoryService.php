@@ -194,6 +194,7 @@ class InventoryService
         $inventoryForAuthorization = ProductInventory::query()->findOrFail($validated['product_inventory_id']);
         $this->authorization->authorize($actor, InventoryPermission::Reserve, $inventoryForAuthorization);
         $metadata = $manual ? app(ManualReservationMetadata::class)->validate($data, $actor, $inventoryForAuthorization) : [];
+        abort_unless($data->allocationSources === null || ($manual && $this->allocationLedger->canSelectOrderSources($actor)), 403);
 
         if ($existing = InventoryReservation::query()->where('idempotency_key', $validated['idempotency_key'])->first()) {
             if ($existing->product_inventory_id !== $validated['product_inventory_id']
@@ -203,6 +204,7 @@ class InventoryService
                     || ($data->reservationDate !== null && $existing->reservation_date?->toDateString() !== $data->reservationDate)
                     || $existing->selling_price !== ($metadata['selling_price'] ?? null)))
                 || ($manual && $existing->external_order_number !== ($metadata['external_order_number'] ?? null))
+                || ! $this->matchesReservationSources($existing, $data->allocationSources)
                 || ($manual && ((int) $existing->reserved_by_user_id !== (int) $actor->id || ! str_starts_with((string) $existing->reservation_key, ManualStockReservationService::KEY_PREFIX)))) {
                 throw new DuplicateInventoryPostingException('The Reservation idempotency key belongs to a different request.');
             }
@@ -227,6 +229,7 @@ class InventoryService
                     || ($data->reservationDate !== null && $existing->reservation_date?->toDateString() !== $data->reservationDate)
                     || $existing->selling_price !== ($metadata['selling_price'] ?? null)
                     || $existing->external_order_number !== ($metadata['external_order_number'] ?? null)
+                    || ! $this->matchesReservationSources($existing, $data->allocationSources)
                     || ! str_starts_with((string) $existing->reservation_key, ManualStockReservationService::KEY_PREFIX)) {
                     throw new DuplicateInventoryPostingException('The Reservation idempotency key belongs to a different request.');
                 }
@@ -253,7 +256,10 @@ class InventoryService
                 'reserved_by_user_id' => $actor->id,
                 'reserved_at' => now(),
             ]);
-            if ($manual) {
+            if ($data->allocationSources !== null) {
+                abort_unless($this->allocationLedger->canSelectOrderSources($actor), 403);
+                $this->allocationLedger->reserveExact($reservation, $data->allocationSources, $actor, manualOrderSelection: true);
+            } elseif ($manual) {
                 $this->allocationLedger->reserveManual($reservation, $actor);
             }
             if ($allocation !== null) {
@@ -287,6 +293,19 @@ class InventoryService
 
             return new InventoryMutationResult($inventory->refresh(), collect([$movement]), $reservation);
         }, 5);
+    }
+
+    private function matchesReservationSources(InventoryReservation $reservation, ?array $sources): bool
+    {
+        if ($sources === null) {
+            return true;
+        }
+
+        $held = $reservation->allocationLines()->pluck('quantity', 'account_id')->map(fn ($quantity): int => (int) $quantity)->all();
+        ksort($held);
+        ksort($sources);
+
+        return $held === $sources;
     }
 
     public function release(InventoryReservation $reservation, ReleaseReservationData $data, User $actor, bool $manual = false): InventoryMutationResult

@@ -1,13 +1,70 @@
 {
   "version": 1,
-  "reason": "Reduce parameter binding and duplicate collection work in bounded Dashboard inventory history reads. Keep scopes, historic coverage, stock quantities and valuation behavior intact.",
-  "validation": "Compare the same scoped SQLite fixture with baseline and candidate. Confirm five history queries, six baseline bindings versus zero candidate bindings, and unchanged valuation and quantity assertions. Existing mandatory workspace CI exercises this regression on MySQL and SQLite. Run locked Pint and the exact release validator.",
-  "recovery": "Code-only read-path change. No migration or data repair. If historical output regresses, stop promotion and review a protected source revert while preserving the ledger and its projections.",
+  "reason": "Add a permission-scoped Sales Workspace form that saves multi-line temporary stock holds and converts the original base and upgrade holds together into one Sales Order.",
+  "validation": "Run locked Pint, the additive migration chain, grouped reservation tests on disposable SQLite and MySQL, and the mandatory protected CI. Cover the Sales popup, rollback, original sources, conversion, release, and configured component fulfillment.",
+  "recovery": "Run preflight for exactly one migration and a verified database backup under the existing guarded deployment process. If a defect is found after use, preserve the ledger and resolve open groups before changing code or schema.",
   "files": {
-    "tests/Feature/Dashboard/InventoryHistoryReadTest.php": {
+    ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "1fe2d4f842b2fd6d7b15e61eb0a65edc572b1abf7ab48671f087f3211c122e70"
+      "sha256": "3950c4f3c819657219f98647370db9c9a3c1c00cf4abab94946688821ad199db"
+    },
+    "app/Providers/AppServiceProvider.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2f305787e7ea75745ec181f506c37d0082c7e4af2f8c645c68d36e7417ae4d4d"
+    },
+    "app/Services/Inventory/InventoryReadService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "dcdc3896813b2463e55aa5c1794ca94fe5c8e5d5442745e22fb2932acba2e486"
+    },
+    "app/Services/Inventory/InventoryService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "cc0996e21b484c0f494c61461d6569d6ef184c4630373512082c18239af6e025"
+    },
+    "app/Services/Inventory/ManualStockReservationService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "c47f0a4dcf0cde6992942a6b5501cb6f864ee6595d403e03c7de7935012bfe4b"
+    },
+    "app/Services/Inventory/SalesReservationService.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "5d42cf3e4f20b7dbaae71e209f2d88c4da2b7eaffab2f809183b9d6ec87485c6"
+    },
+    "app/Services/Orders/OrderResponsibilityScopeService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "6171551b594e3acd3393193aa6c619aa3fb7e16840fa70d21e5c38d06b11d40b"
+    },
+    "app/Services/Orders/OrderService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "52b8096bd19376dea17841b92852938ab93470732e3b97c9f2200da05ac60767"
+    },
+    "database/migrations/2026_12_23_140000_create_sales_reservations.php": {
+      "kind": "migration",
+      "status": "A",
+      "sha256": "cae8ba0a3dd6eda7befc6d6e4ea69e31ba014c8610d801a23fb8632e7576ac15"
+    },
+    "tests/Feature/Inventory/SalesReservationTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "dbce3d201a31a06e8049ed2b5e5004903a9bc324ce90c58e6eb2a19d38803f46"
+    },
+    "tests/Feature/Upgrades/OrderUpgradeExecutionTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "80302a401284fb9643d84c1e1b155f2a010c7d1307850921090860a613b34346"
+    }
+  },
+  "migrations": {
+    "database/migrations/2026_12_23_140000_create_sales_reservations.php": {
+      "upgrade": "Create the Sales Reservation header and add nullable links and an index to existing inventory holds. No backfill or balance adjustment.",
+      "compatibility": "Use native nullable additions for SQLite to retain the legacy inline unique keys. MySQL uses a nullable foreign key with indexed group membership.",
+      "recovery": "Use a verified pre-deployment backup and stop reservation creation if preflight fails. Review open groups before any code rollback. Never drop grouped holds or force a production down migration."
     }
   }
 }

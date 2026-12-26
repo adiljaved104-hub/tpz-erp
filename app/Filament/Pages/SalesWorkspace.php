@@ -45,6 +45,7 @@ use App\Services\BusinessTimezone;
 use App\Services\Dashboard\DashboardTrendSeries;
 use App\Services\Dashboard\ErpDashboardService;
 use App\Services\Inventory\InventoryReadService;
+use App\Services\Inventory\SalesReservationService;
 use App\Services\Invoices\MarketplaceOrderInvoiceService;
 use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\Navigation\WorkspaceRecordPreviewService;
@@ -280,6 +281,31 @@ class SalesWorkspace extends Page
                     app(OrderAmendmentService::class)->correctShipped($order, $data, auth()->user());
                     Notification::make()->success()->title('Post-shipment correction recorded')->send();
                 }),
+            Action::make('createSalesReservation')
+                ->label('Sales Reservation')
+                ->modalHeading('Sales Reservation')
+                ->modalWidth('7xl')
+                ->extraModalWindowAttributes(['class' => 'tpz-sales-entry-modal tpz-b74-sales-order-modal'])
+                ->modalDescription('Hold the selected stock at this warehouse. Convert the reservation to an order when ready.')
+                ->modalSubmitActionLabel('Save Reservation')
+                ->schema(OrderForm::components(reservation: true))
+                ->authorize(fn (): bool => self::canCreateSalesReservation())
+                ->action(function (array $data, Schema $schema): void {
+                    abort_unless(self::canCreateSalesReservation(), 403);
+                    try {
+                        $reservation = app(SalesReservationService::class)->create(self::workspaceOrderData($data), auth()->user());
+                    } catch (ValidationException $exception) {
+                        OrderForm::surfaceCreationValidation($this, $schema, $exception);
+                        throw (new Halt)->rollBackDatabaseTransaction();
+                    } catch (InventoryInvariantException $exception) {
+                        OrderForm::surfaceCreationValidation($this, $schema, ValidationException::withMessages(['items' => $exception->getMessage()]));
+                        throw (new Halt)->rollBackDatabaseTransaction();
+                    }
+
+                    $this->setTab('reservations');
+                    $this->dispatch('workspace-stock-changed');
+                    Notification::make()->success()->title('Sales Reservation saved')->body($reservation->reference)->send();
+                }),
             Action::make('createSalesOrder')
                 ->label('Create Sales Order')
                 ->modalHeading('Create Sales Order')
@@ -320,32 +346,7 @@ class SalesWorkspace extends Page
                             ]);
                         }
 
-                        $items = collect($data['items'] ?? [])->values()->map(fn (array $item): OrderItemData => new OrderItemData(
-                            productId: (int) $item['product_id'],
-                            quantity: (int) $item['quantity'],
-                            sellingPrice: (string) $item['selling_price'],
-                            discountTotal: (string) ($item['discount_total'] ?? '0.00'),
-                            vatRate: (string) ($item['vat_rate'] ?? '0.0000'),
-                            notes: $item['notes'] ?? null,
-                            salesConfigurationId: filled($item['sales_configuration_id'] ?? null) ? (int) $item['sales_configuration_id'] : null,
-                            upgradeRecipeId: filled($item['upgrade_recipe_id'] ?? null) ? (int) $item['upgrade_recipe_id'] : null,
-                            allocationSources: self::workspaceAllocationSources($item['allocation_sources'] ?? []),
-                            invoiceDescription: $item['invoice_description'] ?? null,
-                        ))->all();
-
-                        $dto = new SaveAndReserveOrderData(
-                            warehouseId: (int) $data['warehouse_id'],
-                            platformId: filled($data['marketplace_platform_id'] ?? null) ? (int) $data['marketplace_platform_id'] : null,
-                            externalOrderNumber: $data['external_order_number'] ?? null,
-                            orderDate: (string) $data['order_date'],
-                            handledByEmployeeId: filled($data['handled_by_employee_id'] ?? null) ? (int) $data['handled_by_employee_id'] : null,
-                            notes: $data['notes'] ?? null,
-                            items: $items,
-                            idempotencyKey: (string) $data['idempotency_key'],
-                            invoiceCustomerName: $data['invoice_customer_name'] ?? null,
-                            invoiceCustomerAddress: $data['invoice_customer_address'] ?? null,
-                            invoiceCustomerTrn: $data['invoice_customer_trn'] ?? null,
-                        );
+                        $dto = self::workspaceOrderData($data);
 
                         OrderForm::validateCreationStockSources($dto, $user, true);
 
@@ -405,6 +406,36 @@ class SalesWorkspace extends Page
         return $order;
     }
 
+    private static function workspaceOrderData(array $data): SaveAndReserveOrderData
+    {
+        $items = collect($data['items'] ?? [])->values()->map(fn (array $item): OrderItemData => new OrderItemData(
+            productId: (int) $item['product_id'],
+            quantity: (int) $item['quantity'],
+            sellingPrice: (string) $item['selling_price'],
+            discountTotal: (string) ($item['discount_total'] ?? '0.00'),
+            vatRate: (string) ($item['vat_rate'] ?? '0.0000'),
+            notes: $item['notes'] ?? null,
+            salesConfigurationId: filled($item['sales_configuration_id'] ?? null) ? (int) $item['sales_configuration_id'] : null,
+            upgradeRecipeId: filled($item['upgrade_recipe_id'] ?? null) ? (int) $item['upgrade_recipe_id'] : null,
+            allocationSources: self::workspaceAllocationSources($item['allocation_sources'] ?? []),
+            invoiceDescription: $item['invoice_description'] ?? null,
+        ))->all();
+
+        return new SaveAndReserveOrderData(
+            warehouseId: (int) $data['warehouse_id'],
+            platformId: filled($data['marketplace_platform_id'] ?? null) ? (int) $data['marketplace_platform_id'] : null,
+            externalOrderNumber: $data['external_order_number'] ?? null,
+            orderDate: (string) $data['order_date'],
+            handledByEmployeeId: filled($data['handled_by_employee_id'] ?? null) ? (int) $data['handled_by_employee_id'] : null,
+            notes: $data['notes'] ?? null,
+            items: $items,
+            idempotencyKey: (string) $data['idempotency_key'],
+            invoiceCustomerName: $data['invoice_customer_name'] ?? null,
+            invoiceCustomerAddress: $data['invoice_customer_address'] ?? null,
+            invoiceCustomerTrn: $data['invoice_customer_trn'] ?? null,
+        );
+    }
+
     private static function workspaceAllocationSources(array $rows): ?array
     {
         $sources = collect($rows)
@@ -412,6 +443,13 @@ class SalesWorkspace extends Page
             ->mapWithKeys(fn (array $row): array => [(int) $row['account_id'] => (int) $row['quantity']])->all();
 
         return $sources === [] ? null : $sources;
+    }
+
+    public static function canCreateSalesReservation(): bool
+    {
+        $actor = auth()->user();
+
+        return $actor instanceof User && self::canAccess() && app(SalesReservationService::class)->canCreate($actor);
     }
 
     public static function canAccess(): bool

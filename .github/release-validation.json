@@ -1,13 +1,55 @@
 {
   "version": 1,
-  "reason": "Separate Verify and Resend forms for web OTP login and password recovery. Runtime template: resources/views/auth/otp-verify.blade.php SHA256 01c3b019108ef4da1d986ac9fdc0fb180b4e6ea5a11f7a889d4f6ece65c84e4a. The files map covers protected paths only per scripts/ci/validate_release.py.",
-  "validation": "Check both rendered verification and resend POST targets, form ownership and CSRF fields, then require protected CI and Pint.",
-  "recovery": "Verify private source, environment and runtime recovery under both locks. Stop on failure, no automatic retry or restore. No migrations or business data edits.",
+  "reason": "Staging-only WebAuthn login and self-service enrollment; preserve privileged and opt-in email MFA, password fallback and recovery. Other runtime paths: resources/views/auth/otp-request.blade.php 3b5a700b4970e14f9efeefa17a24d33ea32e85fd7a60a15fc74a9ce20d98d5e2; resources/views/filament/auth/login-alternatives.blade.php 9f1c60e5edb232d811c9926fc31fe3395c1ed7a4a06e099f43e91afff06dba1e; resources/views/filament/auth/login-branding.blade.php 34d542c71b6f0951ecbc06caef8242f978f5e1d985eb1ab848cff149224ec1a2; resources/views/filament/pages/security.blade.php 216497a702aa576a2a73daf92cc28e03cc69671fada358eda125ba9406bd8c54; app/Models/UserPasskey.php 013cbe67bfe94a95cff8338d3bb86e0ed8b34f53903bf90770e26d30a9419287; app/Services/Security/Passkeys.php c09e01eb739656a4e87d4f7e67c7e13ff3dfadb9d253d1e35628ba18fa7f80ab; public/js/erp-passkeys.js a24d87a8ef63700fce59b6d6e4455df58503a54c1e8202314c803b5c565f7bfa; resources/views/auth/passkeys.blade.php e99d201a99f8740b4c8043b90ab2acb047fc27310a3b32e0f65712b3da5dc741",
+  "validation": "Disposable SQLite signed registration and assertion checks, role and OTP binding, wrong origin, UV, replay and password rotation. Include tests in the existing authentication CI job, with Pint and full release gates.",
+  "recovery": "Keep disabled outside the exact Staging HTTPS origin. Require verified code, database, runtime and private storage recovery before any deployment; preserve enrolled keys and use forward recovery only.",
   "files": {
-    "tests/Feature/Authentication/BrandedOtpAuthenticationTest.php": {
+    ".github/workflows/enterprise-auth-staging-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "7fa3e8d81c3d474887d66bc976d7ce6e52e6e5a8baf633594a759fa52c12f660"
+      "sha256": "29f40b65ce23a4223f3020e8d37a2a58fd708226d3b07fc21d1db288269fb6db"
+    },
+    "app/Http/Controllers/Auth/EmailOtpAuthenticationController.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "ce6b8b0013b59ade6f07376ac821826e9759080a5297fb28df29d3163742c40a"
+    },
+    "composer.json": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "06b1854f121662700addf245b485626d10cbad8bf114b0c400ba6e46afff26fd"
+    },
+    "composer.lock": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "6c20e8e1f5092bd67f2ee1bf60908d61437746517a5a832b0c7d7cab84100ed8"
+    },
+    "routes/web.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "e646abedd7d4763dc5c3a96510f36f91c5f4eb6a32f558e35efaa734b67a2023"
+    },
+    "app/Http/Controllers/Auth/PasskeyController.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "b1c90ddac8c912edeec5c57f4bafac8bafe511eab21eaa6fccbc940dfd60349d"
+    },
+    "database/migrations/2026_12_26_120000_create_user_passkeys_table.php": {
+      "kind": "migration",
+      "status": "A",
+      "sha256": "359afac8211943206f813349ca5393309ea461d84263f4420d6a48011ed57bc4"
+    },
+    "tests/Feature/Authentication/PasskeyAuthenticationTest.php": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "3d1e1f7624113a55f23acb04c9837944a5884128e1daf5d311022e9246b52a4d"
+    }
+  },
+  "migrations": {
+    "database/migrations/2026_12_26_120000_create_user_passkeys_table.php": {
+      "upgrade": "Create only an empty user_passkeys table with user FK and unique credential digest. No existing employee, account or OTP rows changed.",
+      "compatibility": "Existing sign-in flows do not require passkeys. Test the additive table on disposable SQLite and MySQL before deployment.",
+      "recovery": "Never drop a populated credential table. Preserve recovery materials and use a reviewed forward correction if required."
     }
   }
 }

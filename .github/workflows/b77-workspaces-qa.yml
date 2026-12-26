@@ -79,6 +79,8 @@ jobs:
           npm run build
       - name: B7.7 entry points, dates, confirmation, invoices and scopes (MySQL)
         run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b77-workspaces-mysql.xml tests/Feature/Dashboard/DashboardB77Test.php tests/Feature/Dashboard/KpiSparklinePresentationTest.php tests/Feature/Dashboard/InventoryHistoryTest.php tests/Feature/Dashboard/InventoryHistoryReadTest.php tests/Feature/Dashboard/DashboardB74Test.php tests/Feature/Navigation/NativeWorkspacesTest.php tests/Feature/Navigation/WorkspaceB7AdaptersTest.php tests/Feature/Orders/OrderFilamentTest.php tests/Feature/Orders/OrderFulfillmentLocationTest.php
+      - name: Grouped Sales Reservation and upgrade holds (MySQL)
+        run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --filter 'SalesReservationTest|test_sales_reservation_adopts' --log-junit b77-sales-reservations-mysql.xml tests/Feature/Inventory/SalesReservationTest.php tests/Feature/Upgrades/OrderUpgradeExecutionTest.php
       - name: Staging H3 runtime regressions
         if: github.base_ref != 'main' && github.ref_name != 'main'
         run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b77-h3-mysql.xml tests/Feature/Navigation/WorkspaceRecordDialogRuntimeTest.php tests/Feature/Navigation/SalesOverviewReferenceTest.php

@@ -35,7 +35,7 @@ class ManualStockReservationService
 
     public function isManual(InventoryReservation $record): bool
     {
-        if ($record->order_item_id !== null || $record->order_item_upgrade_selection_id !== null
+        if ($record->sales_reservation_id !== null || $record->order_item_id !== null || $record->order_item_upgrade_selection_id !== null
             || $record->upgrade_recipe_line_id !== null
             || StockTransferReservation::query()->where('inventory_reservation_id', $record->id)->exists()) {
             return false;

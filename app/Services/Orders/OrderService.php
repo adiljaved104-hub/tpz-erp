@@ -163,6 +163,18 @@ class OrderService
         }
     }
 
+    /** Validate the shared sales form without creating an Order or moving stock. */
+    public function validateReservationForm(SaveAndReserveOrderData $data, User $actor): array
+    {
+        $this->authorization->authorize($actor, OrderPermission::Create);
+        $this->authorization->authorize($actor, OrderPermission::Reserve);
+        $this->authorization->authorize($actor, OrderPermission::EditSellingPrice);
+        $validated = $this->validate($data, $actor);
+        $this->totals->calculate($data->items);
+
+        return $validated;
+    }
+
     public function saveAndReserve(SaveAndReserveOrderData $data, User $actor): Order
     {
         $this->authorization->authorize($actor, OrderPermission::Create);

@@ -52,7 +52,7 @@ class OrderForm
     }
 
     /** Shared single source for full-page and in-workspace Order creation. */
-    public static function components(): array
+    public static function components(bool $reservation = false): array
     {
         return [
             Section::make('Order Details')->icon('heroicon-o-document-text')->extraAttributes(['class' => 'tpz-b6-order-section'])->schema([
@@ -63,9 +63,9 @@ class OrderForm
                     ->searchable()->live()
                     ->afterStateUpdated(fn ($state, Get $get, Set $set): mixed => self::platformChanged($state, $get, $set)),
                 Select::make('warehouse_id')
-                    ->label('Fulfilled From')
-                    ->placeholder('Select the warehouse that shipped the products')
-                    ->helperText('Stock is deducted from this warehouse when you save the shipment.')
+                    ->label($reservation ? 'Reserve From' : 'Fulfilled From')
+                    ->placeholder($reservation ? 'Select a warehouse to reserve from' : 'Select the warehouse that shipped the products')
+                    ->helperText($reservation ? 'The stock stays at this warehouse until shipment.' : 'Stock is deducted from this warehouse when you save the shipment.')
                     ->options(fn (Get $get): array => app(OrderFulfillmentLocationService::class)->options(
                         filled($get('marketplace_platform_id')) ? (int) $get('marketplace_platform_id') : null,
                     ))
@@ -154,7 +154,7 @@ class OrderForm
                             ->label('Stock Source / Consume From')
                             ->visible(fn (): bool => auth()->user() instanceof User && app(InventoryAllocationService::class)->canSelectOrderSources(auth()->user()))
                             ->dehydrated(fn (): bool => auth()->user() instanceof User && app(InventoryAllocationService::class)->canSelectOrderSources(auth()->user()))
-                            ->helperText('Select the allocation source for shipment.')
+                            ->helperText($reservation ? 'Select the authorized allocation to hold.' : 'Select the allocation source for shipment.')
                             ->schema([
                                 Select::make('account_id')
                                     ->label('Allocation Source')
@@ -247,16 +247,18 @@ class OrderForm
             Section::make('Notes')->schema([
                 Textarea::make('notes')->hiddenLabel()->placeholder('Enter notes (optional)')->maxLength(5000)->rows(2),
             ])->icon('heroicon-o-pencil-square')->extraAttributes(['class' => 'tpz-b6-order-section'])->compact(),
-            Section::make('QC Override')
-                ->visible(fn (Get $get, Set $set): bool => self::clearIneligibleOverride($get, $set))
-                ->schema([
-                    Textarea::make('qc_override_reason')->label('QC Override Reason')->maxLength(2000),
-                    Checkbox::make('confirm_qc_override')->label('I confirm QC assignment / QR requirements are waived and physical stock will be deducted'),
-                ]),
-            Checkbox::make('confirm_physical_shipment')->label('I confirm the products physically left the selected Fulfilled From warehouse')
-                ->visible(fn (Get $get): bool => ! self::containsRenewed($get('items') ?? [])),
-            Placeholder::make('normal_qc_route')->hiddenLabel()->content('Renewed stock: use Stock Reservations, then QC Pending Dispatch.')
-                ->visible(fn (Get $get): bool => self::containsRenewed($get('items') ?? []) && ! self::eligibleQcOverride(self::creationState($get), auth()->user())),
+            ...($reservation ? [] : [
+                Section::make('QC Override')
+                    ->visible(fn (Get $get, Set $set): bool => self::clearIneligibleOverride($get, $set))
+                    ->schema([
+                        Textarea::make('qc_override_reason')->label('QC Override Reason')->maxLength(2000),
+                        Checkbox::make('confirm_qc_override')->label('I confirm QC assignment / QR requirements are waived and physical stock will be deducted'),
+                    ]),
+                Checkbox::make('confirm_physical_shipment')->label('I confirm the products physically left the selected Fulfilled From warehouse')
+                    ->visible(fn (Get $get): bool => ! self::containsRenewed($get('items') ?? [])),
+                Placeholder::make('normal_qc_route')->hiddenLabel()->content('Renewed stock: use Stock Reservations, then QC Pending Dispatch.')
+                    ->visible(fn (Get $get): bool => self::containsRenewed($get('items') ?? []) && ! self::eligibleQcOverride(self::creationState($get), auth()->user())),
+            ]),
         ];
     }
 

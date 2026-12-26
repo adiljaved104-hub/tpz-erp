@@ -23,6 +23,58 @@
         @endif
         <x-filament::button type="submit" size="sm">Apply Filters</x-filament::button><x-filament::button color="gray" size="sm" wire:click="resetFilters">Clear Filters</x-filament::button>
     </form>
+    @if($salesGroups)
+        <div class="mb-5">
+            <h3 class="mb-2 text-base font-semibold">Sales Reservations</h3>
+            <div class="overflow-x-auto">
+                <table class="tpz-workspace-table">
+                    <thead><tr><th>Reservation / Products</th><th>Warehouse</th><th>Status</th><th>Actions</th></tr></thead>
+                    <tbody>
+                        @forelse($salesGroups as $group)
+                            <tr wire:key="sales-reservation-{{ $group->id }}">
+                                <td>
+                                    <strong>{{ $group->reference }}</strong>
+                                    @foreach($group->holds as $hold)
+                                        <div>{{ $hold->product->sku }} · {{ $hold->product->name }} × {{ $hold->quantity }}</div>
+                                    @endforeach
+                                </td>
+                                <td>{{ $group->holds->first()?->warehouse?->name }}</td>
+                                <td>{{ $group->converted_order_id ? 'Converted' : ($group->released_at ? 'Released' : 'Open') }}</td>
+                                <td>
+                                    @if($group->convertedOrder && app(\App\Services\Authorization\OrderAuthorization::class)->allows(auth()->user(), \App\Enums\OrderPermission::View, $group->convertedOrder))
+                                        <x-filament::button size="sm" color="gray" wire:click="$dispatch('sales-workspace-linked-order', {id: {{ $group->converted_order_id }}})">Open {{ $group->convertedOrder->reference }}</x-filament::button>
+                                    @elseif(!$group->converted_order_id && !$group->released_at)
+                                        @if($mayConvertSalesGroup)<x-filament::button size="sm" wire:click="prepareSalesReservation({{ $group->id }}, 'convert')">Convert to Order</x-filament::button>@endif
+                                        @if($mayReleaseSalesGroup)<x-filament::button size="sm" color="gray" wire:click="prepareSalesReservation({{ $group->id }}, 'release')">Release</x-filament::button>@endif
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4">No Sales Reservations match these filters.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            {{ $salesGroups->links() }}
+        </div>
+        @if($pendingSalesGroup)
+            <div role="dialog" aria-modal="true" aria-labelledby="sales-reservation-confirm" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/50 p-4" x-data x-trap.noscroll="true" x-on:keydown.escape.window="$wire.cancelSalesReservation()">
+                <form wire:submit="confirmSalesReservation" class="w-full max-w-lg rounded-xl bg-white p-5 dark:bg-gray-900">
+                    <h3 id="sales-reservation-confirm" class="text-lg font-semibold">{{ $salesReservationAction === 'convert' ? 'Convert to Order' : 'Release Sales Reservation' }}</h3>
+                    <p class="my-2">{{ $pendingSalesGroup->reference }} · {{ $salesReservationAction === 'convert' ? 'Create one Sales Order using the existing stock holds.' : 'Release all remaining stock holds back to their original allocations.' }}</p>
+                    @if($salesReservationAction === 'release')
+                        <label class="block">Reason<textarea wire:model="salesReleaseReason" maxlength="2000" required class="mt-1 block w-full rounded-lg border-gray-300 dark:bg-gray-800"></textarea></label>
+                    @endif
+                    @foreach($errors->all() as $message)<p class="mt-2 text-sm text-red-600" role="alert">{{ $message }}</p>@endforeach
+                    <div class="mt-4 flex gap-2">
+                        <x-filament::button type="submit" wire:loading.attr="disabled">{{ $salesReservationAction === 'convert' ? 'Convert to Order' : 'Confirm Release' }}</x-filament::button>
+                        <x-filament::button type="button" color="gray" wire:click="cancelSalesReservation">Cancel</x-filament::button>
+                    </div>
+                </form>
+            </div>
+        @endif
+        <h3 class="mb-2 text-base font-semibold">Other Stock Holds</h3>
+    @endif
     <x-workspace-table-controls name="reservations" />
     <div class="overflow-x-auto"><table class="tpz-workspace-table tpz-reservation-table"><thead><tr><th>Reservation / Product</th><th>Source</th><th>Location</th><th>Qty</th><th>Related Order</th><th>Reserved On</th><th>Status</th><th>Actions</th></tr></thead><tbody>
         @forelse($rows as $row)

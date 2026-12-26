@@ -92,6 +92,7 @@ class InventoryReadService
     public function salesReservations(User $user): Builder
     {
         return $this->reservations($user)
+            ->whereNull('sales_reservation_id')
             ->where(function (Builder $query): void {
                 $query->whereHas('orderItem.order', fn ($order) => $order->whereNull('web_sales_channel'))
                     ->orWhere(function (Builder $manual): void {

@@ -131,6 +131,36 @@ class OrderResponsibilityScopeService
         });
     }
 
+    public function applySalesReservations(Builder $query, User $user): Builder
+    {
+        if (! $this->requiresScope($user)) {
+            return $query;
+        }
+
+        $employeeId = $user->employee?->id;
+        if ($employeeId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->whereNotExists(function (QueryBuilder $uncovered) use ($employeeId): void {
+            $uncovered->selectRaw('1')
+                ->from('inventory_reservations as scoped_sales_holds')
+                ->join('products as scoped_sales_products', 'scoped_sales_products.id', '=', 'scoped_sales_holds.product_id')
+                ->whereColumn('scoped_sales_holds.sales_reservation_id', 'sales_reservations.id')
+                ->whereNull('scoped_sales_holds.sales_reservation_recipe_line_id')
+                ->whereNotExists(fn (QueryBuilder $assignment) => $this->matchingAssignmentByColumns(
+                    $assignment,
+                    $employeeId,
+                    'scoped_sales_products.id',
+                    'scoped_sales_products.brand_id',
+                    'scoped_sales_products.category_id',
+                    'scoped_sales_products.condition',
+                    'sales_reservations.marketplace_platform_id',
+                    'sales_reservations.warehouse_id',
+                ));
+        });
+    }
+
     public function applyAfterSalesOrders(Builder $query, User $user, bool $forceResponsibility = false): Builder
     {
         if (! $forceResponsibility && ! $this->requiresScope($user)) {

@@ -134,8 +134,11 @@
                             @if(isset($links['dashboard']))<a href="{{ $links['dashboard'] }}">Web Sales Dashboard</a>@endif
                         </div>
                     </details>
-                @elseif($activeTab === 'orders')
-                    @if(isset($links['createOrder']))
+                @elseif(in_array($activeTab, ['orders', 'reservations'], true))
+                    @if(\App\Filament\Pages\SalesWorkspace::canCreateSalesReservation())
+                        <x-filament::button type="button" color="warning" wire:click="mountAction('createSalesReservation')" icon="heroicon-o-bookmark">Sales Reservation</x-filament::button>
+                    @endif
+                    @if($activeTab === 'orders' && isset($links['createOrder']))
                         <x-filament::button type="button" wire:click="mountAction('createSalesOrder')" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-plus')">Create Sales Order</x-filament::button>
                     @endif
                 @elseif($activeTab === 'webSales')

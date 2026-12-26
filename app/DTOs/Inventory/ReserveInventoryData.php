@@ -15,5 +15,7 @@ final readonly class ReserveInventoryData
         public ?string $reservationDate = null,
         public ?string $sellingPrice = null,
         public ?string $externalOrderNumber = null,
+        /** @var array<int, int>|null */
+        public ?array $allocationSources = null,
     ) {}
 }

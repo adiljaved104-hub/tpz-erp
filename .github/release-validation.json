@@ -52,7 +52,7 @@
     "tests/Feature/Inventory/SalesReservationTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "dbce3d201a31a06e8049ed2b5e5004903a9bc324ce90c58e6eb2a19d38803f46"
+      "sha256": "60d964c93daa07fde43a0aba0f27676ea2fe8892efc48ca84902b5d56a923c0c"
     },
     "tests/Feature/Upgrades/OrderUpgradeExecutionTest.php": {
       "kind": "protected",

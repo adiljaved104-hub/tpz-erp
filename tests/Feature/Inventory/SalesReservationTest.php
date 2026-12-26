@@ -14,6 +14,7 @@ use App\Exceptions\InsufficientInventoryException;
 use App\Filament\Pages\SalesWorkspace;
 use App\Livewire\WorkspaceReservations;
 use App\Models\MarketplacePlatform;
+use App\Models\Order;
 use App\Models\ProductInventory;
 use App\Models\SalesReservation;
 use App\Models\StockMovement;
@@ -24,6 +25,7 @@ use App\Services\Inventory\ManualReservationOrderConversion;
 use App\Services\Inventory\ManualStockReservationService;
 use App\Services\Inventory\SalesReservationService;
 use App\Services\Navigation\NavigationPreferenceService;
+use App\Services\Orders\OrderReservationReleaseService;
 use App\Services\Orders\OrderService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -126,20 +128,33 @@ class SalesReservationTest extends TestCase
         $owner = $this->responsibilityUser(EmployeeRole::Owner);
         $inventory = ProductInventory::factory()->create(['available_quantity' => 5, 'reserved_quantity' => 0, 'damaged_quantity' => 0]);
         $this->allocate($inventory, $owner, $owner);
+        $platform = MarketplacePlatform::factory()->create();
         $group = app(SalesReservationService::class)->create(new SaveAndReserveOrderData(
-            $inventory->warehouse_id, null, null, '2026-12-23', $owner->employee->id, null,
+            $inventory->warehouse_id, $platform->id, null, '2026-12-23', $owner->employee->id, null,
             [new OrderItemData($inventory->product_id, 2, '100.00')], (string) Str::uuid(),
         ), $owner);
 
-        Livewire::actingAs($owner)->test(WorkspaceReservations::class, ['salesOnly' => true, 'includeIndependentSalesHolds' => true])
+        $workspace = Livewire::actingAs($owner)->test(WorkspaceReservations::class, ['salesOnly' => true, 'includeIndependentSalesHolds' => true])
+            ->assertViewHas('reservationCounts', fn ($counts) => $counts->total === 1 && $counts->active === 1)
+            ->assertViewHas('locations', fn ($locations) => $locations->has($inventory->warehouse_id))
+            ->assertViewHas('platforms', fn ($platforms) => $platforms->has($platform->id))
+            ->call('selectStatus', 'active')
             ->assertSee($group->reference)
             ->call('prepareSalesReservation', $group->id, 'convert')
             ->call('confirmSalesReservation')
             ->assertHasNoErrors()
-            ->assertSee('Converted');
+            ->assertSee($group->reference)
+            ->assertSee('Converted')
+            ->assertViewHas('reservationCounts', fn ($counts) => $counts->active === 1);
         $this->assertNotNull(SalesReservation::query()->sole()->converted_order_id);
         $this->assertSame(2, $inventory->fresh()->reserved_quantity);
         $this->assertDatabaseCount('order_fulfillments', 0);
+
+        app(OrderReservationReleaseService::class)->release(Order::query()->sole(), $owner, 'Synthetic release of converted order', (string) Str::uuid());
+        $workspace->call('selectStatus', 'active')->assertDontSee($group->reference)
+            ->call('selectStatus', 'released')->assertSee($group->reference)
+            ->assertViewHas('reservationCounts', fn ($counts) => $counts->released === 1 && $counts->active === 0);
+        $this->assertSame(0, $inventory->fresh()->reserved_quantity);
     }
 
     public function test_workspace_reservation_button_submits_the_order_form_without_shipping(): void

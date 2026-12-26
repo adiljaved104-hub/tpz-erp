@@ -39,7 +39,7 @@
                                     @endforeach
                                 </td>
                                 <td>{{ $group->holds->first()?->warehouse?->name }}</td>
-                                <td>{{ $group->converted_order_id ? 'Converted' : ($group->released_at ? 'Released' : 'Open') }}</td>
+                                <td>{{ ucfirst($group->stockStatus()->value) }}@if($group->converted_order_id) · Converted @endif</td>
                                 <td>
                                     @if($group->convertedOrder && app(\App\Services\Authorization\OrderAuthorization::class)->allows(auth()->user(), \App\Enums\OrderPermission::View, $group->convertedOrder))
                                         <x-filament::button size="sm" color="gray" wire:click="$dispatch('sales-workspace-linked-order', {id: {{ $group->converted_order_id }}})">Open {{ $group->convertedOrder->reference }}</x-filament::button>

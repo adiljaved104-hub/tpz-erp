@@ -658,7 +658,8 @@ class SalesWorkspace extends Page
         $salesReservations = null;
         if ($this->activeTab === 'overview' && $canOrders && app(InventoryAuthorization::class)->allows($user, InventoryPermission::View)) {
             $salesReservations = app(InventoryReadService::class)->salesReservations($user);
-            $salesCounts['reservations'] = (clone $salesReservations)->where('status', InventoryReservationStatus::Active)->count();
+            $salesCounts['reservations'] = (clone $salesReservations)->where('status', InventoryReservationStatus::Active)->count()
+                + app(SalesReservationService::class)->visible($user)->inStockStatus(InventoryReservationStatus::Active)->count();
         }
         if ($canOrders) {
             $salesCounts['orders'] = $orders instanceof LengthAwarePaginator

@@ -9,6 +9,7 @@ use App\Enums\OrderPermission;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Models\InventoryReservation;
 use App\Models\MarketplacePlatform;
+use App\Models\Warehouse;
 use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Inventory\InventoryReadService;
@@ -21,6 +22,7 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -310,11 +312,11 @@ class WorkspaceReservations extends Component
         $rows = $this->query()->latest('reserved_at')->orderByDesc('id')->paginate(15, pageName: 'reservation-page');
         $releaseAllowed = $rows->getCollection()->mapWithKeys(fn ($row) => [$row->id => $this->canRelease($row)]);
 
-        $salesGroups = $this->salesOnly && $this->includeIndependentSalesHolds
-            ? $this->salesReservationQuery()
-                ->when($this->status === 'active', fn ($q) => $q->whereNull('released_at')->whereNull('converted_order_id'))
-                ->when($this->status === 'released', fn ($q) => $q->whereNotNull('released_at'))
-                ->when($this->status === 'fulfilled', fn ($q) => $q->whereHas('convertedOrder', fn ($order) => $order->where('status', 'fulfilled')))
+        $groupBase = $this->salesOnly && $this->includeIndependentSalesHolds ? $this->salesReservationQuery() : null;
+        $status = InventoryReservationStatus::tryFrom($this->status);
+        $salesGroups = $groupBase !== null
+            ? (clone $groupBase)->withHoldState()
+                ->when($status !== null, fn ($q) => $q->inStockStatus($status))
                 ->when($this->location !== '', fn ($q) => $q->where('warehouse_id', $this->location))
                 ->when($this->platform !== '', fn ($q) => $q->where('marketplace_platform_id', $this->platform))
                 ->when(preg_match('/^\d{4}-\d{2}-\d{2}$/', $this->dateFrom), fn ($q) => $q->whereDate('created_at', '>=', $this->dateFrom))
@@ -330,18 +332,40 @@ class WorkspaceReservations extends Component
                 ->latest('id')->paginate(10, pageName: 'sales-reservation-page')
             : null;
 
+        $groupSummary = $groupBase === null ? collect() : DB::query()
+            ->fromSub((clone $groupBase)->select(['warehouse_id', 'marketplace_platform_id'])->withHoldState()->toBase(), 'visible_sales_groups')
+            ->selectRaw('warehouse_id, marketplace_platform_id, COUNT(*) AS total,
+                SUM(CASE WHEN has_active_hold THEN 1 ELSE 0 END) AS active,
+                SUM(CASE WHEN NOT has_active_hold AND has_released_hold THEN 1 ELSE 0 END) AS released,
+                SUM(CASE WHEN NOT has_active_hold AND NOT has_released_hold THEN 1 ELSE 0 END) AS fulfilled')
+            ->groupBy('warehouse_id', 'marketplace_platform_id')
+            ->get();
+        $reservationCounts = null;
+        if ($groupBase !== null) {
+            $reservationCounts = $this->query(false)->reorder()->toBase()
+                ->selectRaw("COUNT(*) AS total, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status = 'fulfilled' THEN 1 ELSE 0 END) AS fulfilled, SUM(CASE WHEN status = 'released' THEN 1 ELSE 0 END) AS released")
+                ->first();
+            foreach (['total', 'active', 'fulfilled', 'released'] as $key) {
+                $reservationCounts->{$key} = (int) $reservationCounts->{$key} + (int) $groupSummary->sum($key);
+            }
+        }
+        $legacyRows = $this->query(false)->get();
+        $locations = $legacyRows->pluck('warehouse')->unique('id')->pluck('name', 'id')->union(
+            Warehouse::query()->whereIn('id', $groupSummary->pluck('warehouse_id')->unique())->pluck('name', 'id'),
+        );
+        $platformIds = $legacyRows->flatMap(fn ($reservation) => [$reservation->marketplace_platform_id, $reservation->orderItem?->order?->marketplace_platform_id])
+            ->merge($groupSummary->pluck('marketplace_platform_id'))->filter()->unique();
+
         return view('livewire.workspace-reservations', [
             'salesGroups' => $salesGroups,
             'pendingSalesGroup' => $this->salesReservationId ? $this->salesReservationQuery()->findOrFail($this->salesReservationId) : null,
             'mayConvertSalesGroup' => $salesGroups !== null && app(SalesReservationService::class)->canCreate(auth()->user()),
             'mayReleaseSalesGroup' => $salesGroups !== null && app(InventoryAuthorization::class)->allows(auth()->user(), InventoryPermission::ReleaseReservation),
-            'reservationCounts' => $this->salesOnly && $this->includeIndependentSalesHolds
-                ? $this->query(false)->reorder()->toBase()->selectRaw("COUNT(*) AS total, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active, SUM(CASE WHEN status = 'fulfilled' THEN 1 ELSE 0 END) AS fulfilled, SUM(CASE WHEN status = 'released' THEN 1 ELSE 0 END) AS released")->first()
-                : null,
+            'reservationCounts' => $reservationCounts,
             'convertPending' => $this->convertReservationId ? $this->query(false)->findOrFail($this->convertReservationId) : null,
             'conversion' => app(ManualReservationOrderConversion::class),
-            'locations' => $this->query(false)->get()->pluck('warehouse')->unique('id')->pluck('name', 'id'),
-            'platforms' => MarketplacePlatform::query()->whereIn('id', $this->query(false)->get()->flatMap(fn ($reservation) => [$reservation->marketplace_platform_id, $reservation->orderItem?->order?->marketplace_platform_id])->filter()->unique())->pluck('name', 'id'),
+            'locations' => $locations,
+            'platforms' => MarketplacePlatform::query()->whereIn('id', $platformIds)->pluck('name', 'id'),
             'rows' => $rows,
             'releaseAllowed' => $releaseAllowed,
             'pending' => $pending,

@@ -158,6 +158,7 @@ use App\Models\ResponsibilityAssignment;
 use App\Models\SafetClaim;
 use App\Models\SafetClaimStatusEvent;
 use App\Models\SalesConfiguration;
+use App\Models\SalesReservation;
 use App\Models\StockAlertIncident;
 use App\Models\StockMovement;
 use App\Models\StockRequest;
@@ -586,6 +587,7 @@ class AppServiceProvider extends ServiceProvider
             'stock_request' => StockRequest::class,
             'opening_stock' => OpeningStockEntry::class,
             'inventory_reservation' => InventoryReservation::class,
+            'sales_reservation' => SalesReservation::class,
             'inventory_adjustment' => InventoryAdjustment::class,
             'order' => Order::class,
             'order_setting' => OrderSetting::class,

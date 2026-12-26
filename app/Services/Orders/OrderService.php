@@ -105,6 +105,7 @@ class OrderService
                 }
             }
             $validated = $this->validate($data, $actor, $existing);
+            $this->externalIdentity->assertAvailableForPosting($data->platformId, $validated['external_identity_hash'], $existing?->id);
             $calculated = $this->totals->calculate($data->items);
             $products = Product::query()->products()->whereKey(collect($data->items)->pluck('productId'))->lockForUpdate()->get()->keyBy('id');
             foreach ($data->items as $item) {
@@ -161,6 +162,18 @@ class OrderService
         if (($order->web_sales_channel === null) !== ($data->webSalesChannel === null)) {
             throw ValidationException::withMessages(['web_sales_channel' => 'An existing Order cannot be converted between standard Sales and Web Sales by editing its channel.']);
         }
+    }
+
+    /** Validate the shared sales form without creating an Order or moving stock. */
+    public function validateReservationForm(SaveAndReserveOrderData $data, User $actor): array
+    {
+        $this->authorization->authorize($actor, OrderPermission::Create);
+        $this->authorization->authorize($actor, OrderPermission::Reserve);
+        $this->authorization->authorize($actor, OrderPermission::EditSellingPrice);
+        $validated = $this->validate($data, $actor);
+        $this->totals->calculate($data->items);
+
+        return $validated;
     }
 
     public function saveAndReserve(SaveAndReserveOrderData $data, User $actor): Order
@@ -298,6 +311,7 @@ class OrderService
         $this->authorization->authorize($actor, OrderPermission::EditSellingPrice);
         $data = $prepared->data;
         $validated = $this->validate($data, $actor);
+        $this->externalIdentity->assertAvailableForPosting($data->platformId, $validated['external_identity_hash']);
         $calculated = $this->totals->calculate($data->items);
         $upgradePlans = $prepared->upgradePlans;
         $reference = $prepared->reference;
@@ -592,6 +606,7 @@ class OrderService
 
         try {
             return DB::transaction(function () use ($data, $actor, $validated, $calculated, $upgradePlans, $orderReference, $fulfillmentReference, $movementReferences, $postingKeys, $executionKeys, $lineKeys): Order {
+                $this->externalIdentity->assertAvailableForPosting($data->platformId, $validated['external_identity_hash']);
                 $warehouse = Warehouse::query()->lockForUpdate()->findOrFail($validated['warehouse_id']);
                 $platform = $validated['marketplace_platform_id'] === null
                     ? null
@@ -1469,14 +1484,8 @@ class OrderService
             $platform = $data->platformId === null ? null : MarketplacePlatform::query()->find($data->platformId);
             $employee = Employee::query()->find($handledBy);
 
-            if ($externalHash !== null && Order::query()
-                ->where('external_identity_hash', $externalHash)
-                ->when($existing !== null, fn ($query) => $query->whereKeyNot($existing->id))
-                ->exists()) {
-                $validator->errors()->add(
-                    'external_order_number',
-                    $this->orderReferences->duplicateValidationMessage($actor, $externalHash, $existing?->id),
-                );
+            if ($externalHash !== null && ($warning = $this->externalIdentity->warning($data->platformId, $data->externalOrderNumber, $actor, $existing?->id)) !== null) {
+                $validator->errors()->add('external_order_number', $warning);
             }
 
             if ($warehouse === null || ! $this->locations->isSelectable($warehouse, $platform)) {

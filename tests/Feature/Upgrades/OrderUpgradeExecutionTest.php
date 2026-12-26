@@ -37,6 +37,8 @@ use App\Models\StockMovement;
 use App\Models\UpgradeRecipe;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\Inventory\InventoryAllocationService;
+use App\Services\Inventory\SalesReservationService;
 use App\Services\Orders\OrderAmendmentService;
 use App\Services\Orders\OrderUpgradeReadService;
 use App\Services\Orders\WebSalesReadService;
@@ -50,6 +52,38 @@ use Tests\TestCase;
 class OrderUpgradeExecutionTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_sales_reservation_adopts_the_original_upgrade_component_hold(): void
+    {
+        [$owner, $warehouse, $product, $base] = $this->baseFoundation();
+        $ram = $this->fixtureComponent($warehouse, ComponentType::Ram, '8GB DDR4', 8, 'gb', 'DDR4', 4, '45.0000');
+        $profile = $this->profile($product, $owner, [
+            $this->slot(HardwareSubsystem::Ram, 'RAM-1', true, $ram),
+            $this->slot(HardwareSubsystem::Ram, 'RAM-2', false),
+        ]);
+        [$configuration, $recipe] = $this->ramConfiguration($profile, $owner, 16384, $ram, '16GB RAM');
+        $part = $ram->inventories()->where('warehouse_id', $warehouse->id)->sole();
+        $ledger = app(InventoryAllocationService::class);
+        $ledger->ensureShadowCoverage($base, $owner);
+        $ledger->ensureShadowCoverage($part, $owner);
+        $service = app(SalesReservationService::class);
+        $group = $service->create($this->orderData($warehouse, $owner, [
+            new OrderItemData($product->id, 2, '1450.00', salesConfigurationId: $configuration->id, upgradeRecipeId: $recipe->id),
+        ]), $owner);
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertSame(2, $part->fresh()->reserved_quantity);
+        $partHoldId = $group->holds()->whereNotNull('sales_reservation_recipe_line_id')->sole()->id;
+        $order = $service->convert($group->id, $owner);
+        $this->assertSame($partHoldId, $order->items()->sole()->componentReservations()->sole()->id);
+        $this->assertSame(2, $part->fresh()->reserved_quantity);
+        $this->assertDatabaseCount('inventory_reservations', 2);
+
+        app(FulfillOrder::class)->handle($order, (string) Str::uuid(), $owner);
+        $this->assertSame(2, $part->fresh()->available_quantity);
+        $this->assertSame(0, $part->fresh()->reserved_quantity);
+        $this->assertDatabaseCount('order_upgrade_executions', 1);
+    }
 
     public function test_reserved_upgrade_quantity_amendment_adjusts_component_reservation_and_fulfillment_snapshot(): void
     {

@@ -20,7 +20,7 @@
             :route="$mode === 'login' ? route('auth.otp.resend') : route('auth.password.resend')"
             :component-key="$resendKey"
         />
-        <x-filament::button type="submit" form="tpz-auth-otp-verify" class="tpz-auth-submit" style="width:100%;justify-content:center">✓ &nbsp; Verify Code</x-filament::button>
+        <x-filament::button type="submit" form-id="tpz-auth-otp-verify" class="tpz-auth-submit" style="width:100%;justify-content:center">✓ &nbsp; Verify Code</x-filament::button>
     </div>
     <p class="tpz-auth-link">
         <x-filament::link :href="route('filament.admin.auth.login')">← Back to Login</x-filament::link>

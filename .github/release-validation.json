@@ -1,23 +1,18 @@
 {
   "version": 1,
-  "reason": "Promote only Owner-accepted PR372 inventory history read optimization and PR379 operational order/return quantity KPIs together from accepted Staging, preserving current Main functionality.",
-  "validation": "All15 application/view/test blobs match accepted Staging. Reuse PR372 focused15tests66assertions and accepted PR379 focused/receipt corrections, protected Staging CI21/21 and Owner acceptance. Locked Pint passes; mandatory current-Main-base CI/Pint must pass for this exact combined candidate.",
-  "recovery": "Preparation only, no Main merge/deploy authorized. After exact Owner approval and protected merge, require dual locks/fresh fences, supervised Main drain/maintenance, private code/runtime/env/cron recovery and a fresh verified paired database/private-storage backup. Zero migrations/assets/dependency changes; stop on failure without automatic retry/restore.",
+  "reason": "Promote Owner-accepted Staging PR381 responsive Dashboard to Main while retaining Main-specific styling, workflows, scopes and CI. Ten application/test/style blobs are identical to accepted Staging; Main theme receives only two imports and its QA owner one test entry.",
+  "validation": "Reuse accepted Staging ERP CI52135751833 (21/21), Pint52135751753, five new focused tests,29 existing affected regressions and responsive/permissions evidence. Require current-Main-base mandatory CI and locked Pint. New Main CSS bundle is necessary because existing Main styles differ from Staging; preserve those styles.",
+  "recovery": "Guarded protected Main promotion under exclusive dual-lock window, current completion/recovery verification and fresh paired database/private-storage backup; preserve Main scheduler, verified workers, effective FPM, Weather and Health. No migrations, dependencies or data correction. Exact assets verified; fail-stop without automatic retry or restore.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "eaed52ec878bb35a860be767447987c14ec4f721744fb553a492a5a5df020f92"
+      "sha256": "fb93fae1573fdeef2f121bac8166ed743deb9937de645ebb5c4096bb90c12756"
     },
-    "tests/Feature/Dashboard/InventoryHistoryReadTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "1fe2d4f842b2fd6d7b15e61eb0a65edc572b1abf7ab48671f087f3211c122e70"
-    },
-    "tests/Feature/Dashboard/OrderAndReturnQuantityMetricsTest.php": {
+    "tests/Feature/Dashboard/ResponsiveDashboardTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "4c1750728db56e98aafb22247e2551b088bbb3f14f023ab7036ccb2558fb0894"
+      "sha256": "164a5a52d8d9f5376b5da0f02cfaef012b0d584583a09830b4c103e8efd42171"
     }
   }
 }

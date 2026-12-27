@@ -61,16 +61,16 @@
             </div>
             <div class="erp-dashboard-inventory-panel">
                 <x-filament::section compact>
-                    <x-slot name="heading">Top-Selling Products</x-slot>
+                    <x-slot name="heading">Top-Selling Products (Units)</x-slot>
                     <div class="erp-dashboard-list" role="region" aria-label="Top-Selling Products, scroll for more" tabindex="0">
                         @forelse ($inventory_intelligence['top_sellers'] as $item)
                             <a href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($item['url']) }}" class="erp-dashboard-list-row" aria-label="{{ $item['sku'] }}: {{ $item['product'] }}">
+                                <span class="tpz-dashboard-rank" aria-hidden="true">{{ $loop->iteration }}</span>
                                 <div class="erp-dashboard-list-main">
                                     <div class="erp-dashboard-list-sku">{{ $item['sku'] }}</div>
                                     <div class="erp-dashboard-list-title" title="{{ $item['product'] }}">{{ $item['product_label'] }}</div>
-                                    <div class="erp-dashboard-list-meta">Sold: {{ number_format($item['sold_quantity']) }}</div>
                                 </div>
-                                <div class="erp-dashboard-list-status"><x-filament::badge color="success">Selling</x-filament::badge></div>
+                                <div class="erp-dashboard-list-status"><x-filament::badge color="success">{{ number_format($item['sold_quantity']) }} units</x-filament::badge></div>
                             </a>
                         @empty
                             <div class="erp-dashboard-list-row erp-dashboard-empty"><span class="erp-dashboard-list-meta">No fulfilled sales in this period.</span></div>

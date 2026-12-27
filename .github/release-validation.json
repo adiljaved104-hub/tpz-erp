@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "reason": "Show distinct order and return counts with actual applicable unit quantities across Dashboard, Sales and Returns & QC using existing authorized read scopes.",
-  "validation": "Initial eight MySQL KPI tests and eight affected/new or existing presentation regressions passed. The targeted item-receipt and quarantine correction passed five affected tests/60 assertions. Locked Pint and staged checks pass; fresh mandatory CI remains required for the updated head.",
-  "recovery": "No database or stock-writing changes. Validate counts, date scopes, employee access and rendering on Staging in the consolidated B9 release; stop promotion on regressions and use the existing guarded code recovery process. Main needs separate Owner approval.",
+  "reason": "Responsive Dashboard presentation based on the approved Sales Workspace design: compact scoped order/unit and Returns/QC metrics, shared executive/chart aggregation, existing authorized operational actions and inventory balances.",
+  "validation": "Five new focused Dashboard tests passed; strengthened multi-line aggregation passed separately. Existing 29 affected Dashboard/action, sparkline and order/return quantity tests passed (273 assertions). Locked Pint passed. Local synthetic browser matrix covers 320\u20132560px, sidebar collapse, light/dark and employee portal; final presentation check and mandatory CI required.",
+  "recovery": "No schema, dependencies, permissions, financial write logic or stock workflow changes. Staging first with exact verified frontend assets and existing guarded backup/recovery/serialized-window controls. Stop on scope, count or rendering regressions; no automatic restore or retry. Main requires separate Owner approval.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "2a9ad0d8015185aae78bdb9b9c7ee3035928532f60d088a16af3999f37b2cee7"
+      "sha256": "c334ef8cb51e51239dffdc38637d39be34ee995d3873861b823fe1850e52a8e6"
     },
-    "tests/Feature/Dashboard/OrderAndReturnQuantityMetricsTest.php": {
+    "tests/Feature/Dashboard/ResponsiveDashboardTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "4c1750728db56e98aafb22247e2551b088bbb3f14f023ab7036ccb2558fb0894"
+      "sha256": "164a5a52d8d9f5376b5da0f02cfaef012b0d584583a09830b4c103e8efd42171"
     }
   }
 }

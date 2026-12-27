@@ -82,7 +82,7 @@ jobs:
       - name: Grouped Sales Reservation and upgrade holds (MySQL)
         run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --filter 'SalesReservationTest|test_sales_reservation_adopts' --log-junit b77-sales-reservations-mysql.xml tests/Feature/Inventory/SalesReservationTest.php tests/Feature/Upgrades/OrderUpgradeExecutionTest.php
       - name: Scoped order, return and QC quantity metrics (MySQL)
-        run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b77-quantity-metrics-mysql.xml tests/Feature/Dashboard/OrderAndReturnQuantityMetricsTest.php
+        run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b77-quantity-metrics-mysql.xml tests/Feature/Dashboard/OrderAndReturnQuantityMetricsTest.php tests/Feature/Dashboard/ResponsiveDashboardTest.php
       - name: Staging H3 runtime regressions
         if: github.base_ref != 'main' && github.ref_name != 'main'
         run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b77-h3-mysql.xml tests/Feature/Navigation/WorkspaceRecordDialogRuntimeTest.php tests/Feature/Navigation/SalesOverviewReferenceTest.php

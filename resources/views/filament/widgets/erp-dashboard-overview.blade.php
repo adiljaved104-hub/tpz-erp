@@ -16,172 +16,10 @@
 @endphp
 
 <x-filament-widgets::widget x-data="{}" x-on:tpz-tax-invoice-reopen.window="setTimeout(() => $wire.mountAction('createWorkspaceTaxInvoice'), 250)">
-    <style>
-        .erp-dashboard-stack { display: grid; min-width: 0; max-width: 100%; gap: 1rem; }
-        .erp-dashboard-header-actions, .erp-dashboard-period, .erp-dashboard-attention-action { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-        .erp-dashboard-attention-grid { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
-        .erp-dashboard-attention-grid > * { min-width: 0; }
-        .erp-dashboard-attention-row { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: .75rem; }
-        .erp-dashboard-attention-copy { min-width: 0; }
-        .erp-dashboard-attention-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; font-weight: 600; }
-        .erp-dashboard-attention-help { margin-top: .125rem; font-size: .75rem; opacity: .65; }
-        .erp-dashboard-status-icon { width: 1.5rem; height: 1.5rem; opacity: .7; }
-        .erp-dashboard-responsibilities { display: flex; flex-wrap: wrap; gap: .5rem; }
-        .erp-dashboard-muted { font-size: .875rem; opacity: .65; }
-        .erp-dashboard-controls { display: flex; min-width: 0; flex-wrap: wrap; align-items: end; gap: .75rem; margin-bottom: 1rem; }
-        .erp-dashboard-control-label { display: grid; width: min(100%, 15rem); min-width: 0; gap: .3rem; font-size: .75rem; font-weight: 600; }
-        .erp-dashboard-inventory-grid { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
-        .erp-dashboard-inventory-grid > * { min-width: 0; }
-        .erp-dashboard-inventory-panel { min-width: 0; height: 100%; }
-        .erp-dashboard-inventory-panel > * { height: 100%; }
-        .erp-dashboard-list { display: grid; gap: .5rem; }
-        .erp-dashboard-list-row { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: .625rem; padding: .55rem .65rem; border: 1px solid rgb(156 163 175 / .25); border-radius: .6rem; }
-        .erp-dashboard-list-main { min-width: 0; flex: 1 1 auto; }
-        .erp-dashboard-list-sku { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; line-height: 1rem; font-weight: 700; }
-        .erp-dashboard-list-title { display: -webkit-box; overflow: hidden; margin-top: .1rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: .8125rem; line-height: 1.05rem; font-weight: 500; overflow-wrap: anywhere; }
-        .erp-dashboard-list-meta { margin-top: .2rem; font-size: .75rem; line-height: 1rem; opacity: .65; overflow-wrap: anywhere; }
-        .erp-dashboard-list-status { flex: 0 0 auto; max-width: 7rem; }
-        .erp-dashboard-empty { min-height: 0; padding-block: .5rem; }
-        .erp-dashboard-widget { position: relative; min-width: 0; transition: opacity 150ms ease, transform 150ms ease; }
-        .erp-dashboard-widget[data-dragging='true'] { opacity: .45; transform: scale(.995); }
-        .erp-dashboard-drag-handle { position: absolute; z-index: 20; top: .55rem; right: .55rem; display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .5rem; border: 1px solid rgb(156 163 175 / .35); border-radius: .5rem; background: rgb(255 255 255 / .96); color: rgb(75 85 99); font-size: .7rem; font-weight: 600; cursor: grab; box-shadow: 0 1px 2px rgb(0 0 0 / .06); }
-        .dark .erp-dashboard-drag-handle { background: rgb(17 24 39 / .96); color: rgb(209 213 219); }
-        .erp-dashboard-drag-handle:active { cursor: grabbing; }
-        .erp-dashboard-customizer-grid { display: grid; min-width: 0; gap: .75rem; }
-        .erp-dashboard-customizer-group { min-width: 0; padding: .75rem; border: 1px solid rgb(156 163 175 / .25); border-radius: .75rem; }
-        .erp-dashboard-customizer-heading { margin-bottom: .5rem; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; opacity: .65; }
-        .erp-dashboard-customizer-list { display: grid; gap: .45rem; }
-        .erp-dashboard-customizer-row { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: .75rem; padding: .55rem .65rem; border-radius: .6rem; background: rgb(156 163 175 / .08); }
-        .erp-dashboard-customizer-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; font-weight: 600; }
-        .erp-dashboard-customizer-actions { display: flex; flex: none; align-items: center; gap: .35rem; }
-        .erp-dashboard-empty-state { padding: 2rem 1rem; text-align: center; }
-        .tpz-dashboard-date-filters { display: flex; flex: 0 1 auto; min-width: 0; flex-direction: column; align-items: flex-end; gap: .45rem; }
-        .tpz-dashboard-date-filters .tpz-native-period { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
-        .tpz-dashboard-custom-period { display: flex; flex-wrap: wrap; align-items: end; justify-content: flex-end; gap: .4rem; }
-        .tpz-dashboard-custom-period label { display: flex; flex-direction: column; gap: .2rem; font-size: .72rem; font-weight: 650; }
-        .tpz-dashboard-period-error { color: #b91c1c; font-size: .72rem; }
-        @media (max-width: 47.999rem) {
-            .tpz-dashboard-date-filters { align-items: flex-start; width: 100%; }
-            .tpz-dashboard-date-filters .tpz-native-period, .tpz-dashboard-custom-period { justify-content: flex-start; }
-        }
 
-
-        /* Inventory breakdown uses the same dashboard panel language in both modes.
-           Explicit scoped styles avoid missing utility classes in the compiled Filament theme. */
-        .tpz-marketplace-mini-list { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; }
-        .tpz-marketplace-mini-chip { display: inline-flex; max-width: 100%; align-items: center; gap: .3rem; padding: .18rem .38rem; border-radius: .4rem; background: #eaf3fd; color: #315676; font-size: .66rem; line-height: 1.1rem; }
-        .tpz-marketplace-mini-name { max-width: 6.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .tpz-marketplace-mini-chip strong { flex: none; font-weight: 800; color: #123b62; }
-        .dark .tpz-marketplace-mini-chip { background: #263a50; color: #d1e6fb; }
-        .dark .tpz-marketplace-mini-chip strong { color: #f4f9ff; }
-        /* Stable Owner-approved native dashboard design: one Inventory section,
-           consistently sized cards and the reference's stronger pastel accents. */
-        .tpz-reference-home .tpz-dashboard-inventory-unified {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: .4rem;
-            min-width: 0;
-            align-items: stretch;
-        }
-        .tpz-reference-home .tpz-dashboard-inventory-unified > .tpz-native-mini-metric {
-            box-sizing: border-box;
-            min-width: 0;
-            min-height: 4rem;
-            padding: .4rem;
-            border: 1px solid #d3e5f6;
-            border-radius: .8rem;
-            background: #e8f3ff;
-            display: grid;
-            grid-template-columns: 1.4rem minmax(0,1fr);
-            align-content: start;
-            gap: .12rem .35rem;
-            color: #12395e;
-            text-decoration: none;
-            box-shadow: 0 1px 2px rgb(31 65 100 / 4%);
-            transition: border-color .15s, box-shadow .15s;
-        }
-        .tpz-reference-home .tpz-dashboard-inventory-unified > a.tpz-native-mini-metric:hover {
-            border-color: #79bdee;
-            box-shadow: 0 3px 9px rgb(31 65 100 / 12%);
-        }
-        .tpz-reference-home .tpz-dashboard-inventory-unified .tpz-native-mini-icon {
-            width: 1.5rem; height: 1.5rem; border-radius: .45rem;
-            display: grid; place-items: center; grid-row: 1 / span 3;
-            background: rgb(255 255 255 / 78%);
-            color: #1675c1;
-        }
-        .tpz-reference-home .tpz-dashboard-inventory-unified .tpz-native-mini-label {
-            font-size: .65rem; font-weight: 700; line-height: 1.19;
-            color: #31516f; overflow-wrap: anywhere;
-        }
-        .tpz-reference-home .tpz-dashboard-inventory-unified .tpz-native-mini-metric > strong {
-            grid-column: 2; font-size: 1.09rem; line-height: 1.19;
-            font-weight: 800; color: #092f55; overflow-wrap: anywhere;
-        }
-        .tpz-reference-home .tpz-dashboard-inventory-unified .tpz-native-mini-metric--teal {
-            background: #e7f8ed; border-color: #c9edd5;
-        }
-        .tpz-reference-home .tpz-dashboard-inventory-unified .tpz-native-mini-metric--teal .tpz-native-mini-icon { color: #168454; }
-        .tpz-reference-home .tpz-dashboard-inventory-unified .tpz-native-mini-metric--violet {
-            background: #f0ecff; border-color: #dfd5fb;
-        }
-        .tpz-reference-home .tpz-dashboard-inventory-unified .tpz-native-mini-metric--violet .tpz-native-mini-icon { color: #7252c1; }
-        .tpz-reference-home .tpz-dashboard-inventory-unified .tpz-native-mini-metric--amber {
-            background: #fff5df; border-color: #f6e0b2;
-        }
-        .tpz-reference-home .tpz-dashboard-inventory-unified .tpz-native-mini-metric--amber .tpz-native-mini-icon { color: #b47c19; }
-        .tpz-reference-home .tpz-dashboard-inventory-unified .tpz-native-mini-metric--rose {
-            background: #ffedef; border-color: #f6d4db;
-        }
-        .tpz-reference-home .tpz-dashboard-inventory-unified .tpz-native-mini-metric--rose .tpz-native-mini-icon { color: #c8415c; }
-        .tpz-reference-home .tpz-dashboard-inventory-unified .tpz-dashboard-warehouse-tile {
-            background: #e8f3ff; border-color: #d3e5f6;
-        }
-        .tpz-reference-home .tpz-dashboard-marketplace-chips {
-            display: flex; grid-column: 2; flex-wrap: wrap; gap: .2rem; min-width: 0;
-        }
-        .tpz-reference-home .tpz-dashboard-marketplace-chips small {
-            max-width: 100%; overflow: hidden; text-overflow: ellipsis;
-            white-space: nowrap; padding: .1rem .25rem; border-radius: .3rem;
-            background: #d4e8ff; font-size: .61rem; color: #244d76;
-        }
-        .tpz-reference-home .tpz-dashboard-marketplace-chips b { font-weight: 800; }
-        .dark .tpz-reference-home .tpz-dashboard-inventory-unified > .tpz-native-mini-metric {
-            background: #21394f; border-color: #3b5872;
-        }
-        .dark .tpz-reference-home .tpz-dashboard-inventory-unified .tpz-native-mini-label,
-        .dark .tpz-reference-home .tpz-dashboard-inventory-unified .tpz-native-mini-metric > strong { color: #edf6ff; }
-        /* Keep eight cards on desktop at 100% zoom. Reduce columns only
-           when the viewport truly cannot fit the compact tiles. */
-        @media (max-width: 73.999rem) {
-            .tpz-reference-home .tpz-dashboard-inventory-unified { grid-template-columns: repeat(4,minmax(0,1fr)); }
-        }
-        @media (max-width: 47.999rem) {
-            .tpz-reference-home .tpz-dashboard-inventory-unified { grid-template-columns: repeat(2,minmax(0,1fr)); }
-        }
-        @media (max-width: 29.999rem) {
-            .tpz-reference-home .tpz-dashboard-inventory-unified { grid-template-columns: minmax(0,1fr); }
-        }
-
-        @media (min-width: 40rem) {
-            .erp-dashboard-attention-grid, .erp-dashboard-customizer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        }
-        @media (min-width: 64rem) {
-            .erp-dashboard-inventory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-            .erp-dashboard-attention-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-        }
-        @media (max-width: 47.999rem) {
-            .erp-dashboard-drag-handle { display: none; }
-            .erp-dashboard-control-label { width: 100%; }
-            .erp-dashboard-list-row, .erp-dashboard-attention-row { align-items: flex-start; }
-            .erp-dashboard-attention-row { flex-wrap: wrap; }
-            .erp-dashboard-customizer-row { align-items: flex-start; flex-direction: column; }
-            .erp-dashboard-customizer-actions { width: 100%; justify-content: flex-end; }
-        }
-    </style>
 
     <div class="erp-dashboard-stack" data-dashboard-role="{{ $role_label }}" data-dashboard-customizing="{{ $customize_mode ? 'true' : 'false' }}">
-            <div class="tpz-reference-home tpz-reference-home--final tpz-b74-dashboard">
+            <div class="tpz-responsive-dashboard tpz-b74-dashboard">
 
                 @php
                     // Use the user's display timezone, falling back to the company timezone.
@@ -217,69 +55,65 @@
                     </div>
                 </div>
 
-                <div class="tpz-home-kpis">
-                    @forelse($reference_kpis as $kpi)
-                        @php
-                            $icon = ($kpi['label'] === 'Total Returns')
-                                ? 'heroicon-o-chart-bar-square'
-                                : match($kpi['tone']) {
-                                'blue' => 'heroicon-o-shopping-bag',
-                                'green' => 'heroicon-o-globe-alt',
-                                'amber' => 'heroicon-o-clipboard-document-list',
-                                'indigo' => 'heroicon-o-arrows-right-left',
-                                default => 'heroicon-o-arrow-uturn-left',
-                            };
-                        @endphp
-                        <a href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($kpi['url']) }}" class="tpz-home-kpi {{ $kpi['tone'] }}" aria-label="{{ $kpi['label'] }}: {{ number_format($kpi['value']) }}{{ isset($kpi['units']) ? ', '.number_format($kpi['units']).' units' : '' }}">
-                            <x-filament::icon :icon="$icon" class="size-5" />
-                            <div class="tpz-native-kpi-copy">
-                                <span>{{ $kpi['label'] }}</span>
-                                <strong>{{ number_format($kpi['value']) }}</strong>
-                                @if(isset($kpi['units']))
-                                    <small>{{ number_format($kpi['units']) }} {{ $kpi['unitsLabel'] ?? 'units' }}</small>
-                                @endif
+                <div wire:loading.delay wire:target="setPeriod,applyCustomRange,inventoryScope,inventoryTeamId,inventoryEmployeeId" class="tpz-dashboard-updating" role="status" aria-live="polite">Updating your authorized dashboard…</div>
+
+                @if($dashboard_sales['executive'] !== [])
+                    <section class="tpz-dashboard-executive" aria-label="Executive Overview">
+                        @foreach($dashboard_sales['executive'] as $metric)<x-dashboard.metric :metric="$metric" />@endforeach
+                    </section>
+                @endif
+
+                <div class="tpz-dashboard-operations">
+                    @php
+                        $salesOperations = collect($reference_kpis)->whereIn('label', ['Sales Orders', 'Web Sales', 'Stock Requests', 'Transfers (In/Out)']);
+                        $returnOperations = collect($reference_kpis)->whereIn('label', ['Total Returns', 'Pending Returns', 'Received Returns', 'QC Pending', 'QC Completed', 'Sellable Returns', 'Damaged Returns', 'Completed Returns']);
+                    @endphp
+                    @if($salesOperations->isNotEmpty())
+                        <section class="tpz-dashboard-panel" aria-label="Sales Operations">
+                            <header class="tpz-dashboard-panel-header"><h2><x-filament::icon icon="heroicon-o-building-storefront" class="size-5" />Sales Operations</h2></header>
+                            <div class="tpz-dashboard-compact-grid">
+                                @foreach($salesOperations as $metric)
+                                    @php
+                                        $metric['icon'] = match($metric['label']) {'Sales Orders' => 'heroicon-o-shopping-bag', 'Web Sales' => 'heroicon-o-globe-alt', 'Stock Requests' => 'heroicon-o-clipboard-document-list', default => 'heroicon-o-arrows-right-left'};
+                                    @endphp
+                                    <x-dashboard.metric :metric="$metric" compact />
+                                @endforeach
                             </div>
-                            @if(isset($kpi['trend']))
-                                <span
-                                    class="tpz-native-kpi-trend is-{{ in_array($kpi['label'], ['Returns / QC', 'Total Returns'], true) ? ($kpi['trend']['direction'] === 'up' ? 'down' : ($kpi['trend']['direction'] === 'down' ? 'up' : 'flat')) : (in_array($kpi['label'], ['Stock Requests', 'Transfers (In/Out)'], true) ? 'flat' : $kpi['trend']['direction']) }}"
-                                    title="{{ $kpi['trend']['title'] }}. The large number is the total currently visible."
-                                    aria-label="{{ $kpi['trend']['title'] }}">
-                                    {{ $kpi['trend']['direction'] === 'up' ? '↑' : ($kpi['trend']['direction'] === 'down' ? '↓' : '→') }}
-                                    {{ $kpi['trend']['label'] }}
-                                </span>
-                            @endif
-                            <x-dashboard.sparkline :values="$kpi['series'] ?? []" :label="$kpi['seriesLabel'] ?? 'Activity'" />
-                        </a>
-                    @empty
-                        <p class="tpz-empty">No KPI cards are available for your permissions.</p>
-                    @endforelse
+                        </section>
+                    @endif
+                    @if($returnOperations->isNotEmpty())
+                        <section class="tpz-dashboard-panel is-returns" aria-label="Returns and QC">
+                            <header class="tpz-dashboard-panel-header"><h2><x-filament::icon icon="heroicon-o-arrow-uturn-left" class="size-5" />Returns &amp; QC</h2></header>
+                            <div class="tpz-dashboard-compact-grid">
+                                @foreach($returnOperations as $metric)
+                                    @php
+                                        $metric['icon'] = match($metric['label']) {'QC Pending', 'QC Completed' => 'heroicon-o-magnifying-glass', 'Sellable Returns' => 'heroicon-o-archive-box', 'Damaged Returns' => 'heroicon-o-exclamation-triangle', default => 'heroicon-o-arrow-uturn-left'};
+                                        $metric['tone'] = match($metric['label']) {'Pending Returns' => 'amber', 'QC Pending' => 'violet', 'QC Completed', 'Sellable Returns', 'Completed Returns' => 'green', 'Received Returns' => 'blue', default => 'rose'};
+                                        $metric['unitsLabel'] = 'units';
+                                        $metric['description'] = 'Distinct return records and applicable actual quantities in the selected created-date cohort. Partial and mixed cards overlap; cancelled returns add no units.';
+                                    @endphp
+                                    <x-dashboard.metric :metric="$metric" compact />
+                                @endforeach
+                            </div>
+                            <p class="tpz-dashboard-section-note">Partial and mixed outcomes overlap across cards. Cancelled records add no units.</p>
+                        </section>
+                    @endif
                 </div>
 
-                <div class="tpz-home-panels">
+                @if($dashboard_sales['enabled'])<x-dashboard.sales-analytics :chart="$dashboard_sales['chart']" />@endif
+
+                <div class="tpz-dashboard-workspace-grid">
 
                     <x-filament::section compact heading="My Workspace">
                         <div class="tpz-home-list">
-                            @forelse ($attention->take(5) as $item)
-                                <a href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($item['url']) }}">
-                                    @php
-                                        $workLabel = strtolower((string) $item['label']);
-                                        $workIcon = match (true) {
-                                            str_contains($workLabel, 'approval') => 'heroicon-o-check-badge',
-                                            str_contains($workLabel, 'request') => 'heroicon-o-clipboard-document-list',
-                                            str_contains($workLabel, 'transfer') => 'heroicon-o-arrows-right-left',
-                                            str_contains($workLabel, 'order') => 'heroicon-o-shopping-bag',
-                                            str_contains($workLabel, 'task') => 'heroicon-o-clipboard-document-check',
-                                            str_contains($workLabel, 'qc') => 'heroicon-o-magnifying-glass-circle',
-                                            str_contains($workLabel, 'claim') => 'heroicon-o-shield-check',
-                                            default => 'heroicon-o-bell-alert',
-                                        };
-                                    @endphp
-                                    <x-filament::icon :icon="$workIcon" class="tpz-home-row-icon" />
+                            @forelse ($cards->whereIn('key', ['tasks', 'chat_unread', 'notifications']) as $item)
+                                <a href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($item['url']) }}" title="{{ $item['description'] }}">
+                                    <x-filament::icon :icon="$icons[$item['key']]" class="tpz-home-row-icon" />
                                     <span class="tpz-home-row-label">{{ $item['label'] }}</span>
-                                    <b>{{ number_format($item['count']) }}</b>
+                                    <b>{{ number_format($item['value']) }}</b>
                                 </a>
                             @empty
-                                <div class="tpz-empty">No pending work.</div>
+                                <div class="tpz-empty">No authorized workspace items.</div>
                             @endforelse
                         </div>
                     </x-filament::section>
@@ -352,7 +186,7 @@
 
                 </div>
                 @if (! empty($warehouse_breakdown))
-                    <x-filament::section compact heading="Inventory & Warehouse" description="Stock position, valuation and operational inventory status.">
+                    <x-filament::section compact heading="Inventory & Warehouse" description="Authorized inventory balances. Dated historical balances are labelled; other figures show current stock.">
                         <div class="tpz-native-detail-card-grid tpz-dashboard-inventory-unified" aria-label="Inventory metrics and warehouses">
                             @foreach (['inventory_units', 'sellable_inventory', 'inventory_value', 'low_stock', 'out_of_stock', 'damaged', 'qc_pending', 'marketplace_inventory'] as $inventoryKey)
                                 @if ($card = $cardsByKey->get($inventoryKey))

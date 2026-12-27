@@ -1,80 +1,23 @@
 {
   "version": 1,
-  "reason": "Add a permission-scoped Sales Workspace form that saves multi-line temporary stock holds and converts the original base and upgrade holds together into one Sales Order.",
-  "validation": "Run locked Pint, the additive migration chain, grouped reservation tests on disposable SQLite and MySQL, and the mandatory protected CI. Cover the Sales popup, rollback, original sources, conversion, release, and configured component fulfillment. Verify marketplace numbers are exclusive across open holds, orders and amendments, including conversion.",
-  "recovery": "Run preflight for exactly one migration and a verified database backup under the existing guarded deployment process. If a defect is found after use, preserve the ledger and resolve open groups before changing code or schema.",
+  "reason": "Promote only Owner-accepted PR372 inventory history read optimization and PR379 operational order/return quantity KPIs together from accepted Staging, preserving current Main functionality.",
+  "validation": "All15 application/view/test blobs match accepted Staging. Reuse PR372 focused15tests66assertions and accepted PR379 focused/receipt corrections, protected Staging CI21/21 and Owner acceptance. Locked Pint passes; mandatory current-Main-base CI/Pint must pass for this exact combined candidate.",
+  "recovery": "Preparation only, no Main merge/deploy authorized. After exact Owner approval and protected merge, require dual locks/fresh fences, supervised Main drain/maintenance, private code/runtime/env/cron recovery and a fresh verified paired database/private-storage backup. Zero migrations/assets/dependency changes; stop on failure without automatic retry/restore.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "5832181ba9b4985e6ea1f0889a15af4d6987113b73c3ec748120493ab7209fb6"
+      "sha256": "eaed52ec878bb35a860be767447987c14ec4f721744fb553a492a5a5df020f92"
     },
-    "app/Providers/AppServiceProvider.php": {
+    "tests/Feature/Dashboard/InventoryHistoryReadTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "2f305787e7ea75745ec181f506c37d0082c7e4af2f8c645c68d36e7417ae4d4d"
+      "sha256": "1fe2d4f842b2fd6d7b15e61eb0a65edc572b1abf7ab48671f087f3211c122e70"
     },
-    "app/Services/Inventory/InventoryReadService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "dcdc3896813b2463e55aa5c1794ca94fe5c8e5d5442745e22fb2932acba2e486"
-    },
-    "app/Services/Inventory/InventoryService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "cc0996e21b484c0f494c61461d6569d6ef184c4630373512082c18239af6e025"
-    },
-    "app/Services/Inventory/ManualStockReservationService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "c47f0a4dcf0cde6992942a6b5501cb6f864ee6595d403e03c7de7935012bfe4b"
-    },
-    "app/Services/Inventory/SalesReservationService.php": {
+    "tests/Feature/Dashboard/OrderAndReturnQuantityMetricsTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "e42a0b32e1f05fb4ddda2f94830eb77a04b2cc163818138372410fa7b182f2a8"
-    },
-    "app/Services/Orders/ExternalOrderIdentityService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "b060476d1e9f0de66975107791b291240c6c7a494472538910a3ac63508e8352"
-    },
-    "app/Services/Orders/OrderAmendmentService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "7105a8e9d3c51119418a33f60510198a4ca6914e14344d5d8ba7cd5730d27f4f"
-    },
-    "app/Services/Orders/OrderResponsibilityScopeService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "6171551b594e3acd3393193aa6c619aa3fb7e16840fa70d21e5c38d06b11d40b"
-    },
-    "app/Services/Orders/OrderService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "9007a1fe0f1439186b3c174fa73369a68ec02be05eb744a5c6ed5383b7a677b9"
-    },
-    "database/migrations/2026_12_23_140000_create_sales_reservations.php": {
-      "kind": "migration",
-      "status": "A",
-      "sha256": "cae8ba0a3dd6eda7befc6d6e4ea69e31ba014c8610d801a23fb8632e7576ac15"
-    },
-    "tests/Feature/Inventory/SalesReservationTest.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "5a03c5111c0ac971d9117a8b1a8d47f73b2361f332886e6294df275c5b5c369d"
-    },
-    "tests/Feature/Upgrades/OrderUpgradeExecutionTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "80302a401284fb9643d84c1e1b155f2a010c7d1307850921090860a613b34346"
-    }
-  },
-  "migrations": {
-    "database/migrations/2026_12_23_140000_create_sales_reservations.php": {
-      "upgrade": "Create the Sales Reservation header and add nullable links and an index to existing inventory holds. No backfill or balance adjustment.",
-      "compatibility": "Use native nullable additions for SQLite to retain the legacy inline unique keys. MySQL uses a nullable foreign key with indexed group membership.",
-      "recovery": "Use a verified pre-deployment backup and stop reservation creation if preflight fails. Review open groups before any code rollback. Never drop grouped holds or force a production down migration."
+      "sha256": "4c1750728db56e98aafb22247e2551b088bbb3f14f023ab7036ccb2558fb0894"
     }
   }
 }

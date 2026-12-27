@@ -23,18 +23,16 @@ use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\Dashboard\DashboardPreferenceService;
+use App\Services\Dashboard\DashboardSalesOverview;
 use App\Services\Dashboard\DashboardTrendSeries;
 use App\Services\Dashboard\DashboardWidgetRegistry;
 use App\Services\Dashboard\EmployeeStockHoldingsReadService;
 use App\Services\Dashboard\ErpDashboardService;
 use App\Services\Dashboard\InventoryHistoryService;
-use App\Services\Dashboard\OrderQuantityMetrics;
 use App\Services\Dashboard\ReturnQuantityMetrics;
 use App\Services\Inventory\InventoryReadService;
 use App\Services\Inventory\StockRequestService;
 use App\Services\Navigation\NavigationPreferenceService;
-use App\Services\Orders\OrderReadService;
-use App\Services\Orders\WebSalesReadService;
 use App\Services\Returns\CustomerReturnReadService;
 use App\Services\StockTransfers\StockTransferReadService;
 use App\Services\UserTimezoneResolver;
@@ -283,6 +281,7 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
             filled($this->inventoryTeamId) ? (int) $this->inventoryTeamId : null,
             filled($this->inventoryEmployeeId) ? (int) $this->inventoryEmployeeId : null,
             $visible,
+            includeSalesCards: false,
         );
 
         if (in_array('inventory', $visible, true)) {
@@ -304,8 +303,12 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
             }
         }
 
+        [$salesStart, $salesEnd] = $this->nativeDashboardDateRange($user);
+        $salesOverview = app(DashboardSalesOverview::class)->forUser($user, $salesStart, $salesEnd);
+
         return $dashboardData + [
-            'reference_kpis' => $this->nativeReferenceKpis($user, $dashboardData['cards']),
+            'dashboard_sales' => $salesOverview,
+            'reference_kpis' => $this->nativeReferenceKpis($user, $dashboardData['cards'], $salesOverview['sources']),
             'widget_order' => $layout,
             'visible_widget_keys' => $visible,
             'hidden_widget_keys' => $hidden,
@@ -321,7 +324,7 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
     }
 
     /** @return array<int, array{label: string, value: int, url: string, tone: string}> */
-    private function nativeReferenceKpis(User $user, Collection $cards): array
+    private function nativeReferenceKpis(User $user, Collection $cards, array $salesSources): array
     {
         // Each KPI uses its existing scoped service and independent Access Control permission.
         // Native KPI counts and comparisons use the selected dashboard period.
@@ -329,28 +332,10 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
         [$thisPeriod, $end] = $this->nativeDashboardDateRange($user);
         $kpis = [];
         if (app(OrderAuthorization::class)->allows($user, OrderPermission::View)) {
-            $orders = app(OrderReadService::class)->standardOrders($user);
-            $quantities = app(OrderQuantityMetrics::class)->totals((clone $orders)
-                ->where('orders.order_date', '>=', $thisPeriod->toDateString())->where('orders.order_date', '<', $end->toDateString()));
-            $kpis[] = [
-                'label' => 'Sales Orders',
-                ...app(DashboardTrendSeries::class)->summarize($orders, 'orders.order_date', $thisPeriod, $end, true),
-                'value' => $quantities['records'], 'units' => $quantities['units'],
-                'url' => OrderResource::getUrl(),
-                'tone' => 'blue',
-            ];
+            $kpis[] = ['label' => 'Sales Orders', ...$salesSources['orders'], 'url' => OrderResource::getUrl(), 'tone' => 'blue'];
         }
         if (app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::View)) {
-            $webSales = app(WebSalesReadService::class)->scoped($user);
-            $quantities = app(OrderQuantityMetrics::class)->totals((clone $webSales)
-                ->where('orders.order_date', '>=', $thisPeriod->toDateString())->where('orders.order_date', '<', $end->toDateString()));
-            $kpis[] = [
-                'label' => 'Web Sales',
-                ...app(DashboardTrendSeries::class)->summarize($webSales, 'orders.order_date', $thisPeriod, $end, true),
-                'value' => $quantities['records'], 'units' => $quantities['units'],
-                'url' => WebSalesOrderResource::getUrl(),
-                'tone' => 'green',
-            ];
+            $kpis[] = ['label' => 'Web Sales', ...$salesSources['webSales'], 'url' => WebSalesOrderResource::getUrl(), 'tone' => 'green'];
         }
         if (app(InventoryAuthorization::class)->allows($user, InventoryPermission::ViewStockRequests)) {
             $stockRequests = app(StockRequestService::class)->visibleQuery($user);

@@ -105,13 +105,14 @@ class ErpDashboardService
         ?int $inventoryTeamId = null,
         ?int $inventoryEmployeeId = null,
         ?array $widgetKeys = null,
+        bool $includeSalesCards = true,
     ): array {
         [$period, $from, $to, $periodLabel] = $this->period($period, $customFrom, $customTo);
         $cards = collect();
         $attention = collect();
         $requested = $widgetKeys === null ? null : collect($widgetKeys)->flip();
         $showAttention = $this->wants($requested, 'attention');
-        $showSales = $this->wants($requested, 'sales');
+        $showSales = $includeSalesCards && $this->wants($requested, 'sales');
         $showInventory = $this->wants($requested, 'inventory');
         $showInventoryIntelligence = $this->wants($requested, 'inventory_intelligence');
         $showService = $this->wants($requested, 'service');

@@ -127,7 +127,7 @@
 @media (prefers-reduced-motion:reduce) { .tpz-responsive-dashboard.tpz-b74-dashboard *, .tpz-responsive-dashboard.tpz-b74-dashboard *::before, .tpz-responsive-dashboard.tpz-b74-dashboard *::after { scroll-behavior:auto; transition:none; animation:none; } }
 
 /* Keep the greeting as the single visible page heading. */
-.fi-page:has(.tpz-responsive-dashboard) .fi-header { display:none; }
+.fi-page:has(.tpz-responsive-dashboard) > .fi-page-header-main-ctn > .fi-header { display:none; }
 .tpz-responsive-dashboard.tpz-b74-dashboard .tpz-native-detail-card-grid:not(.tpz-dashboard-inventory-unified) .tpz-native-mini-metric { grid-template-columns:1.35rem minmax(0,1fr); gap:.3rem; padding:.55rem; }
 .tpz-responsive-dashboard.tpz-b74-dashboard .tpz-native-detail-card-grid:not(.tpz-dashboard-inventory-unified) .tpz-native-mini-icon { width:1.35rem; height:1.35rem; }
 .tpz-responsive-dashboard.tpz-b74-dashboard .tpz-native-attention-empty { display:flex; align-items:center; gap:.5rem; padding:.5rem 0; }

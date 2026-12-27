@@ -28,6 +28,8 @@ use App\Services\Dashboard\DashboardWidgetRegistry;
 use App\Services\Dashboard\EmployeeStockHoldingsReadService;
 use App\Services\Dashboard\ErpDashboardService;
 use App\Services\Dashboard\InventoryHistoryService;
+use App\Services\Dashboard\OrderQuantityMetrics;
+use App\Services\Dashboard\ReturnQuantityMetrics;
 use App\Services\Inventory\InventoryReadService;
 use App\Services\Inventory\StockRequestService;
 use App\Services\Navigation\NavigationPreferenceService;
@@ -328,18 +330,24 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
         $kpis = [];
         if (app(OrderAuthorization::class)->allows($user, OrderPermission::View)) {
             $orders = app(OrderReadService::class)->standardOrders($user);
+            $quantities = app(OrderQuantityMetrics::class)->totals((clone $orders)
+                ->where('orders.order_date', '>=', $thisPeriod->toDateString())->where('orders.order_date', '<', $end->toDateString()));
             $kpis[] = [
                 'label' => 'Sales Orders',
                 ...app(DashboardTrendSeries::class)->summarize($orders, 'orders.order_date', $thisPeriod, $end, true),
+                'value' => $quantities['records'], 'units' => $quantities['units'],
                 'url' => OrderResource::getUrl(),
                 'tone' => 'blue',
             ];
         }
         if (app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::View)) {
             $webSales = app(WebSalesReadService::class)->scoped($user);
+            $quantities = app(OrderQuantityMetrics::class)->totals((clone $webSales)
+                ->where('orders.order_date', '>=', $thisPeriod->toDateString())->where('orders.order_date', '<', $end->toDateString()));
             $kpis[] = [
                 'label' => 'Web Sales',
                 ...app(DashboardTrendSeries::class)->summarize($webSales, 'orders.order_date', $thisPeriod, $end, true),
+                'value' => $quantities['records'], 'units' => $quantities['units'],
                 'url' => WebSalesOrderResource::getUrl(),
                 'tone' => 'green',
             ];
@@ -369,22 +377,30 @@ class ErpDashboardOverview extends Widget implements HasActions, HasSchemas
             // its existing operational count, while Total Returns shows
             // every return record, including completed and cancelled.
             $allReturns = app(CustomerReturnReadService::class)->query($user);
+            $returnQuantities = app(ReturnQuantityMetrics::class)->summary($allReturns, $thisPeriod, $end);
             if ($returns !== null) {
-                $activeReturns = (clone $allReturns)
-                    ->whereNotIn('status', ['completed', 'cancelled']);
                 $kpis[] = [
                     'label' => 'Returns / QC',
-                    ...app(DashboardTrendSeries::class)->summarize($activeReturns, 'created_at', $thisPeriod, $end),
+                    ...$returnQuantities['open'],
                     'url' => $returns['url'],
                     'tone' => 'rose',
                 ];
             }
             $kpis[] = [
                 'label' => 'Total Returns',
-                ...app(DashboardTrendSeries::class)->summarize($allReturns, 'created_at', $thisPeriod, $end),
+                ...$returnQuantities['total'],
+                'unitsLabel' => 'units (non-cancelled)',
                 'url' => CustomerReturnResource::getUrl(),
                 'tone' => 'rose',
             ];
+            foreach ([
+                'pending' => 'Pending Returns', 'received' => 'Received Returns', 'qc_pending' => 'QC Pending',
+                'qc_completed' => 'QC Completed', 'sellable' => 'Sellable Returns', 'damaged' => 'Damaged Returns',
+                'completed' => 'Completed Returns',
+            ] as $key => $label) {
+                $kpis[] = ['label' => $label, ...$returnQuantities[$key],
+                    'url' => CustomerReturnResource::getUrl(), 'tone' => 'rose'];
+            }
         }
 
         return array_map(function (array $kpi) use ($thisPeriod, $end): array {

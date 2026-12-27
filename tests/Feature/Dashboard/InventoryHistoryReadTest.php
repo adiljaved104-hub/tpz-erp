@@ -29,7 +29,8 @@ class InventoryHistoryReadTest extends TestCase
         DB::enableQueryLog();
         DB::flushQueryLog();
         $result = app(InventoryHistoryService::class)->forUser($owner, CarbonImmutable::parse('2026-12-02', 'UTC'), CarbonImmutable::parse('2026-12-04', 'UTC'));
-        $queries = collect(DB::getQueryLog())->pluck('query');
+        $queryLog = collect(DB::getQueryLog());
+        $queries = $queryLog->pluck('query');
         DB::disableQueryLog();
         $this->assertSame(9, $result['inventory_units']['value']);
         $this->assertSame(6, $result['sellable_inventory']['value']);
@@ -37,6 +38,13 @@ class InventoryHistoryReadTest extends TestCase
         $this->assertSame(10, $result['sellable_inventory']['values'][0]);
         $this->assertCount(12, $result['sellable_inventory']['values']);
         $this->assertSame(1, $queries->filter(fn ($query) => str_contains($query, 'from "stock_movements"') || str_contains($query, 'from `stock_movements`'))->count());
+        $historyTables = ['stock_movements', 'stock_movement_bucket_changes', 'warehouses', 'stock_transfer_items', 'marketplace_return_removal_items'];
+        $historyQueries = $queryLog->filter(fn (array $entry) => collect($historyTables)->contains(
+            fn (string $table) => str_contains($entry['query'], 'from "'.$table.'"') || str_contains($entry['query'], 'from `'.$table.'`'),
+        ));
+        $this->assertCount(5, $historyQueries);
+        $this->assertSame(0, $historyQueries->sum(fn (array $entry) => count($entry['bindings'])), 'Internal history IDs should not consume SQL bind parameters.');
+
         $earlier = app(InventoryHistoryService::class)->forUser($owner, CarbonImmutable::parse('2026-11-01', 'UTC'), CarbonImmutable::parse('2026-11-02', 'UTC'));
         $this->assertArrayNotHasKey('inventory_units', $earlier);
         $this->assertStringContainsString('incomplete', $earlier['reason']);

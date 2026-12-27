@@ -4,8 +4,9 @@
         <header><h2>Sales Trend</h2><div class="tpz-sales-chart-switch" role="group" aria-label="Sales chart measure">
             @if($overviewCharts['showRevenue'])<button type="button" x-on:click="metric = 'sales'" x-bind:aria-pressed="metric === 'sales'" x-bind:class="metric === 'sales' ? 'is-active' : ''">Sales (AED)</button>@endif
             <button type="button" x-on:click="metric = 'orders'" x-bind:aria-pressed="metric === 'orders'" x-bind:class="metric === 'orders' ? 'is-active' : ''">Orders</button>
+            <button type="button" x-on:click="metric = 'units'" x-bind:aria-pressed="metric === 'units'" x-bind:class="metric === 'units' ? 'is-active' : ''">Units</button>
         </div></header>
-        @foreach($overviewCharts['showRevenue'] ? ['sales', 'orders'] : ['orders'] as $measure)
+        @foreach($overviewCharts['showRevenue'] ? ['sales', 'orders', 'units'] : ['orders', 'units'] as $measure)
             @php
                 $points = $overviewCharts['points'];
                 $maximum = max(1, ...array_map(fn ($point) => (float) $point[$measure], $points));
@@ -18,7 +19,7 @@
                 $line = implode(' ', array_map(fn ($point) => implode(',', $point), $coordinates));
             @endphp
             <div x-show="metric === '{{ $measure }}'" @if($measure !== ($overviewCharts['showRevenue'] ? 'sales' : 'orders')) x-cloak @endif>
-                <svg class="tpz-sales-trend-chart" viewBox="0 0 720 220" role="img" aria-label="{{ $measure === 'sales' ? 'Fulfilled sales in AED' : 'Order count' }} from {{ $overviewCharts['from'] }} to {{ $overviewCharts['to'] }}">
+                <svg class="tpz-sales-trend-chart" viewBox="0 0 720 220" role="img" aria-label="{{ match($measure) { 'sales' => 'Fulfilled sales in AED', 'units' => 'Ordered units', default => 'Order count' } }} from {{ $overviewCharts['from'] }} to {{ $overviewCharts['to'] }}">
                     @for($tick = 0; $tick <= 5; $tick++)
                         <line x1="60" y1="{{ 185 - $tick * 33 }}" x2="690" y2="{{ 185 - $tick * 33 }}" class="tpz-chart-gridline" />
                         <text x="49" y="{{ 189 - $tick * 33 }}" text-anchor="end" class="tpz-chart-axis">{{ number_format($ceiling * $tick / 5) }}</text>
@@ -38,7 +39,7 @@
             </div>
         @endforeach
         <small class="tpz-sales-chart-note">{{ $overviewCharts['from'] }} – {{ $overviewCharts['to'] }} · {{ $overviewCharts['note'] }}</small>
-        <table class="sr-only"><caption>Recorded Sales Trend values</caption><thead><tr><th>Date</th><th>Orders</th>@if($overviewCharts['showRevenue'])<th>Fulfilled Sales (AED)</th>@endif</tr></thead><tbody>@foreach($overviewCharts['points'] as $point)<tr><td>{{ $point['date'] }}</td><td>{{ $point['orders'] }}</td>@if($overviewCharts['showRevenue'])<td>{{ $point['sales'] }}</td>@endif</tr>@endforeach</tbody></table>
+        <table class="sr-only"><caption>Recorded Sales Trend values</caption><thead><tr><th>Date</th><th>Orders</th><th>Units</th>@if($overviewCharts['showRevenue'])<th>Fulfilled Sales (AED)</th>@endif</tr></thead><tbody>@foreach($overviewCharts['points'] as $point)<tr><td>{{ $point['date'] }}</td><td>{{ $point['orders'] }}</td><td>{{ $point['units'] }}</td>@if($overviewCharts['showRevenue'])<td>{{ $point['sales'] }}</td>@endif</tr>@endforeach</tbody></table>
     </section>
     <section class="tpz-sales-chart-card" aria-label="Sales by Channel">
         <header><h2>{{ $overviewCharts['showRevenue'] ? 'Sales by Channel' : 'Orders by Channel' }}</h2></header>

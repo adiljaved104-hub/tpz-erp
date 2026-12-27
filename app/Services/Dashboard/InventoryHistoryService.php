@@ -43,7 +43,8 @@ final class InventoryHistoryService
         if ($financial) {
             array_push($movementColumns, 'average_cost_before', 'average_cost_after');
         }
-        $movements = DB::table('stock_movements')->whereIn('product_inventory_id', $inventories->pluck('id'))
+        // These IDs come from the bounded authorized inventory read, never from request input.
+        $movements = DB::table('stock_movements')->whereIntegerInRaw('product_inventory_id', $inventories->pluck('id'))
             ->orderBy('product_inventory_id')->orderBy('occurred_at')->orderBy('id')->limit(self::MAX_ROWS + 1)->get($movementColumns);
         if ($movements->count() > self::MAX_ROWS) {
             return ['reason' => 'History exceeds the bounded Dashboard reconstruction limit.'];
@@ -52,8 +53,8 @@ final class InventoryHistoryService
         if ($financial) {
             array_push($bucketColumns, 'value_before', 'value_after', 'value_delta');
         }
-        $buckets = DB::table('stock_movement_bucket_changes')->whereIn('stock_movement_id', $movements->pluck('id'))->get($bucketColumns)->groupBy('stock_movement_id');
-        $locations = DB::table('warehouses')->whereIn('id', $inventories->pluck('warehouse_id'))->pluck('code', 'id');
+        $buckets = DB::table('stock_movement_bucket_changes')->whereIntegerInRaw('stock_movement_id', $movements->pluck('id'))->get($bucketColumns);
+        $locations = DB::table('warehouses')->whereIntegerInRaw('id', $inventories->pluck('warehouse_id'))->pluck('code', 'id');
         $now = CarbonImmutable::now();
         $end = $end->min($now);
         if ($end->lessThanOrEqualTo($start)) {
@@ -64,11 +65,11 @@ final class InventoryHistoryService
         for ($i = 1; $i <= 12; $i++) {
             $points[] = $start->addSeconds((int) floor($seconds * $i / 12))->subSecond();
         }
-        $result = $this->evaluate($inventories->all(), $movements->all(), $buckets->flatten(1)->all(), $locations->all(), $points, $financial, $start, $end);
+        $result = $this->evaluate($inventories->all(), $movements->all(), $buckets->all(), $locations->all(), $points, $financial, $start, $end);
         // Transit remains a separate unverified component of company units/value.
         $inventoryIds = $inventories->pluck('id');
-        $hasTransfers = DB::table('stock_transfer_items')->whereIn('source_product_inventory_id', $inventoryIds)->exists()
-            || DB::table('marketplace_return_removal_items')->whereIn('source_product_inventory_id', $inventoryIds)->exists();
+        $hasTransfers = DB::table('stock_transfer_items')->whereIntegerInRaw('source_product_inventory_id', $inventoryIds)->exists()
+            || DB::table('marketplace_return_removal_items')->whereIntegerInRaw('source_product_inventory_id', $inventoryIds)->exists();
         if ($hasTransfers) {
             unset($result['inventory_units'], $result['inventory_value']);
             $result['unavailable']['inventory_units'] = 'Historical in-transit stock requires reconciled shipment history or snapshots.';

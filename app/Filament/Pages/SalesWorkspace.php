@@ -44,6 +44,7 @@ use App\Services\Authorization\WebSalesAuthorization;
 use App\Services\BusinessTimezone;
 use App\Services\Dashboard\DashboardTrendSeries;
 use App\Services\Dashboard\ErpDashboardService;
+use App\Services\Dashboard\OrderQuantityMetrics;
 use App\Services\Inventory\InventoryReadService;
 use App\Services\Inventory\SalesReservationService;
 use App\Services\Invoices\MarketplaceOrderInvoiceService;
@@ -77,7 +78,6 @@ use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -555,6 +555,7 @@ class SalesWorkspace extends Page
         }
 
         $salesModuleMetrics = [];
+        $quantities = null;
         $metricQuery = match ($this->activeTab) {
             'orders' => $ordersQuery, 'webSales' => $webSalesQuery, default => null,
         };
@@ -562,21 +563,17 @@ class SalesWorkspace extends Page
             $canSeeValue = $this->activeTab === 'orders'
                 ? app(OrderAuthorization::class)->allows($user, OrderPermission::ViewSellingPrice)
                 : app(WebSalesAuthorization::class)->allows($user, WebSalesPermission::ViewRevenue);
-            $counts = (clone $metricQuery)->reorder()->toBase()->select([])->selectRaw(
-                "COUNT(*) AS total, SUM(CASE WHEN orders.status = 'fulfilled' THEN 1 ELSE 0 END) AS fulfilled, SUM(CASE WHEN orders.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled, SUM(CASE WHEN orders.status NOT IN ('fulfilled','cancelled') THEN 1 ELSE 0 END) AS pending"
-                .($this->activeTab === 'webSales' ? ", SUM(CASE WHEN orders.status = 'fulfilled' AND orders.delivered_at IS NULL THEN 1 ELSE 0 END) AS shipped, SUM(CASE WHEN orders.status != 'cancelled' AND orders.delivered_at IS NOT NULL THEN 1 ELSE 0 END) AS delivered" : '')
-                .($canSeeValue ? ', SUM(orders.grand_total) AS value' : ''),
-            )->first();
+            $quantities = app(OrderQuantityMetrics::class)->summary($metricQuery);
             $metricDefinitions = $this->activeTab === 'webSales'
                 ? [['Total Web Sales', 'total', 'all', 'blue'], ['Delivered', 'delivered', 'delivered', 'green'], ['Shipped', 'shipped', 'shipped', 'blue'], ['Pending / Reserved', 'pending', 'pending', 'amber']]
                 : [['Total Orders', 'total', 'all', 'blue'], ['Fulfilled', 'fulfilled', 'fulfilled', 'green'], ['Pending / Reserved', 'pending', 'pending', 'amber'], ['Cancelled', 'cancelled', 'cancelled', 'danger']];
             foreach ($metricDefinitions as [$label, $key, $filter, $tone]) {
-                $salesModuleMetrics[] = compact('label', 'filter', 'tone') + ['value' => number_format($counts->{$key} ?? 0)];
+                $salesModuleMetrics[] = compact('label', 'filter', 'tone') + ['value' => number_format($quantities[$key]['records']), 'units' => $quantities[$key]['units']];
             }
             $salesModuleMetrics[] = ['label' => 'Orders with Returns', 'filter' => 'returns', 'tone' => 'violet',
-                'value' => number_format((clone $metricQuery)->whereHas('customerReturns')->count())];
+                'value' => number_format($quantities['returns']['records']), 'units' => $quantities['returns']['units'], 'unitsLabel' => 'returned units'];
             if ($canSeeValue) {
-                $salesModuleMetrics[] = ['label' => 'Total Sales Value', 'filter' => 'all', 'tone' => 'blue', 'value' => 'AED '.number_format((float) ($counts->value ?? 0), 2)];
+                $salesModuleMetrics[] = ['label' => 'Total Sales Value', 'filter' => 'all', 'tone' => 'blue', 'value' => 'AED '.number_format((float) (clone $metricQuery)->sum('orders.grand_total'), 2)];
             }
         }
 
@@ -655,6 +652,7 @@ class SalesWorkspace extends Page
         }
 
         $salesCounts = [];
+        $salesUnits = [];
         $salesReservations = null;
         if ($this->activeTab === 'overview' && $canOrders && app(InventoryAuthorization::class)->allows($user, InventoryPermission::View)) {
             $salesReservations = app(InventoryReadService::class)->salesReservations($user);
@@ -662,12 +660,16 @@ class SalesWorkspace extends Page
                 + app(SalesReservationService::class)->visible($user)->inStockStatus(InventoryReservationStatus::Active)->count();
         }
         if ($canOrders) {
-            $salesCounts['orders'] = $orders instanceof LengthAwarePaginator
-                ? $orders->total() : ($ordersQuery?->count() ?? 0);
+            $totals = $this->activeTab === 'orders' && $quantities !== null
+                ? $quantities['total'] : app(OrderQuantityMetrics::class)->totals($ordersQuery);
+            $salesCounts['orders'] = $totals['records'];
+            $salesUnits['orders'] = $totals['units'];
         }
         if ($canWebSales) {
-            $salesCounts['webSales'] = $webSales instanceof LengthAwarePaginator
-                ? $webSales->total() : ($webSalesQuery?->count() ?? 0);
+            $totals = $this->activeTab === 'webSales' && $quantities !== null
+                ? $quantities['total'] : app(OrderQuantityMetrics::class)->totals($webSalesQuery);
+            $salesCounts['webSales'] = $totals['records'];
+            $salesUnits['webSales'] = $totals['units'];
         }
         if ($canQuotations) {
             $query = QuotationResource::getEloquentQuery();
@@ -866,6 +868,7 @@ class SalesWorkspace extends Page
                 && app(OrderAuthorization::class)->allows($user, OrderPermission::View),
             'extraPreview' => $extraPreview,
             'salesCounts' => $salesCounts,
+            'salesUnits' => $salesUnits,
             'canReserveStock' => $canReserveStock,
             'salesTrends' => $salesTrends,
             'salesTrendSeries' => $salesTrendSeries,

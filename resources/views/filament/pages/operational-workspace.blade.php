@@ -139,11 +139,12 @@
                     <div class="tpz-native-overview-metrics tpz-native-overview-metrics--primary">
                         @foreach($metrics as $metric)
                             <a href="{{ $metric['url'] }}"
-                                class="tpz-native-overview-metric tpz-native-overview-metric--{{ ['blue','green','amber','violet','rose'][$loop->index % 5] }}"
+                                class="tpz-native-overview-metric tpz-native-overview-metric--{{ $metric['tone'] ?? ['blue','green','amber','violet','rose'][$loop->index % 5] }}"
                                 wire:key="metric-{{ $loop->index }}">
                                 <span class="tpz-native-overview-icon"><x-filament::icon :icon="\App\Support\SafeWorkspaceIcon::resolve($metric['icon'])" class="size-5" /></span>
-                                <span class="tpz-native-overview-label">{{ $metric['label'] }}</span>
+                                <span class="tpz-native-overview-label">{{ $metric['displayLabel'] ?? $metric['label'] }}</span>
                                 <strong>{{ $metric['value'] === null ? 'Unavailable' : number_format($metric['value']) }}</strong>
+                                @if(isset($metric['units']))<small>{{ number_format($metric['units']) }} units</small>@endif
                                 @if(isset($metric['note']))<small>{{ $metric['note'] }}</small>@endif
                                 @if(isset($metric['series']))
                                     <span class="tpz-b77-metric-trend is-{{ $metric['trend']['direction'] }}" title="{{ $metric['trend']['title'] }}">{{ $metric['trend']['label'] }}</span>

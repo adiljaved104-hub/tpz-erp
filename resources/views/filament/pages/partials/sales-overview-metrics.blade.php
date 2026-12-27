@@ -15,7 +15,7 @@
         @if(isset($salesCounts[$key]) && ($url || $key === 'reservations'))
             @if($key === 'reservations')<button type="button" wire:click="setTab('reservations')" aria-label="Active Sales Reservations: {{ number_format($salesCounts[$key]) }}" class="tpz-sales-kpi tpz-sales-kpi--{{ $tone }}">@else<a href="{{ $url }}" class="tpz-sales-kpi tpz-sales-kpi--{{ $tone }}">@endif
                 <span class="tpz-sales-kpi-icon"><x-filament::icon :icon="$icon" class="size-7" /></span>
-                <span class="tpz-sales-kpi-body"><span>{{ $label }}</span><strong>{{ number_format($salesCounts[$key]) }}</strong><small>{{ $key === 'reservations' ? 'Current active holds' : (isset($salesTrends[$key]) ? $salesTrends[$key].' vs previous period' : 'Selected scope') }}</small></span>
+                <span class="tpz-sales-kpi-body"><span>{{ $label }}</span><strong>{{ number_format($salesCounts[$key]) }}</strong>@if(isset($salesUnits[$key]))<small>{{ number_format($salesUnits[$key]) }} units</small>@endif<small>{{ $key === 'reservations' ? 'Current active holds' : (isset($salesTrends[$key]) ? $salesTrends[$key].' vs previous period' : 'Selected scope') }}</small></span>
             @if($key === 'reservations')</button>@else</a>@endif
         @endif
     @endforeach

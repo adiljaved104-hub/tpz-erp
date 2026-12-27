@@ -37,6 +37,11 @@ final class DashboardTrendSeries
             $values[] = (int) $row->{'bucket_'.$i};
         }
 
+        return $this->presentCounts($current, $previous, $values, $dateOnly);
+    }
+
+    public function presentCounts(int $current, int $previous, array $values, bool $dateOnly = false): array
+    {
         return [
             'value' => $current,
             'series' => $values,

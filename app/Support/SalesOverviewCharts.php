@@ -4,8 +4,10 @@ namespace App\Support;
 
 use App\Enums\WebSalesChannel;
 use App\Models\MarketplacePlatform;
+use App\Services\Dashboard\OrderQuantityMetrics;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /** Presentation only. Callers supply the existing authorized, filtered queries. */
 final class SalesOverviewCharts
@@ -38,8 +40,10 @@ final class SalesOverviewCharts
         for ($i = 0; $i < $bins; $i++) {
             $lower = $start->addDays((int) floor($days * $i / $bins));
             $upper = $start->addDays((int) floor($days * ($i + 1) / $bins));
-            $points[] = ['label' => $lower->format('d M'), 'date' => $lower->toDateString(), 'orders' => 0, 'sales' => $showRevenue ? '0.00' : null];
-            $expressions[] = "COALESCE(SUM(CASE WHEN orders.order_date >= ? AND orders.order_date < ? THEN 1 ELSE 0 END),0) AS count_{$i}";
+            $points[] = ['label' => $lower->format('d M'), 'date' => $lower->toDateString(), 'orders' => 0, 'units' => 0, 'sales' => $showRevenue ? '0.00' : null];
+            $expressions[] = "COUNT(DISTINCT CASE WHEN orders.order_date >= ? AND orders.order_date < ? THEN orders.id END) AS count_{$i}";
+            array_push($bindings, $lower->toDateString(), $upper->toDateString());
+            $expressions[] = "COALESCE(SUM(CASE WHEN orders.order_date >= ? AND orders.order_date < ? THEN orders.ordered_units ELSE 0 END),0) AS units_{$i}";
             array_push($bindings, $lower->toDateString(), $upper->toDateString());
             if ($showRevenue) {
                 $expressions[] = "COALESCE(SUM(CASE WHEN orders.order_date >= ? AND orders.order_date < ? AND orders.status = 'fulfilled' THEN orders.grand_total ELSE 0 END),0) AS sales_{$i}";
@@ -49,9 +53,11 @@ final class SalesOverviewCharts
         $groups = collect();
         foreach ($queries as $query) {
             $bounded = (clone $query)->whereDate('orders.order_date', '>=', $start->toDateString())->whereDate('orders.order_date', '<', $end->toDateString());
-            $row = (clone $bounded)->reorder()->toBase()->select([])->selectRaw(implode(', ', $expressions), $bindings)->first();
+            $row = DB::query()->fromSub(app(OrderQuantityMetrics::class)->rows($bounded, includeAmount: $showRevenue), 'orders')
+                ->selectRaw(implode(', ', $expressions), $bindings)->first();
             foreach ($points as $i => &$point) {
                 $point['orders'] += (int) $row->{'count_'.$i};
+                $point['units'] += (int) $row->{'units_'.$i};
                 if ($showRevenue) {
                     $point['sales'] = bcadd($point['sales'], (string) $row->{'sales_'.$i}, 2);
                 }
@@ -87,6 +93,6 @@ final class SalesOverviewCharts
 
         return ['points' => $points, 'channels' => $segments, 'total' => $total, 'showRevenue' => $showRevenue,
             'from' => $start->format('d M Y'), 'to' => $last->format('d M Y'),
-            'note' => $showRevenue ? 'Fulfilled Sales Orders and Web Sales, before refunds; grouped by recorded order date.' : 'Order counts only. Sales amounts are restricted by your current permissions.'];
+            'note' => $showRevenue ? 'Sales are fulfilled totals before refunds; Orders and Units follow recorded order date and status filters.' : 'Order counts and ordered units in your authorized scope. Sales amounts remain restricted.'];
     }
 }

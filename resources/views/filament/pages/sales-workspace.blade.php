@@ -319,6 +319,7 @@
                 <button type="button" wire:click="$set('status', '{{ $metric['filter'] }}')" class="tpz-native-overview-metric tpz-native-overview-metric--{{ $metric['tone'] }} text-left">
                     <span class="tpz-native-overview-icon"><x-filament::icon :icon="match($metric['filter']) {'fulfilled' => 'heroicon-o-check-circle', 'pending' => 'heroicon-o-clock', 'cancelled' => 'heroicon-o-x-circle', 'returns' => 'heroicon-o-arrow-uturn-left', default => 'heroicon-o-shopping-bag'}" class="size-5" /></span>
                     <span class="tpz-native-overview-label">{{ $metric['label'] }}</span><strong>{{ $metric['value'] }}</strong>
+                    @if(isset($metric['units']))<small>{{ number_format($metric['units']) }} {{ $metric['unitsLabel'] ?? 'units' }}</small>@endif
                 </button>
             @endforeach
         </div>

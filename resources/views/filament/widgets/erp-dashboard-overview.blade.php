@@ -230,11 +230,14 @@
                                 default => 'heroicon-o-arrow-uturn-left',
                             };
                         @endphp
-                        <a href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($kpi['url']) }}" class="tpz-home-kpi {{ $kpi['tone'] }}" aria-label="{{ $kpi['label'] }}: {{ number_format($kpi['value']) }}">
+                        <a href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($kpi['url']) }}" class="tpz-home-kpi {{ $kpi['tone'] }}" aria-label="{{ $kpi['label'] }}: {{ number_format($kpi['value']) }}{{ isset($kpi['units']) ? ', '.number_format($kpi['units']).' units' : '' }}">
                             <x-filament::icon :icon="$icon" class="size-5" />
                             <div class="tpz-native-kpi-copy">
                                 <span>{{ $kpi['label'] }}</span>
                                 <strong>{{ number_format($kpi['value']) }}</strong>
+                                @if(isset($kpi['units']))
+                                    <small>{{ number_format($kpi['units']) }} {{ $kpi['unitsLabel'] ?? 'units' }}</small>
+                                @endif
                             </div>
                             @if(isset($kpi['trend']))
                                 <span

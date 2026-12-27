@@ -25,6 +25,7 @@ use App\Models\User;
 use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Authorization\MarketplaceReturnAuthorization;
 use App\Services\Dashboard\DashboardTrendSeries;
+use App\Services\Dashboard\ReturnQuantityMetrics;
 use App\Services\Returns\CustomerReturnUnifiedWorkflowService;
 use App\Services\Returns\MarketplaceReturnService;
 use App\Services\UserTimezoneResolver;
@@ -443,20 +444,43 @@ class ReturnsQcWorkspace extends BaseOperationalWorkspace
             $end = CarbonImmutable::parse($this->to, $today->timezone)->startOfDay()->addDay();
         }
 
-        return collect([
+        $summary = CustomerReturnResource::canViewAny()
+            ? app(ReturnQuantityMetrics::class)->summary(CustomerReturnResource::getEloquentQuery(), $start, $end) : [];
+        $metrics = collect([
             ['label' => 'Customer Returns', 'class' => CustomerReturnResource::class, 'icon' => 'heroicon-o-arrow-uturn-left'],
             ['label' => 'Marketplace Return Removals', 'class' => MarketplaceReturnRemovalResource::class, 'icon' => 'heroicon-o-truck'],
             ['label' => 'Safe-T Claims', 'class' => SafetClaimResource::class, 'icon' => 'heroicon-o-shield-check'],
             ['label' => 'QC Inspection Records', 'class' => QcInspectionResource::class, 'icon' => 'heroicon-o-magnifying-glass'],
             ['label' => 'Internal Repairs', 'class' => InternalRepairResource::class, 'icon' => 'heroicon-o-wrench-screwdriver'],
             ['label' => 'Warranty Repairs', 'class' => WarrantyRepairResource::class, 'icon' => 'heroicon-o-cog-6-tooth'],
-        ])->filter(fn (array $item): bool => $item['class']::canViewAny())->map(function (array $item) use ($start, $end): array {
+        ])->filter(fn (array $item): bool => $item['class']::canViewAny())->values()->map(function (array $item, int $index) use ($start, $end, $summary): array {
             $query = $item['class']::getEloquentQuery();
 
-            return $item + app(DashboardTrendSeries::class)->summarize($query, $query->getModel()->qualifyColumn('created_at'), $start, $end) + [
-                'url' => static::moduleUrlFor($item['class']::getUrl()),
-            ];
+            return $item + ($item['class'] === CustomerReturnResource::class ? $summary['total']
+                : app(DashboardTrendSeries::class)->summarize($query, $query->getModel()->qualifyColumn('created_at'), $start, $end)) + [
+                    'url' => static::moduleUrlFor($item['class']::getUrl()),
+                    'tone' => ['blue', 'green', 'amber', 'violet', 'rose'][$index % 5],
+                ];
         })->values();
+
+        if (! CustomerReturnResource::canViewAny()) {
+            return $metrics;
+        }
+        $metrics = $metrics->map(fn (array $metric): array => $metric['class'] === CustomerReturnResource::class
+            ? array_replace($metric, ['displayLabel' => 'Total Returns', 'value' => $summary['total']['records'], 'units' => $summary['total']['units'],
+                'note' => 'All records; units exclude cancelled returns']) : $metric);
+        $url = static::moduleUrlFor(CustomerReturnResource::getUrl());
+        $quantities = collect([
+            ['pending', 'Pending Returns', 'amber'], ['received', 'Received Returns', 'blue'],
+            ['qc_pending', 'QC Pending', 'violet'], ['qc_completed', 'QC Completed', 'green'],
+            ['sellable', 'Sellable Returns', 'green'], ['damaged', 'Damaged Returns', 'rose'],
+            ['completed', 'Completed Returns', 'green'],
+        ])->map(fn (array $definition): array => [
+            'label' => $definition[1], ...$summary[$definition[0]],
+            'tone' => $definition[2], 'icon' => 'heroicon-o-arrow-uturn-left', 'url' => $url,
+        ]);
+
+        return $metrics->take(1)->concat($quantities)->concat($metrics->skip(1))->values();
     }
 
     protected static function metricResources(): array

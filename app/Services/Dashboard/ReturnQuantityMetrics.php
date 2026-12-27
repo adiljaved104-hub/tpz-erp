@@ -30,10 +30,19 @@ final class ReturnQuantityMetrics
             ->select('customer_return_item_id')->selectRaw('SUM(received_quantity) AS units')->groupBy('customer_return_item_id');
         $dispositions = DB::table('customer_return_marketplace_dispositions')->whereIn('customer_return_item_id', clone $itemIds)
             ->select('customer_return_item_id')->selectRaw("SUM(quantity) AS units, SUM(CASE WHEN result = 'sellable' THEN quantity ELSE 0 END) AS sellable")->groupBy('customer_return_item_id');
+        $marketplaceReturns = DB::table('customer_return_items as route_lines')->whereIn('route_lines.customer_return_id', clone $ids)
+            ->where(function (QueryBuilder $query): void {
+                $query->whereExists(fn (QueryBuilder $removals) => $removals->selectRaw('1')->from('marketplace_return_removal_items')
+                    ->whereColumn('customer_return_item_id', 'route_lines.id'))
+                    ->orWhereExists(fn (QueryBuilder $dispositions) => $dispositions->selectRaw('1')->from('customer_return_marketplace_dispositions')
+                        ->whereColumn('customer_return_item_id', 'route_lines.id'));
+            })->select('route_lines.customer_return_id')->distinct();
 
-        // Match the existing QC ceiling: marketplace dispositions use actual
-        // company receipts, while direct returns receive their declared quantity.
-        $received = "CASE WHEN customer_returns.status = 'cancelled' THEN 0 WHEN COALESCE(metric_dispositions.units, 0) > 0 OR metric_receipts.customer_return_item_id IS NOT NULL THEN COALESCE(metric_receipts.units, 0) WHEN customer_returns.received_at IS NOT NULL THEN return_lines.return_quantity ELSE 0 END";
+        // A removal receipt updates the parent timestamp after its first line.
+        // For that route every item needs its own actual receipt, including
+        // sibling lines with no disposition/removal yet. Only full direct
+        // receipts can use the parent's all-lines receipt marker.
+        $received = "CASE WHEN customer_returns.status = 'cancelled' THEN 0 WHEN metric_quarantine.id IS NOT NULL THEN COALESCE(metric_quarantine.actual_custody_quantity, 0) WHEN metric_marketplace_return.customer_return_id IS NOT NULL THEN COALESCE(metric_receipts.units, 0) WHEN customer_returns.received_at IS NOT NULL THEN return_lines.return_quantity ELSE 0 END";
         $nonCancelled = "customer_returns.status <> 'cancelled'";
         $pending = "CASE WHEN ({$received}) > COALESCE(metric_qc.units, 0) THEN ({$received}) - COALESCE(metric_qc.units, 0) ELSE 0 END";
         $pendingReceipt = "return_lines.return_quantity - ({$received}) - COALESCE(metric_dispositions.sellable, 0)";
@@ -43,11 +52,14 @@ final class ReturnQuantityMetrics
             ->leftJoinSub($inspections, 'metric_qc', 'metric_qc.return_item_id', '=', 'return_lines.id')
             ->leftJoinSub($receipts, 'metric_receipts', 'metric_receipts.customer_return_item_id', '=', 'return_lines.id')
             ->leftJoinSub($dispositions, 'metric_dispositions', 'metric_dispositions.customer_return_item_id', '=', 'return_lines.id')
+            ->leftJoinSub($marketplaceReturns, 'metric_marketplace_return', 'metric_marketplace_return.customer_return_id', '=', 'customer_returns.id')
+            // Unique per return item; identity exceptions never enter normal QC.
+            ->leftJoin('customer_return_quarantines as metric_quarantine', 'metric_quarantine.customer_return_item_id', '=', 'return_lines.id')
             ->select('return_lines.customer_return_id')
             ->selectRaw("SUM(CASE WHEN {$nonCancelled} THEN return_lines.return_quantity ELSE 0 END) AS units")
             ->selectRaw("SUM({$received}) AS received_units")
-            ->selectRaw("SUM(CASE WHEN customer_returns.status IN ('draft', 'qc_pending') AND ({$pendingReceipt}) > 0 THEN {$pendingReceipt} ELSE 0 END) AS pending_units")
-            ->selectRaw("SUM(CASE WHEN customer_returns.status = 'qc_pending' THEN {$pending} ELSE 0 END) AS pending_qc_units")
+            ->selectRaw("SUM(CASE WHEN metric_quarantine.id IS NULL AND customer_returns.status IN ('draft', 'qc_pending') AND ({$pendingReceipt}) > 0 THEN {$pendingReceipt} ELSE 0 END) AS pending_units")
+            ->selectRaw("SUM(CASE WHEN metric_quarantine.id IS NULL AND customer_returns.status = 'qc_pending' THEN {$pending} ELSE 0 END) AS pending_qc_units")
             ->selectRaw("SUM(CASE WHEN {$nonCancelled} THEN COALESCE(metric_qc.units, 0) ELSE 0 END) AS qc_units")
             ->selectRaw("SUM(CASE WHEN {$nonCancelled} THEN COALESCE(metric_qc.sellable, 0) + COALESCE(metric_dispositions.sellable, 0) ELSE 0 END) AS sellable_units")
             ->selectRaw("SUM(CASE WHEN {$nonCancelled} THEN COALESCE(metric_qc.damaged, 0) ELSE 0 END) AS damaged_units")

@@ -15,6 +15,7 @@ use App\Models\CustomerReturn;
 use App\Models\CustomerReturnInspection;
 use App\Models\CustomerReturnItem;
 use App\Models\CustomerReturnMarketplaceDisposition;
+use App\Models\CustomerReturnQuarantine;
 use App\Models\DamagedStockEvent;
 use App\Models\EmployeePermissionOverride;
 use App\Models\MarketplaceReturnRemoval;
@@ -254,10 +255,14 @@ class OrderAndReturnQuantityMetricsTest extends TestCase
     public function test_partial_marketplace_receipts_and_removal_qc_are_not_double_counted(): void
     {
         $f = $this->fixture();
-        $order = $this->order($f, [$f['product']->id => 10], 'fulfilled');
+        $other = Product::factory()->create();
+        ProductInventory::factory()->create(['product_id' => $other->id, 'warehouse_id' => $f['inventory']->warehouse_id]);
+        $order = $this->order($f, [$f['product']->id => 10, $other->id => 4], 'fulfilled');
         $this->fulfill($f, $order);
-        $return = $this->returned($f, $order, [$f['product']->id => 10], 'qc_pending');
-        $item = $return->items->sole();
+        $return = $this->returned($f, $order, [$f['product']->id => 10, $other->id => 4], 'qc_pending');
+        // This sibling has no disposition or removal yet. The parent's first
+        // receipt timestamp must not turn its four unreceived units into QC.
+        $item = $return->items->firstWhere('product_id', $f['product']->id);
         foreach (['sellable' => 2, 'non_sellable' => 8] as $result => $quantity) {
             CustomerReturnMarketplaceDisposition::query()->create(['customer_return_item_id' => $item->id,
                 'quantity' => $quantity, 'result' => $result, 'recorded_by_user_id' => $f['owner']->id,
@@ -273,9 +278,30 @@ class OrderAndReturnQuantityMetricsTest extends TestCase
         $this->inspect($f, null, 1, 'sellable', $removalItem->id);
         $this->inspect($f, null, 1, 'damaged', $removalItem->id);
         $summary = app(ReturnQuantityMetrics::class)->summary(CustomerReturn::query());
-        foreach (['total' => 10, 'pending' => 5, 'received' => 3, 'qc_pending' => 1, 'qc_completed' => 2, 'sellable' => 3, 'damaged' => 1] as $key => $units) {
+        foreach (['total' => 14, 'pending' => 9, 'received' => 3, 'qc_pending' => 1, 'qc_completed' => 2, 'sellable' => 3, 'damaged' => 1] as $key => $units) {
             $this->assertSame(['records' => 1, 'units' => $units], $summary[$key]);
         }
+    }
+
+    public function test_identity_exceptions_use_actual_custody_and_do_not_invent_received_sku_or_qc_units(): void
+    {
+        $f = $this->fixture();
+        $order = $this->order($f, [$f['product']->id => 6], 'fulfilled');
+        $this->fulfill($f, $order);
+        $return = $this->returned($f, $order, [$f['product']->id => 4], 'qc_pending');
+        $quarantine = CustomerReturnQuarantine::query()->create([
+            'customer_return_item_id' => $return->items->sole()->id,
+            'custody_warehouse_id' => $order->warehouse_id, 'expected_quantity' => 4,
+            'actual_custody_quantity' => 1, 'problem_type' => 'wrong_item', 'recorded_by_user_id' => $f['owner']->id,
+        ]);
+        $metrics = app(ReturnQuantityMetrics::class);
+        $summary = $metrics->summary(CustomerReturn::query());
+        $this->assertSame(['records' => 1, 'units' => 1], $summary['received']);
+        $this->assertSame(['records' => 0, 'units' => 0], $summary['qc_pending']);
+        $this->assertSame(['records' => 0, 'units' => 0], $summary['pending']);
+        $quarantine->forceFill(['actual_custody_quantity' => 0, 'problem_type' => 'empty_package'])->save();
+        $this->assertSame(['records' => 0, 'units' => 0], $metrics->summary(CustomerReturn::query())['received']);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     public function test_return_cohort_dates_cancelled_records_and_employee_scope_match_count_trends(): void

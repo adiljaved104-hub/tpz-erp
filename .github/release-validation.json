@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reason": "Show distinct order and return counts with actual applicable unit quantities across Dashboard, Sales and Returns & QC using existing authorized read scopes.",
-  "validation": "Focused MySQL quantity and affected existing Dashboard/Sales presentation regressions passed; locked Pint fix/check passed. The existing workspace owner runs the added suite and all protected CI remains mandatory.",
+  "validation": "Initial eight MySQL KPI tests and eight affected/new or existing presentation regressions passed. The targeted item-receipt and quarantine correction passed five affected tests/60 assertions. Locked Pint and staged checks pass; fresh mandatory CI remains required for the updated head.",
   "recovery": "No database or stock-writing changes. Validate counts, date scopes, employee access and rendering on Staging in the consolidated B9 release; stop promotion on regressions and use the existing guarded code recovery process. Main needs separate Owner approval.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
@@ -12,7 +12,7 @@
     "tests/Feature/Dashboard/OrderAndReturnQuantityMetricsTest.php": {
       "kind": "protected",
       "status": "A",
-      "sha256": "42e761dd134ee9962a27b9cc588585f22643563becc8688782a19e2eb6db3f49"
+      "sha256": "4c1750728db56e98aafb22247e2551b088bbb3f14f023ab7036ccb2558fb0894"
     }
   }
 }

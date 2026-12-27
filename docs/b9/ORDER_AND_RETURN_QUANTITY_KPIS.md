@@ -21,7 +21,10 @@ inventory, return workflow, refund or accounting writer changes are required.
   including cancellations; units exclude cancelled returns and use declared
   return-line quantities, never original order quantities.
 - Received units use actual removal receipts for marketplace returns and the
-  existing full-receipt marker for direct returns. Pending Returns shows units
+  existing full-receipt marker only for direct returns. A sibling marketplace
+  receipt never receives another line. Identity exceptions use recorded actual
+  custody quantities (unknown excluded); quarantined expected SKUs do not enter
+  ordinary Pending Receipt or QC Pending quantities. Pending Returns shows units
   awaiting physical receipt; terminal marketplace sellable units are excluded.
 - QC Pending is received quantity awaiting inspection. QC Completed and Damaged
   use actual inspection quantities. Sellable includes inspected sellable units

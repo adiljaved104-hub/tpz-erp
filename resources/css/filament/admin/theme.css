@@ -4,6 +4,8 @@
 @import './h31-sales-overview.css';
 @import './h31-native-sales-panels.css';
 @import './header-weather.css';
+@import './dashboard-components.css';
+@import './responsive-dashboard.css';
 
 /* B7 operational product information: no document/PDF selectors. */
 .tpz-product-display { display: block; max-width: 34rem; min-width: 12rem; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }

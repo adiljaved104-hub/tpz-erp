@@ -22,6 +22,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class ComponentCatalogFoundationTest extends TestCase
@@ -67,6 +68,48 @@ class ComponentCatalogFoundationTest extends TestCase
             'actor_user_id' => $owner->id,
         ]);
         $this->assertSame(1, ComponentRecoveryValueEvent::query()->count());
+    }
+
+    public function test_component_capacity_must_fit_the_positive_storage_range_on_create_and_update(): void
+    {
+        $owner = $this->user(EmployeeRole::Owner);
+        $service = app(ComponentCatalogService::class);
+        $data = [
+            'name' => 'Capacity boundary fixture',
+            'brand_id' => ProductBrand::factory()->create()->id,
+            'category_id' => ProductCategory::factory()->create()->id,
+            'component_type' => 'ssd',
+            'specification' => 'Capacity range',
+            'capacity_unit' => 'gb',
+        ];
+
+        foreach (['0.00001', '100000000'] as $capacity) {
+            try {
+                $service->create($data + ['capacity_value' => $capacity], $owner);
+                $this->fail('An unrepresentable capacity must fail before a component is created.');
+            } catch (ValidationException $error) {
+                $this->assertArrayHasKey('capacity_value', $error->errors());
+            }
+        }
+        $this->assertDatabaseCount('components', 0);
+
+        $component = $service->create($data + ['capacity_value' => '0.0001'], $owner);
+        $this->assertSame('0.0001', $component->capacity_value);
+        $component = $service->update($component, $data + ['capacity_value' => '99999999.9999'], $owner);
+        $this->assertSame('99999999.9999', $component->capacity_value);
+
+        foreach (['0.00001', '100000000'] as $capacity) {
+            try {
+                $service->update($component, $data + ['capacity_value' => $capacity], $owner);
+                $this->fail('An unrepresentable edit must fail before a component is changed.');
+            } catch (ValidationException $error) {
+                $this->assertArrayHasKey('capacity_value', $error->errors());
+            }
+        }
+        $this->assertSame('99999999.9999', $component->refresh()->capacity_value);
+        $this->assertSame('gb', $component->capacity_unit);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertDatabaseCount('component_recovery_value_events', 0);
     }
 
     public function test_admin_can_manage_catalog_but_cannot_view_or_approve_recovery_value(): void

@@ -23,6 +23,7 @@ use App\Models\User;
 use App\Services\Authorization\AccessControlModuleRegistry;
 use App\Services\Authorization\UpgradeAuthorization;
 use App\Services\Upgrades\HardwareProfileService;
+use App\Services\Upgrades\SalesConfigurationService;
 use App\Services\Upgrades\UpgradeRecipeService;
 use App\Services\Upgrades\UpgradeRecipeValidationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -46,6 +47,40 @@ class UpgradeSalesConfigurationFoundationTest extends TestCase
         $this->assertDatabaseCount('sales_configurations', 0);
         $this->assertDatabaseCount('upgrade_recipes', 0);
         $this->assertSame(0, StockMovement::query()->count());
+    }
+
+    public function test_configuration_rejects_duplicate_storage_slots_on_create_and_update(): void
+    {
+        $owner = $this->user(EmployeeRole::Owner);
+        $product = $this->productWithProfile([
+            $this->slot('M2-1', HardwareSubsystem::Storage, false, false, 'NVMe'),
+            $this->slot('M2-2', HardwareSubsystem::Storage, false, false, 'NVMe'),
+        ]);
+        $service = app(SalesConfigurationService::class);
+        $first = ['slot_key' => 'M2-1', 'capacity_gb' => 256];
+        $valid = ['product_id' => $product->id, 'display_name' => 'Two drive configuration', 'active' => true,
+            'target_storage_layout' => [$first, ['slot_key' => 'M2-2', 'capacity_gb' => 512]]];
+        $duplicate = array_replace($valid, ['target_storage_layout' => [$first, ['slot_key' => ' m2-1 ', 'capacity_gb' => 512]]]);
+
+        try {
+            $service->create($duplicate, $owner);
+            $this->fail('Creating a configuration must reject repeated physical slots.');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('target_storage_layout.1.slot_key', $error->errors());
+        }
+        $this->assertDatabaseCount('sales_configurations', 0);
+        $configuration = $service->create($valid, $owner);
+        $original = $configuration->target_storage_layout;
+        $this->assertSame($valid['target_storage_layout'], $original);
+
+        try {
+            $service->update($configuration, $duplicate, $owner);
+            $this->fail('Updating a configuration must reject repeated physical slots.');
+        } catch (ValidationException $error) {
+            $this->assertArrayHasKey('target_storage_layout.1.slot_key', $error->errors());
+        }
+        $this->assertSame($original, $configuration->refresh()->target_storage_layout);
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     public function test_no_profile_is_supported_but_a_recipe_cannot_guess_hardware(): void

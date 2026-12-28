@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "reason": "Promote Owner-accepted Staging PR381 responsive Dashboard to Main while retaining Main-specific styling, workflows, scopes and CI. Ten application/test/style blobs are identical to accepted Staging; Main theme receives only two imports and its QA owner one test entry.",
-  "validation": "Reuse accepted Staging ERP CI52135751833 (21/21), Pint52135751753, five new focused tests,29 existing affected regressions and responsive/permissions evidence. Require current-Main-base mandatory CI and locked Pint. New Main CSS bundle is necessary because existing Main styles differ from Staging; preserve those styles.",
-  "recovery": "Guarded protected Main promotion under exclusive dual-lock window, current completion/recovery verification and fresh paired database/private-storage backup; preserve Main scheduler, verified workers, effective FPM, Weather and Health. No migrations, dependencies or data correction. Exact assets verified; fail-stop without automatic retry or restore.",
+  "reason": "Reject repeated physical storage slot keys when creating or updating a Sales Configuration. The current recipe validator compares the same trimmed, uppercase slot identity, so duplicate targets cannot represent a valid recipe layout.",
+  "validation": "Focused guarded SQLite regression demonstrates the prior save accepted case and whitespace variants of a duplicate, and candidate prevents duplicate creates and edits without altering a valid configuration. Mandatory workspace MySQL runs the same regression. Locked Pint and exact release validation are required.",
+  "recovery": "Code-only validation. No schema, backfill, dependency, asset, permission or stock writer change. Existing stored layouts and order snapshots are untouched by deployment. Stop with receipts on failed guards. If needed, use a separately reviewed source revert without restoring or altering business data.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "fb93fae1573fdeef2f121bac8166ed743deb9937de645ebb5c4096bb90c12756"
+      "sha256": "d05b1cc00809cf4306375ca09ba9ab70fa0a1672c7d531a05c0fcd64aa0084e7"
     },
-    "tests/Feature/Dashboard/ResponsiveDashboardTest.php": {
+    "tests/Feature/Upgrades/UpgradeSalesConfigurationFoundationTest.php": {
       "kind": "protected",
-      "status": "A",
-      "sha256": "164a5a52d8d9f5376b5da0f02cfaef012b0d584583a09830b4c103e8efd42171"
+      "status": "M",
+      "sha256": "ea2fca85dc9c5465b7fffb054fc36e9ee8b945d94bd806d87999403261342c4b"
     }
   }
 }

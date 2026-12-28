@@ -91,6 +91,21 @@ class SalesConfigurationService
             'default_selling_price' => ['nullable', 'numeric', 'min:0'],
             'active' => ['required', 'boolean'],
         ])->after(function ($validator) use ($data): void {
+            // Match the recipe validator's slot identity without rewriting stored labels.
+            $slots = [];
+            foreach ((array) ($data['target_storage_layout'] ?? []) as $index => $slot) {
+                $key = is_array($slot) ? ($slot['slot_key'] ?? null) : null;
+                if (! is_string($key) || trim($key) === '') {
+                    continue;
+                }
+
+                $identity = strtoupper(trim($key));
+                if (isset($slots[$identity])) {
+                    $validator->errors()->add("target_storage_layout.{$index}.slot_key", 'Each storage slot may appear only once.');
+                }
+                $slots[$identity] = true;
+            }
+
             if (blank($data['target_ram_mb'] ?? null) && blank($data['target_storage_total_gb'] ?? null) && blank($data['target_storage_layout'] ?? null)) {
                 $validator->errors()->add('target_ram_mb', 'At least one RAM or storage target is required.');
             }

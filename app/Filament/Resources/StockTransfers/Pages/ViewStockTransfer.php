@@ -12,24 +12,28 @@ use App\Enums\StockTransferStatus;
 use App\Exceptions\InsufficientInventoryException;
 use App\Exceptions\InvalidStockTransferTransitionException;
 use App\Exceptions\InventoryInvariantException;
+use App\Filament\Pages\Qc\RecordedRenewedStockQueue;
 use App\Filament\Resources\StockTransfers\StockTransferResource;
 use App\Models\QcStockTransferAssignment;
+use App\Models\QcStockTransferException;
 use App\Models\StockTransferMarketplaceLoss;
 use App\Services\Authorization\QcAuthorization;
 use App\Services\Authorization\StockTransferAuthorization;
+use App\Services\Qc\QcExceptionSettingsService;
 use App\Services\Qc\QcStockTransferAssignmentService;
 use App\Services\Qc\QcStockTransferReadinessService;
 use App\Services\StockTransfers\StockTransferAdvancedService;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Section;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Schemas\Components\Section;
 use Filament\Support\Exceptions\Halt;
-use Throwable;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class ViewStockTransfer extends ViewRecord
 {
@@ -45,9 +49,9 @@ class ViewStockTransfer extends ViewRecord
                 ->visible(fn (): bool => in_array($this->record->status, [StockTransferStatus::Draft, StockTransferStatus::Dispatched], true)
                     && auth()->user()->can('dispatch', $this->record)
                     && $this->record->items()->whereColumn('dispatched_quantity', '<', 'quantity')->exists())
-                ->disabled(fn (): bool => $this->record->status === StockTransferStatus::Draft && $this->qcDispatchBlocked())
-                ->tooltip(fn (): ?string => $this->record->status === StockTransferStatus::Draft && $this->qcDispatchBlocked()
-                    ? 'Ship Selected Quantities is blocked until Renewed units have valid QC assignments.'
+                ->disabled(fn (): bool => $this->qcPartialDispatchBlocked())
+                ->tooltip(fn (): ?string => $this->qcPartialDispatchBlocked()
+                    ? 'No remaining units have valid physical QC or approved QC-exempt coverage.'
                     : null)
                 ->action(fn (array $data) => $this->runTransferAction('Cannot ship transfer quantities', fn () => app(StockTransferAdvancedService::class)->ship($this->record, $this->lineQuantities($data, 'ship'), (string) str()->uuid(), auth()->user()))),
             Action::make('dispatch')
@@ -57,7 +61,7 @@ class ViewStockTransfer extends ViewRecord
                 ->modalDescription('Confirm all Transfer lines physically left the source location.')
                 ->visible(fn (): bool => $this->record->status === StockTransferStatus::Draft && auth()->user()->can('dispatch', $this->record))
                 ->disabled(fn (): bool => $this->qcDispatchBlocked())
-                ->tooltip(fn (): ?string => $this->qcDispatchBlocked() ? 'Dispatch is blocked until all Renewed units have current valid QC assignments.' : null)
+                ->tooltip(fn (): ?string => $this->qcDispatchBlocked() ? 'Dispatch requires current physical QC or approved QC-exempt coverage for all Renewed units.' : null)
                 ->action(fn () => $this->runTransferAction(
                     'Cannot ship transfer',
                     fn () => app(DispatchStockTransfer::class)->handle($this->record, (string) str()->uuid(), auth()->user()),
@@ -129,6 +133,43 @@ class ViewStockTransfer extends ViewRecord
                     'Cannot cancel transfer',
                     fn () => app(CancelStockTransfer::class)->handle($this->record, $data['reason'], (string) str()->uuid(), auth()->user()),
                 )),
+            Action::make('qcExceptionSettings')
+                ->label('QC Exception Settings')->icon('heroicon-o-adjustments-horizontal')
+                ->visible(fn (): bool => app(QcExceptionSettingsService::class)->ownerCanManage(auth()->user()))
+                ->tooltip('Owner-controlled activation is shared with Purchasing.')
+                ->url(fn (): string => RecordedRenewedStockQueue::getUrl()),
+            Action::make('approveQcException')
+                ->label('Approve QC Exception')->color('warning')->icon('heroicon-o-exclamation-triangle')
+                ->requiresConfirmation()->modalHeading('Approve Renewed transfer quantity WITHOUT QC?')
+                ->modalDescription('Uses the existing Purchasing QC exception activation and Release Without QC permission. No inspection, QC pass or certificate will be created. Only the approved quantity may ship; normal stock, ownership and dispatch controls still apply. An exception cannot be revoked after dispatch begins.')
+                ->visible(fn (): bool => auth()->user() !== null && app(QcStockTransferAssignmentService::class)->canApproveException(auth()->user(), $this->record))
+                ->schema([
+                    Select::make('stock_transfer_item_id')->label('Renewed Transfer Item')->required()->options(fn (): array => collect(app(QcStockTransferReadinessService::class)->forTransfer($this->record)['lines'])
+                        ->filter(fn (array $line): bool => $line['required'] > 0 && $line['remaining'] > 0 && $line['status'] !== 'attention_required')
+                        ->mapWithKeys(fn (array $line): array => [$line['stock_transfer_item_id'] => "{$line['sku']} · {$line['remaining']} units without QC coverage"])->all()),
+                    TextInput::make('quantity')->label('QC-exempt quantity')->numeric()->integer()->minValue(1)->required(),
+                    Textarea::make('reason')->label('Exception reason')->required()->minLength(10)->maxLength(2000)->rows(3),
+                    Hidden::make('idempotency_key')->default(fn (): string => (string) str()->uuid())->required(),
+                ])
+                ->action(function (array $data): void {
+                    app(QcStockTransferAssignmentService::class)->approveException($this->record, (int) $data['stock_transfer_item_id'], (int) $data['quantity'], $data['reason'], $data['idempotency_key'], auth()->user());
+                    $this->record->refresh();
+                    Notification::make()->warning()->title('QC-exempt quantity approved — no inspection or stock movement recorded.')->send();
+                }),
+            Action::make('revokeQcException')
+                ->label('Revoke QC Exception')->color('danger')->requiresConfirmation()
+                ->visible(fn (): bool => auth()->user() !== null && app(QcStockTransferAssignmentService::class)->canRevokeException(auth()->user(), $this->record) && $this->record->qcExceptions()->active()->exists())
+                ->schema([
+                    Select::make('exception_id')->label('Approval')->required()->options(fn (): array => $this->record->qcExceptions()->active()->with('transferItem')->get()
+                        ->mapWithKeys(fn (QcStockTransferException $exception): array => [$exception->id => "#{$exception->id} · {$exception->transferItem->sku} · {$exception->quantity} QC-exempt units"])->all()),
+                    Textarea::make('reason')->label('Revocation reason')->required()->minLength(10)->maxLength(2000),
+                ])
+                ->action(function (array $data): void {
+                    $exception = $this->record->qcExceptions()->findOrFail($data['exception_id']);
+                    app(QcStockTransferAssignmentService::class)->revokeException($this->record, $exception, $data['reason'], auth()->user());
+                    $this->record->refresh();
+                    Notification::make()->success()->title('QC exception revoked; history retained.')->send();
+                }),
             Action::make('releaseQcAssignment')
                 ->label('Release QC Device')
                 ->color('danger')
@@ -222,13 +263,20 @@ class ViewStockTransfer extends ViewRecord
         return $readiness['required'] > 0 && $readiness['status'] !== 'ready';
     }
 
+    private function qcPartialDispatchBlocked(): bool
+    {
+        return ! collect(app(QcStockTransferReadinessService::class)->forTransfer($this->record)['lines'])->contains(fn (array $line): bool => $line['quantity'] > $line['dispatched'] && ($line['required'] === 0 || ($line['status'] !== 'attention_required' && $line['dispatched'] < $line['valid'] + $line['exempt'])));
+    }
+
     /** @return array<int, Section> */
     private function quantityFields(string $mode): array
     {
+        $readiness = $mode === 'ship' ? collect(app(QcStockTransferReadinessService::class)->forTransfer($this->record)['lines'])->keyBy('stock_transfer_item_id')->all() : [];
+
         return $this->record->items()->get()
-            ->filter(fn ($item): bool => $this->eligibleQuantity($item, $mode) > 0)
-            ->map(function ($item) use ($mode): Section {
-                $eligible = $this->eligibleQuantity($item, $mode);
+            ->filter(fn ($item): bool => $this->eligibleQuantity($item, $mode, $readiness) > 0)
+            ->map(function ($item) use ($mode, $readiness): Section {
+                $eligible = $this->eligibleQuantity($item, $mode, $readiness);
 
                 return Section::make("{$item->sku} · {$item->product_name}")
                     ->description("Requested: {$item->quantity} · Shipped: {$item->dispatched_quantity} · Received: {$item->received_quantity} · Eligible now: {$eligible}")
@@ -241,8 +289,13 @@ class ViewStockTransfer extends ViewRecord
             })->values()->all();
     }
 
-    private function eligibleQuantity(mixed $item, string $mode): int
+    private function eligibleQuantity(mixed $item, string $mode, array $readiness = []): int
     {
+        $line = $readiness[$item->id] ?? null;
+        if ($mode === 'ship' && $line !== null && $line['required'] > 0) {
+            return $line['status'] === 'attention_required' ? 0 : max(0, min((int) $item->quantity, $line['valid'] + $line['exempt']) - (int) $item->dispatched_quantity);
+        }
+
         return $mode === 'ship'
             ? max(0, (int) $item->quantity - (int) $item->dispatched_quantity)
             : max(0, (int) $item->inTransitQuantity());
@@ -281,5 +334,4 @@ class ViewStockTransfer extends ViewRecord
 
         return $quantities;
     }
-
 }

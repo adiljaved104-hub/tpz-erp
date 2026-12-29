@@ -124,7 +124,7 @@ class StockTransferService
             [$source, $destination] = $this->lockLocations($transfer);
             $this->assertSelectableLocations($source, $destination);
             $items = $transfer->items()->orderBy('product_id')->lockForUpdate()->get();
-            app(QcStockTransferReadinessService::class)->assertReadyForDispatch($transfer);
+            app(QcStockTransferReadinessService::class)->assertReadyForDispatch($transfer, actor: $actor);
             $inventories = ProductInventory::query()->where('warehouse_id', $source->id)->whereIn('product_id', $items->pluck('product_id'))->orderBy('product_id')->lockForUpdate()->get()->keyBy('product_id');
             $group = (string) Str::uuid();
             foreach ($items as $index => $item) {
@@ -134,8 +134,8 @@ class StockTransferService
                 }
                 $reservation = $transfer->reservations()->where('stock_transfer_item_id', $item->id)->where('status', 'active')->first();
                 $refs = $reservation ? ($reservationMovementReferences[$reservation->id] ?? []) : [];
-                $this->transferReservations->consumeForDispatch($item, $item->quantity, $actor, $refs['release'] ?? null, $refs['reservation'] ?? null, $refs['reservation_movement'] ?? null);
-                $this->inventory->dispatchTransferItem($item, $inventory, $actor, $movementReferences[$index], $group);
+                $sources = $this->transferReservations->consumeForDispatch($item, $item->quantity, $actor, $refs['release'] ?? null, $refs['reservation'] ?? null, $refs['reservation_movement'] ?? null);
+                $this->inventory->dispatchTransferItem($item, $inventory, $actor, $movementReferences[$index], $group, sources: $sources);
                 $item->forceFill(['source_product_inventory_id' => $inventory->id, 'dispatched_quantity' => $item->quantity, 'dispatch_unit_cost' => $inventory->average_cost])->save();
             }
             $transfer->forceFill(['status' => StockTransferStatus::Dispatched, 'dispatch_idempotency_key' => $idempotencyKey, 'dispatched_by_user_id' => $actor->id, 'dispatched_at' => now()])->save();

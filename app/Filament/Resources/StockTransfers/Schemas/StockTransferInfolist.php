@@ -26,6 +26,9 @@ class StockTransferInfolist
         $qcVisible = $user instanceof User && $record instanceof StockTransfer
             && app(QcAuthorization::class)->allows($user, QcPermission::ViewOrderAssignments)
             && app(QcStockTransferReadinessService::class)->isRequired($record);
+        $exceptionVisible = $user instanceof User && $record instanceof StockTransfer
+            && app(StockTransferAuthorization::class)->allows($user, StockTransferPermission::View, $record)
+            && app(QcAuthorization::class)->allows($user, QcPermission::View);
         $relation = $cost ? 'costedDisplayItems' : 'displayItems';
         $entries = [TextEntry::make('sku')->label('SKU'), TextEntry::make('product_name')->label('Product'), TextEntry::make('quantity')->label('Requested'), TextEntry::make('dispatched_quantity')->label('Shipped'), TextEntry::make('received_quantity')->label('Previously Received'), TextEntry::make('inTransitQuantity')->label('Remaining')->state(fn ($record): int => max(0, (int) $record->inTransitQuantity())), TextEntry::make('shortage_quantity')->label('Shortage')->state(fn ($record): int => max(0, (int) $record->quantity - (int) $record->received_quantity - (int) $record->returned_quantity - (int) $record->lost_quantity))];
         $columns = collect(['SKU', 'Product', 'Requested', 'Shipped', 'Previously Received', 'Remaining', 'Shortage'])->map(fn (string $label) => TableColumn::make($label))->all();
@@ -53,11 +56,12 @@ class StockTransferInfolist
             $readiness = app(QcStockTransferReadinessService::class)->forTransfer($record);
             $components[] = Section::make('QC Readiness')->schema([
                 TextEntry::make('qc_status')->label('QC Status')->state(str($readiness['status'])->replace('_', ' ')->title()->toString())->badge(),
-                TextEntry::make('qc_units')->label('Renewed units')->state("{$readiness['valid']} / {$readiness['required']} QC Ready"),
+                TextEntry::make('qc_units')->label('Physically inspected and passed')->state("{$readiness['valid']} units"),
+                TextEntry::make('qc_exempt_units')->label('QC-exempt — not inspected')->state("{$readiness['exempt']} units"),
                 TextEntry::make('qc_remaining')->label('QC Needed')->state((string) $readiness['remaining']),
                 TextEntry::make('qc_dispatch_gate')->label('Dispatch gate')->state($readiness['status'] === 'ready'
                     ? 'Ready for dispatch.'
-                    : 'Dispatch is blocked until all Renewed units have current valid QC assignments.')
+                    : 'Only quantities covered by valid physical QC or an approved exception may ship. Resolve any QC attention warning first.')
                     ->color($readiness['status'] === 'ready' ? 'success' : 'danger')->columnSpanFull(),
                 RepeatableEntry::make('qcAssignments')->hiddenLabel()->schema([
                     TextEntry::make('device.reference')->label('QC ID'),
@@ -73,6 +77,28 @@ class StockTransferInfolist
                     TableColumn::make('Assigned'), TableColumn::make('Assignment State'), TableColumn::make('Dispatched'), TableColumn::make('Received'),
                 ])->columnSpanFull(),
             ]);
+        }
+
+        if ($exceptionVisible && ($record->qcExceptions()->exists() || app(QcStockTransferReadinessService::class)->isRequired($record))) {
+            $readiness = app(QcStockTransferReadinessService::class)->forTransfer($record);
+            $components[] = Section::make('QC Exceptions — not physical QC passes')
+                ->description('Shares Purchasing QC exception activation and permissions. Approval does not create an inspection or certificate, reserve stock, or move inventory. Revoked and cancelled approvals remain in history.')
+                ->schema([
+                    RepeatableEntry::make('qc_exception_coverage')->state($readiness['lines'])->hiddenLabel()->schema([
+                        TextEntry::make('sku')->label('SKU'), TextEntry::make('required')->label('QC required'),
+                        TextEntry::make('valid')->label('Physically inspected'), TextEntry::make('exempt')->label('QC-exempt'),
+                        TextEntry::make('remaining')->label('Still needs QC'),
+                        TextEntry::make('exception_safety')->label('Source SKU QC'),
+                    ])->table(array_map(fn (string $label) => TableColumn::make($label), ['SKU', 'QC required', 'Physically inspected', 'QC-exempt', 'Still needs QC', 'Source SKU QC'])),
+                    RepeatableEntry::make('qcExceptions')->label('Approval history')->schema([
+                        TextEntry::make('id')->label('Approval #'), TextEntry::make('transferItem.sku')->label('SKU'),
+                        TextEntry::make('quantity')->label('QC-exempt units'), TextEntry::make('approvedBy.name')->label('Approved by'),
+                        TextEntry::make('approved_at')->label('Approved')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y, h:i A')),
+                        TextEntry::make('reason')->label('Reason')->wrap(),
+                        TextEntry::make('revoked_at')->label('Revoked')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y, h:i A'))->placeholder('—'),
+                        TextEntry::make('revokedBy.name')->label('Revoked by')->placeholder('—'), TextEntry::make('revocation_reason')->label('Revocation reason')->placeholder('—')->wrap(),
+                    ])->table(array_map(fn (string $label) => TableColumn::make($label), ['Approval #', 'SKU', 'QC-exempt units', 'Approved by', 'Approved', 'Reason', 'Revoked', 'Revoked by', 'Revocation reason']))->columnSpanFull(),
+                ]);
         }
 
         return $schema->components($components);

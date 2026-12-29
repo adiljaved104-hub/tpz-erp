@@ -1,18 +1,80 @@
 {
   "version": 1,
-  "reason": "Align Component Catalog create and update validation with its existing positive DECIMAL(12,4) capacity storage range. Return a field validation error instead of relying on the database for out-of-range values.",
-  "validation": "The disposable test reproduces acceptance of an undersized capacity on baseline SQLite. Verify rejected create and update attempts at both edges, accepted exact minimum and maximum, unchanged existing values on rejected edit, and no stock or recovery event. Use mandatory MySQL workspace CI and locked Pint.",
-  "recovery": "Code-only validation. Existing schema, data, rounding within the allowed range, catalog fallback, and historical values stay intact. Zero migrations. Stop with receipts on failed guards. Any regression requires a separately reviewed source revert without modifying stored data.",
+  "reason": "Consolidate Owner-authorized R02 allocation integrity and quantity-scoped Renewed FBA QC exceptions. Keep default QC and approved-quantity dispatch gates while preserving exact selected stock ownership across partial dispatch, retries, receipt and cancellation.",
+  "validation": "Retain applicable PR387 QC/Purchasing evidence. Reconciled disposable combined run passed 74/75 cases; corrected an obsolete assertion to match the unchanged nested-dialog focus trap, then final targeted rerun passed that case plus historical retry protection. Expanded mandatory MySQL coverage includes full hold/conversion and transfer suites, selected marketplace returns, combined FBA ownership/partial/retry cases and locked Pint. No source test expectations or quantities are relaxed. Protected-review correction: outstanding In Transit units remain in QC demand/assignment, fully shipped lines cannot receive new assignments, and shipped claims remain unreleasable. Three focused continuation/ownership/audit cases passed with 36 assertions; exemption-use audit is not counted again when later physical QC is added.",
+  "recovery": "One additive immutable QC exception audit table, no data backfill or reservation-schema changes. Reuse the retained Stage-only migration operator with both locks, exact Main fence, scoped scheduler/three-worker drain, fresh verified paired database/private-storage backup and four source/runtime/environment/scheduler recovery files. No automatic retry, restore or populated-history deletion. Preserve original holders and historical financial records; stop on failed guards.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "8a9fc355b43a34d87319ebabab199052fb700f031e9ea52a371406c8af50092a"
+      "sha256": "55e2cd76d05587b171a7fab8d77630439eec4584b36f1df7038f5eddbbaca353"
     },
-    "tests/Feature/Components/ComponentCatalogFoundationTest.php": {
+    "app/Services/Inventory/InventoryAllocationService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "9f8e8e725c93993d9389cb51d7d37e93b4c646d6217065f886bab9896500fdc7"
+      "sha256": "0f3dcd07b95797ef714335784428a61a3c1a3fca076b0c0f8f93fe1eaec37153"
+    },
+    "app/Services/Inventory/InventoryService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "99ce7031593968ceb4e5ff51833778dfb38cbccf19c8ea72e3f4564be7657521"
+    },
+    "app/Services/Returns/MarketplaceReturnService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "26f472650ddc1c28b53033bd6aa18eea099818aad1dec1a5ca60f2a7ef6e9f75"
+    },
+    "app/Services/StockTransfers/StockTransferAdvancedService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "03736e75cc604671422c074444452d80cd960c1481949353ac48df78151662bb"
+    },
+    "app/Services/StockTransfers/StockTransferReservationService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "7ceedd4635572cf04b3f21edba5ca6d124f445adb3af3a63983f8c62c3b7bed4"
+    },
+    "app/Services/StockTransfers/StockTransferService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "6b6bf5439316342443f601f0bb7c2a736f123c27e92b73750dae3a755d1f0e3e"
+    },
+    "database/migrations/2026_12_29_170000_create_qc_stock_transfer_exceptions.php": {
+      "kind": "migration",
+      "status": "A",
+      "sha256": "10404cef8756784640621f07c63ea7cc3a9fc819499b7cd68667f9d1cdacbe6e"
+    },
+    "tests/Feature/Inventory/ReservationOrderConversionTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "b1716a620881d9352b0c4fdf697841977e21f5d46ac170ec3281782807c22f0a"
+    },
+    "tests/Feature/Qc/QcMarketplaceTransferTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "1b7b94c586d0ca3c0502a612959fc1b7dc10dd4fe68be887a96e7f5dd1ef7dad"
+    },
+    "tests/Feature/Qc/RecordedRenewedStockQcIntakeTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "01e6915e3467d006bc0957839b0b438d7b0aa10bb0bd39805e845d496dce88b1"
+    },
+    "tests/Feature/Returns/MarketplaceReturnWorkflowTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "6bfcfc431af20fa3dfaaef810bcff8f44342ed77d0a87da4b90557b47f1a526b"
+    },
+    "tests/Feature/StockTransfers/StockTransferWorkflowTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "7d743e768b2450ba04e31e8dff5d338d8118cba7b8dc552116c9534ba1ca0115"
+    }
+  },
+  "migrations": {
+    "database/migrations/2026_12_29_170000_create_qc_stock_transfer_exceptions.php": {
+      "upgrade": "Creates an empty transfer-specific exception history table only; immutable approvals reference existing transfers, items, users, products and warehouses. No backfill, stock movements, financial changes or default QC waiver.",
+      "compatibility": "Existing Purchasing records, tables, permissions and QC workflows remain unchanged. New code requires the additive table before use; previous source ignores it and keeps the stricter transfer QC requirement.",
+      "recovery": "Verify the pre-release paired database/private-storage backup and recovery receipts. Retain this table and all grants on source rollback. The down migration refuses when any audit rows exist; no automatic rollback or data deletion."
     }
   }
 }

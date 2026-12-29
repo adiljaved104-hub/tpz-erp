@@ -110,6 +110,7 @@ class MarketplaceReturnService
                     $pooled = $inventory->available_quantity + $inventory->damaged_quantity;
                     $inventory->forceFill(['available_quantity' => $inventory->available_quantity + $qty, 'average_cost' => $this->costs->weightedAverage($pooled, $inventory->average_cost, $qty, $cost)])->save();
                     $movement = $this->movement($inventory, $record, $actor, $movementReferences[$result->value], $group, StockMovementType::MarketplaceReturnSellable, $qty, $qty, 0, $before, $cost);
+                    $this->allocations->restoreCustomerReturn($locked, $inventory, $qty, $record, $actor, marketplace: true);
                     $event = 'customer_return.marketplace_sellable';
                 } else {
                     $value = bcmul($cost, (string) $qty, 4);
@@ -597,6 +598,9 @@ class MarketplaceReturnService
                 $inspection = CustomerReturnInspection::query()->create(['marketplace_return_removal_item_id' => $locked->id, 'quantity' => $quantity, 'result' => $result, 'inspected_by_user_id' => $actor->id, 'inspected_at' => now(), 'notes' => $data->notes, 'posting_key' => $ordinal++ === 0 ? $data->postingKey : (string) Str::uuid()]);
                 $type = $result === CustomerReturnInspectionResult::Sellable ? StockMovementType::CustomerReturnQcSellable : StockMovementType::CustomerReturnQcDamaged;
                 $movement = $this->movement($inventory, $inspection, $actor, $movementReferences[$result->value], $group, $type, $quantity, $result === CustomerReturnInspectionResult::Sellable ? $quantity : 0, $result === CustomerReturnInspectionResult::Damaged ? $quantity : 0, $before, (string) $locked->unit_cost);
+                if ($result === CustomerReturnInspectionResult::Sellable) {
+                    $this->allocations->restoreMarketplaceReturn($locked, $inventory, $inspection, $actor);
+                }
                 $portion = bcmul((string) $locked->unit_cost, (string) $quantity, 4);
                 $this->bucket($movement, StockMovementBucket::QcPending, -$quantity, $qBefore, $qBefore - $quantity, bcsub('0', $portion, 4), $vBefore, bcsub($vBefore, $portion, 4));
                 $qBefore -= $quantity;

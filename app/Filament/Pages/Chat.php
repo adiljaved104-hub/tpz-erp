@@ -26,6 +26,7 @@ use App\Services\Chat\ConversationMessageService;
 use App\Services\Chat\ConversationPresenter;
 use App\Services\Chat\ConversationService;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -127,7 +128,7 @@ class Chat extends Page
 
     protected function getHeaderActions(): array
     {
-        return [
+        return [ActionGroup::make([
             Action::make('createChannel')->label('Create Channel')->icon('heroicon-o-plus')
                 ->visible(fn (): bool => app(ChatAuthorization::class)->allows($this->user(), ChatPermission::ChannelCreate))
                 ->schema([
@@ -160,7 +161,7 @@ class Chat extends Page
                     $this->conversation = app(ConversationService::class)->team($this->user(), $team)->id;
                     $this->filter = 'all';
                 }),
-        ];
+        ])->label('New chat')->icon('heroicon-o-plus')->button()];
     }
 
     public function addChannelMembersAction(): Action
@@ -357,7 +358,6 @@ class Chat extends Page
     {
         abort_unless(in_array($filter, ['all', 'channels', 'direct', 'teams', 'contexts', 'archived'], true), 404);
         $this->filter = $filter;
-        $this->conversation = null;
     }
 
     public function refreshConversation(): void

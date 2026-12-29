@@ -19,6 +19,7 @@ use App\Services\Chat\ConversationMessageService;
 use App\Services\Chat\ConversationPresenter;
 use App\Services\Chat\ConversationService;
 use App\Services\Notifications\NotificationInboxService;
+use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -142,13 +143,13 @@ class InternalChatModuleTest extends TestCase
         $this->assertSame($conversation->id, $service->context($staff, $task)->id);
         $this->assertTrue(app(ChatAuthorization::class)->canAccessConversation($staff, $conversation));
         $this->assertNotNull(app(ConversationPresenter::class)->contextLink($conversation->load('context'), $staff));
-        $this->actingAs($staff)->get(Chat::getUrl(['contextType' => 'task', 'contextId' => $task->id]))->assertOk();
+        $this->actingAs($staff)->get(Chat::getUrl(['contextType' => 'task', 'contextId' => $task->id], panel: 'employee'))->assertOk();
 
         $task->update(['assigned_employee_id' => $otherEmployee->id]);
         $this->assertFalse(app(ChatAuthorization::class)->canAccessConversation($staff, $conversation->fresh()));
         $this->assertNull(app(ConversationPresenter::class)->contextLink($conversation->fresh()->load('context'), $staff));
         $this->assertSame(0, app(ChatQueryService::class)->inbox($staff)->count());
-        $this->actingAs($staff)->get(Chat::getUrl(['conversation' => $conversation->id]))->assertForbidden();
+        $this->actingAs($staff)->get(Chat::getUrl(['conversation' => $conversation->id], panel: 'employee'))->assertForbidden();
     }
 
     public function test_mentions_notify_only_eligible_recipient_and_notification_reauthorizes(): void
@@ -234,8 +235,54 @@ class InternalChatModuleTest extends TestCase
             ->assertSet('replyToMessageId', null)
             ->call('setFilter', 'teams')
             ->assertSet('filter', 'teams')
+            ->assertSet('conversation', $direct->id)
             ->assertSee('Sales')
-            ->assertDontSee('Presentation check');
+            ->assertSee('Presentation check');
+    }
+
+    public function test_filtering_preserves_the_draft_but_never_bypasses_current_membership(): void
+    {
+        [$user, $employee] = $this->employee(EmployeeRole::Staff);
+        [, $peer] = $this->employee(EmployeeRole::Staff);
+        $direct = app(ConversationService::class)->direct($user, $peer);
+
+        $this->actingAs($user);
+        $component = Livewire::withQueryParams(['conversation' => $direct->id])->test(Chat::class)
+            ->set('body', 'Unsent draft')
+            ->call('setFilter', 'channels')
+            ->assertSet('body', 'Unsent draft')
+            ->assertSet('conversation', $direct->id);
+
+        $direct->participants()->where('employee_id', $employee->id)->update(['left_at' => now()]);
+        $component->call('setFilter', 'all')->assertForbidden();
+        $this->assertDatabaseMissing('conversation_messages', ['body' => 'Unsent draft']);
+    }
+
+    public function test_chat_presentation_is_shared_by_management_and_employee_without_changing_notifications(): void
+    {
+        [$owner] = $this->employee(EmployeeRole::Owner);
+        [$staff, $employee] = $this->employee(EmployeeRole::Staff);
+        $direct = app(ConversationService::class)->direct($owner, $employee);
+        app(ConversationMessageService::class)->send($owner, $direct, 'First message');
+        app(ConversationMessageService::class)->send($owner, $direct, 'Notes & questions');
+        $unread = app(ChatQueryService::class)->totalUnread($staff);
+
+        foreach (['management' => $owner, 'employee' => $staff] as $panel => $user) {
+            Filament::setCurrentPanel(Filament::getPanel($panel));
+            $this->actingAs($user);
+            Livewire::withQueryParams(['conversation' => $direct->id])->test(Chat::class)
+                ->assertOk()
+                ->assertSeeHtml('data-chat-scroll="history"')
+                ->assertSeeHtml('data-grouped="true"')
+                ->assertSeeHtml('aria-label="Conversation actions"')
+                ->assertSeeHtml('data-testid="chat-composer"')
+                ->assertSeeHtml('Notes &amp; questions');
+        }
+
+        $this->assertGreaterThan(0, $unread);
+        $this->assertSame(0, app(ChatQueryService::class)->totalUnread($staff));
+        $this->assertSame(2, $direct->messages()->count());
+        $this->assertSame(2, $staff->notifications()->where('type', 'chat.direct_message')->count());
     }
 
     public function test_reply_cannot_cross_conversation_and_message_limits_remain_enforced(): void
@@ -274,7 +321,7 @@ class InternalChatModuleTest extends TestCase
 
         $this->actingAs($staff);
         $this->assertFalse(Chat::shouldRegisterNavigation());
-        $this->get(Chat::getUrl())->assertForbidden();
+        $this->get(Chat::getUrl(panel: 'employee'))->assertForbidden();
     }
 
     public function test_specific_permission_denials_hide_or_block_each_chat_mode(): void
@@ -326,7 +373,7 @@ class InternalChatModuleTest extends TestCase
     /** @return array{User, Employee} */
     private function employee(EmployeeRole $role, ?Team $team = null): array
     {
-        $user = User::factory()->create(['email' => fake()->unique()->userName().'@techpointzone.com']);
+        $user = User::factory()->create(['email' => fake()->unique()->userName().'@techpointzone.com', 'password_changed_at' => now()]);
         $employee = Employee::factory()->for($user)->role($role)->create([
             'email' => $user->email,
             'team_id' => $team?->id,

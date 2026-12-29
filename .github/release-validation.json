@@ -1,18 +1,23 @@
 {
   "version": 1,
-  "reason": "Align Component Catalog create and update validation with its existing positive DECIMAL(12,4) capacity storage range. Return a field validation error instead of relying on the database for out-of-range values.",
-  "validation": "The disposable test reproduces acceptance of an undersized capacity on baseline SQLite. Verify rejected create and update attempts at both edges, accepted exact minimum and maximum, unchanged existing values on rejected edit, and no stock or recovery event. Use mandatory MySQL workspace CI and locked Pint.",
-  "recovery": "Code-only validation. Existing schema, data, rounding within the allowed range, catalog fallback, and historical values stay intact. Zero migrations. Stop with receipts on failed guards. Any regression requires a separately reviewed source revert without modifying stored data.",
+  "reason": "Owner-approved Chat UI and scrolling corrections only: independently scrollable history, stable composer, clear message alignment and metadata, compact existing actions and preserved selection while filtering. No messaging service, authorization, notification, schema or dependency changes.",
+  "validation": "Focused Chat PHP regressions cover both portals, current membership reauthorization, escaped messages, unread and notification records, existing interactions and draft preservation. Ten client lifecycle/scrolling cases pass; local responsive fixtures cover 320, 390, 768, 1366 and 1680 widths. Required ERP and Pint CI must pass on the submitted head. Short mobile thread layout also passes at 390x500; hidden main-history position has a dedicated regression test. Preserve visible message identity and offset when the existing latest-100 history window advances; targeted regression passes.",
+  "recovery": "No database migrations or data corrections. Keep all live messages, attachments, permissions and notifications. No merge or deployment authorized by this PR. A later guarded release must retain current recovery receipts, fresh paired backup and exclusive locks, deploy matching assets, and stop on failed checks; any source reversal requires separate review.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "068d763a2044b14caed8a92a9913f03bc8c2c279e8e9ec9457e3509183b0b93e"
+      "sha256": "60e823d5cd0a03f408253859aade63cea97815fee16dc5cc4da3f8557e80b4e3"
     },
-    "tests/Feature/Components/ComponentCatalogFoundationTest.php": {
+    "tests/Feature/Chat/InternalChatModuleTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "9f8e8e725c93993d9389cb51d7d37e93b4c646d6217065f886bab9896500fdc7"
+      "sha256": "ba3fdc4945f9b17dbda61736d5dda750666afce313cdcaaa514e701b282c2482"
+    },
+    "tests/Frontend/chat-workspace.test.mjs": {
+      "kind": "protected",
+      "status": "A",
+      "sha256": "36093df23d80bd155fba04be371288d89beaf3e12656963e31d9fc424ec274cb"
     }
   }
 }

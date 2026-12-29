@@ -114,7 +114,7 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
     public function test_expired_owner_activation_is_not_active_and_environment_fallback_is_ignored(): void
     {
         $owner = $this->actor(EmployeeRole::Owner);
-        QcExceptionSetting::create(['enabled' => true, 'duration_mode' => 'custom', 'expires_at' => now()->subMinute()]);
+        QcExceptionSetting::query()->forceCreate(['id' => 1, 'enabled' => true, 'duration_mode' => 'custom', 'expires_at' => now()->subMinute()]);
         config()->set('renewed_qc_exception.enabled', true);
         config()->set('renewed_qc_exception.expires_at', now()->addMonth()->toIso8601String());
 
@@ -140,14 +140,14 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
         } catch (AuthorizationException) {
             $this->assertSame(2, $intake->fresh()->accepted_quantity);
         }
-        QcExceptionSetting::create(['enabled' => true, 'duration_mode' => 'custom', 'expires_at' => now()->subMinute()]);
+        QcExceptionSetting::query()->forceCreate(['id' => 1, 'enabled' => true, 'duration_mode' => 'custom', 'expires_at' => now()->subMinute()]);
         $this->assertFalse($service->canRelease($owner));
         $this->assertDatabaseCount('qc_recorded_stock_bypass_releases', 0);
     }
 
     public function test_owner_can_release_unstarted_renewed_qc_stock_to_sellable_with_full_ledger_and_replay(): void
     {
-        QcExceptionSetting::create(['enabled' => true, 'duration_mode' => 'one_day', 'expires_at' => now()->addDay()]);
+        QcExceptionSetting::query()->forceCreate(['id' => 1, 'enabled' => true, 'duration_mode' => 'one_day', 'expires_at' => now()->addDay()]);
 
         $owner = $this->actor(EmployeeRole::Owner);
         $warehouse = Warehouse::factory()->create();
@@ -193,7 +193,7 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
 
     public function test_temporary_renewed_qc_exception_rejects_unauthorized_staff_and_already_started_qc(): void
     {
-        QcExceptionSetting::create(['enabled' => true, 'duration_mode' => 'one_day', 'expires_at' => now()->addDay()]);
+        QcExceptionSetting::query()->forceCreate(['id' => 1, 'enabled' => true, 'duration_mode' => 'one_day', 'expires_at' => now()->addDay()]);
         $owner = $this->actor(EmployeeRole::Owner);
         $staff = $this->actor(EmployeeRole::Staff);
         $technician = $this->actor(EmployeeRole::Technician);
@@ -226,7 +226,7 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
 
     public function test_exception_released_quantity_is_reserved_and_fulfilled_without_fake_qc(): void
     {
-        QcExceptionSetting::create(['enabled' => true, 'duration_mode' => 'one_day', 'expires_at' => now()->addDay()]);
+        QcExceptionSetting::query()->forceCreate(['id' => 1, 'enabled' => true, 'duration_mode' => 'one_day', 'expires_at' => now()->addDay()]);
         $owner = $this->actor(EmployeeRole::Owner);
         $warehouse = Warehouse::factory()->create();
         $product = $this->product(ProductCondition::Renewed);
@@ -262,7 +262,7 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
 
     public function test_mixed_qc_and_exception_quantities_require_qc_only_for_the_normal_unit(): void
     {
-        QcExceptionSetting::create(['enabled' => true, 'duration_mode' => 'one_day', 'expires_at' => now()->addDay()]);
+        QcExceptionSetting::query()->forceCreate(['id' => 1, 'enabled' => true, 'duration_mode' => 'one_day', 'expires_at' => now()->addDay()]);
         $owner = $this->actor(EmployeeRole::Owner);
         $warehouse = Warehouse::factory()->create();
         $product = $this->product(ProductCondition::Renewed);
@@ -298,7 +298,7 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
 
     public function test_cancelled_order_releases_exception_provenance_for_one_later_reservation(): void
     {
-        QcExceptionSetting::create(['enabled' => true, 'duration_mode' => 'one_day', 'expires_at' => now()->addDay()]);
+        QcExceptionSetting::query()->forceCreate(['id' => 1, 'enabled' => true, 'duration_mode' => 'one_day', 'expires_at' => now()->addDay()]);
         $owner = $this->actor(EmployeeRole::Owner);
         $warehouse = Warehouse::factory()->create();
         $product = $this->product(ProductCondition::Renewed);

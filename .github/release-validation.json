@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reason": "Consolidate Owner-authorized R02 allocation integrity and quantity-scoped Renewed FBA QC exceptions. Keep default QC and approved-quantity dispatch gates while preserving exact selected stock ownership across partial dispatch, retries, receipt and cancellation.",
-  "validation": "Retain applicable PR387 QC/Purchasing evidence. Reconciled disposable combined run passed 74/75 cases; corrected an obsolete assertion to match the unchanged nested-dialog focus trap, then final targeted rerun passed that case plus historical retry protection. Expanded mandatory MySQL coverage includes full hold/conversion and transfer suites, selected marketplace returns, combined FBA ownership/partial/retry cases and locked Pint. No source test expectations or quantities are relaxed.",
+  "validation": "Retain applicable PR387 QC/Purchasing evidence. Reconciled disposable combined run passed 74/75 cases; corrected an obsolete assertion to match the unchanged nested-dialog focus trap, then final targeted rerun passed that case plus historical retry protection. Expanded mandatory MySQL coverage includes full hold/conversion and transfer suites, selected marketplace returns, combined FBA ownership/partial/retry cases and locked Pint. No source test expectations or quantities are relaxed. Protected-review correction: outstanding In Transit units remain in QC demand/assignment, fully shipped lines cannot receive new assignments, and shipped claims remain unreleasable. Three focused continuation/ownership/audit cases passed with 36 assertions; exemption-use audit is not counted again when later physical QC is added.",
   "recovery": "One additive immutable QC exception audit table, no data backfill or reservation-schema changes. Reuse the retained Stage-only migration operator with both locks, exact Main fence, scoped scheduler/three-worker drain, fresh verified paired database/private-storage backup and four source/runtime/environment/scheduler recovery files. No automatic retry, restore or populated-history deletion. Preserve original holders and historical financial records; stop on failed guards.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
@@ -52,7 +52,7 @@
     "tests/Feature/Qc/QcMarketplaceTransferTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "1e1b69a7b1a68673a69c980bccd307ba2a9fad71328152695f49e98453a6bff5"
+      "sha256": "1b7b94c586d0ca3c0502a612959fc1b7dc10dd4fe68be887a96e7f5dd1ef7dad"
     },
     "tests/Feature/Qc/RecordedRenewedStockQcIntakeTest.php": {
       "kind": "protected",

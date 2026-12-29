@@ -147,8 +147,8 @@ class QcStockTransferAssignmentService
         return DB::transaction(function () use ($transfer, $scanned, $physicalSerial, $stockTransferItemId, $actor): QcStockTransferAssignment {
             $transfer = StockTransfer::query()->lockForUpdate()->findOrFail($transfer->id);
             $this->authorizeAssignment($actor, $transfer);
-            if ($transfer->status !== StockTransferStatus::Draft) {
-                throw ValidationException::withMessages(['stock_transfer_id' => 'QC units may only be assigned while the Stock Transfer is Draft.']);
+            if (! in_array($transfer->status, [StockTransferStatus::Draft, StockTransferStatus::Dispatched], true)) {
+                throw ValidationException::withMessages(['stock_transfer_id' => 'QC units may only be assigned to Draft transfers or outstanding items of an In Transit transfer.']);
             }
 
             $locations = Warehouse::query()->whereIn('id', [$transfer->source_warehouse_id, $transfer->destination_warehouse_id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -276,6 +276,7 @@ class QcStockTransferAssignmentService
     {
         $eligible = $items->filter(fn (StockTransferItem $item): bool => (int) $item->product_id === $productId
             && app(RenewedQcRequirement::class)->conditionRequires($item->product?->condition)
+            && (int) $item->dispatched_quantity < (int) $item->quantity
             && ($activeAssignments->get((int) $item->id, collect())->count() + (int) $exemptByItem->get($item->id, 0) < (int) $item->quantity));
 
         if ($selectedId !== null) {

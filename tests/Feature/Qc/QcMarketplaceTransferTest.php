@@ -917,6 +917,62 @@ class QcMarketplaceTransferTest extends TestCase
         $this->assertSame($before, StockMovement::query()->count());
     }
 
+    public function test_exception_partial_dispatch_can_finish_with_physical_qc_without_releasing_shipped_assignments(): void
+    {
+        $this->activateTransferExceptions();
+        $transfer = $this->transfer($this->product, 3);
+        $item = $transfer->items()->sole();
+        $this->approveTransferException($transfer, 1);
+        $shipping = app(StockTransferAdvancedService::class);
+        $shipping->ship($transfer, [$item->id => 1], (string) Str::uuid(), $this->owner);
+        $technician = $this->responsibilityUser(EmployeeRole::Technician);
+        $demand = app(QcTransferDemandService::class);
+        $this->assertTrue($demand->canViewTransfer($technician, $transfer->fresh()));
+        $this->assertSame(2, $demand->queue($technician)->firstWhere('id', $transfer->id)['readiness']['remaining']);
+        $this->assertSame(2, $demand->unitsNeededForTransfer($technician, $transfer->fresh()));
+        $staff = $this->responsibilityUser(EmployeeRole::Staff);
+        $firstCertificate = $this->certify('PARTIAL-PHYSICAL-FIRST');
+        try {
+            $this->assign($transfer->fresh(), $firstCertificate, $item->id, $staff);
+            $this->fail('Partial dispatch must not broaden assignment permissions.');
+        } catch (AuthorizationException) {
+            $this->assertDatabaseCount('qc_stock_transfer_assignments', 0);
+        }
+        $first = $this->assign($transfer->fresh(), $firstCertificate, $item->id, $technician);
+        $shipping->ship($transfer->fresh(), [$item->id => 1], (string) Str::uuid(), $this->owner);
+        $this->reject(fn () => app(QcStockTransferAssignmentService::class)->release($transfer->fresh(), $first, 'Cannot release a shipped device', $this->owner), 'assignment_id');
+        $second = $this->assign($transfer->fresh(), $this->certify('PARTIAL-PHYSICAL-SECOND'), $item->id, $technician);
+        $this->assertNotSame($first->id, $second->id);
+        $this->assertSame($first->qc_certificate_id, $first->fresh()->qc_certificate_id);
+        $this->assertNull($first->fresh()->released_at);
+        $this->assertSame(2, $transfer->qcAssignments()->active()->count());
+        $this->assertSame('ready', app(QcStockTransferReadinessService::class)->forTransfer($transfer)['status']);
+        $shipping->ship($transfer->fresh(), [$item->id => 1], (string) Str::uuid(), $this->owner);
+        $this->assertFalse($demand->canViewTransfer($technician, $transfer->fresh()));
+        $this->assertFalse($demand->queue($technician)->contains('id', $transfer->id));
+        app(ReceiveStockTransfer::class)->handle($transfer->fresh(), (string) Str::uuid(), $this->owner);
+        $this->assertSame(3, $this->marketplace->inventories()->sole()->available_quantity);
+        $this->assertDatabaseCount('qc_stock_transfer_assignments', 2);
+        $this->assertDatabaseCount('qc_device_claims', 2);
+        $this->assertSame(1, (int) ActivityLog::query()->where('event', 'qc.stock_transfer_exception_dispatched')->get()->sum(fn (ActivityLog $log): int => (int) $log->properties['quantity']));
+    }
+
+    public function test_exception_partial_dispatch_never_adds_qc_to_an_already_shipped_line(): void
+    {
+        $this->activateTransferExceptions();
+        $other = Product::factory()->create(['condition' => ProductCondition::Renewed]);
+        ProductInventory::factory()->create(['product_id' => $other->id, 'warehouse_id' => $this->source->id, 'available_quantity' => 2, 'reserved_quantity' => 0, 'average_cost' => '125.0000']);
+        $transfer = $this->transfer($this->product, 2, products: [$this->product, $other]);
+        $firstItem = $transfer->items()->orderBy('id')->firstOrFail();
+        $this->approveTransferException($transfer, 2);
+        app(StockTransferAdvancedService::class)->ship($transfer, [$firstItem->id => 2], (string) Str::uuid(), $this->owner);
+        $certificate = $this->certify('FULLY-SHIPPED-LINE');
+        $this->reject(fn () => $this->assign($transfer->fresh(), $certificate, $firstItem->id), 'stock_transfer_item_id');
+        $this->assertDatabaseCount('qc_stock_transfer_assignments', 0);
+        $this->assertSame(2, app(QcTransferDemandService::class)->unitsNeededForTransfer($this->owner, $transfer->fresh()));
+        $this->assertSame(2, $firstItem->fresh()->dispatched_quantity);
+    }
+
     private function activateTransferExceptions(): void
     {
         app(QcExceptionSettingsService::class)->save(['enabled' => true, 'duration_mode' => 'one_day'], $this->owner);

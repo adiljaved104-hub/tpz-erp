@@ -6,6 +6,7 @@ use App\Enums\InventoryLocationType;
 use App\Enums\ProductCondition;
 use App\Enums\QcInspectionStatus;
 use App\Exceptions\InvalidStockTransferTransitionException;
+use App\Models\ActivityLog;
 use App\Models\Product;
 use App\Models\QcDevice;
 use App\Models\QcDeviceClaim;
@@ -44,9 +45,17 @@ class QcStockTransferReadinessService
         });
         if (! $blocked) {
             if ($actor !== null) {
+                $usedExempt = $readiness['exempt'] > 0 ? ActivityLog::query()
+                    ->where('event', 'qc.stock_transfer_exception_dispatched')
+                    ->where('subject_type', $transfer->getMorphClass())->where('subject_id', $transfer->id)
+                    ->get(['properties'])->groupBy(fn (ActivityLog $log): int => (int) $log->properties['stock_transfer_item_id'])
+                    ->map(fn ($logs): int => (int) $logs->sum(fn (ActivityLog $log): int => (int) $log->properties['quantity'])) : collect();
                 foreach ($readiness['lines'] as $line) {
                     $requested = $quantitiesByItemId === null ? $line['quantity'] : $line['dispatched'] + (int) ($quantitiesByItemId[$line['stock_transfer_item_id']] ?? 0);
-                    $exemptShipped = max(0, $requested - $line['valid']) - max(0, $line['dispatched'] - $line['valid']);
+                    // New physical assignments after an earlier exempt shipment
+                    // must not relabel/re-audit the exemption already used. This
+                    // read affects audit attribution only, never stock eligibility.
+                    $exemptShipped = max(0, $requested - $line['valid'] - (int) $usedExempt->get($line['stock_transfer_item_id'], 0));
                     if ($line['required'] > 0 && $line['exempt'] > 0 && $exemptShipped > 0) {
                         app(ActivityLogger::class)->log('qc.stock_transfer_exception_dispatched', $actor, $transfer, [
                             'stock_transfer_item_id' => $line['stock_transfer_item_id'], 'quantity' => $exemptShipped,

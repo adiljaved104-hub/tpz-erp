@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
-/** Read-only forecast for Renewed units needed by Draft Marketplace Fulfilment transfers. */
+/** Read-only forecast for outstanding Renewed Marketplace Fulfilment transfer units. */
 class QcTransferDemandService
 {
     public function __construct(
@@ -112,7 +112,8 @@ class QcTransferDemandService
             return app(StockTransferAuthorization::class)->allows($actor, StockTransferPermission::View, $transfer);
         }
 
-        return $transfer->status === StockTransferStatus::Draft
+        return in_array($transfer->status, [StockTransferStatus::Draft, StockTransferStatus::Dispatched], true)
+            && $transfer->items()->whereColumn('dispatched_quantity', '<', 'quantity')->exists()
             && $this->transferReadiness->isRequired($transfer)
             && app(StockTransferResponsibilityScopeService::class)->canAccessTransfer(
                 $actor,
@@ -127,7 +128,7 @@ class QcTransferDemandService
             return collect();
         }
 
-        return $this->draftMarketplaceTransfers()->filter(function (StockTransfer $transfer) use ($actor): bool {
+        return $this->openMarketplaceTransfers()->filter(function (StockTransfer $transfer) use ($actor): bool {
             return $this->canViewTransfer($actor, $transfer);
         })->map(function (StockTransfer $transfer): array {
             $readiness = $this->transferReadiness->forTransfer($transfer);
@@ -137,10 +138,11 @@ class QcTransferDemandService
     }
 
     /** @return Collection<int, StockTransfer> */
-    private function draftMarketplaceTransfers(): Collection
+    private function openMarketplaceTransfers(): Collection
     {
         return StockTransfer::query()
-            ->where('status', StockTransferStatus::Draft->value)
+            ->whereIn('status', [StockTransferStatus::Draft->value, StockTransferStatus::Dispatched->value])
+            ->whereHas('items', fn (Builder $query) => $query->whereColumn('dispatched_quantity', '<', 'quantity'))
             ->whereHas('destinationWarehouse', fn (Builder $query) => $query->where('location_type', InventoryLocationType::MarketplaceFulfilment->value))
             ->whereHas('items.product', fn (Builder $query) => $query->where('condition', ProductCondition::Renewed->value))
             ->with([
@@ -191,7 +193,7 @@ class QcTransferDemandService
     private function allTransferDemandSlots(): array
     {
         $slots = [];
-        foreach ($this->draftMarketplaceTransfers() as $transfer) {
+        foreach ($this->openMarketplaceTransfers() as $transfer) {
             $readiness = $this->transferReadiness->forTransfer($transfer);
             $remainingByItem = collect($readiness['lines'])->keyBy('stock_transfer_item_id');
             foreach ($transfer->items as $item) {

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reason": "Owner-approved Chat UI and scrolling corrections only: independently scrollable history, stable composer, clear message alignment and metadata, compact existing actions and preserved selection while filtering. No messaging service, authorization, notification, schema or dependency changes.",
-  "validation": "Focused Chat PHP regressions cover both portals, current membership reauthorization, escaped messages, unread and notification records, existing interactions and draft preservation. Nine client lifecycle/scrolling cases pass; local responsive fixtures cover 320, 390, 768, 1366 and 1680 widths. Required ERP and Pint CI must pass on the submitted head. Short mobile thread layout also passes at 390x500; hidden main-history position has a dedicated regression test.",
+  "validation": "Focused Chat PHP regressions cover both portals, current membership reauthorization, escaped messages, unread and notification records, existing interactions and draft preservation. Ten client lifecycle/scrolling cases pass; local responsive fixtures cover 320, 390, 768, 1366 and 1680 widths. Required ERP and Pint CI must pass on the submitted head. Short mobile thread layout also passes at 390x500; hidden main-history position has a dedicated regression test. Preserve visible message identity and offset when the existing latest-100 history window advances; targeted regression passes.",
   "recovery": "No database migrations or data corrections. Keep all live messages, attachments, permissions and notifications. No merge or deployment authorized by this PR. A later guarded release must retain current recovery receipts, fresh paired backup and exclusive locks, deploy matching assets, and stop on failed checks; any source reversal requires separate review.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
@@ -17,7 +17,7 @@
     "tests/Frontend/chat-workspace.test.mjs": {
       "kind": "protected",
       "status": "A",
-      "sha256": "6ba43045d72e89ffe1b204c07fdd015e26643c590b30c96243532e7f9a8c762b"
+      "sha256": "36093df23d80bd155fba04be371288d89beaf3e12656963e31d9fc424ec274cb"
     }
   }
 }

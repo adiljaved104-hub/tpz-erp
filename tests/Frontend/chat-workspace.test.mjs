@@ -125,6 +125,23 @@ test('a narrow thread temporarily hides history without losing the older-message
     assert.equal(f.history.scrollTop, 240);
 });
 
+test('a sliding latest-message window preserves the visible message and its offset', () => {
+    const f = fixture();
+    const ids = Array.from({ length: 10 }, (_, i) => String(i + 1));
+    f.history.getBoundingClientRect = () => ({ top: 60 });
+    f.history.querySelectorAll = () => ids.map((id, index) => ({
+        dataset: { messageId: id },
+        getBoundingClientRect: () => ({ top: 60 + index * 100 - f.history.scrollTop, bottom: 160 + index * 100 - f.history.scrollTop }),
+    }));
+    f.scroll(440);
+    assert.equal(f.controller.positions.get(f.history).anchor.id, '5');
+    ids.shift(); ids.push('11');
+    f.history.latest = { dataset: { messageId: '11', ownMessage: 'false' } };
+    f.controller.update();
+    assert.equal(f.history.scrollTop, 340);
+    assert.deepEqual(f.controller.positions.get(f.history).anchor, { id: '5', offset: -40 });
+});
+
 test('navigation cleanup cancels pending work, observers and listeners', () => {
     const f = fixture();
     f.controller.schedule();

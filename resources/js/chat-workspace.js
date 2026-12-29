@@ -25,6 +25,7 @@ export class ChatWorkspace {
             if (state && event.target.clientHeight > 0) {
                 state.atBottom = this.atBottom(event.target);
                 state.scrollTop = event.target.scrollTop;
+                state.anchor = this.anchor(event.target);
             }
         };
         root.addEventListener('scroll', this.onScroll, true);
@@ -33,6 +34,14 @@ export class ChatWorkspace {
 
     atBottom(pane) {
         return pane.scrollHeight - pane.clientHeight - pane.scrollTop <= 48;
+    }
+
+    anchor(pane) {
+        if (!pane.getBoundingClientRect || !pane.querySelectorAll) return null;
+        const top = pane.getBoundingClientRect().top;
+        const message = [...pane.querySelectorAll('[data-message-id]')]
+            .find(node => node.getBoundingClientRect().bottom > top);
+        return message ? { id: message.dataset.messageId, offset: message.getBoundingClientRect().top - top } : null;
     }
 
     update() {
@@ -59,8 +68,15 @@ export class ChatWorkspace {
             const appended = previous && previous.lastId !== lastId;
             const follow = changed || previous.atBottom || (appended && latest?.dataset.ownMessage === 'true');
             if (follow) pane.scrollTop = pane.scrollHeight;
-            else if (previous.hidden) pane.scrollTop = previous.scrollTop;
-            this.positions.set(pane, { identity, lastId, atBottom: this.atBottom(pane), scrollTop: pane.scrollTop });
+            else {
+                if (previous.hidden) pane.scrollTop = previous.scrollTop;
+                // The server retains the latest 100 roots. When that window
+                // advances, keeping only scrollTop would jump the reader.
+                const anchor = previous.anchor && [...pane.querySelectorAll('[data-message-id]')]
+                    .find(node => node.dataset.messageId === previous.anchor.id);
+                if (anchor) pane.scrollTop += anchor.getBoundingClientRect().top - pane.getBoundingClientRect().top - previous.anchor.offset;
+            }
+            this.positions.set(pane, { identity, lastId, atBottom: this.atBottom(pane), scrollTop: pane.scrollTop, anchor: this.anchor(pane) });
         }
         for (const pane of this.positions.keys()) {
             if (!panes.includes(pane)) this.positions.delete(pane);

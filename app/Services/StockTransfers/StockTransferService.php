@@ -124,7 +124,7 @@ class StockTransferService
             [$source, $destination] = $this->lockLocations($transfer);
             $this->assertSelectableLocations($source, $destination);
             $items = $transfer->items()->orderBy('product_id')->lockForUpdate()->get();
-            app(QcStockTransferReadinessService::class)->assertReadyForDispatch($transfer);
+            app(QcStockTransferReadinessService::class)->assertReadyForDispatch($transfer, actor: $actor);
             $inventories = ProductInventory::query()->where('warehouse_id', $source->id)->whereIn('product_id', $items->pluck('product_id'))->orderBy('product_id')->lockForUpdate()->get()->keyBy('product_id');
             $group = (string) Str::uuid();
             foreach ($items as $index => $item) {

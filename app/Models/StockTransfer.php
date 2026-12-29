@@ -62,6 +62,11 @@ class StockTransfer extends Model
         return $this->hasMany(QcStockTransferAssignment::class, 'stock_transfer_id');
     }
 
+    public function qcExceptions(): HasMany
+    {
+        return $this->hasMany(QcStockTransferException::class)->orderBy('id');
+    }
+
     public function displayItems(): HasMany
     {
         return $this->hasMany(StockTransferItem::class)->select(['id', 'stock_transfer_id', 'product_id', 'product_name', 'sku', 'quantity', 'dispatched_quantity', 'received_quantity', 'returned_quantity', 'lost_quantity']);

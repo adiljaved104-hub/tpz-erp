@@ -58,9 +58,7 @@ class StockTransferAdvancedService
             if (! in_array($transfer->status, [StockTransferStatus::Draft, StockTransferStatus::Dispatched], true)) {
                 throw new InvalidStockTransferTransitionException('Only Draft or In Transit transfers can be shipped.');
             }
-            if ($transfer->status === StockTransferStatus::Draft) {
-                $this->qc->assertReadyForDispatch($transfer);
-            }
+            $this->qc->assertReadyForDispatch($transfer, $quantitiesByItemId, $actor);
             foreach ($transfer->items()->lockForUpdate()->get() as $item) {
                 $quantity = (int) ($quantitiesByItemId[$item->id] ?? 0);
                 if ($quantity < 1) {

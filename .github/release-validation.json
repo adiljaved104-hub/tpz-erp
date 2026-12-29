@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "reason": "Responsive Dashboard presentation based on the approved Sales Workspace design: compact scoped order/unit and Returns/QC metrics, shared executive/chart aggregation, existing authorized operational actions and inventory balances.",
-  "validation": "Five new focused Dashboard tests passed; strengthened multi-line aggregation passed separately. Existing 29 affected Dashboard/action, sparkline and order/return quantity tests passed (273 assertions). Locked Pint passed. Local synthetic browser matrix covers 320\u20132560px, sidebar collapse, light/dark and employee portal; final presentation check and mandatory CI required.",
-  "recovery": "No schema, dependencies, permissions, financial write logic or stock workflow changes. Staging first with exact verified frontend assets and existing guarded backup/recovery/serialized-window controls. Stop on scope, count or rendering regressions; no automatic restore or retry. Main requires separate Owner approval.",
+  "reason": "Align Component Catalog create and update validation with its existing positive DECIMAL(12,4) capacity storage range. Return a field validation error instead of relying on the database for out-of-range values.",
+  "validation": "The disposable test reproduces acceptance of an undersized capacity on baseline SQLite. Verify rejected create and update attempts at both edges, accepted exact minimum and maximum, unchanged existing values on rejected edit, and no stock or recovery event. Use mandatory MySQL workspace CI and locked Pint.",
+  "recovery": "Code-only validation. Existing schema, data, rounding within the allowed range, catalog fallback, and historical values stay intact. Zero migrations. Stop with receipts on failed guards. Any regression requires a separately reviewed source revert without modifying stored data.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "c334ef8cb51e51239dffdc38637d39be34ee995d3873861b823fe1850e52a8e6"
+      "sha256": "8a9fc355b43a34d87319ebabab199052fb700f031e9ea52a371406c8af50092a"
     },
-    "tests/Feature/Dashboard/ResponsiveDashboardTest.php": {
+    "tests/Feature/Components/ComponentCatalogFoundationTest.php": {
       "kind": "protected",
-      "status": "A",
-      "sha256": "164a5a52d8d9f5376b5da0f02cfaef012b0d584583a09830b4c103e8efd42171"
+      "status": "M",
+      "sha256": "9f8e8e725c93993d9389cb51d7d37e93b4c646d6217065f886bab9896500fdc7"
     }
   }
 }

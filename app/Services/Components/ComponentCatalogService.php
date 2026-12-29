@@ -160,7 +160,8 @@ class ComponentCatalogService
             'description' => ['nullable', 'string', 'max:10000'],
             'component_type' => ['required', Rule::enum(ComponentType::class)],
             'specification' => ['required', 'string', 'max:255'],
-            'capacity_value' => ['nullable', 'numeric', 'gt:0'],
+            // Match the existing positive DECIMAL(12,4) storage range.
+            'capacity_value' => ['nullable', 'numeric', 'between:0.0001,99999999.9999'],
             'capacity_unit' => ['nullable', Rule::in(['mb', 'gb', 'tb', 'mah', 'other']), 'required_with:capacity_value'],
             'interface_type' => ['nullable', 'string', 'max:120'],
             'approved_oem_recovery_value' => ['nullable', 'regex:/^\d{1,11}(?:\.\d{1,4})?$/'],

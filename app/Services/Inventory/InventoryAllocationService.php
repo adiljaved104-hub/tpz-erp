@@ -5,7 +5,10 @@ namespace App\Services\Inventory;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryAllocationMode;
 use App\Enums\InventoryPermission;
+use App\Enums\MarketplaceRemovalSourceStockType;
 use App\Exceptions\InventoryInvariantException;
+use App\Models\CustomerReturnInspection;
+use App\Models\CustomerReturnMarketplaceDisposition;
 use App\Models\Employee;
 use App\Models\InventoryAdjustment;
 use App\Models\InventoryAllocationAccount;
@@ -418,46 +421,43 @@ class InventoryAllocationService
     /** Existing authorized allocation sources only; never manufacture coverage for a manual hold. */
     public function manualAvailable(ProductInventory $inventory, User $actor): int
     {
-        return (int) InventoryAllocationBalance::query()->where('product_inventory_id', $inventory->id)
-            ->whereColumn('allocated_quantity', '>', 'reserved_quantity')->with('account.employee', 'account.team')->get()
-            ->filter(fn (InventoryAllocationBalance $balance): bool => $balance->account !== null
-                && $this->canConsumeFromAccount($actor, $balance->account, $inventory))
-            ->sum(fn (InventoryAllocationBalance $balance): int => $balance->availableQuantity());
+        return $this->holdBalance($inventory, $actor)?->availableQuantity() ?? 0;
     }
 
-    public function reserveManual(InventoryReservation $reservation, User $actor): void
+    private function holdBalance(ProductInventory $inventory, User $actor, bool $company = false, bool $lock = false): ?InventoryAllocationBalance
+    {
+        $query = InventoryAllocationBalance::query()->where('product_inventory_id', $inventory->id)
+            ->orderBy('account_id')->with('account.employee', 'account.team');
+        $balances = ($lock ? $query->lockForUpdate() : $query)->get();
+        $employee = $actor->employee;
+        $own = $company || $employee === null ? null : $balances->first(
+            fn (InventoryAllocationBalance $balance): bool => $balance->account->employee_id === $employee->id
+                && $balance->allocated_quantity > 0
+        );
+        if (! $company && $own === null && ! in_array($employee?->role, [EmployeeRole::Owner, EmployeeRole::Admin], true)) {
+            return null;
+        }
+        $balance = $own ?? $balances->first(fn (InventoryAllocationBalance $balance): bool => $balance->account->is_system);
+
+        return $balance && $this->canConsumeFromAccount($actor, $balance->account, $inventory) ? $balance : null;
+    }
+
+    public function reserveManual(InventoryReservation $reservation, User $actor, bool $company = false): void
     {
         if (DB::transactionLevel() === 0) {
-            throw new InventoryInvariantException('Manual stock reservation requires an active transaction.');
+            throw new InventoryInvariantException('Stock reservation requires an active transaction.');
         }
         $inventory = ProductInventory::query()->lockForUpdate()->findOrFail($reservation->product_inventory_id);
-        $balances = InventoryAllocationBalance::query()->where('product_inventory_id', $inventory->id)
-            ->orderBy('account_id')->lockForUpdate()->with('account.employee', 'account.team')->get()
-            ->filter(fn (InventoryAllocationBalance $balance): bool => $balance->account !== null
-                && $this->canConsumeFromAccount($actor, $balance->account, $inventory))
-            ->sortBy(fn (InventoryAllocationBalance $balance): int => match (true) {
-                $balance->account->employee_id === $actor->employee?->id => 0,
-                $balance->account->team_id !== null && $balance->account->team_id === $actor->employee?->team_id => 1,
-                $balance->account->is_system => 3,
-                default => 2,
-            });
-        $remaining = $reservation->quantity;
-        foreach ($balances as $balance) {
-            $quantity = min($remaining, max(0, $balance->availableQuantity()));
-            if ($quantity <= 0) {
-                continue;
-            }
-            $balance->increment('reserved_quantity', $quantity);
-            InventoryAllocationReservationLine::query()->create([
-                'inventory_reservation_id' => $reservation->id, 'account_id' => $balance->account_id,
-                'quantity' => $quantity, 'status' => 'reserved',
-            ]);
-            $this->event('reservation', $inventory, $quantity, $actor, 'Manual stock reservation', $reservation, $balance->account);
-            $remaining -= $quantity;
+        $balance = $this->holdBalance($inventory, $actor, $company, true);
+        if (! $balance || $balance->availableQuantity() < $reservation->quantity) {
+            throw ValidationException::withMessages(['quantity' => 'Insufficient stock in the authorized allocation. Select a stock source or use Stock Request.']);
         }
-        if ($remaining !== 0) {
-            throw ValidationException::withMessages(['quantity' => 'Insufficient authorized allocated stock. Review stock ownership or use Stock Request.']);
-        }
+        $balance->increment('reserved_quantity', $reservation->quantity);
+        InventoryAllocationReservationLine::query()->create([
+            'inventory_reservation_id' => $reservation->id, 'account_id' => $balance->account_id,
+            'quantity' => $reservation->quantity, 'status' => 'reserved',
+        ]);
+        $this->event('reservation', $inventory, $reservation->quantity, $actor, 'Stock reservation', $reservation, $balance->account);
     }
 
     public function reserve(InventoryReservation $reservation, OrderItem $item, User $actor): void
@@ -980,9 +980,12 @@ class InventoryAllocationService
         return $account === null ? 'original_holders' : 'management_selected';
     }
 
-    public function dispatchTransfer(Model $item, ProductInventory $inventory, int $quantity, User $actor): void
+    public function dispatchTransfer(Model $item, ProductInventory $inventory, int $quantity, User $actor, ?array $sources = null): void
     {
-        $this->moveToHold('transfer', $item, $inventory, $quantity, $actor, 'warehouse_transfer_dispatch');
+        if ($sources !== null && array_sum($sources) !== $quantity) {
+            throw new InventoryInvariantException('Transfer sources must match the shipment quantity.');
+        }
+        $this->moveToHold('transfer', $item, $inventory, $quantity, $actor, 'warehouse_transfer_dispatch', $sources);
     }
 
     public function completeTransfer(Model $item, ProductInventory $destination, User $actor, bool $returned, ?int $quantity = null): void
@@ -1023,12 +1026,37 @@ class InventoryAllocationService
         }
     }
 
-    public function restoreCustomerReturn(Model $returnItem, ProductInventory $inventory, int $quantity, Model $source, User $actor): void
+    public function restoreMarketplaceReturn(MarketplaceReturnRemovalItem $item, ProductInventory $inventory, CustomerReturnInspection $inspection, User $actor): void
+    {
+        if ($item->returnItem !== null && $item->source_stock_type === MarketplaceRemovalSourceStockType::NonSellable) {
+            $this->restoreCustomerReturn($item->returnItem, $inventory, $inspection->quantity, $inspection, $actor, marketplace: true);
+
+            return;
+        }
+        // Only a recorded removal from a single holder identifies the owner of a partial QC result.
+        $sources = InventoryAllocationEvent::query()
+            ->where('event_type', 'marketplace_sellable_removal_dispatch')
+            ->where('source_type', $item->getMorphClass())->where('source_id', $item->id)
+            ->where('product_inventory_id', $item->source_product_inventory_id)
+            ->get(['from_account_id', 'quantity']);
+        $holders = $sources->pluck('from_account_id')->unique();
+        $singleSource = $holders->count() === 1 && $holders->first() !== null;
+        $complete = (int) $sources->sum('quantity') === $item->dispatched_quantity;
+        $account = $singleSource && $complete
+            ? InventoryAllocationAccount::query()->findOrFail($holders->first())
+            : $this->systemAccount();
+        $this->increase($account, $inventory, $inspection->quantity, 'marketplace_return_restore', $actor,
+            $inspection, 'Sellable marketplace return after QC', ['removal_item_id' => $item->id]);
+    }
+
+    public function restoreCustomerReturn(Model $returnItem, ProductInventory $inventory, int $quantity, Model $source, User $actor, bool $marketplace = false): void
     {
         $remaining = $quantity;
         $sourceInventoryId = $inventory->id;
         $fulfilled = OrderFulfillmentItem::query()->with('fulfillment.order')->find($returnItem->order_fulfillment_item_id);
-        if ($fulfilled !== null
+        if ($marketplace && $fulfilled !== null) {
+            $sourceInventoryId = $fulfilled->product_inventory_id;
+        } elseif ($fulfilled !== null
             && app(OrderShipmentStockCorrectionService::class)->correctedWarehouseId($fulfilled->fulfillment->order) === $inventory->warehouse_id) {
             // A routine correction preserves each proven allocation account at the new warehouse.
             $sourceInventoryId = $fulfilled->product_inventory_id;
@@ -1038,7 +1066,9 @@ class InventoryAllocationService
             ->where('product_inventory_id', $sourceInventoryId)
             ->where(function ($query) use ($reservationIds, $returnItem): void {
                 $query->where(function ($reserved) use ($reservationIds): void {
-                    $reserved->where('event_type', 'fulfilment_consumption')->whereIn('source_id', $reservationIds);
+                    $reserved->where('event_type', 'fulfilment_consumption')
+                        ->where('source_type', (new InventoryReservation)->getMorphClass())
+                        ->whereIn('source_id', $reservationIds);
                 })->orWhere(function ($direct) use ($returnItem): void {
                     $direct->whereIn('event_type', ['direct_fulfilment_consumption', 'legacy_system_consumption'])
                         ->where('source_type', (new OrderItem)->getMorphClass())
@@ -1046,22 +1076,29 @@ class InventoryAllocationService
                 });
             })
             ->orderBy('id')->get();
-        foreach ($sources as $event) {
+        if ($marketplace && ($fulfilled === null || $sources->pluck('from_account_id')->unique()->count() !== 1
+            || (int) $sources->sum('quantity') !== (int) $fulfilled->quantity)) {
+            $sources = collect();
+        }
+        foreach ($sources->groupBy('from_account_id') as $accountId => $events) {
             if ($remaining === 0) {
                 break;
             }
-            $already = (int) InventoryAllocationTransitionLine::query()->where('context_type', 'return')->where('order_item_id', $returnItem->order_item_id)->where('account_id', $event->from_account_id)->sum('quantity');
-            $amount = min($remaining, max(0, $event->quantity - $already));
+            if (! $accountId) {
+                continue;
+            }
+            $already = (int) InventoryAllocationTransitionLine::query()->whereIn('context_type', ['return', 'marketplace_return'])->where('order_item_id', $returnItem->order_item_id)->where('account_id', $accountId)->sum('quantity');
+            $amount = min($remaining, max(0, $events->sum('quantity') - $already));
             if ($amount < 1) {
                 continue;
             }
-            $account = InventoryAllocationAccount::query()->findOrFail($event->from_account_id);
+            $account = InventoryAllocationAccount::query()->findOrFail($accountId);
             $this->increase($account, $inventory, $amount, 'customer_return_restore', $actor, $source, 'Customer return restored original allocation holder');
-            InventoryAllocationTransitionLine::query()->create(['context_type' => 'return', 'context_id' => $source->getKey(), 'account_id' => $account->id, 'source_product_inventory_id' => $inventory->id, 'order_item_id' => $returnItem->order_item_id, 'quantity' => $amount, 'remaining_quantity' => 0, 'status' => 'restored']);
+            InventoryAllocationTransitionLine::query()->create(['context_type' => $marketplace && $source instanceof CustomerReturnMarketplaceDisposition ? 'marketplace_return' : 'return', 'context_id' => $source->getKey(), 'account_id' => $account->id, 'source_product_inventory_id' => $inventory->id, 'order_item_id' => $returnItem->order_item_id, 'quantity' => $amount, 'remaining_quantity' => 0, 'status' => 'restored']);
             $remaining -= $amount;
         }
         if ($remaining > 0) {
-            if ($this->policy->mode() === InventoryAllocationMode::MigrationShadow) {
+            if ($marketplace || $this->policy->mode() === InventoryAllocationMode::MigrationShadow) {
                 $this->increase($this->systemAccount(), $inventory, $remaining, 'customer_return_unknown_system', $actor, $source, 'Customer return source allocation could not be proven');
             } else {
                 $this->event('customer_return_unallocated_strict', $inventory, $remaining, $actor, 'Customer return requires Owner/Admin reconciliation', $source);
@@ -1141,7 +1178,7 @@ class InventoryAllocationService
         $this->event($type, $inventory, $quantity, $actor, $reason, $source, null, $account, $metadata);
     }
 
-    private function moveToHold(string $context, Model $source, ProductInventory $inventory, int $quantity, User $actor, string $eventType): void
+    private function moveToHold(string $context, Model $source, ProductInventory $inventory, int $quantity, User $actor, string $eventType, ?array $sources = null): void
     {
         $remaining = $quantity;
         $balances = InventoryAllocationBalance::query()->where('product_inventory_id', $inventory->id)
@@ -1153,7 +1190,8 @@ class InventoryAllocationService
             if ($source instanceof InventoryAdjustment && ! $this->canConsumeFromAccount($actor, $balance->account, $inventory)) {
                 continue;
             }
-            $amount = min($remaining, $balance->availableQuantity());
+            $limit = $sources === null ? $remaining : ($sources[$balance->account_id] ?? 0);
+            $amount = min($remaining, $balance->availableQuantity(), $limit);
             if ($amount < 1) {
                 continue;
             }

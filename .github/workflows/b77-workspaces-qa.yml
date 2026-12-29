@@ -92,6 +92,8 @@ jobs:
         run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b91-product-matching.xml tests/Feature/ProductIntelligence/ProductMatchServiceTest.php tests/Feature/ProductIntelligence/ProductMatchReadPerformanceTest.php
       - name: B9.2 component capacity storage range (MySQL)
         run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --filter test_component_capacity_must_fit_the_positive_storage_range_on_create_and_update tests/Feature/Components/ComponentCatalogFoundationTest.php
+      - name: B9.1 R02 allocation ownership, transfer retries and marketplace QC (MySQL)
+        run: vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --filter 'ReservationOrderConversionTest|StockTransferWorkflowTest|test_marketplace_removal_qc_eligibility|test_partial_removal_dispatch_receive_qc|test_mixed_marketplace_disposition' --log-junit b77-r02-allocation-mysql.xml tests/Feature/Inventory/ReservationOrderConversionTest.php tests/Feature/StockTransfers/StockTransferWorkflowTest.php tests/Feature/Returns/MarketplaceReturnWorkflowTest.php
       - name: R01 customer revision history and existing invoice amendments (MySQL)
         run: |
           vendor/bin/phpunit --fail-on-empty-test-suite --bootstrap tests/Support/WorkspaceB7MysqlBootstrap.php --log-junit b77-r01-revisions-mysql.xml tests/Feature/Invoices/TaxInvoiceCustomerRevisionTest.php tests/Feature/Invoices/TaxInvoiceCustomerDetailsAmendmentTest.php tests/Feature/Invoices/TaxInvoiceCustomerRevisionMigrationTest.php

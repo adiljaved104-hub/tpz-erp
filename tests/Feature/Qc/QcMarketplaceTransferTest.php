@@ -24,6 +24,7 @@ use App\Exceptions\InsufficientInventoryException;
 use App\Exceptions\InvalidStockTransferTransitionException;
 use App\Filament\Resources\QcInspections\Widgets\QcProgress;
 use App\Filament\Resources\StockTransfers\Pages\ViewStockTransfer;
+use App\Models\ActivityLog;
 use App\Models\Employee;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -40,6 +41,7 @@ use App\Models\Warehouse;
 use App\Services\Authorization\EmployeePermissionOverrideService;
 use App\Services\Authorization\QcAuthorization;
 use App\Services\Authorization\StockTransferAuthorization;
+use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Qc\QcAvailableCertificateService;
 use App\Services\Qc\QcDocumentService;
 use App\Services\Qc\QcEvidenceService;
@@ -52,6 +54,7 @@ use App\Services\Qc\QcStockTransferAssignmentService;
 use App\Services\Qc\QcStockTransferReadinessService;
 use App\Services\Qc\QcTransferDemandService;
 use App\Services\StockTransfers\StockTransferAdvancedService;
+use App\Services\StockTransfers\StockTransferReservationService;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
@@ -834,6 +837,84 @@ class QcMarketplaceTransferTest extends TestCase
         } catch (LogicException) {
             $this->assertDatabaseCount('qc_stock_transfer_exceptions', 1);
         }
+    }
+
+    public function test_exception_r02_selected_holder_partial_shipments_receipts_and_cancel_conserve_stock(): void
+    {
+        $this->activateTransferExceptions();
+        $inventory = $this->source->inventories()->sole();
+        $ledger = app(InventoryAllocationService::class);
+        $ledger->ensureShadowCoverage($inventory, $this->owner);
+        $holder = $ledger->employeeAccount($this->responsibilityUser(EmployeeRole::Staff)->employee->id);
+        $ledger->reconcile($inventory, $holder, 6, $this->owner, 'Synthetic selected holder FBA transfer');
+        $transfer = $this->transfer($this->product, 4);
+        $item = $transfer->items()->sole();
+        $holds = app(StockTransferReservationService::class);
+        $holds->reserve($transfer, (string) Str::uuid(), $this->owner, [$item->id => [$holder->id => 4]]);
+        $this->approveTransferException($transfer, 2);
+        $shipping = app(StockTransferAdvancedService::class);
+        $key = (string) Str::uuid();
+        $shipping->ship($transfer, [$item->id => 1], $key, $this->owner);
+        $before = StockMovement::query()->count();
+        $shipping->ship($transfer->fresh(), [$item->id => 1], $key, $this->owner);
+        $this->assertSame($before, StockMovement::query()->count());
+        $this->assertSame(29, $inventory->fresh()->available_quantity);
+        $this->assertSame(3, $inventory->fresh()->reserved_quantity);
+        $shipping->ship($transfer->fresh(), [$item->id => 1], (string) Str::uuid(), $this->owner);
+        $before = StockMovement::query()->count();
+        try {
+            $shipping->ship($transfer->fresh(), [$item->id => 1], (string) Str::uuid(), $this->owner);
+            $this->fail('Unapproved remainder must not consume its selected allocation hold.');
+        } catch (InvalidStockTransferTransitionException) {
+            $this->assertSame($before, StockMovement::query()->count());
+            $this->assertSame(2, $inventory->fresh()->reserved_quantity);
+        }
+        $this->approveTransferException($transfer->fresh(), 2);
+        $shipping->ship($transfer->fresh(), [$item->id => 2], (string) Str::uuid(), $this->owner);
+        $key = (string) Str::uuid();
+        $shipping->receive($transfer->fresh(), [$item->id => 1], $key, $this->owner);
+        $before = StockMovement::query()->count();
+        $shipping->receive($transfer->fresh(), [$item->id => 1], $key, $this->owner);
+        $this->assertSame($before, StockMovement::query()->count());
+        $shipping->receive($transfer->fresh(), [$item->id => 3], (string) Str::uuid(), $this->owner);
+        $destination = $this->marketplace->inventories()->sole();
+        $this->assertSame(4, $destination->available_quantity);
+        $this->assertSame('125.0000', $destination->average_cost);
+        $this->assertSame(26, $inventory->fresh()->available_quantity);
+        $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 2, 'reserved_quantity' => 0]);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $destination->id, 'account_id' => $holder->id, 'allocated_quantity' => 4, 'reserved_quantity' => 0]);
+        $this->assertSame(3, ActivityLog::query()->where('event', 'qc.stock_transfer_exception_dispatched')->count());
+        $cancelled = $this->transfer($this->product, 1);
+        $cancelItem = $cancelled->items()->sole();
+        $holds->reserve($cancelled, (string) Str::uuid(), $this->owner, [$cancelItem->id => [$holder->id => 1]]);
+        $this->approveTransferException($cancelled, 1);
+        app(CancelStockTransfer::class)->handle($cancelled, 'Synthetic combined allocation cancellation', (string) Str::uuid(), $this->owner);
+        $this->assertSame(0, $cancelled->qcExceptions()->active()->count());
+        $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(26, $inventory->fresh()->available_quantity);
+    }
+
+    public function test_exception_r02_posting_retry_cannot_replace_the_original_item_set(): void
+    {
+        $this->activateTransferExceptions();
+        $other = Product::factory()->create(['condition' => ProductCondition::OpenBox]);
+        ProductInventory::factory()->create(['product_id' => $other->id, 'warehouse_id' => $this->source->id, 'available_quantity' => 2, 'reserved_quantity' => 0, 'average_cost' => '125.0000']);
+        $transfer = $this->transfer($this->product, 2, products: [$this->product, $other]);
+        $items = $transfer->items()->orderBy('id')->get();
+        $this->approveTransferException($transfer, 2);
+        $shipping = app(StockTransferAdvancedService::class);
+        $key = (string) Str::uuid();
+        $shipping->ship($transfer, [$items[0]->id => 1], $key, $this->owner);
+        $before = StockMovement::query()->count();
+        $this->reject(fn () => $shipping->ship($transfer->fresh(), [$items[1]->id => 1], $key, $this->owner), 'items');
+        $this->assertSame($before, StockMovement::query()->count());
+        $shipping->ship($transfer->fresh(), [$items[1]->id => 1], (string) Str::uuid(), $this->owner);
+        $key = (string) Str::uuid();
+        $shipping->receive($transfer->fresh(), [$items[0]->id => 1], $key, $this->owner);
+        $before = StockMovement::query()->count();
+        $this->reject(fn () => $shipping->receive($transfer->fresh(), [$items[1]->id => 1], $key, $this->owner), 'items');
+        $this->assertSame($before, StockMovement::query()->count());
     }
 
     private function activateTransferExceptions(): void

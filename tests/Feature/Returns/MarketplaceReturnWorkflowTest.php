@@ -146,6 +146,7 @@ class MarketplaceReturnWorkflowTest extends TestCase
 
         $marketplaceInventory->refresh();
         $this->assertSame(4, $marketplaceInventory->available_quantity);
+        $this->assertSame(4, (int) $marketplaceInventory->allocationBalances()->sum('allocated_quantity'));
         $this->assertSame(1, $marketplaceInventory->marketplace_non_sellable_quantity);
         $this->assertSame('100.0000', $marketplaceInventory->marketplace_non_sellable_value);
         $this->assertSame('100.0000', $marketplaceInventory->average_cost);
@@ -238,6 +239,13 @@ class MarketplaceReturnWorkflowTest extends TestCase
 
         $service->inspectRemovalItem($item->fresh(), new InspectCustomerReturnItemData(2, 0, (string) Str::uuid()), $owner);
         $this->assertSame(4, $service->pendingRemovalQcQuantity($item->fresh()));
+        $this->assertSame(2, (int) $destination->allocationBalances()->sum('allocated_quantity'));
+        $this->assertDatabaseHas('inventory_allocation_balances', [
+            'product_inventory_id' => $destination->id,
+            'account_id' => app(InventoryAllocationService::class)->systemAccount()->id,
+            'allocated_quantity' => 2,
+        ]);
+        $this->assertSame(2, (int) InventoryAllocationEvent::query()->where('event_type', 'marketplace_return_restore')->sum('quantity'));
         $this->assertSame(4, app(QcPendingQueueService::class)->summary($owner, [])['units']);
         $this->assertSame(6, (int) DB::table('marketplace_return_removal_quantity_events')->where('event_type', 'dispatch')->sum('quantity'));
         $this->assertSame(6, (int) DB::table('marketplace_return_removal_quantity_events')->where('event_type', 'receive')->sum('quantity'));
@@ -813,8 +821,12 @@ class MarketplaceReturnWorkflowTest extends TestCase
     {
         [$owner, , $marketplace, $company] = $this->marketplaceOrder();
         $product = Product::factory()->create();
-        ProductInventory::factory()->create(['product_id' => $product->id, 'warehouse_id' => $marketplace->id,
+        $inventory = ProductInventory::factory()->create(['product_id' => $product->id, 'warehouse_id' => $marketplace->id,
             'available_quantity' => 4, 'reserved_quantity' => 0, 'average_cost' => '100.0000']);
+        $ledger = app(InventoryAllocationService::class);
+        $ledger->ensureShadowCoverage($inventory, $owner);
+        $holder = $ledger->employeeAccount(Employee::factory()->role(EmployeeRole::Staff)->create()->id);
+        $ledger->reconcile($inventory, $holder, 4, $owner, 'Original marketplace stock');
         $service = app(MarketplaceReturnService::class);
         $removal = $service->requestBulkRemoval(new CreateMarketplaceReturnRemovalData(
             $marketplace->marketplacePlatform->id,
@@ -836,6 +848,10 @@ class MarketplaceReturnWorkflowTest extends TestCase
 
         $service->inspectRemovalItem($line, new InspectCustomerReturnItemData(2, 0, (string) Str::uuid()), $owner);
         $this->assertSame(2, $service->pendingRemovalQcQuantity($line->fresh()));
+        $this->assertDatabaseHas('inventory_allocation_balances', [
+            'product_inventory_id' => $line->fresh()->destination_product_inventory_id,
+            'account_id' => $holder->id, 'allocated_quantity' => 2,
+        ]);
         $this->assertSame(2, (int) $queue->paginate($owner, [])->items()[0]['pending_quantity']);
 
         $service->inspectRemovalItem($line, new InspectCustomerReturnItemData(0, 2, (string) Str::uuid()), $owner);

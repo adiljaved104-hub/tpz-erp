@@ -25,14 +25,98 @@ use App\Models\StockTransfer;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Authorization\StockTransferAuthorization;
+use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\InventoryLocationOverviewService;
+use App\Services\StockTransfers\StockTransferAdvancedService;
+use App\Services\StockTransfers\StockTransferReservationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class StockTransferWorkflowTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_r02_transfer_releases_and_moves_only_selected_stock_once(): void
+    {
+        [$owner, $source, $destination, $product, $inventory] = $this->foundation();
+        $ledger = app(InventoryAllocationService::class);
+        $ledger->ensureShadowCoverage($inventory, $owner);
+        $holder = $ledger->employeeAccount($this->user(EmployeeRole::Staff)->employee->id);
+        $ledger->reconcile($inventory, $holder, 5, $owner, 'Selected transfer stock');
+        $holds = app(StockTransferReservationService::class);
+        $draft = $this->draft($owner, $source, $destination, [new StockTransferItemData($product->id, 4)]);
+        $key = (string) Str::uuid();
+        $holds->reserve($draft, $key, $owner);
+        $holds->reserve($draft, $key, $owner);
+        $this->assertSame(4, $inventory->fresh()->reserved_quantity);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['account_id' => $ledger->systemAccount()->id, 'reserved_quantity' => 4]);
+        app(CancelStockTransfer::class)->handle($draft, 'Cancelled before dispatch', (string) Str::uuid(), $owner);
+        $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(0, (int) $inventory->allocationBalances()->sum('reserved_quantity'));
+
+        $unselected = $this->draft($owner, $source, $destination, [new StockTransferItemData($product->id, 6)]);
+        try {
+            $holds->reserve($unselected, (string) Str::uuid(), $owner);
+            $this->fail('A company hold cannot silently use an employee allocation.');
+        } catch (ValidationException) {
+        }
+        $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(0, (int) $inventory->allocationBalances()->sum('reserved_quantity'));
+        $this->assertSame(0, $unselected->reservations()->count());
+
+        $draft = $this->draft($owner, $source, $destination, [new StockTransferItemData($product->id, 4)]);
+        $item = $draft->items()->sole();
+        $holds->reserve($draft, (string) Str::uuid(), $owner, [$item->id => [$holder->id => 4]]);
+        $service = app(StockTransferAdvancedService::class);
+        $key = (string) Str::uuid();
+        $service->ship($draft, [$item->id => 2], $key, $owner);
+        $service->ship($draft, [$item->id => 2], $key, $owner);
+        try {
+            $service->ship($draft, [$item->id => 1], $key, $owner);
+            $this->fail('A changed shipment cannot reuse a posting key.');
+        } catch (ValidationException) {
+        }
+        $this->assertSame(8, $inventory->fresh()->available_quantity);
+        $this->assertSame(2, $inventory->fresh()->reserved_quantity);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['account_id' => $holder->id, 'allocated_quantity' => 3, 'reserved_quantity' => 2]);
+        $service->ship($draft, [$item->id => 2], (string) Str::uuid(), $owner);
+        $key = (string) Str::uuid();
+        $service->receive($draft, [$item->id => 2], $key, $owner);
+        $service->receive($draft, [$item->id => 2], $key, $owner);
+        $service->receive($draft, [$item->id => 2], (string) Str::uuid(), $owner);
+        $to = ProductInventory::query()->where('warehouse_id', $destination->id)->sole();
+        $this->assertSame(4, $to->available_quantity);
+        $this->assertSame(6, $inventory->fresh()->available_quantity);
+        $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(0, (int) $inventory->allocationBalances()->sum('reserved_quantity'));
+        $this->assertSame(6, (int) $inventory->allocationBalances()->sum('allocated_quantity'));
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $to->id, 'account_id' => $holder->id, 'allocated_quantity' => 4]);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $ledger->systemAccount()->id, 'allocated_quantity' => 5]);
+    }
+
+    public function test_r02_historical_partial_shipment_key_without_item_proof_cannot_post_again(): void
+    {
+        [$owner, $source, $destination, $product, $inventory] = $this->foundation();
+        $transfer = $this->draft($owner, $source, $destination, [new StockTransferItemData($product->id, 4)]);
+        $item = $transfer->items()->sole();
+        $key = (string) Str::uuid();
+        $service = app(StockTransferAdvancedService::class);
+        $service->ship($transfer, [$item->id => 1], $key, $owner);
+        // Legacy partial shipments used an unrelated random movement key.
+        DB::table('stock_movements')->where('movement_type', StockMovementType::TransferDispatch->value)->update(['idempotency_key' => (string) Str::uuid()]);
+        try {
+            $service->ship($transfer->fresh(), [$item->id => 1], $key, $owner);
+            $this->fail('A historical request without exact posting proof must stop.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('idempotency_key', $exception->errors());
+        }
+        $this->assertSame(9, $inventory->fresh()->available_quantity);
+        $this->assertSame(1, $transfer->items()->sole()->dispatched_quantity);
+        $this->assertSame(1, StockMovement::query()->count());
+    }
 
     public function test_draft_dispatch_and_receive_are_atomic_and_preserve_company_owned_quantity(): void
     {

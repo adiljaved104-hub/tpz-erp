@@ -327,13 +327,43 @@ class ReservationOrderConversionTest extends TestCase
         $this->assertDatabaseCount('inventory_reservations', 1);
     }
 
+    public function test_r02_standalone_holds_do_not_spill_into_another_employee_allocation(): void
+    {
+        $f = $this->fixture(2);
+        $ledger = app(InventoryAllocationService::class);
+        $other = $ledger->employeeAccount($f['employee']->id);
+        $ledger->reconcile($f['inventory'], $other, 8, $f['owner'], 'Other holder stock');
+        $service = app(ManualStockReservationService::class);
+        $this->assertSame(2, $service->available($f['owner'], $f['inventory']));
+        $data = new ReserveInventoryData($f['inventory']->id, 2, 'Own stock', (string) Str::uuid());
+        $hold = $service->reserve($data, $f['owner'])->source;
+        $service->reserve($data, $f['owner']);
+        $this->assertSame(2, $f['inventory']->fresh()->reserved_quantity);
+        $this->assertSame(2, (int) $f['inventory']->allocationBalances()->sum('reserved_quantity'));
+        try {
+            $service->reserve(new ReserveInventoryData($f['inventory']->id, 1, 'Excess hold', (string) Str::uuid()), $f['owner']);
+            $this->fail('Another holder must not supply an implicit reservation.');
+        } catch (ValidationException) {
+        }
+        $this->assertDatabaseCount('inventory_reservations', 1);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['account_id' => $other->id, 'reserved_quantity' => 0]);
+        $release = new ReleaseReservationData('Cancel hold', (string) Str::uuid());
+        $service->release($hold, $release, $f['owner']);
+        $service->release($hold->fresh(), $release, $f['owner']);
+        $this->assertSame(0, $f['inventory']->fresh()->reserved_quantity);
+        $this->assertSame(0, (int) $f['inventory']->allocationBalances()->sum('reserved_quantity'));
+    }
+
     public function test_transfer_hold_is_never_eligible_for_conversion(): void
     {
         $f = $this->fixture();
         $destination = Warehouse::factory()->create();
         $transfer = app(CreateStockTransfer::class)->handle(new CreateStockTransferData(
             $f['inventory']->warehouse_id, $destination->id, today()->toDateString(), [new StockTransferItemData($f['product']->id, 2)], (string) Str::uuid()), $f['owner']);
-        $transfer = app(StockTransferReservationService::class)->reserve($transfer, (string) Str::uuid(), $f['owner']);
+        $source = app(InventoryAllocationService::class)->employeeAccount($f['owner']->employee->id);
+        $transfer = app(StockTransferReservationService::class)->reserve($transfer, (string) Str::uuid(), $f['owner'], [
+            $transfer->items()->sole()->id => [$source->id => 2],
+        ]);
         $hold = $transfer->reservations()->sole()->reservation;
         $this->assertFalse(app(ManualReservationOrderConversion::class)->eligible($f['owner'], $hold));
         try {
@@ -649,7 +679,7 @@ class ReservationOrderConversionTest extends TestCase
         $component = Livewire::test(WorkspaceStockTable::class)->call('prepareReserve', $f['inventory']->id)
             // B7 intentionally replaces the former 94vw exception with the
             // Owner-approved shared 60vw form shell; retain behavior checks.
-            ->assertSeeHtml('tpz-operational-form-dialog')->assertSeeHtml('width:100%;max-width:none')->assertSeeHtml('x-trap.noscroll="true"')->assertSee('Reservation / Order date')
+            ->assertSeeHtml('tpz-operational-form-dialog')->assertSeeHtml('width:100%;max-width:none')->assertSeeHtml('x-trap.noscroll="!$wire.quickViewId"')->assertSee('Reservation / Order date')
             ->assertSee($f['product']->name)->assertSeeHtml('aria-label="Product summary title"')
             ->set('reservePlatform', (string) $f['platform']->id)->set('reserveExternalOrderNumber', 'QA-RESERVED-123')
             ->set('reserveQuantity', '2')->set('reserveDate', '2026-11-29')->set('reserveSellingPrice', '3350.00')->set('reserveReason', 'Synthetic UI hold');

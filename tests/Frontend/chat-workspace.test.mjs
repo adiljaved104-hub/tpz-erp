@@ -110,6 +110,19 @@ test('viewport changes account for keyboard panning without unbounded work', () 
     assert.equal(f.frames.size, 1);
     [...f.frames.values()][0]();
     assert.equal(f.styles.get('--chat-height'), '210px');
+    assert.equal(f.root.dataset.chatCompact, 'true');
+});
+
+test('a narrow thread temporarily hides history without losing the older-message position', () => {
+    const f = fixture();
+    f.scroll(240);
+    f.history.clientHeight = 0;
+    f.controller.update();
+    f.history.scrollTop = 0;
+    f.controller.onScroll({ target: f.history });
+    f.history.clientHeight = 400;
+    f.controller.update();
+    assert.equal(f.history.scrollTop, 240);
 });
 
 test('navigation cleanup cancels pending work, observers and listeners', () => {

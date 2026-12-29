@@ -22,7 +22,10 @@ export class ChatWorkspace {
         win.visualViewport?.addEventListener('scroll', this.schedule);
         this.onScroll = event => {
             const state = this.positions.get(event.target);
-            if (state) state.atBottom = this.atBottom(event.target);
+            if (state && event.target.clientHeight > 0) {
+                state.atBottom = this.atBottom(event.target);
+                state.scrollTop = event.target.scrollTop;
+            }
         };
         root.addEventListener('scroll', this.onScroll, true);
         this.update();
@@ -40,6 +43,7 @@ export class ChatWorkspace {
         const bottom = (viewport?.height ?? this.win.innerHeight) + (viewport?.offsetTop ?? 0);
         const height = Math.max(160, Math.floor(bottom - top - 80));
         this.root.style.setProperty('--chat-height', `${height}px`);
+        this.root.dataset.chatCompact = String(height < 360);
         const conversation = this.root.dataset.chatConversation;
         const panes = [...this.root.querySelectorAll('[data-chat-scroll]')];
         for (const pane of panes) {
@@ -47,11 +51,16 @@ export class ChatWorkspace {
             const lastId = latest?.dataset.messageId ?? '';
             const identity = `${conversation}:${pane.dataset.chatScroll}`;
             const previous = this.positions.get(pane);
+            if (pane.clientHeight === 0) {
+                if (previous) previous.hidden = true;
+                continue;
+            }
             const changed = !previous || previous.identity !== identity;
             const appended = previous && previous.lastId !== lastId;
             const follow = changed || previous.atBottom || (appended && latest?.dataset.ownMessage === 'true');
             if (follow) pane.scrollTop = pane.scrollHeight;
-            this.positions.set(pane, { identity, lastId, atBottom: this.atBottom(pane) });
+            else if (previous.hidden) pane.scrollTop = previous.scrollTop;
+            this.positions.set(pane, { identity, lastId, atBottom: this.atBottom(pane), scrollTop: pane.scrollTop });
         }
         for (const pane of this.positions.keys()) {
             if (!panes.includes(pane)) this.positions.delete(pane);

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reason": "Permit explicitly approved item quantities of Renewed FBA transfers to use the existing temporary Purchasing QC exception controls, while keeping default QC, physical inspection identity, stock posting and responsibility protections.",
-  "validation": "Focused transfer QC, partial shipments, approval retries, permissions, stale scopes, unresolved QC, damaged inventory, immutable history and Filament action checks; Purchasing QC exception regressions; mandatory MySQL workspace CI and locked Pint. R02 integrates first and requires a current-base reconciliation before release. Purchasing test fixtures explicitly bind authoritative settings id 1 so MySQL auto-increment state retained after transaction rollback cannot disable the fixture.",
+  "validation": "Focused transfer QC, partial shipments, approval retries, permissions, stale scopes, unresolved QC, damaged inventory, immutable history and Filament action checks; Purchasing QC exception regressions; mandatory MySQL workspace CI and locked Pint. R02 integrates first and requires a current-base reconciliation before release. Purchasing test fixtures explicitly bind authoritative settings id 1 so MySQL auto-increment state retained after transaction rollback cannot disable the fixture. Integer quantity SUM assertions normalize the SQL scalar type across SQLite and MySQL without changing expected quantities.",
   "recovery": "One additive audit-only table with restrictive foreign keys; no existing row rewrite, stock posting or dependency change. Preserve verified paired backups before deployment. Retain populated exception history; no automatic down migration or restore. A source revert restores the stricter QC gate for remaining transfers.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
@@ -32,7 +32,7 @@
     "tests/Feature/Qc/RecordedRenewedStockQcIntakeTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "fca2294e6d6cf13bbbb9107b6af21a073788161d5797e155020e01f4f49673dc"
+      "sha256": "01e6915e3467d006bc0957839b0b438d7b0aa10bb0bd39805e845d496dce88b1"
     }
   },
   "migrations": {

@@ -242,7 +242,7 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
         $order = $this->reservedOrder($owner, $product, $warehouse, 2);
         $item = $order->items()->sole();
         $reservation = $item->reservation;
-        $this->assertSame(2, QcRecordedStockBypassReservationAllocation::query()
+        $this->assertSame(2, (int) QcRecordedStockBypassReservationAllocation::query()
             ->where('inventory_reservation_id', $reservation->id)->where('status', 'reserved')->sum('quantity'));
         $this->assertSame('not_required', app(RenewedQcDispatchService::class)->readiness($order)['status']);
         $this->assertDatabaseCount('qc_certificates', 0);
@@ -251,7 +251,7 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
         $fulfilled = app(OrderService::class)->fulfill($order, (string) Str::uuid(), $owner);
 
         $this->assertSame(OrderStatus::Fulfilled, $fulfilled->status);
-        $this->assertSame(2, QcRecordedStockBypassReservationAllocation::query()
+        $this->assertSame(2, (int) QcRecordedStockBypassReservationAllocation::query()
             ->where('inventory_reservation_id', $reservation->id)->where('status', 'fulfilled')->sum('quantity'));
         $this->assertSame(2, $release->fresh()->quantity);
         $this->assertDatabaseCount('qc_recorded_stock_bypass_releases', 1);
@@ -286,7 +286,7 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
         $item = $order->items()->sole();
         $readiness = app(RenewedQcDispatchService::class)->readiness($order);
         $this->assertSame(1, $readiness['required']);
-        $this->assertSame(1, QcRecordedStockBypassReservationAllocation::query()
+        $this->assertSame(1, (int) QcRecordedStockBypassReservationAllocation::query()
             ->where('order_item_id', $item->id)->where('status', 'reserved')->sum('quantity'));
 
         app(RenewedQcDispatchService::class)->scan($order, $item->id, $certificate->snapshot['serial'], $owner);
@@ -311,13 +311,13 @@ class RecordedRenewedStockQcIntakeTest extends TestCase
         );
         $first = $this->reservedOrder($owner, $product, $warehouse, 1);
         app(OrderService::class)->cancel($first, new CancelOrderData('Synthetic order cancelled before fulfilment.', (string) Str::uuid()), $owner);
-        $this->assertSame(1, QcRecordedStockBypassReservationAllocation::query()
+        $this->assertSame(1, (int) QcRecordedStockBypassReservationAllocation::query()
             ->where('bypass_release_id', $release->id)->where('status', 'released')->sum('quantity'));
 
         $second = $this->reservedOrder($owner, $product, $warehouse, 1);
-        $this->assertSame(1, QcRecordedStockBypassReservationAllocation::query()
+        $this->assertSame(1, (int) QcRecordedStockBypassReservationAllocation::query()
             ->where('bypass_release_id', $release->id)->where('status', 'reserved')->sum('quantity'));
-        $this->assertSame(1, QcRecordedStockBypassReservationAllocation::query()
+        $this->assertSame(1, (int) QcRecordedStockBypassReservationAllocation::query()
             ->where('bypass_release_id', $release->id)->whereIn('status', ['reserved', 'fulfilled'])->sum('quantity'));
         $this->assertSame('not_required', app(RenewedQcDispatchService::class)->readiness($second)['status']);
     }

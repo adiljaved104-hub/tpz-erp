@@ -80,7 +80,8 @@ class CustomerReturnService
             }
             $correctedWarehouseId = app(OrderShipmentStockCorrectionService::class)->correctedWarehouseId($order);
             $fulfillmentWarehouse = Warehouse::query()->lockForUpdate()->findOrFail($correctedWarehouseId ?? $order->warehouse_id);
-            $marketplaceReturn = $fulfillmentWarehouse->location_type === InventoryLocationType::MarketplaceFulfilment;
+            $fulfillmentWarehouse->setRelation('marketplacePlatform', $fulfillmentWarehouse->marketplacePlatform()->lockForUpdate()->first());
+            $marketplaceReturn = app(CustomerReturnReadService::class)->usesMarketplaceDisposition($fulfillmentWarehouse);
             $warehouse = $data->receivingWarehouseId === null ? null : Warehouse::query()->lockForUpdate()->findOrFail($data->receivingWarehouseId);
             if ($marketplaceReturn && $warehouse !== null) {
                 throw new CustomerReturnException('Marketplace Returns do not select a company receiving location until Removal is requested.');
@@ -167,6 +168,9 @@ class CustomerReturnService
             if ($locked->fulfillmentWarehouse->location_type === InventoryLocationType::MarketplaceFulfilment
                 && $locked->fulfillmentWarehouse->marketplacePlatform?->return_handling_mode !== MarketplaceReturnHandlingMode::ReturnDirectlyToCompany) {
                 throw new CustomerReturnException('Use Marketplace Disposition for this Platform Return.');
+            }
+            if ($locked->items->contains(fn ($item): bool => $item->marketplaceDispositions()->exists())) {
+                throw new CustomerReturnException('Marketplace disposition is already recorded. Receive stock through its removal workflow to prevent duplicate inventory.');
             }
             $group = (string) Str::uuid();
             foreach ($locked->items as $item) {

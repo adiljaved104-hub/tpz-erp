@@ -93,6 +93,9 @@ class MarketplaceReturnService
             }if ($platform->return_handling_mode === MarketplaceReturnHandlingMode::ReturnDirectlyToCompany && $nonSellable > 0) {
                 throw new CustomerReturnException('This Platform uses direct company receipt for non-sellable returns.');
             }
+            if ($return->receiving_warehouse_id !== null) {
+                throw new CustomerReturnException('This Return is assigned to company receipt. Use its company receipt and QC workflow, not marketplace disposition.');
+            }
             $disposed = (int) $locked->marketplaceDispositions()->sum('quantity');
             if ($disposed + $sellable + $nonSellable > $locked->return_quantity) {
                 throw new CustomerReturnException('Marketplace disposition exceeds the remaining returned quantity.');

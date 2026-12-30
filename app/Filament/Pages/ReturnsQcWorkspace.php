@@ -14,6 +14,7 @@ use App\Exceptions\CustomerReturnException;
 use App\Filament\Pages\Service\RepairManagement;
 use App\Filament\Resources\Complaints\ComplaintResource;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
+use App\Filament\Resources\CustomerReturns\Schemas\CustomerReturnForm;
 use App\Filament\Resources\InternalRepairs\InternalRepairResource;
 use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource;
 use App\Filament\Resources\QcInspections\QcInspectionResource;
@@ -177,7 +178,7 @@ class ReturnsQcWorkspace extends BaseOperationalWorkspace
                     $action->makeModalSubmitAction('receiveAndQc', arguments: ['complete' => true])
                         ->label('Receive & Complete QC')
                         ->color('success')
-                        ->visible(fn (): bool => app(CustomerReturnAuthorization::class)->allows(auth()->user(), CustomerReturnPermission::Receive)
+                        ->visible(fn (): bool => ! CustomerReturnForm::requiresMarketplaceDisposition($this->mountedActions[0]['data']['order_id'] ?? null) && app(CustomerReturnAuthorization::class)->allows(auth()->user(), CustomerReturnPermission::Receive)
                             && app(CustomerReturnAuthorization::class)->allows(auth()->user(), CustomerReturnPermission::Inspect)),
                 ])
                 ->model(CustomerReturn::class)

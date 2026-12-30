@@ -6,7 +6,6 @@ use App\DTOs\Returns\CreateCustomerReturnData;
 use App\DTOs\Returns\InspectCustomerReturnItemData;
 use App\Enums\CustomerReturnPermission;
 use App\Enums\CustomerReturnReason;
-use App\Enums\InventoryLocationType;
 use App\Exceptions\CustomerReturnException;
 use App\Models\CustomerReturn;
 use App\Models\Order;
@@ -96,7 +95,7 @@ class CustomerReturnUnifiedWorkflowService
         // AfterSalesOrderReferenceService loads a display-only platform projection.
         // Eligibility needs the actual claims flag before references are reserved.
         $authorizedOrder->load('platform:id,customer_return_claims_enabled');
-        if (app(OrderShipmentStockCorrectionService::class)->effectiveWarehouse($authorizedOrder)->location_type === InventoryLocationType::MarketplaceFulfilment
+        if (app(CustomerReturnReadService::class)->usesMarketplaceDisposition(app(OrderShipmentStockCorrectionService::class)->effectiveWarehouse($authorizedOrder))
             && ($complete || $data['physical_received'])) {
             throw new CustomerReturnException('Use the Marketplace Return disposition and removal workflow for this Order.');
         }
@@ -120,7 +119,7 @@ class CustomerReturnUnifiedWorkflowService
             }
             // Marketplace fulfilment has separate disposition/removal/physical
             // receipt rules. The shortcut must not create company inventory there.
-            if (app(OrderShipmentStockCorrectionService::class)->effectiveWarehouse($order)->location_type === InventoryLocationType::MarketplaceFulfilment
+            if (app(CustomerReturnReadService::class)->usesMarketplaceDisposition(app(OrderShipmentStockCorrectionService::class)->effectiveWarehouse($order))
                 && ($complete || $data['physical_received'])) {
                 throw new CustomerReturnException('Use the Marketplace Return disposition and removal workflow for this Order.');
             }

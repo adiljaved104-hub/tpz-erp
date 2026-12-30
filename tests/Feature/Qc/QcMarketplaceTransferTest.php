@@ -22,8 +22,10 @@ use App\Enums\StockTransferPermission;
 use App\Enums\StockTransferStatus;
 use App\Exceptions\InsufficientInventoryException;
 use App\Exceptions\InvalidStockTransferTransitionException;
+use App\Filament\Pages\InventoryWorkspace;
 use App\Filament\Resources\QcInspections\Widgets\QcProgress;
 use App\Filament\Resources\StockTransfers\Pages\ViewStockTransfer;
+use App\Livewire\Workspaces\Records\EmbeddedViewStockTransfer;
 use App\Models\ActivityLog;
 use App\Models\Employee;
 use App\Models\OrderItem;
@@ -814,6 +816,48 @@ class QcMarketplaceTransferTest extends TestCase
         $page->setActionData(['stock_transfer_item_id' => $transfer->items()->sole()->id, 'quantity' => 1, 'reason' => 'Owner reviewed repeat QC exception', 'idempotency_key' => (string) Str::uuid()])
             ->callMountedAction()->assertHasNoActionErrors()->assertActionEnabled('partialShip')->assertActionDisabled('dispatch')
             ->assertSee('QC-exempt')->assertSee('Physically inspected')->assertSee('Owner reviewed repeat QC exception');
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 1);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_transfer_workspace_shell_has_no_parent_submit_form_and_switches_exact_records(): void
+    {
+        $first = $this->transfer($this->product, 5);
+        $second = $this->transfer($this->product, 5);
+        $workspace = Livewire::actingAs($this->owner)->test(InventoryWorkspace::class);
+
+        foreach ([$first, $second, $first] as $transfer) {
+            $workspace->call('openWorkspaceRecordDialog', 'stock-transfers', 'process', $transfer->id)
+                ->assertOk()->assertSet('recordDialogId', $transfer->id);
+            $action = $workspace->instance()->getAction('workspaceRecordDialog');
+            $this->assertFalse($action->hasFormWrapper());
+            $this->assertSame($transfer->id, $action->getModalContent()->getData()['parameters']['record']);
+            $workspace->call('unmountAction');
+        }
+
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_embedded_exception_confirmation_binds_reference_and_approval_to_selected_transfer(): void
+    {
+        $this->activateTransferExceptions();
+        $other = $this->transfer($this->product, 5);
+        $selected = $this->transfer($this->product, 5);
+        $page = Livewire::actingAs($this->owner)->test(EmbeddedViewStockTransfer::class, ['record' => $selected->id]);
+        $action = $page->instance()->getAction('approveQcException');
+        $this->assertStringContainsString($selected->reference, $action->getModalHeading());
+        $this->assertStringNotContainsString($other->reference, $action->getModalHeading());
+        $this->assertTrue($action->hasFormWrapper());
+        foreach (['approveQcException', 'partialShip', 'dispatch'] as $name) {
+            $this->assertSame('primary', $page->instance()->getAction($name)->getColor());
+        }
+        $page->mountAction('approveQcException')
+            ->setActionData(['stock_transfer_item_id' => $selected->items()->sole()->id, 'quantity' => 5,
+                'reason' => 'Owner approved disposable fixture exception', 'idempotency_key' => (string) Str::uuid()])
+            ->callMountedAction()->assertHasNoActionErrors()->assertActionEnabled('dispatch');
+        $this->assertDatabaseHas('qc_stock_transfer_exceptions', ['stock_transfer_id' => $selected->id, 'quantity' => 5]);
+        $this->assertDatabaseMissing('qc_stock_transfer_exceptions', ['stock_transfer_id' => $other->id]);
         $this->assertDatabaseCount('qc_stock_transfer_exceptions', 1);
         $this->assertDatabaseCount('stock_movements', 0);
     }

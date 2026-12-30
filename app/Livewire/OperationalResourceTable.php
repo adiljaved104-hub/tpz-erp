@@ -210,6 +210,7 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
     private function pageAction(string $operation): Action
     {
         return Action::make('workspace_'.$operation)
+            ->formWrapper(fn (): bool => ! ($this->module === 'stock-transfers' && $operation === 'process'))
             ->label(match ($operation) {
                 'create' => 'Create', 'edit' => 'Edit', 'receive' => 'Receive Stock', default => $this->module === 'tax-invoices' ? 'Details & Actions' : 'Process'
             })

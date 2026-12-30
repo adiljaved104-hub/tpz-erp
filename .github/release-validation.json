@@ -1,13 +1,18 @@
 {
   "version": 1,
-  "reason": "Show Renewed FBA QC exception service rejections in the mounted transfer dialog instead of silently retaining the confirmation. Map relative validation keys into the action schema and display the business rejection reason.",
-  "validation": "Three affected disposable-fixture cases passed: quantity rejection followed by correction, unresolved source-QC rejection with the dispatch gate preserved, and existing required-reason/success behavior. Locked Pint format and --test passed. Mandatory protected ERP/Pint CI must pass; reuse unaffected PR387 and PR388 validation.",
-  "recovery": "UI feedback only: no schema, dependency, asset, permission or inventory-engine changes. Use the existing protected Staging-only release process with exact refs, exclusive window, verified fresh paired backup and private recovery evidence. No automatic retry/restore and no Main deployment.",
+  "reason": "Connect existing authorized allocation-source selection and reservations to Draft FBA transfers. Preserve original employee ownership through reservation, QC exceptions, dispatch, receipt and cancellation; reject incomplete or conflicting source splits.",
+  "validation": "Focused disposable-fixture coverage reproduces 38 employee-owned units and a 10-unit QC-exempt shipment, split holders and products, cancellation, atomic failures, permission denial and authorized employee own-stock selection. Reuse unaffected PR387-389 evidence; require locked Pint and mandatory ERP CI on this exact candidate.",
+  "recovery": "No migration, dependency, asset or allocation-engine changes. Staging preparation only: protected review and Owner-authorized guarded deployment with exact refs, exclusive window, fresh verified paired backup and private recovery checks. No automatic retry or restore; no Main deployment and no historical stock corrections.",
   "files": {
-    "tests/Feature/Qc/QcMarketplaceTransferTest.php": {
+    "app/Services/StockTransfers/StockTransferReservationService.php": {
+      "kind": "protected",
       "status": "M",
-      "sha256": "45391754f8749bef5df5b6cd5c9a9b59dfa8ccfc01e1698e73749896658ceb7c",
-      "kind": "protected"
+      "sha256": "d15df737c27be6e88686dd919b6fafa41ddcc6b4d173a53c679ab1f6be54bd29"
+    },
+    "tests/Feature/Qc/QcMarketplaceTransferTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "d9c36aacd24ac3e5a8944b3250ebf837804c83bcd6a8e448b97a1fc0ad2c8f73"
     }
   }
 }

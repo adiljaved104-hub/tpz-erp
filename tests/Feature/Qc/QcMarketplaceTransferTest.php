@@ -15,6 +15,7 @@ use App\DTOs\StockTransfers\StockTransferItemData;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryLocationType;
+use App\Enums\InventoryPermission;
 use App\Enums\ProductCondition;
 use App\Enums\QcPermission;
 use App\Enums\StockMovementType;
@@ -22,6 +23,7 @@ use App\Enums\StockTransferPermission;
 use App\Enums\StockTransferStatus;
 use App\Exceptions\InsufficientInventoryException;
 use App\Exceptions\InvalidStockTransferTransitionException;
+use App\Exceptions\InventoryInvariantException;
 use App\Filament\Pages\InventoryWorkspace;
 use App\Filament\Resources\QcInspections\Widgets\QcProgress;
 use App\Filament\Resources\StockTransfers\Pages\ViewStockTransfer;
@@ -70,6 +72,7 @@ use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 use LogicException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Process\Process;
 use Tests\Support\ResponsibilityTestFoundation;
 use Tests\TestCase;
@@ -1075,6 +1078,145 @@ class QcMarketplaceTransferTest extends TestCase
         } catch (AuthorizationException) {
             $this->assertDatabaseCount('qc_stock_transfer_exceptions', $before);
         }
+    }
+
+    public function test_fba_stock_source_ui_reproduces_38_employee_units_and_10_exempt_units_without_double_posting(): void
+    {
+        $this->activateTransferExceptions();
+        [$inventory, $holder] = $this->employeeSourceFixture();
+        $transfer = $this->transfer($this->product, 10);
+        $item = $transfer->items()->sole();
+        $this->approveTransferException($transfer, 10);
+        try {
+            app(DispatchStockTransfer::class)->handle($transfer, (string) Str::uuid(), $this->owner);
+            $this->fail('An unreserved transfer must not silently consume employee stock.');
+        } catch (InventoryInvariantException) {
+            $this->assertSame(38, $inventory->fresh()->available_quantity);
+            $this->assertDatabaseCount('stock_movements', 0);
+        }
+
+        $page = Livewire::actingAs($this->owner)->test(EmbeddedViewStockTransfer::class, ['record' => $transfer->id])
+            ->assertActionVisible('reserveStockSources')->mountAction('reserveStockSources')
+            ->set('mountedActions.0.data.sources_'.$item->id, [['account_id' => $holder->id, 'quantity' => 10]])
+            ->callMountedAction()->assertHasNoActionErrors()->assertActionHidden('reserveStockSources');
+        $this->assertSame(38, $inventory->fresh()->available_quantity);
+        $this->assertSame(10, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(0, StockMovement::query()->where('type', StockMovementType::TransferDispatch)->count());
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 38, 'reserved_quantity' => 10]);
+        $link = $transfer->reservations()->sole();
+        $before = StockMovement::query()->count();
+        app(StockTransferReservationService::class)->reserve($transfer, $link->idempotency_key, $this->owner, [$item->id => [$holder->id => 10]]);
+        $this->assertSame($before, StockMovement::query()->count());
+        $this->assertSame(1, $transfer->reservations()->count());
+        app(DispatchStockTransfer::class)->handle($transfer->fresh(), (string) Str::uuid(), $this->owner);
+        $this->assertSame(28, $inventory->fresh()->available_quantity);
+        $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+        app(ReceiveStockTransfer::class)->handle($transfer->fresh(), (string) Str::uuid(), $this->owner);
+        $destination = $this->marketplace->inventories()->sole();
+        $this->assertSame(10, $destination->available_quantity);
+        $this->assertSame('125.0000', $destination->average_cost);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 28, 'reserved_quantity' => 0]);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $destination->id, 'account_id' => $holder->id, 'allocated_quantity' => 10, 'reserved_quantity' => 0]);
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 1);
+        $this->assertDatabaseCount('qc_inspections', 0);
+    }
+
+    public function test_fba_stock_source_split_multiple_products_and_cancellation_preserve_holders(): void
+    {
+        [$inventory, $holder, $ledger] = $this->employeeSourceFixture(35);
+        $secondHolder = $ledger->employeeAccount($this->responsibilityUser(EmployeeRole::Staff)->employee->id);
+        $ledger->reconcile($inventory, $secondHolder, 3, $this->owner, 'Disposable second holder source split');
+        $other = Product::factory()->create(['condition' => ProductCondition::Renewed]);
+        $otherInventory = ProductInventory::factory()->create(['product_id' => $other->id, 'warehouse_id' => $this->source->id, 'available_quantity' => 6, 'reserved_quantity' => 0, 'average_cost' => '125.0000']);
+        $ledger->ensureShadowCoverage($otherInventory, $this->owner);
+        $transfer = $this->transfer($this->product, 2, products: [$this->product, $other]);
+        $items = $transfer->items()->get()->keyBy('product_id');
+        app(StockTransferReservationService::class)->reserve($transfer, (string) Str::uuid(), $this->owner, [
+            $items[$this->product->id]->id => [$holder->id => 1, $secondHolder->id => 1],
+            $items[$other->id]->id => [$ledger->systemAccount()->id => 2],
+        ]);
+        $this->assertSame(2, $transfer->reservations()->count());
+        $this->assertSame(2, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(2, $otherInventory->fresh()->reserved_quantity);
+        app(CancelStockTransfer::class)->handle($transfer, 'Disposable selected-source cancellation', (string) Str::uuid(), $this->owner);
+        $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(0, $otherInventory->fresh()->reserved_quantity);
+        $this->assertSame(38, $inventory->fresh()->available_quantity);
+        $this->assertSame(6, $otherInventory->fresh()->available_quantity);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 35, 'reserved_quantity' => 0]);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $secondHolder->id, 'allocated_quantity' => 3, 'reserved_quantity' => 0]);
+    }
+
+    public function test_fba_stock_source_validation_and_multi_product_failure_are_atomic(): void
+    {
+        [$inventory, $holder] = $this->employeeSourceFixture();
+        $transfer = $this->transfer($this->product, 10);
+        $item = $transfer->items()->sole();
+        $holds = app(StockTransferReservationService::class);
+        foreach ([[$item->id => []], [$item->id => [$holder->id => 9]], [$item->id => [$holder->id => 10.5]], [999999 => [$holder->id => 10]], [$item->id => [999999 => 10]]] as $sources) {
+            try {
+                $holds->reserve($transfer, (string) Str::uuid(), $this->owner, $sources);
+                $this->fail('Invalid source selection was accepted.');
+            } catch (ValidationException) {
+                $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+                $this->assertSame(0, $transfer->reservations()->count());
+            }
+        }
+        $other = Product::factory()->create(['condition' => ProductCondition::Renewed]);
+        $otherInventory = ProductInventory::factory()->create(['product_id' => $other->id, 'warehouse_id' => $this->source->id, 'available_quantity' => 6, 'reserved_quantity' => 0, 'average_cost' => '125.0000']);
+        $multiple = $this->transfer($this->product, 2, products: [$this->product, $other]);
+        $sources = $multiple->items()->get()->mapWithKeys(fn ($line): array => [$line->id => [$holder->id => 2]])->all();
+        try {
+            $holds->reserve($multiple, (string) Str::uuid(), $this->owner, $sources);
+            $this->fail('A holder without the second SKU must be rejected atomically.');
+        } catch (ValidationException) {
+            $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+            $this->assertSame(0, $otherInventory->fresh()->reserved_quantity);
+            $this->assertDatabaseCount('stock_transfer_reservations', 0);
+            $this->assertDatabaseCount('stock_movements', 0);
+        }
+    }
+
+    public function test_fba_stock_source_ui_and_service_keep_existing_source_permission_required(): void
+    {
+        [$inventory, $holder, $ledger] = $this->employeeSourceFixture(28);
+        $transfer = $this->transfer($this->product, 10);
+        $staff = $this->responsibilityUser(EmployeeRole::Staff);
+        foreach ([StockTransferPermission::View->value, StockTransferPermission::Dispatch->value, InventoryPermission::Reserve->value] as $permission) {
+            app(EmployeePermissionOverrideService::class)->change($staff->employee, $permission, EmployeePermissionEffect::Allow, 'Disposable transfer source permission check', $this->owner);
+        }
+        $this->grantInventoryResponsibility($staff->employee, $inventory, $this->owner, $this->marketplace->marketplace_platform_id);
+        Livewire::actingAs($staff->fresh())->test(EmbeddedViewStockTransfer::class, ['record' => $transfer->id])->assertActionHidden('reserveStockSources');
+        try {
+            app(StockTransferReservationService::class)->reserve($transfer, (string) Str::uuid(), $staff->fresh(), [$transfer->items()->sole()->id => [$holder->id => 10]]);
+            $this->fail('A forged source-selection request must not bypass existing permission.');
+        } catch (HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+            $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+            $this->assertDatabaseCount('stock_transfer_reservations', 0);
+        }
+        app(EmployeePermissionOverrideService::class)->change($staff->employee, InventoryPermission::ConsumeFromAllAllocations->value, EmployeePermissionEffect::Allow, 'Disposable authorized source-selection check', $this->owner);
+        $this->assertArrayNotHasKey($holder->id, $ledger->orderSourceOptions($this->product->id, $this->source->id, $staff->fresh()));
+        $staffHolder = $ledger->employeeAccount($staff->employee->id);
+        $ledger->reconcile($inventory, $staffHolder, 10, $this->owner, 'Disposable own employee stock');
+        Livewire::actingAs($staff->fresh())->test(EmbeddedViewStockTransfer::class, ['record' => $transfer->id])
+            ->assertActionVisible('reserveStockSources')->mountAction('reserveStockSources')
+            ->set('mountedActions.0.data.sources_'.$transfer->items()->sole()->id, [['account_id' => $staffHolder->id, 'quantity' => 10]])
+            ->callMountedAction()->assertHasNoActionErrors();
+        $this->assertSame(10, $inventory->fresh()->reserved_quantity);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $staffHolder->id, 'allocated_quantity' => 10, 'reserved_quantity' => 10]);
+    }
+
+    private function employeeSourceFixture(int $allocated = 38): array
+    {
+        $inventory = $this->source->inventories()->sole();
+        $inventory->forceFill(['available_quantity' => 38])->save();
+        $ledger = app(InventoryAllocationService::class);
+        $ledger->ensureShadowCoverage($inventory, $this->owner);
+        $holder = $ledger->employeeAccount($this->owner->employee->id);
+        $ledger->reconcile($inventory, $holder, $allocated, $this->owner, 'Disposable TRF22 scenario: all 38 units employee-owned');
+
+        return [$inventory, $holder, $ledger];
     }
 
     private function transfer(Product $product, int $quantity, ?Warehouse $destination = null, ?array $products = null): StockTransfer

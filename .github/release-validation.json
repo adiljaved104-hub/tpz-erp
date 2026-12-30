@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "reason": "Correct the nested stock-transfer workspace Confirm submission, retain TPZ primary action colors, and bind the QC exception confirmation heading to the selected transfer reference.",
-  "validation": "Focused disposable-fixture regressions passed: 3 tests, 50 assertions covering required reason, no parent submit form, switching exact transfer records, selected-record five-unit approval with no stock movement, and TPZ primary colors. Locked Pint passed. Mandatory protected PR CI must pass; reuse unaffected PR387 inventory, permissions, Purchasing and R02 evidence.",
-  "recovery": "No migrations, dependencies, assets or inventory-engine changes. Use the existing guarded Staging-only release process with exact refs, exclusive locks, fresh verified paired backup and private recovery verification. Stop without automatic retry or restore on failed guards.",
+  "reason": "Show Renewed FBA QC exception service rejections in the mounted transfer dialog instead of silently retaining the confirmation. Map relative validation keys into the action schema and display the business rejection reason.",
+  "validation": "Three affected disposable-fixture cases passed: quantity rejection followed by correction, unresolved source-QC rejection with the dispatch gate preserved, and existing required-reason/success behavior. Locked Pint format and --test passed. Mandatory protected ERP/Pint CI must pass; reuse unaffected PR387 and PR388 validation.",
+  "recovery": "UI feedback only: no schema, dependency, asset, permission or inventory-engine changes. Use the existing protected Staging-only release process with exact refs, exclusive window, verified fresh paired backup and private recovery evidence. No automatic retry/restore and no Main deployment.",
   "files": {
     "tests/Feature/Qc/QcMarketplaceTransferTest.php": {
-      "kind": "protected",
       "status": "M",
-      "sha256": "51b918ddbc90662bc76f0550ce93180b7426b45f71f498c83a91d8c37eb44b34"
+      "sha256": "45391754f8749bef5df5b6cd5c9a9b59dfa8ccfc01e1698e73749896658ceb7c",
+      "kind": "protected"
     }
   }
 }

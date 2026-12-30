@@ -152,7 +152,23 @@ class ViewStockTransfer extends ViewRecord
                     Hidden::make('idempotency_key')->default(fn (): string => (string) str()->uuid())->required(),
                 ])
                 ->action(function (array $data): void {
-                    app(QcStockTransferAssignmentService::class)->approveException($this->record, (int) $data['stock_transfer_item_id'], (int) $data['quantity'], $data['reason'], $data['idempotency_key'], auth()->user());
+                    try {
+                        app(QcStockTransferAssignmentService::class)->approveException($this->record, (int) $data['stock_transfer_item_id'], (int) $data['quantity'], $data['reason'], $data['idempotency_key'], auth()->user());
+                    } catch (ValidationException $exception) {
+                        // Service validation keys are relative; the mounted action
+                        // renders only errors under its own schema state path.
+                        $statePath = $this->getMountedActionSchema()->getStatePath();
+                        $errors = [];
+                        foreach ($exception->errors() as $field => $messages) {
+                            $errors[str_starts_with($field, "{$statePath}.") ? $field : "{$statePath}.{$field}"] = $messages;
+                        }
+
+                        Notification::make()->danger()->title('QC exception not approved')
+                            ->body(collect($exception->errors())->flatten()->unique()->implode(' '))
+                            ->persistent()->send();
+
+                        throw ValidationException::withMessages($errors);
+                    }
                     $this->record->refresh();
                     Notification::make()->warning()->title('QC-exempt quantity approved — no inspection or stock movement recorded.')->send();
                 }),

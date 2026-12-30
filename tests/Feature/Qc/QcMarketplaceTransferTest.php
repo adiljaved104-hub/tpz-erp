@@ -862,6 +862,45 @@ class QcMarketplaceTransferTest extends TestCase
         $this->assertDatabaseCount('stock_movements', 0);
     }
 
+    public function test_embedded_exception_quantity_rejection_is_visible_and_can_be_corrected(): void
+    {
+        $this->activateTransferExceptions();
+        $transfer = $this->transfer($this->product, 5);
+        $page = Livewire::actingAs($this->owner)->test(EmbeddedViewStockTransfer::class, ['record' => $transfer->id])
+            ->mountAction('approveQcException')
+            ->set('mountedActions.0.data.stock_transfer_item_id', $transfer->items()->sole()->id)
+            ->set('mountedActions.0.data.quantity', 6)
+            ->set('mountedActions.0.data.reason', 'Owner reviewed disposable quantity rejection')
+            ->callMountedAction()->assertHasActionErrors(['quantity'])->assertNotified('QC exception not approved');
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+
+        $page->set('mountedActions.0.data.quantity', 5)->callMountedAction()
+            ->assertHasNoActionErrors()->assertActionEnabled('dispatch');
+        $this->assertDatabaseHas('qc_stock_transfer_exceptions', ['stock_transfer_id' => $transfer->id, 'quantity' => 5]);
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 1);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_embedded_exception_unresolved_qc_rejection_is_visible_and_preserves_gate(): void
+    {
+        $this->activateTransferExceptions();
+        $transfer = $this->transfer($this->product, 5);
+        app(QcInspectionService::class)->start([
+            'product_id' => $this->product->id, 'warehouse_id' => $this->source->id,
+            'serial' => 'VISIBLE-EXCEPTION-SAFETY-REJECTION', 'features' => [], 'idempotency_key' => (string) Str::uuid(),
+        ], $this->owner);
+        Livewire::actingAs($this->owner)->test(EmbeddedViewStockTransfer::class, ['record' => $transfer->id])
+            ->mountAction('approveQcException')
+            ->set('mountedActions.0.data.stock_transfer_item_id', $transfer->items()->sole()->id)
+            ->set('mountedActions.0.data.quantity', 5)
+            ->set('mountedActions.0.data.reason', 'Owner reviewed disposable QC safety rejection')
+            ->callMountedAction()->assertHasActionErrors(['stock_transfer_item_id'])
+            ->assertNotified('QC exception not approved')->call('unmountAction')->assertActionDisabled('dispatch');
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
     public function test_exception_schema_is_additive_and_populated_history_cannot_be_rolled_back_or_deleted(): void
     {
         $this->activateTransferExceptions();

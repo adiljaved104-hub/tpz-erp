@@ -6,6 +6,8 @@ use App\Actions\StockTransfers\CancelStockTransfer;
 use App\Actions\StockTransfers\DispatchStockTransfer;
 use App\Actions\StockTransfers\ReceiveStockTransfer;
 use App\Actions\StockTransfers\ReturnStockTransferToSource;
+use App\Enums\InventoryLocationType;
+use App\Enums\InventoryPermission;
 use App\Enums\QcPermission;
 use App\Enums\StockTransferPermission;
 use App\Enums\StockTransferStatus;
@@ -17,14 +19,18 @@ use App\Filament\Resources\StockTransfers\StockTransferResource;
 use App\Models\QcStockTransferAssignment;
 use App\Models\QcStockTransferException;
 use App\Models\StockTransferMarketplaceLoss;
+use App\Services\Authorization\InventoryAuthorization;
 use App\Services\Authorization\QcAuthorization;
 use App\Services\Authorization\StockTransferAuthorization;
+use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Qc\QcExceptionSettingsService;
 use App\Services\Qc\QcStockTransferAssignmentService;
 use App\Services\Qc\QcStockTransferReadinessService;
 use App\Services\StockTransfers\StockTransferAdvancedService;
+use App\Services\StockTransfers\StockTransferReservationService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -42,6 +48,36 @@ class ViewStockTransfer extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('reserveStockSources')
+                ->label('Reserve Stock Sources')->color('primary')->icon('heroicon-o-lock-closed')
+                ->requiresConfirmation()->modalHeading(fn (): string => "Reserve stock sources — {$this->record->reference}")
+                ->modalDescription('Select authorized allocation holders for every product. Quantities must match the transfer. This reserves stock without changing ownership, shipping it or approving QC. Handled By does not select the stock owner.')
+                ->visible(fn (): bool => $this->canReserveStockSources() && ! $this->record->reservations()->where('status', 'active')->exists())
+                ->authorize(fn (): bool => $this->canReserveStockSources())
+                ->schema(fn (): array => $this->stockSourceFields())
+                ->action(function (array $data): void {
+                    try {
+                        $sources = [];
+                        foreach ($this->record->items as $item) {
+                            $sources[$item->id] = [];
+                            foreach ($data['sources_'.$item->id] ?? [] as $row) {
+                                $account = (int) $row['account_id'];
+                                if (isset($sources[$item->id][$account])) {
+                                    throw ValidationException::withMessages(['sources_'.$item->id => 'Select each stock source only once.']);
+                                }
+                                $sources[$item->id][$account] = (int) $row['quantity'];
+                            }
+                        }
+                        app(StockTransferReservationService::class)->reserve($this->record, $data['idempotency_key'], auth()->user(), $sources);
+                    } catch (ValidationException $exception) {
+                        $this->failActionValidation($exception, 'Stock sources not reserved');
+                    } catch (InsufficientInventoryException|InventoryInvariantException|InvalidStockTransferTransitionException $exception) {
+                        Notification::make()->danger()->title('Stock sources not reserved')->body($exception->getMessage())->persistent()->send();
+                        throw new Halt;
+                    }
+                    $this->record->refresh();
+                    Notification::make()->success()->title('Stock sources reserved; ownership and QC requirements unchanged.')->send();
+                }),
             Action::make('partialShip')
                 ->label('Ship Selected Quantities')
                 ->color('primary')
@@ -155,19 +191,7 @@ class ViewStockTransfer extends ViewRecord
                     try {
                         app(QcStockTransferAssignmentService::class)->approveException($this->record, (int) $data['stock_transfer_item_id'], (int) $data['quantity'], $data['reason'], $data['idempotency_key'], auth()->user());
                     } catch (ValidationException $exception) {
-                        // Service validation keys are relative; the mounted action
-                        // renders only errors under its own schema state path.
-                        $statePath = $this->getMountedActionSchema()->getStatePath();
-                        $errors = [];
-                        foreach ($exception->errors() as $field => $messages) {
-                            $errors[str_starts_with($field, "{$statePath}.") ? $field : "{$statePath}.{$field}"] = $messages;
-                        }
-
-                        Notification::make()->danger()->title('QC exception not approved')
-                            ->body(collect($exception->errors())->flatten()->unique()->implode(' '))
-                            ->persistent()->send();
-
-                        throw ValidationException::withMessages($errors);
+                        $this->failActionValidation($exception, 'QC exception not approved');
                     }
                     $this->record->refresh();
                     Notification::make()->warning()->title('QC-exempt quantity approved — no inspection or stock movement recorded.')->send();
@@ -240,13 +264,55 @@ class ViewStockTransfer extends ViewRecord
             ->required();
     }
 
+    private function canReserveStockSources(): bool
+    {
+        $actor = auth()->user();
+
+        return $actor !== null && $this->record->status === StockTransferStatus::Draft
+            && $this->record->destinationWarehouse->location_type === InventoryLocationType::MarketplaceFulfilment
+            && app(StockTransferAuthorization::class)->allows($actor, StockTransferPermission::Dispatch, $this->record)
+            && app(InventoryAuthorization::class)->allows($actor, InventoryPermission::Reserve)
+            && app(InventoryAllocationService::class)->canSelectOrderSources($actor);
+    }
+
+    private function stockSourceFields(): array
+    {
+        $fields = $this->record->items->map(fn ($item): Section => Section::make("{$item->sku} · {$item->quantity} units")
+            ->description($item->product_name)
+            ->schema([
+                Repeater::make('sources_'.$item->id)->label('Stock Sources')->minItems(1)->defaultItems(1)
+                    ->addActionLabel('Split Across Another Source')->columns(2)->schema([
+                        Select::make('account_id')->label('Allocation Source')->required()->distinct()->searchable()
+                            ->disableOptionsWhenSelectedInSiblingRepeaterItems()
+                            ->options(fn (): array => app(InventoryAllocationService::class)->orderSourceOptions($item->product_id, $this->record->source_warehouse_id, auth()->user())),
+                        TextInput::make('quantity')->label('Source Quantity')->numeric()->integer()->minValue(1)->maxValue($item->quantity)->default($item->quantity)->required(),
+                    ]),
+            ]))->all();
+        $fields[] = Hidden::make('idempotency_key')->default(fn (): string => (string) str()->uuid())->required()->uuid();
+
+        return $fields;
+    }
+
+    private function failActionValidation(ValidationException $exception, string $title): never
+    {
+        $statePath = $this->getMountedActionSchema()->getStatePath();
+        $errors = [];
+        foreach ($exception->errors() as $field => $messages) {
+            $errors[str_starts_with($field, "{$statePath}.") ? $field : "{$statePath}.{$field}"] = $messages;
+        }
+        Notification::make()->danger()->title($title)
+            ->body(collect($exception->errors())->flatten()->unique()->implode(' '))->persistent()->send();
+
+        throw ValidationException::withMessages($errors);
+    }
+
     /** @param callable(): mixed $operation */
     private function runTransferAction(string $title, callable $operation, bool $appendSourceLocation = false): void
     {
         try {
             $operation();
             $this->record->refresh();
-        } catch (InventoryInvariantException|InvalidStockTransferTransitionException $exception) {
+        } catch (InsufficientInventoryException|InventoryInvariantException|InvalidStockTransferTransitionException $exception) {
             Notification::make()
                 ->danger()
                 ->title($title)

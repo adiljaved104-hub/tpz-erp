@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources\StockTransfers\Schemas;
 
+use App\Enums\InventoryLocationType;
 use App\Enums\QcPermission;
 use App\Enums\StockTransferPermission;
 use App\Models\StockTransfer;
 use App\Models\User;
 use App\Services\Authorization\QcAuthorization;
 use App\Services\Authorization\StockTransferAuthorization;
+use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Qc\QcStockTransferReadinessService;
 use App\Services\UserTimezoneResolver;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -49,6 +51,17 @@ class StockTransferInfolist
                 TextEntry::make('transfer_date')->date('d M Y'), TextEntry::make('handledBy.name')->label('Handled By')->placeholder('—'), TextEntry::make('dispatched_at')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y, h:i A'))->placeholder('—'), TextEntry::make('received_at')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y, h:i A'))->placeholder('—'), TextEntry::make('notes')->placeholder('—')->columnSpanFull(),
             ]),
             Section::make('Products')->schema([RepeatableEntry::make($relation)->hiddenLabel()->schema($entries)->table($columns)->columnSpanFull()]),
+            Section::make('Stock Source Reservations')
+                ->visible(fn (): bool => $user instanceof User && $record instanceof StockTransfer && $record->destinationWarehouse->location_type === InventoryLocationType::MarketplaceFulfilment && app(InventoryAllocationService::class)->canSelectOrderSources($user))
+                ->description('Reservation history records the original allocation holder. It does not change stock ownership or approve QC.')
+                ->schema([
+                    TextEntry::make('stock_source_reservations')->hiddenLabel()->listWithLineBreaks()
+                        ->state(fn (StockTransfer $record): array => $record->reservations()
+                            ->with(['item', 'reservation.allocationLines.account'])->orderBy('id')->get()
+                            ->flatMap(fn ($link) => $link->reservation?->allocationLines->map(fn ($line): string => "{$link->item->sku} · {$line->account->name} · {$line->quantity} units · {$link->status}") ?? collect())
+                            ->all())
+                        ->placeholder('No stock sources reserved. Employee-owned stock must be selected using Reserve Stock Sources before shipping.'),
+                ]),
             Section::make('Timeline')->collapsed()->schema([RepeatableEntry::make('statusEvents')->hiddenLabel()->schema([TextEntry::make('to_status')->label('Status')->badge(), TextEntry::make('actor.name')->label('By'), TextEntry::make('created_at')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y, h:i A')), TextEntry::make('reason')->placeholder('—')])->table([TableColumn::make('Status'), TableColumn::make('By'), TableColumn::make('When'), TableColumn::make('Reason')])]),
         ];
 

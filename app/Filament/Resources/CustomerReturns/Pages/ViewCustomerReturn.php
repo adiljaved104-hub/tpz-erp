@@ -18,6 +18,7 @@ use App\Models\CustomerReturnItem;
 use App\Models\Warehouse;
 use App\Services\Returns\CustomerReturnExceptionResolutionService;
 use App\Services\Returns\CustomerReturnQuarantineService;
+use App\Services\Returns\CustomerReturnReadService;
 use App\Services\Returns\MarketplaceReturnService;
 use App\Services\Returns\ReturnRefundService;
 use Filament\Actions\Action;
@@ -45,7 +46,7 @@ class ViewCustomerReturn extends ViewRecord
                 ->visible(fn (): bool => in_array(auth()->user()?->employee?->role, [EmployeeRole::Owner, EmployeeRole::Admin], true)
                     && auth()->user()->can('return.inspect', $this->record)
                     && $this->record->status === CustomerReturnStatus::QcPending
-                    && $this->record->fulfillmentWarehouse?->location_type !== InventoryLocationType::MarketplaceFulfilment
+                    && ! app(CustomerReturnReadService::class)->usesMarketplaceDisposition($this->record->fulfillmentWarehouse)
                     && $this->record->items()->whereHas('findings', fn ($query) => $query->whereIn('problem_type', ['wrong_item', 'serial_mismatch', 'empty_package']))->exists())
                 ->schema([
                     Select::make('item_id')->label('Return item')->live()->options(fn (): array => $this->record->items()

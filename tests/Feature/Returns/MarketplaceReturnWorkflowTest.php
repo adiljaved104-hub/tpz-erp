@@ -27,6 +27,7 @@ use App\Exceptions\CustomerReturnException;
 use App\Exceptions\InventoryInvariantException;
 use App\Filament\Pages\ReturnsQcWorkspace;
 use App\Filament\Resources\CustomerReturns\Pages\CreateCustomerReturn as CreateCustomerReturnPage;
+use App\Filament\Resources\CustomerReturns\Pages\ViewCustomerReturn as ViewCustomerReturnPage;
 use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource;
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\CreateMarketplaceReturnRemoval as CreateMarketplaceReturnRemovalPage;
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\ListMarketplaceReturnRemovals;
@@ -58,7 +59,6 @@ use App\Services\Inventory\InventoryLocationOverviewService;
 use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\ReferenceSequenceService;
 use App\Services\Returns\CustomerReturnEvidenceService;
-use App\Services\Returns\CustomerReturnQuarantineService;
 use App\Services\Returns\CustomerReturnService;
 use App\Services\Returns\CustomerReturnUnifiedWorkflowService;
 use App\Services\Returns\MarketplaceReturnService;
@@ -1323,7 +1323,7 @@ class MarketplaceReturnWorkflowTest extends TestCase
 
     public function test_direct_company_marketplace_return_form_and_mixed_qc_preserve_stock_and_retries(): void
     {
-        [$owner, $product, , $company, $fbaInventory, $order] = $this->marketplaceOrder();
+        [$owner, $product, , $company, $fbaInventory, $order] = $this->marketplaceOrder(employeeAllocated: true);
         $order->platform->forceFill(['return_handling_mode' => MarketplaceReturnHandlingMode::ReturnDirectlyToCompany])->save();
         Livewire::actingAs($owner)->test(CreateCustomerReturnPage::class)
             ->fillForm(['order_id' => $order->id])
@@ -1345,6 +1345,9 @@ class MarketplaceReturnWorkflowTest extends TestCase
         $this->assertSame(1, $companyInventory->damaged_quantity);
         $this->assertSame(0, $companyInventory->qc_pending_quantity);
         $this->assertSame('100.0000', $companyInventory->average_cost);
+        $holder = app(InventoryAllocationService::class)->employeeAccount($owner->employee->id);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $companyInventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 1, 'reserved_quantity' => 0]);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $fbaInventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 2, 'reserved_quantity' => 0]);
         $this->assertDatabaseCount('customer_return_inspections', 2);
         $this->assertDatabaseCount('customer_return_marketplace_dispositions', 0);
         $this->assertDatabaseCount('marketplace_return_removals', 0);
@@ -1369,10 +1372,12 @@ class MarketplaceReturnWorkflowTest extends TestCase
         $this->assertSame(2, $fbaInventory->fresh()->available_quantity);
         $this->assertSame(0, ProductInventory::query()->where('product_id', $product->id)->where('warehouse_id', $company->id)->sum('available_quantity'));
         $this->assertDatabaseCount('customer_return_inspections', 0);
-        app(CustomerReturnQuarantineService::class)->review($return->items->sole(), [
-            'disposition' => 'retain_in_quarantine', 'actual_custody_quantity' => 1,
-            'review_notes' => 'Owner verified the unrelated returned item remains separately held.', 'review_key' => (string) Str::uuid(),
-        ], $owner);
+        Livewire::actingAs($owner)->test(ViewCustomerReturnPage::class, ['record' => $return->id])
+            ->assertActionVisible('reviewIdentityException')
+            ->callAction('reviewIdentityException', ['item_id' => $return->items->sole()->id,
+                'disposition' => 'retain_in_quarantine', 'actual_custody_quantity' => 1,
+                'review_notes' => 'Owner verified the unrelated returned item remains separately held.'])
+            ->assertHasNoActionErrors();
         $this->assertSame(CustomerReturnStatus::Completed, $return->fresh()->status);
         $this->assertSame(0, ProductInventory::query()->where('product_id', $product->id)->where('warehouse_id', $company->id)->sum('available_quantity'));
         $this->assertDatabaseCount('customer_return_inspections', 0);
@@ -1443,7 +1448,7 @@ class MarketplaceReturnWorkflowTest extends TestCase
             'items' => [['order_fulfillment_item_id' => $order->fulfillment->items->sole()->id, 'quantity' => 1, 'return_reason' => 'other']]];
     }
 
-    private function marketplaceOrder(): array
+    private function marketplaceOrder(bool $employeeAllocated = false): array
     {
         $owner = User::factory()->create();
         Employee::factory()->for($owner)->role(EmployeeRole::Owner)->create(['email' => $owner->email]);
@@ -1464,6 +1469,14 @@ class MarketplaceReturnWorkflowTest extends TestCase
             'available_quantity' => 5,
             'average_cost' => '100.0000',
         ]);
+        $allocationSources = null;
+        if ($employeeAllocated) {
+            $ledger = app(InventoryAllocationService::class);
+            $ledger->ensureShadowCoverage($inventory, $owner);
+            $holder = $ledger->employeeAccount($owner->employee->id);
+            $ledger->reconcile($inventory, $holder, 5, $owner, 'Disposable employee-owned FBA fulfillment');
+            $allocationSources = [$holder->id => 3];
+        }
         $order = app(SaveAsShippedOrder::class)->handle(new SaveAndReserveOrderData(
             $marketplace->id,
             $platform->id,
@@ -1471,7 +1484,7 @@ class MarketplaceReturnWorkflowTest extends TestCase
             now()->toDateString(),
             $owner->employee->id,
             null,
-            [new OrderItemData($product->id, 3, '500.00')],
+            [new OrderItemData($product->id, 3, '500.00', allocationSources: $allocationSources)],
             (string) Str::uuid(),
         ), $owner)->load('fulfillment.items');
 

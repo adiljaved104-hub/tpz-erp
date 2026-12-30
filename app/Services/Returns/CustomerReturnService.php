@@ -235,7 +235,7 @@ class CustomerReturnService
 
         return DB::transaction(function () use ($item, $data, $actor, $total, $movementRefs, $damageReference, $claimReference): CustomerReturn {
             $locked = CustomerReturnItem::query()->lockForUpdate()->findOrFail($item->id);
-            $return = CustomerReturn::query()->with('items')->lockForUpdate()->findOrFail($locked->customer_return_id);
+            $return = CustomerReturn::query()->with(['items', 'fulfillmentWarehouse'])->lockForUpdate()->findOrFail($locked->customer_return_id);
             $this->authorization->authorize($actor, CustomerReturnPermission::Inspect, $return);
             if ($return->status !== CustomerReturnStatus::QcPending) {
                 throw new CustomerReturnException('Only QC Pending Returns can be inspected.');
@@ -278,7 +278,7 @@ class CustomerReturnService
                 $type = $enum === CustomerReturnInspectionResult::Sellable ? StockMovementType::CustomerReturnQcSellable : StockMovementType::CustomerReturnQcDamaged;
                 $movement = $this->movement($inventory, $inspection, $actor, $movementRefs[$enum->value], $group, $type, $quantity, $enum === CustomerReturnInspectionResult::Sellable ? $quantity : 0, $enum === CustomerReturnInspectionResult::Damaged ? $quantity : 0, $before, (string) $locked->inventory_unit_cost, 'Customer Return QC classification');
                 if ($enum === CustomerReturnInspectionResult::Sellable) {
-                    $this->allocation->restoreCustomerReturn($locked, $inventory, $quantity, $inspection, $actor);
+                    $this->allocation->restoreCustomerReturn($locked, $inventory, $quantity, $inspection, $actor, marketplace: $return->fulfillmentWarehouse->location_type === InventoryLocationType::MarketplaceFulfilment);
                 }
                 $portion = bcmul((string) $locked->inventory_unit_cost, (string) $quantity, 4);
                 $this->bucket($movement, -$quantity, $qBefore, $qBefore - $quantity, bcsub('0', $portion, 4), $vBefore, bcsub($vBefore, $portion, 4));

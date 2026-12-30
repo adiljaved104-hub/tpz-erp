@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reason": "Allow Sales Order customer returns to use the existing company receipt/QC workflow when the actual fulfillment marketplace is configured Return Directly to Company. Share mode-aware routing with the form, create validation and quarantine, and prevent cross-workflow duplicate inventory credit.",
-  "validation": "Eight distinct focused disposable-fixture cases passed across targeted runs: direct-company form and mixed QC, quarantine without restocking the expected SKU, mode/destination rejection, cross-workflow duplicate-credit prevention, retained marketplace form/disposition-removal flow and ordinary company pending/receipt guards. Require locked Pint and mandatory ERP CI; reuse accepted QC PR387-390 evidence.",
+  "validation": "Eight distinct focused disposable-fixture cases passed across targeted runs: direct-company form and mixed QC, quarantine without restocking the expected SKU, mode/destination rejection, cross-workflow duplicate-credit prevention, retained marketplace form/disposition-removal flow and ordinary company pending/receipt guards. Require locked Pint and mandatory ERP CI; reuse accepted QC PR387-390 evidence. Focused review regressions additionally prove original employee FBA allocation restoration at the company warehouse and the actual Owner/Admin Livewire identity-review action.",
   "recovery": "No migrations, dependencies, asset changes, platform-setting changes or historical data corrections. Prepare protected Staging correction for Owner approval and browser acceptance; retain existing exact-ref/exclusive-window/fresh paired backup/private recovery safeguards for any later authorized release. No Main deployment authorized.",
   "files": {
     "app/Services/Returns/CustomerReturnQuarantineService.php": {
@@ -17,7 +17,7 @@
     "app/Services/Returns/CustomerReturnService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "9e5898fd8385c45e62beaa3c3cd852141c660615e27bd875be3d71eef98ea364"
+      "sha256": "cdcd25550673280d6aa2e6df955b02d4148a1f554f6ae55edc4ff85db87ccc46"
     },
     "app/Services/Returns/CustomerReturnUnifiedWorkflowService.php": {
       "kind": "protected",
@@ -32,7 +32,7 @@
     "tests/Feature/Returns/MarketplaceReturnWorkflowTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "4c7b3d7c3d983470a0de294d8ce13d9419cf23badd1b307be1052c193be8675c"
+      "sha256": "4d8ee0abccd3e4a316986553716bac334511b90bc4da304fb8656f7c4be532f7"
     }
   }
 }

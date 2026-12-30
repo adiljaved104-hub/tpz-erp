@@ -1101,7 +1101,7 @@ class QcMarketplaceTransferTest extends TestCase
             ->callMountedAction()->assertHasNoActionErrors()->assertActionHidden('reserveStockSources');
         $this->assertSame(38, $inventory->fresh()->available_quantity);
         $this->assertSame(10, $inventory->fresh()->reserved_quantity);
-        $this->assertSame(0, StockMovement::query()->where('type', StockMovementType::TransferDispatch)->count());
+        $this->assertSame(0, StockMovement::query()->where('movement_type', StockMovementType::TransferDispatch)->count());
         $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 38, 'reserved_quantity' => 10]);
         $link = $transfer->reservations()->sole();
         $before = StockMovement::query()->count();

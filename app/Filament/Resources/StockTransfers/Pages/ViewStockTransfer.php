@@ -44,7 +44,7 @@ class ViewStockTransfer extends ViewRecord
         return [
             Action::make('partialShip')
                 ->label('Ship Selected Quantities')
-                ->color('warning')
+                ->color('primary')
                 ->schema(fn (): array => $this->quantityFields('ship'))
                 ->visible(fn (): bool => in_array($this->record->status, [StockTransferStatus::Draft, StockTransferStatus::Dispatched], true)
                     && auth()->user()->can('dispatch', $this->record)
@@ -56,7 +56,7 @@ class ViewStockTransfer extends ViewRecord
                 ->action(fn (array $data) => $this->runTransferAction('Cannot ship transfer quantities', fn () => app(StockTransferAdvancedService::class)->ship($this->record, $this->lineQuantities($data, 'ship'), (string) str()->uuid(), auth()->user()))),
             Action::make('dispatch')
                 ->label('Ship')
-                ->color('warning')
+                ->color('primary')
                 ->requiresConfirmation()
                 ->modalDescription('Confirm all Transfer lines physically left the source location.')
                 ->visible(fn (): bool => $this->record->status === StockTransferStatus::Draft && auth()->user()->can('dispatch', $this->record))
@@ -139,8 +139,8 @@ class ViewStockTransfer extends ViewRecord
                 ->tooltip('Owner-controlled activation is shared with Purchasing.')
                 ->url(fn (): string => RecordedRenewedStockQueue::getUrl()),
             Action::make('approveQcException')
-                ->label('Approve QC Exception')->color('warning')->icon('heroicon-o-exclamation-triangle')
-                ->requiresConfirmation()->modalHeading('Approve Renewed transfer quantity WITHOUT QC?')
+                ->label('Approve QC Exception')->color('primary')->icon('heroicon-o-exclamation-triangle')
+                ->requiresConfirmation()->modalHeading(fn (): string => "Approve QC exception — {$this->record->reference}")
                 ->modalDescription('Uses the existing Purchasing QC exception activation and Release Without QC permission. No inspection, QC pass or certificate will be created. Only the approved quantity may ship; normal stock, ownership and dispatch controls still apply. An exception cannot be revoked after dispatch begins.')
                 ->visible(fn (): bool => auth()->user() !== null && app(QcStockTransferAssignmentService::class)->canApproveException(auth()->user(), $this->record))
                 ->schema([

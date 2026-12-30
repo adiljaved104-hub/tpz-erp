@@ -18,6 +18,7 @@ use App\Models\CustomerReturnItem;
 use App\Models\Warehouse;
 use App\Services\Returns\CustomerReturnExceptionResolutionService;
 use App\Services\Returns\CustomerReturnQuarantineService;
+use App\Services\Returns\CustomerReturnReadService;
 use App\Services\Returns\MarketplaceReturnService;
 use App\Services\Returns\ReturnRefundService;
 use Filament\Actions\Action;
@@ -45,7 +46,7 @@ class ViewCustomerReturn extends ViewRecord
                 ->visible(fn (): bool => in_array(auth()->user()?->employee?->role, [EmployeeRole::Owner, EmployeeRole::Admin], true)
                     && auth()->user()->can('return.inspect', $this->record)
                     && $this->record->status === CustomerReturnStatus::QcPending
-                    && $this->record->fulfillmentWarehouse?->location_type !== InventoryLocationType::MarketplaceFulfilment
+                    && ! app(CustomerReturnReadService::class)->usesMarketplaceDisposition($this->record->fulfillmentWarehouse)
                     && $this->record->items()->whereHas('findings', fn ($query) => $query->whereIn('problem_type', ['wrong_item', 'serial_mismatch', 'empty_package']))->exists())
                 ->schema([
                     Select::make('item_id')->label('Return item')->live()->options(fn (): array => $this->record->items()
@@ -143,7 +144,7 @@ class ViewCustomerReturn extends ViewRecord
                 TextInput::make('sellable_quantity')->label('Sellable Qty')->integer()->minValue(0)->default(0)->required(),
                 TextInput::make('non_sellable_quantity')->label('Non-Sellable Qty')->integer()->minValue(0)->default(0)->required(),
                 Textarea::make('notes')->maxLength(2000),
-            ])->visible(fn () => $this->record->status === CustomerReturnStatus::Draft && auth()->user()->can('return.record_marketplace_disposition', $this->record))->action(fn (array $data) => $this->run('Cannot record marketplace disposition', fn () => app(MarketplaceReturnService::class)->disposition(CustomerReturnItem::findOrFail($data['item_id']), (int) $data['sellable_quantity'], (int) $data['non_sellable_quantity'], (string) str()->uuid(), auth()->user(), $data['notes'] ?? null))),
+            ])->visible(fn () => $this->record->status === CustomerReturnStatus::Draft && $this->record->receiving_warehouse_id === null && auth()->user()->can('return.record_marketplace_disposition', $this->record))->action(fn (array $data) => $this->run('Cannot record marketplace disposition', fn () => app(MarketplaceReturnService::class)->disposition(CustomerReturnItem::findOrFail($data['item_id']), (int) $data['sellable_quantity'], (int) $data['non_sellable_quantity'], (string) str()->uuid(), auth()->user(), $data['notes'] ?? null))),
             Action::make('requestRemoval')->label('Request Return / Removal')->schema([
                 Select::make('item_id')->label('Return Item')->options(fn () => $this->record->items->mapWithKeys(fn ($i) => [$i->id => "{$i->sku_snapshot} — {$i->product_name_snapshot}"]))->required(),
                 TextInput::make('quantity')->integer()->minValue(1)->required(),

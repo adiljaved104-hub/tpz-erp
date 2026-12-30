@@ -5,7 +5,6 @@ namespace App\Services\Returns;
 use App\Enums\CustomerReturnPermission;
 use App\Enums\CustomerReturnStatus;
 use App\Enums\EmployeeRole;
-use App\Enums\InventoryLocationType;
 use App\Enums\StockMovementBucket;
 use App\Enums\StockMovementType;
 use App\Exceptions\CustomerReturnException;
@@ -63,7 +62,7 @@ class CustomerReturnQuarantineService
             $return = CustomerReturn::query()->with('fulfillmentWarehouse')->lockForUpdate()->findOrFail($locked->customer_return_id);
             $this->authorization->authorize($actor, CustomerReturnPermission::Receive, $return);
             if ($return->status !== CustomerReturnStatus::Draft || $return->receiving_warehouse_id === null
-                || $return->fulfillmentWarehouse->location_type === InventoryLocationType::MarketplaceFulfilment) {
+                || app(CustomerReturnReadService::class)->usesMarketplaceDisposition($return->fulfillmentWarehouse)) {
                 throw new CustomerReturnException('This item cannot be quarantined through company receipt. Use the marketplace return workflow where applicable.');
             }
             if ($existing = $locked->quarantine()->first()) {
@@ -117,7 +116,7 @@ class CustomerReturnQuarantineService
         }
         $return = $item->customerReturn()->with('fulfillmentWarehouse')->firstOrFail();
         $this->authorization->authorize($actor, CustomerReturnPermission::Inspect, $return);
-        if ($return->fulfillmentWarehouse->location_type === InventoryLocationType::MarketplaceFulfilment) {
+        if (app(CustomerReturnReadService::class)->usesMarketplaceDisposition($return->fulfillmentWarehouse)) {
             throw new CustomerReturnException('Marketplace wrong-item custody remains on hold until an approved inventory and ledger resolution rule is available.');
         }
         $previous = $item->quarantine()->where('review_key', $validated['review_key'])->first();

@@ -80,7 +80,8 @@ class CustomerReturnService
             }
             $correctedWarehouseId = app(OrderShipmentStockCorrectionService::class)->correctedWarehouseId($order);
             $fulfillmentWarehouse = Warehouse::query()->lockForUpdate()->findOrFail($correctedWarehouseId ?? $order->warehouse_id);
-            $marketplaceReturn = $fulfillmentWarehouse->location_type === InventoryLocationType::MarketplaceFulfilment;
+            $fulfillmentWarehouse->setRelation('marketplacePlatform', $fulfillmentWarehouse->marketplacePlatform()->lockForUpdate()->first());
+            $marketplaceReturn = app(CustomerReturnReadService::class)->usesMarketplaceDisposition($fulfillmentWarehouse);
             $warehouse = $data->receivingWarehouseId === null ? null : Warehouse::query()->lockForUpdate()->findOrFail($data->receivingWarehouseId);
             if ($marketplaceReturn && $warehouse !== null) {
                 throw new CustomerReturnException('Marketplace Returns do not select a company receiving location until Removal is requested.');
@@ -168,6 +169,9 @@ class CustomerReturnService
                 && $locked->fulfillmentWarehouse->marketplacePlatform?->return_handling_mode !== MarketplaceReturnHandlingMode::ReturnDirectlyToCompany) {
                 throw new CustomerReturnException('Use Marketplace Disposition for this Platform Return.');
             }
+            if ($locked->items->contains(fn ($item): bool => $item->marketplaceDispositions()->exists())) {
+                throw new CustomerReturnException('Marketplace disposition is already recorded. Receive stock through its removal workflow to prevent duplicate inventory.');
+            }
             $group = (string) Str::uuid();
             foreach ($locked->items as $item) {
                 // A declared identity discrepancy is physical custody, not a receipt
@@ -231,7 +235,7 @@ class CustomerReturnService
 
         return DB::transaction(function () use ($item, $data, $actor, $total, $movementRefs, $damageReference, $claimReference): CustomerReturn {
             $locked = CustomerReturnItem::query()->lockForUpdate()->findOrFail($item->id);
-            $return = CustomerReturn::query()->with('items')->lockForUpdate()->findOrFail($locked->customer_return_id);
+            $return = CustomerReturn::query()->with(['items', 'fulfillmentWarehouse'])->lockForUpdate()->findOrFail($locked->customer_return_id);
             $this->authorization->authorize($actor, CustomerReturnPermission::Inspect, $return);
             if ($return->status !== CustomerReturnStatus::QcPending) {
                 throw new CustomerReturnException('Only QC Pending Returns can be inspected.');
@@ -274,7 +278,7 @@ class CustomerReturnService
                 $type = $enum === CustomerReturnInspectionResult::Sellable ? StockMovementType::CustomerReturnQcSellable : StockMovementType::CustomerReturnQcDamaged;
                 $movement = $this->movement($inventory, $inspection, $actor, $movementRefs[$enum->value], $group, $type, $quantity, $enum === CustomerReturnInspectionResult::Sellable ? $quantity : 0, $enum === CustomerReturnInspectionResult::Damaged ? $quantity : 0, $before, (string) $locked->inventory_unit_cost, 'Customer Return QC classification');
                 if ($enum === CustomerReturnInspectionResult::Sellable) {
-                    $this->allocation->restoreCustomerReturn($locked, $inventory, $quantity, $inspection, $actor);
+                    $this->allocation->restoreCustomerReturn($locked, $inventory, $quantity, $inspection, $actor, marketplace: $return->fulfillmentWarehouse->location_type === InventoryLocationType::MarketplaceFulfilment);
                 }
                 $portion = bcmul((string) $locked->inventory_unit_cost, (string) $quantity, 4);
                 $this->bucket($movement, -$quantity, $qBefore, $qBefore - $quantity, bcsub('0', $portion, 4), $vBefore, bcsub($vBefore, $portion, 4));

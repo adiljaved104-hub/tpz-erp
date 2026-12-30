@@ -27,6 +27,7 @@ use App\Exceptions\CustomerReturnException;
 use App\Exceptions\InventoryInvariantException;
 use App\Filament\Pages\ReturnsQcWorkspace;
 use App\Filament\Resources\CustomerReturns\Pages\CreateCustomerReturn as CreateCustomerReturnPage;
+use App\Filament\Resources\CustomerReturns\Pages\ViewCustomerReturn as ViewCustomerReturnPage;
 use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource;
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\CreateMarketplaceReturnRemoval as CreateMarketplaceReturnRemovalPage;
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\ListMarketplaceReturnRemovals;
@@ -58,6 +59,8 @@ use App\Services\Inventory\InventoryLocationOverviewService;
 use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\ReferenceSequenceService;
 use App\Services\Returns\CustomerReturnEvidenceService;
+use App\Services\Returns\CustomerReturnService;
+use App\Services\Returns\CustomerReturnUnifiedWorkflowService;
 use App\Services\Returns\MarketplaceReturnService;
 use App\Services\Returns\QcPendingQueueService;
 use App\Services\StockTransfers\StockTransferAdvancedService;
@@ -1318,7 +1321,134 @@ class MarketplaceReturnWorkflowTest extends TestCase
         $this->assertSame($count, StockMovement::query()->count());
     }
 
-    private function marketplaceOrder(): array
+    public function test_direct_company_marketplace_return_form_and_mixed_qc_preserve_stock_and_retries(): void
+    {
+        [$owner, $product, , $company, $fbaInventory, $order] = $this->marketplaceOrder(employeeAllocated: true);
+        $order->platform->forceFill(['return_handling_mode' => MarketplaceReturnHandlingMode::ReturnDirectlyToCompany])->save();
+        Livewire::actingAs($owner)->test(CreateCustomerReturnPage::class)
+            ->fillForm(['order_id' => $order->id])
+            ->assertSchemaComponentVisible('receiving_warehouse_id')
+            ->assertSchemaComponentVisible('physical_received');
+        $input = $this->directReturnInput($order, $company);
+        $input['items'][0] += ['qc_outcome' => 'mixed', 'sellable_quantity' => 1, 'damaged_quantity' => 1, 'problem_type' => 'damaged'];
+        $input['items'][0]['quantity'] = 2;
+        $key = (string) Str::uuid();
+        $service = app(CustomerReturnUnifiedWorkflowService::class);
+        $return = $service->submit($input, $owner, true, $key);
+        $movements = StockMovement::query()->count();
+        $this->assertSame($return->id, $service->submit($input, $owner, true, $key)->id);
+        $this->assertSame($movements, StockMovement::query()->count());
+        $this->assertSame(CustomerReturnStatus::Completed, $return->fresh()->status);
+        $this->assertSame(2, $fbaInventory->fresh()->available_quantity);
+        $companyInventory = ProductInventory::query()->where('product_id', $product->id)->where('warehouse_id', $company->id)->sole();
+        $this->assertSame(1, $companyInventory->available_quantity);
+        $this->assertSame(1, $companyInventory->damaged_quantity);
+        $this->assertSame(0, $companyInventory->qc_pending_quantity);
+        $this->assertSame('100.0000', $companyInventory->average_cost);
+        $holder = app(InventoryAllocationService::class)->employeeAccount($owner->employee->id);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $companyInventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 1, 'reserved_quantity' => 0]);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $fbaInventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 2, 'reserved_quantity' => 0]);
+        $this->assertDatabaseCount('customer_return_inspections', 2);
+        $this->assertDatabaseCount('customer_return_marketplace_dispositions', 0);
+        $this->assertDatabaseCount('marketplace_return_removals', 0);
+        $input['items'][0]['quantity'] = 2;
+        try {
+            $service->submit($input, $owner, true, (string) Str::uuid());
+            $this->fail('Cumulative returns cannot exceed the fulfilled quantity.');
+        } catch (CustomerReturnException) {
+            $this->assertSame($movements, StockMovement::query()->count());
+        }
+    }
+
+    public function test_direct_company_marketplace_wrong_item_is_quarantined_without_restocking_expected_sku(): void
+    {
+        [$owner, $product, , $company, $fbaInventory, $order] = $this->marketplaceOrder();
+        $order->platform->forceFill(['return_handling_mode' => MarketplaceReturnHandlingMode::ReturnDirectlyToCompany])->save();
+        $input = $this->directReturnInput($order, $company);
+        $input['items'][0] += ['qc_outcome' => 'quarantine', 'problem_type' => 'wrong_item', 'actual_custody_quantity' => 1, 'actual_product_name' => 'Unrelated returned product'];
+        $return = app(CustomerReturnUnifiedWorkflowService::class)->submit($input, $owner, true, (string) Str::uuid());
+        $this->assertSame(CustomerReturnStatus::QcPending, $return->status);
+        $this->assertNotNull($return->items->sole()->quarantine);
+        $this->assertSame(2, $fbaInventory->fresh()->available_quantity);
+        $this->assertSame(0, ProductInventory::query()->where('product_id', $product->id)->where('warehouse_id', $company->id)->sum('available_quantity'));
+        $this->assertDatabaseCount('customer_return_inspections', 0);
+        Livewire::actingAs($owner)->test(ViewCustomerReturnPage::class, ['record' => $return->id])
+            ->assertActionVisible('reviewIdentityException')
+            ->callAction('reviewIdentityException', ['item_id' => $return->items->sole()->id,
+                'disposition' => 'retain_in_quarantine', 'actual_custody_quantity' => 1,
+                'review_notes' => 'Owner verified the unrelated returned item remains separately held.'])
+            ->assertHasNoActionErrors();
+        $this->assertSame(CustomerReturnStatus::Completed, $return->fresh()->status);
+        $this->assertSame(0, ProductInventory::query()->where('product_id', $product->id)->where('warehouse_id', $company->id)->sum('available_quantity'));
+        $this->assertDatabaseCount('customer_return_inspections', 0);
+    }
+
+    public function test_marketplace_hold_modes_still_reject_company_receipt_and_direct_mode_rejects_invalid_destination(): void
+    {
+        [$owner, , $marketplace, $company, $inventory, $order] = $this->marketplaceOrder();
+        $service = app(CustomerReturnUnifiedWorkflowService::class);
+        $input = $this->directReturnInput($order, $company);
+        $input['items'][0]['qc_outcome'] = 'pass';
+        foreach ([MarketplaceReturnHandlingMode::HoldNonSellableAtMarketplace, MarketplaceReturnHandlingMode::AutoReturnNonSellableToCompany, null] as $mode) {
+            $order->platform->forceFill(['return_handling_mode' => $mode])->save();
+            try {
+                $service->submit($input, $owner, true, (string) Str::uuid());
+                $this->fail('A forged receipt must not bypass marketplace custody.');
+            } catch (CustomerReturnException) {
+                $this->assertDatabaseCount('customer_returns', 0);
+                $this->assertSame(2, $inventory->fresh()->available_quantity);
+            }
+        }
+        $order->platform->forceFill(['return_handling_mode' => MarketplaceReturnHandlingMode::ReturnDirectlyToCompany])->save();
+        foreach ([$marketplace, Warehouse::factory()->create(['location_type' => InventoryLocationType::Transit]), Warehouse::factory()->create(['status' => false])] as $destination) {
+            $input['receiving_warehouse_id'] = $destination->id;
+            try {
+                $service->submit($input, $owner, true, (string) Str::uuid());
+                $this->fail('Direct returns require an active company warehouse.');
+            } catch (CustomerReturnException) {
+                $this->assertDatabaseCount('customer_returns', 0);
+            }
+        }
+    }
+
+    public function test_direct_company_receipt_and_marketplace_disposition_cannot_double_credit_the_same_return(): void
+    {
+        [$owner, , , $company, $inventory, $order] = $this->marketplaceOrder();
+        $order->platform->forceFill(['return_handling_mode' => MarketplaceReturnHandlingMode::ReturnDirectlyToCompany])->save();
+        $input = $this->directReturnInput($order, $company);
+        $input['physical_received'] = false;
+        $draft = app(CustomerReturnUnifiedWorkflowService::class)->submit($input, $owner, false, (string) Str::uuid());
+        $before = StockMovement::query()->count();
+        try {
+            app(MarketplaceReturnService::class)->disposition($draft->items->sole(), 1, 0, (string) Str::uuid(), $owner);
+            $this->fail('A company receipt must not also credit the marketplace.');
+        } catch (CustomerReturnException) {
+            $this->assertSame($before, StockMovement::query()->count());
+            $this->assertSame(2, $inventory->fresh()->available_quantity);
+        }
+        // A historical disposition must also prevent later company receipt,
+        // even if configuration or a stored receiving destination changed.
+        DB::table('customer_return_marketplace_dispositions')->insert([
+            'customer_return_item_id' => $draft->items->sole()->id, 'result' => 'sellable', 'quantity' => 1,
+            'recorded_by_user_id' => $owner->id, 'disposed_at' => now(), 'posting_key' => (string) Str::uuid(),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        try {
+            app(CustomerReturnService::class)->receive($draft, $owner);
+            $this->fail('An already disposed unit must not be received a second time.');
+        } catch (CustomerReturnException) {
+            $this->assertSame($before, StockMovement::query()->count());
+            $this->assertSame(CustomerReturnStatus::Draft, $draft->fresh()->status);
+        }
+    }
+
+    private function directReturnInput($order, Warehouse $company): array
+    {
+        return ['order_id' => $order->id, 'receiving_warehouse_id' => $company->id, 'physical_received' => true,
+            'items' => [['order_fulfillment_item_id' => $order->fulfillment->items->sole()->id, 'quantity' => 1, 'return_reason' => 'other']]];
+    }
+
+    private function marketplaceOrder(bool $employeeAllocated = false): array
     {
         $owner = User::factory()->create();
         Employee::factory()->for($owner)->role(EmployeeRole::Owner)->create(['email' => $owner->email]);
@@ -1339,6 +1469,14 @@ class MarketplaceReturnWorkflowTest extends TestCase
             'available_quantity' => 5,
             'average_cost' => '100.0000',
         ]);
+        $allocationSources = null;
+        if ($employeeAllocated) {
+            $ledger = app(InventoryAllocationService::class);
+            $ledger->ensureShadowCoverage($inventory, $owner);
+            $holder = $ledger->employeeAccount($owner->employee->id);
+            $ledger->reconcile($inventory, $holder, 5, $owner, 'Disposable employee-owned FBA fulfillment');
+            $allocationSources = [$holder->id => 3];
+        }
         $order = app(SaveAsShippedOrder::class)->handle(new SaveAndReserveOrderData(
             $marketplace->id,
             $platform->id,
@@ -1346,7 +1484,7 @@ class MarketplaceReturnWorkflowTest extends TestCase
             now()->toDateString(),
             $owner->employee->id,
             null,
-            [new OrderItemData($product->id, 3, '500.00')],
+            [new OrderItemData($product->id, 3, '500.00', allocationSources: $allocationSources)],
             (string) Str::uuid(),
         ), $owner)->load('fulfillment.items');
 

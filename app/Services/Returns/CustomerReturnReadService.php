@@ -26,7 +26,7 @@ class CustomerReturnReadService
     {
         $item->loadMissing(['inspections.inspectedBy', 'inspections.damagedStockEvent',
             'removalItems.inspections.inspectedBy', 'removalItems.inspections.damagedStockEvent',
-            'marketplaceDispositions', 'quarantine']);
+            'marketplaceDispositions', 'quarantine', 'customerReturn', 'removalItems.quantityEvents']);
         $inspections = $item->inspections->concat($item->removalItems->flatMap(fn ($line) => $line->inspections))
             ->unique('id')->sortBy('id')->values();
         $passed = (int) $inspections->where('result', CustomerReturnInspectionResult::Sellable)->sum('quantity');
@@ -35,8 +35,29 @@ class CustomerReturnReadService
         $nonSellable = (int) $item->marketplaceDispositions->where('result', MarketplaceDispositionResult::NonSellable)->sum('quantity');
         $resolvedIdentity = $item->quarantine?->status === 'resolved' ? (int) $item->quarantine->expected_quantity : 0;
         $pending = max(0, (int) $item->return_quantity - $passed - $failed - $restocked - $resolvedIdentity);
+        $return = $item->customerReturn;
+        // A partial removal receipt also sets the return's company destination.
+        // Recorded disposition/removal provenance still owns its quantity stages.
+        $marketplace = $item->marketplaceDispositions->isNotEmpty() || $item->removalItems->isNotEmpty()
+            || $return->receiving_warehouse_id === null;
+        $dispatched = (int) $item->removalItems->sum('dispatched_quantity');
+        $received = $marketplace ? (int) $item->removalItems->sum('received_quantity')
+            : ($return->received_at === null ? 0 : (int) $item->return_quantity);
+        $pendingDispatch = (int) $item->removalItems->sum(fn ($line): int => max(0,
+            $line->quantity - $line->dispatched_quantity - (int) $line->quantityEvents->where('event_type', 'cancel')->sum('quantity')));
+        $held = $marketplace ? max(0, $nonSellable - $dispatched) : 0;
+        $inTransit = max(0, $dispatched - $received);
+        $pendingQc = min($pending, max(0, $received - $passed - $failed - $resolvedIdentity));
+        $pendingReceipt = ! $marketplace && $return->received_at === null ? $pending : 0;
+        $unclassified = $marketplace ? max(0, (int) $item->return_quantity - $restocked - $nonSellable - $resolvedIdentity) : 0;
         $status = match (true) {
             $item->quarantine !== null => $resolvedIdentity > 0 ? 'Identity review completed' : 'Wrong / Different Item',
+            $pendingQc > 0 => $passed + $failed > 0 ? 'Partial QC' : 'Pending QC',
+            $inTransit > 0 => 'Removal in transit',
+            $pendingDispatch > 0 => 'Removal pending dispatch',
+            $held > 0 => 'Marketplace-held non-sellable',
+            $unclassified > 0 => 'Pending marketplace receipt / disposition',
+            $pendingReceipt > 0 => 'Pending company receipt',
             $passed + $failed > 0 && $pending > 0 => 'Partial QC',
             $passed > 0 && $failed > 0 => 'Mixed',
             $failed > 0 => 'FAIL',
@@ -47,7 +68,10 @@ class CustomerReturnReadService
 
         return ['inspections' => $inspections, 'passed' => $passed, 'failed' => $failed,
             'marketplace_sellable' => $restocked, 'marketplace_non_sellable' => $nonSellable,
-            'pending' => $pending, 'status' => $status];
+            'pending' => $pending, 'status' => $status,
+            'marketplace_held' => $held, 'removal_pending_dispatch' => $pendingDispatch,
+            'in_transit' => $inTransit, 'pending_qc' => $pendingQc,
+            'pending_receipt' => $pendingReceipt, 'pending_disposition' => $unclassified];
     }
 
     public function returnHandlingGuidance(Warehouse $warehouse): string

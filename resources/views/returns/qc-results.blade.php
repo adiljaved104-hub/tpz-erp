@@ -2,7 +2,7 @@
     $return = $getRecord();
     $allowed = $return && auth()->user() && app(\App\Services\Authorization\CustomerReturnAuthorization::class)
         ->allows(auth()->user(), \App\Enums\CustomerReturnPermission::View, $return);
-    $items = $allowed ? $return->items()->with(['inspections.inspectedBy', 'inspections.damagedStockEvent', 'removalItems.inspections.inspectedBy', 'removalItems.inspections.damagedStockEvent', 'marketplaceDispositions', 'findings.evidence', 'claim', 'quarantine', 'exceptionCases.events.actor', 'exceptionCases.finding.recordedBy'])->get() : collect();
+    $items = $allowed ? $return->items()->with(['inspections.inspectedBy', 'inspections.damagedStockEvent', 'removalItems.inspections.inspectedBy', 'removalItems.inspections.damagedStockEvent', 'removalItems.quantityEvents', 'removalItems.removal.destinationWarehouse', 'marketplaceDispositions', 'findings.evidence', 'claim', 'quarantine', 'exceptionCases.events.actor', 'exceptionCases.finding.recordedBy'])->get() : collect();
     if ($allowed) {
         $return->loadMissing('platform');
     }
@@ -12,6 +12,7 @@
     <div class="space-y-4">
         @forelse ($items as $item)
             @php
+                $item->setRelation('customerReturn', $return);
                 $qc = app(\App\Services\Returns\CustomerReturnReadService::class)->itemQcSummary($item);
                 $inspections = $qc['inspections'];
                 $passed = $qc['passed'];
@@ -44,6 +45,14 @@
                         @if ($qc['pending'] > 0)
                             <p class="text-sm text-gray-600 dark:text-gray-300">Awaiting return processing / QC: {{ $qc['pending'] }} {{ $qc['pending'] === 1 ? 'unit' : 'units' }}.</p>
                         @endif
+                        @foreach (['pending_disposition' => 'Pending marketplace receipt / disposition', 'marketplace_held' => 'Non-sellable held at marketplace', 'removal_pending_dispatch' => 'Of held stock, removal pending dispatch', 'in_transit' => 'Removal in transit', 'pending_receipt' => 'Pending company receipt', 'pending_qc' => 'Received at company, pending QC'] as $key => $label)
+                            @if ($qc[$key] > 0)
+                                <p class="text-sm text-gray-600 dark:text-gray-300">{{ $label }}: {{ $qc[$key] }}.</p>
+                            @endif
+                        @endforeach
+                        @foreach ($item->removalItems->map->removal->unique('id') as $removal)
+                            <p class="text-sm text-gray-600 dark:text-gray-300">{{ $removal->reference }} · Company destination: {{ $removal->destinationWarehouse?->name ?? 'Unavailable' }}.</p>
+                        @endforeach
                     </div>
                     <div class="flex flex-wrap gap-2 text-xs font-medium">
                         <span class="rounded-full bg-gray-100 px-3 py-1 text-gray-800 dark:bg-gray-800 dark:text-gray-100">{{ $result }}</span>

@@ -80,6 +80,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 use Ramsey\Uuid\Uuid;
 use Tests\TestCase;
@@ -1670,6 +1671,31 @@ class MarketplaceReturnWorkflowTest extends TestCase
             ->callMountedAction()->assertHasNoActionErrors();
         $this->assertSame('2026-12-29', app(UserTimezoneResolver::class)->date($return->fresh()->received_at, $owner)->toDateString());
         $this->assertDatabaseHas('product_inventories', ['product_id' => $product->id, 'warehouse_id' => $company->id, 'qc_pending_quantity' => 1]);
+    }
+
+    public function test_local_return_dates_remain_consistent_in_qc_filters_presenters_and_existing_api(): void
+    {
+        [$owner, , $company, , , , $order] = $this->returnDatesFixture();
+        $owner->forceFill(['display_timezone' => 'Asia/Dubai', 'email' => 'return-dates-'.$owner->id.'@techpointzone.com'])->save();
+        $owner->employee->forceFill(['email' => $owner->email])->save();
+        $input = $this->directReturnInput($order, $company);
+        $input += ['return_date' => '2026-12-28', 'received_date' => '2026-12-29'];
+        $return = app(CustomerReturnUnifiedWorkflowService::class)->submit($input, $owner, false, (string) Str::uuid());
+        $queue = app(QcPendingQueueService::class);
+        $rows = $queue->paginate($owner, ['received_from' => '2026-12-29'])->items();
+        $this->assertCount(1, $rows);
+        $this->assertSame($return->id, $rows[0]['customer_return_id']);
+        $this->assertSame('29 Dec 2026, 12:00 AM', $rows[0]['received_at_display']);
+        $this->assertSame([], $queue->paginate($owner, ['received_from' => '2026-12-30'])->items());
+        $this->assertSame(1, $queue->summary($owner, ['received_from' => '2026-12-29'])['units']);
+        try {
+            $queue->paginate($owner, ['received_from' => 'bad-date']);
+            $this->fail('Malformed date filters must be validated.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('received_from', $exception->errors());
+        }
+        Sanctum::actingAs($owner);
+        $this->getJson('/api/mobile/v1/workspace/returns/'.$return->id)->assertOk()->assertJsonPath('data.meta', '2026-12-28');
     }
 
     private function returnDatesFixture(bool $held = false): array

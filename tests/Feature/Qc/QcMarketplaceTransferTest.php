@@ -1362,6 +1362,27 @@ class QcMarketplaceTransferTest extends TestCase
         $this->assertDatabaseCount('qc_order_assignments', 0);
     }
 
+    public function test_marketplace_held_orders_do_not_block_technician_dispatch_queue_or_expose_exempt_details(): void
+    {
+        [, $staff] = $this->marketplaceSalesFixture();
+        $held = app(SaveAndReserveOrder::class)->handle($this->marketplaceSalesData(1), $staff);
+        $company = $this->orderItem()->order;
+        $technician = $this->responsibilityUser(EmployeeRole::Technician);
+        Sanctum::actingAs($technician);
+        $dispatch = app(RenewedQcDispatchService::class);
+        $this->assertSame([$company->id], $dispatch->queueQuery($technician)->pluck('id')->all());
+        $this->getJson('/api/mobile/v1/workspace/qc/dispatch')->assertOk()->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.order_id', $company->id)->assertJsonMissingPath('data.0.cost_price');
+        $this->getJson('/api/mobile/v1/workspace/qc/orders/'.$held->id)->assertForbidden();
+        $this->getJson('/api/mobile/v1/workspace/qc')->assertOk()->assertJsonPath('data.reserved_orders', 1)
+            ->assertJsonPath('data.qc_reserved_order_demand.units_needed', 1);
+        // The same source is not exempt when no longer active; SQL and policy
+        // must both retain it for QC rather than silently widening the exemption.
+        $this->marketplace->forceFill(['status' => false])->save();
+        $this->assertEqualsCanonicalizing([$company->id, $held->id], $dispatch->queueQuery($technician)->pluck('id')->all());
+        $this->assertTrue(app(RenewedQcRequirement::class)->orderHasRequiredLine($held->fresh()));
+    }
+
     private function marketplaceSalesFixture(): array
     {
         $this->marketplace->marketplacePlatform->forceFill(['name' => 'Noon Renewed'])->save();

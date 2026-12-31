@@ -1,7 +1,7 @@
 {
   "version": 1,
   "reason": "Correct return QC display across direct and marketplace-removal inspections, retain saved platform return modes, and remove repeat sales QC for Renewed sellable stock already held at the matching active marketplace fulfilment source. Company warehouse and Web Sales QC requirements remain unchanged.",
-  "validation": "Focused return tests passed (5 tests/70 assertions); marketplace-held sales tests cover direct/reserved shipment, retry idempotency, ownership, unsafe source QC, matching source and both sales entry forms. Existing company QC/demand regressions passed (3 tests/14 assertions). Require locked Pint and mandatory current-base ERP CI; reuse unaffected PR391 validation.",
+  "validation": "Focused return tests passed (5 tests/70 assertions); marketplace-held sales tests cover direct/reserved shipment, retry idempotency, ownership, unsafe source QC, matching source and both sales entry forms. Existing company QC/demand regressions passed (3 tests/14 assertions). Require locked Pint and mandatory current-base ERP CI; reuse unaffected PR391 validation. Review correction: technician dispatch pagination excludes matching marketplace-held orders; focused API regression passed (1 test/11 assertions), keeping unrelated company orders accessible and exempt detail unauthorized. Require mandatory CI on the final amended head.",
   "recovery": "No migrations, dependencies, assets, platform-policy edits or historical data corrections. Existing transactional stock, allocation, permission and failed-QC checks remain enforced. Staging preparation only; release requires separate Owner approval, exact refs, exclusive window, fresh verified paired backup and private recovery verification. No Main deployment or other-session contact.",
   "files": {
     "app/Services/Orders/OrderService.php": {
@@ -17,7 +17,7 @@
     "tests/Feature/Qc/QcMarketplaceTransferTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "a98fa7470e19a7b6795bf7c6dc09cc1d0d2f4352201721ed5da9f255049f4098"
+      "sha256": "745a43865406b62dc0f9fdd695f2fa67d625d2a233e556225e9413149c5a80ed"
     },
     "tests/Feature/Returns/MarketplaceReturnWorkflowTest.php": {
       "kind": "protected",

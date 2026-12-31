@@ -1,13 +1,23 @@
 {
   "version": 1,
-  "reason": "Correct customer-return QC display by combining direct and marketplace-removal inspections once, keeping marketplace disposition separate from physical QC, and showing mode-aware return-location/identity guidance without changing saved platform policy.",
-  "validation": "Focused tests cover partial/complete removal QC, duplicate inspection links, restock-only marketplace returns, all three saved return-handling modes, auto-return physical receipt gates and reviewed direct-company identity custody. Require locked Pint and mandatory ERP CI; reuse PR391 stock, ownership, authorization and recovery evidence.",
-  "recovery": "Read-only display/guidance correction: no migrations, dependencies, assets, inventory/refund posting or platform-setting changes. Protected Staging preparation only, followed by separately approved guarded release with exact refs, exclusive window, fresh verified paired backup and retained recovery safeguards. No Main deployment or other-session contact.",
+  "reason": "Correct return QC display across direct and marketplace-removal inspections, retain saved platform return modes, and remove repeat sales QC for Renewed sellable stock already held at the matching active marketplace fulfilment source. Company warehouse and Web Sales QC requirements remain unchanged.",
+  "validation": "Focused return tests passed (5 tests/70 assertions); marketplace-held sales tests cover direct/reserved shipment, retry idempotency, ownership, unsafe source QC, matching source and both sales entry forms. Existing company QC/demand regressions passed (3 tests/14 assertions). Require locked Pint and mandatory current-base ERP CI; reuse unaffected PR391 validation.",
+  "recovery": "No migrations, dependencies, assets, platform-policy edits or historical data corrections. Existing transactional stock, allocation, permission and failed-QC checks remain enforced. Staging preparation only; release requires separate Owner approval, exact refs, exclusive window, fresh verified paired backup and private recovery verification. No Main deployment or other-session contact.",
   "files": {
+    "app/Services/Orders/OrderService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "780f29c72d78d37bc41d22f20932efac7a10d4808f3e222c8a04c47c0abb1347"
+    },
     "app/Services/Returns/CustomerReturnReadService.php": {
       "kind": "protected",
       "status": "M",
       "sha256": "ea0bd31a38ee7b1e3ab62b3740fb37b4fe68a3d62fd5b0e47982ac0b77c6c147"
+    },
+    "tests/Feature/Qc/QcMarketplaceTransferTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "a98fa7470e19a7b6795bf7c6dc09cc1d0d2f4352201721ed5da9f255049f4098"
     },
     "tests/Feature/Returns/MarketplaceReturnWorkflowTest.php": {
       "kind": "protected",

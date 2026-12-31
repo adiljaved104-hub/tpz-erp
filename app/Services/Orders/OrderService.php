@@ -574,8 +574,9 @@ class OrderService
         $upgradePlans = $this->upgradePlanning->plans($data->items);
         $year = (int) substr($validated['order_date'], 0, 4);
         $qcRequirement = app(RenewedQcRequirement::class);
-        if (Product::query()->whereKey(collect($data->items)->pluck('productId'))->get(['condition'])
-            ->contains(fn (Product $product): bool => $qcRequirement->conditionRequires($product->condition))) {
+        if (! $qcRequirement->isMarketplaceHeldStock(Warehouse::query()->find($data->warehouseId), $data->platformId, $data->webSalesChannel !== null)
+            && Product::query()->whereKey(collect($data->items)->pluck('productId'))->get(['condition'])
+                ->contains(fn (Product $product): bool => $qcRequirement->conditionRequires($product->condition))) {
             throw ValidationException::withMessages(['items' => 'Renewed products must be reserved first, then scanned and shipped through QC Pending Dispatch.']);
         }
         $orderReference = $this->references->nextSalesOrderReference($year);
@@ -619,8 +620,12 @@ class OrderService
                     ->with('brandRelation')
                     ->whereKey(collect($data->items)->pluck('productId')->sort()->values())
                     ->lockForUpdate()->get()->keyBy('id');
-                if ($products->contains(fn (Product $product): bool => app(RenewedQcRequirement::class)->conditionRequires($product->condition))) {
+                if (! app(RenewedQcRequirement::class)->isMarketplaceHeldStock($warehouse, $platform?->id, $data->webSalesChannel !== null)
+                    && $products->contains(fn (Product $product): bool => app(RenewedQcRequirement::class)->conditionRequires($product->condition))) {
                     throw ValidationException::withMessages(['items' => 'Renewed products must be reserved first, then scanned and shipped through QC Pending Dispatch.']);
+                }
+                if (app(RenewedQcRequirement::class)->isMarketplaceHeldStock($warehouse, $platform?->id, $data->webSalesChannel !== null)) {
+                    app(RenewedQcRequirement::class)->assertMarketplaceSourceSafe($warehouse, $products);
                 }
                 $inventories = ProductInventory::query()
                     ->where('warehouse_id', $warehouse->id)
@@ -915,6 +920,7 @@ class OrderService
                     }
                 }
 
+                $order->setRelation('warehouse', $warehouse);
                 $qcReadiness = app(RenewedQcDispatchService::class)->assertCanShip($order, $actor, directOverride: $qcOverride !== null);
                 $this->upgrades->lockFulfillmentInventories($order->setRelation('items', $items));
 

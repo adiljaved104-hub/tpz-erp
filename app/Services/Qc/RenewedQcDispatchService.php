@@ -112,6 +112,7 @@ class RenewedQcDispatchService
     public function readiness(Order $order, ?Collection $items = null, bool $locked = false): array
     {
         $items ??= $this->items($order);
+        $items->each(fn (OrderItem $item) => $item->setRelation('order', $order));
         $lines = [];
         $seen = [];
         foreach ($items as $item) {
@@ -170,8 +171,12 @@ class RenewedQcDispatchService
             ->get()
             ->groupBy('order_item_id');
         foreach ($items as $item) {
+            $item->setRelation('order', $order);
             $item->setRelation('product', $products[$item->product_id]);
             $item->setRelation('qcBypassReservationAllocations', $bypassAllocations->get($item->id, collect()));
+        }
+        if (app(RenewedQcRequirement::class)->isMarketplaceHeldOrder($order)) {
+            app(RenewedQcRequirement::class)->assertMarketplaceSourceSafe($order->warehouse, $products);
         }
         if ($directOverride && ! $items->contains(fn (OrderItem $item): bool => $this->requiresQc($item))) {
             throw ValidationException::withMessages(['qc' => 'Direct Ship — QC Override is only available for Renewed Sales Orders.']);

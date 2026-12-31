@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "reason": "Show the authorized original fulfillment warehouse and sales platform on every customer-return route, and distinguish marketplace-held non-sellable, removal dispatch/transit, company receipt and actual pending QC. Correct only presentation gaps demonstrated in final Staging policy tests; no stock posting, routing, ownership, permission or financial rule changes.",
-  "validation": "Reuse accepted PR391-393 implementation and validation. Live Staging four-scenario reconciliation passed: Hold mixed return, Auto partial removal with mixed company QC, Direct company receipt, and company-fulfilled marketplace channel. Verify focused context/stage regressions, locked Pint and mandatory current-base ERP CI. Existing operational rows, movement history, platform settings, original allocations and AED100 fixture costs were preserved.",
+  "reason": "Show the authorized original fulfillment warehouse and sales platform on every customer-return route, and distinguish marketplace-held non-sellable, removal dispatch/transit, company receipt and actual pending QC. Correct only presentation gaps demonstrated in final Staging policy tests; no stock posting, routing, ownership, permission or financial rule changes. Preserve return-wide marketplace provenance for undispositioned siblings after a partial removal receipt, and exclude quarantined expected SKUs from actual company QC quantities.",
+  "validation": "Reuse accepted PR391-393 implementation and validation. Live Staging four-scenario reconciliation passed: Hold mixed return, Auto partial removal with mixed company QC, Direct company receipt, and company-fulfilled marketplace channel. Verify focused context/stage regressions, locked Pint and mandatory current-base ERP CI. Existing operational rows, movement history, platform settings, original allocations and AED100 fixture costs were preserved. Two targeted review findings corrected: sibling provenance and unresolved/resolved identity quarantine. Four affected regressions passed (48 assertions); no stock service changes.",
   "recovery": "No migrations, dependencies, assets or data backfill. Prepare one protected Staging correction only; deployment requires separate Owner approval, exact release fences, exclusive window, fresh paired backup and existing private recovery safeguards. Main is unchanged and no other session is contacted.",
   "files": {
     "app/Services/Returns/CustomerReturnReadService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "e854098c38e0b0eb58040ad5dfdbc8ebf7ff9400ed6d71e57b363e3dbdefe16a"
+      "sha256": "5a1d7d6001be391f3ae4629f160334dbf16075d104696ff51bd35e0a256a9ec5"
     },
     "tests/Feature/Returns/MarketplaceReturnWorkflowTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "a97e5c67f4cafff86ac43778f5acb89a2ad3f76a65ceddabfe6686a6fa9e94b2"
+      "sha256": "799c21844bfe1693f09177231005db2cd8e6a4ae9124f02c3292d763d34304a2"
     }
   }
 }

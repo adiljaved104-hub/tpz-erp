@@ -1384,13 +1384,15 @@ class MarketplaceReturnWorkflowTest extends TestCase
         $this->assertDatabaseCount('customer_return_inspections', 0);
         Livewire::actingAs($owner)->test(ViewCustomerReturnPage::class, ['record' => $return->id])
             ->assertActionVisible('reviewIdentityException')
+            ->assertDontSee('Received at company, pending QC:')
             ->assertDontSee('Marketplace identity hold')
             ->callAction('reviewIdentityException', ['item_id' => $return->items->sole()->id,
                 'disposition' => 'retain_in_quarantine', 'actual_custody_quantity' => 1,
                 'review_notes' => 'Owner verified the unrelated returned item remains separately held.'])
             ->assertHasNoActionErrors();
         Livewire::actingAs($owner)->test(ViewCustomerReturnPage::class, ['record' => $return->id])
-            ->assertSee('Identity review completed')->assertDontSee('Marketplace identity hold');
+            ->assertSee('Identity review completed')->assertDontSee('Marketplace identity hold')
+            ->assertDontSee('Received at company, pending QC:');
         $this->assertSame(CustomerReturnStatus::Completed, $return->fresh()->status);
         $this->assertSame(0, ProductInventory::query()->where('product_id', $product->id)->where('warehouse_id', $company->id)->sum('available_quantity'));
         $this->assertDatabaseCount('customer_return_inspections', 0);
@@ -1584,6 +1586,52 @@ class MarketplaceReturnWorkflowTest extends TestCase
         $before = StockMovement::count();
         $summary = app(CustomerReturnReadService::class)->itemQcSummary($item->fresh());
         $this->assertSame(['Marketplace-held non-sellable', 2, 0, 0], [$summary['status'], $summary['marketplace_held'], $summary['removal_pending_dispatch'], $summary['pending_qc']]);
+        $this->assertSame($before, StockMovement::count());
+    }
+
+    public function test_sibling_removal_receipt_does_not_receive_undispositioned_marketplace_items(): void
+    {
+        [$owner, $first, $marketplace, $company, , $existingOrder] = $this->marketplaceOrder();
+        $second = Product::factory()->create();
+        ProductInventory::factory()->create(['product_id' => $second->id, 'warehouse_id' => $marketplace->id, 'available_quantity' => 1, 'average_cost' => '100.0000']);
+        $order = app(SaveAsShippedOrder::class)->handle(new SaveAndReserveOrderData(
+            $marketplace->id, $existingOrder->marketplace_platform_id, 'MULTI-ITEM-MARKETPLACE', today()->toDateString(),
+            $owner->employee->id, null, [new OrderItemData($first->id, 1, '500.00'), new OrderItemData($second->id, 1, '500.00')], (string) Str::uuid(),
+        ), $owner)->load('fulfillment.items');
+        $return = app(CreateCustomerReturn::class)->handle(new CreateCustomerReturnData($order->id, null,
+            $order->fulfillment->items->map(fn ($line): array => ['order_fulfillment_item_id' => $line->id, 'quantity' => 1, 'return_reason' => 'other'])->all(), (string) Str::uuid()), $owner);
+        $firstItem = $return->items->firstWhere('product_id', $first->id);
+        $secondItem = $return->items->firstWhere('product_id', $second->id);
+        $service = app(MarketplaceReturnService::class);
+        $service->disposition($firstItem, 0, 1, (string) Str::uuid(), $owner);
+        $removal = $service->requestRemoval($firstItem, 1, $company->id, (string) Str::uuid(), $owner);
+        $service->dispatch($removal, (string) Str::uuid(), $owner);
+        $service->receive($removal->fresh(), (string) Str::uuid(), $owner);
+        $this->assertSame($company->id, $return->fresh()->receiving_warehouse_id);
+        $before = StockMovement::count();
+        $reader = app(CustomerReturnReadService::class);
+        $sibling = $reader->itemQcSummary($secondItem->fresh());
+        $this->assertSame(['Pending marketplace receipt / disposition', 1, 0, 0], [$sibling['status'], $sibling['pending_disposition'], $sibling['pending_qc'], $sibling['pending_receipt']]);
+        $this->assertSame(1, $reader->itemQcSummary($firstItem->fresh())['pending_qc']);
+        Livewire::actingAs($owner)->test(ViewCustomerReturnPage::class, ['record' => $return->id])
+            ->assertSee('Pending marketplace receipt / disposition: 1.');
+        $this->assertSame(0, ProductInventory::where('product_id', $second->id)->where('warehouse_id', $company->id)->sum('qc_pending_quantity'));
+        $this->assertSame($before, StockMovement::count());
+    }
+
+    public function test_received_empty_package_never_appears_as_expected_sku_pending_qc(): void
+    {
+        [$owner, $product, , $company, , $order] = $this->marketplaceOrder();
+        $order->platform->forceFill(['return_handling_mode' => MarketplaceReturnHandlingMode::ReturnDirectlyToCompany])->save();
+        $input = $this->directReturnInput($order, $company);
+        $input['items'][0] += ['qc_outcome' => 'quarantine', 'problem_type' => 'empty_package', 'actual_custody_quantity' => 0];
+        $return = app(CustomerReturnUnifiedWorkflowService::class)->submit($input, $owner, true, (string) Str::uuid());
+        $before = StockMovement::count();
+        $summary = app(CustomerReturnReadService::class)->itemQcSummary($return->items->sole()->fresh());
+        $this->assertSame(['Wrong / Different Item', 0, 0], [$summary['status'], $summary['pending_qc'], $summary['pending_receipt']]);
+        Livewire::actingAs($owner)->test(ViewCustomerReturnPage::class, ['record' => $return->id])
+            ->assertSee('Wrong / Different Item')->assertDontSee('Received at company, pending QC:');
+        $this->assertSame(0, ProductInventory::where('product_id', $product->id)->where('warehouse_id', $company->id)->sum('qc_pending_quantity'));
         $this->assertSame($before, StockMovement::count());
     }
 

@@ -5,6 +5,7 @@
     $items = $allowed ? $return->items()->with(['inspections.inspectedBy', 'inspections.damagedStockEvent', 'removalItems.inspections.inspectedBy', 'removalItems.inspections.damagedStockEvent', 'removalItems.quantityEvents', 'removalItems.removal.destinationWarehouse', 'marketplaceDispositions', 'findings.evidence', 'claim', 'quarantine', 'exceptionCases.events.actor', 'exceptionCases.finding.recordedBy'])->get() : collect();
     if ($allowed) {
         $return->loadMissing('platform');
+        $return->setRelation('items', $items);
     }
 @endphp
 

@@ -2,6 +2,7 @@
 
 namespace App\Services\Qc;
 
+use App\Enums\InventoryLocationType;
 use App\Enums\OrderPermission;
 use App\Enums\OrderStatus;
 use App\Enums\ProductCondition;
@@ -98,6 +99,14 @@ class RenewedQcDispatchService
         $this->authorizeQueue($actor);
         $query = Order::query()->where('status', OrderStatus::Reserved->value)
             ->whereHas('items.product', fn ($q) => $q->where('condition', ProductCondition::Renewed->value))
+            // Keep SQL pagination consistent with the per-order QC authorization:
+            // already-held marketplace sales do not belong in the repeat-QC queue.
+            ->where(fn (Builder $query) => $query->whereNotNull('web_sales_channel')
+                ->orWhereNull('marketplace_platform_id')
+                ->orWhereDoesntHave('warehouse', fn (Builder $warehouse) => $warehouse
+                    ->where('status', true)
+                    ->where('location_type', InventoryLocationType::MarketplaceFulfilment->value)
+                    ->whereColumn('warehouses.marketplace_platform_id', 'orders.marketplace_platform_id')))
             ->with(['warehouse', 'platform'])->orderBy('order_date')->orderBy('id');
         app(OrderResponsibilityScopeService::class)->applyOrders($query, $actor);
 
@@ -112,6 +121,7 @@ class RenewedQcDispatchService
     public function readiness(Order $order, ?Collection $items = null, bool $locked = false): array
     {
         $items ??= $this->items($order);
+        $items->each(fn (OrderItem $item) => $item->setRelation('order', $order));
         $lines = [];
         $seen = [];
         foreach ($items as $item) {
@@ -170,8 +180,12 @@ class RenewedQcDispatchService
             ->get()
             ->groupBy('order_item_id');
         foreach ($items as $item) {
+            $item->setRelation('order', $order);
             $item->setRelation('product', $products[$item->product_id]);
             $item->setRelation('qcBypassReservationAllocations', $bypassAllocations->get($item->id, collect()));
+        }
+        if (app(RenewedQcRequirement::class)->isMarketplaceHeldOrder($order)) {
+            app(RenewedQcRequirement::class)->assertMarketplaceSourceSafe($order->warehouse, $products);
         }
         if ($directOverride && ! $items->contains(fn (OrderItem $item): bool => $this->requiresQc($item))) {
             throw ValidationException::withMessages(['qc' => 'Direct Ship — QC Override is only available for Renewed Sales Orders.']);

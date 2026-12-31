@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Qc;
 
+use App\Actions\Orders\FulfillOrder;
 use App\Actions\Orders\SaveAndReserveOrder;
+use App\Actions\Orders\SaveAsShippedOrder;
 use App\Actions\StockTransfers\CancelStockTransfer;
 use App\Actions\StockTransfers\CreateStockTransfer;
 use App\Actions\StockTransfers\DispatchStockTransfer;
@@ -16,7 +18,10 @@ use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryLocationType;
 use App\Enums\InventoryPermission;
+use App\Enums\OrderPermission;
+use App\Enums\OrderStatus;
 use App\Enums\ProductCondition;
+use App\Enums\QcInspectionStatus;
 use App\Enums\QcPermission;
 use App\Enums\StockMovementType;
 use App\Enums\StockTransferPermission;
@@ -25,6 +30,9 @@ use App\Exceptions\InsufficientInventoryException;
 use App\Exceptions\InvalidStockTransferTransitionException;
 use App\Exceptions\InventoryInvariantException;
 use App\Filament\Pages\InventoryWorkspace;
+use App\Filament\Pages\SalesWorkspace;
+use App\Filament\Resources\Orders\Pages\CreateOrder;
+use App\Filament\Resources\Orders\Schemas\OrderForm;
 use App\Filament\Resources\QcInspections\Widgets\QcProgress;
 use App\Filament\Resources\StockTransfers\Pages\ViewStockTransfer;
 use App\Livewire\Workspaces\Records\EmbeddedViewStockTransfer;
@@ -43,9 +51,11 @@ use App\Models\StockTransfer;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Authorization\EmployeePermissionOverrideService;
+use App\Services\Authorization\OrderAuthorization;
 use App\Services\Authorization\QcAuthorization;
 use App\Services\Authorization\StockTransferAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
+use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\Qc\QcAvailableCertificateService;
 use App\Services\Qc\QcDocumentService;
 use App\Services\Qc\QcEvidenceService;
@@ -57,6 +67,8 @@ use App\Services\Qc\QcOrderDemandService;
 use App\Services\Qc\QcStockTransferAssignmentService;
 use App\Services\Qc\QcStockTransferReadinessService;
 use App\Services\Qc\QcTransferDemandService;
+use App\Services\Qc\RenewedQcDispatchService;
+use App\Services\Qc\RenewedQcRequirement;
 use App\Services\StockTransfers\StockTransferAdvancedService;
 use App\Services\StockTransfers\StockTransferReservationService;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -1205,6 +1217,197 @@ class QcMarketplaceTransferTest extends TestCase
             ->callMountedAction()->assertHasNoActionErrors();
         $this->assertSame(10, $inventory->fresh()->reserved_quantity);
         $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $staffHolder->id, 'allocated_quantity' => 10, 'reserved_quantity' => 10]);
+    }
+
+    public function test_marketplace_held_renewed_sales_ship_without_repeat_qc_and_preserve_employee_ownership(): void
+    {
+        [$inventory, $staff, $holder] = $this->marketplaceSalesFixture();
+        $data = $this->marketplaceSalesData(2);
+        $auth = app(OrderAuthorization::class);
+        $this->assertFalse($auth->allows($staff, OrderPermission::RenewedDirectShip));
+        $this->assertFalse(app(QcAuthorization::class)->allows($staff, QcPermission::ShipDispatch));
+        $shipped = app(SaveAsShippedOrder::class)->handle($data, $staff);
+        $retry = app(SaveAsShippedOrder::class)->handle($data, $staff);
+        $this->assertSame($shipped->id, $retry->id);
+        $this->assertSame(OrderStatus::Fulfilled, $shipped->status);
+        $this->assertSame(3, $inventory->fresh()->available_quantity);
+        $this->assertSame('125.0000', $inventory->fresh()->average_cost);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 3, 'reserved_quantity' => 0]);
+        $this->assertDatabaseCount('order_fulfillments', 1);
+        $this->assertDatabaseCount('stock_movements', 1);
+        $this->assertDatabaseCount('qc_inspections', 0);
+        $this->assertDatabaseCount('qc_order_assignments', 0);
+        $this->assertDatabaseCount('qc_bypass_release_reservation_allocations', 0);
+        $this->assertFalse(ActivityLog::query()->where('event', 'order.platform_renewed_direct_shipped_qc_override')->exists());
+        $this->assertSame('not_required', app(RenewedQcDispatchService::class)->presentation($shipped, $staff)['status']);
+    }
+
+    public function test_marketplace_held_renewed_reservations_use_normal_fulfillment_without_qc_permissions(): void
+    {
+        [$inventory, $staff, $holder] = $this->marketplaceSalesFixture();
+        $order = app(SaveAndReserveOrder::class)->handle($this->marketplaceSalesData(2), $staff);
+        $this->assertSame(2, $inventory->fresh()->reserved_quantity);
+        $dispatch = app(RenewedQcDispatchService::class);
+        $this->assertSame(0, $dispatch->readiness($order)['required']);
+        $key = (string) Str::uuid();
+        $shipped = app(FulfillOrder::class)->handle($order, $key, $staff);
+        $retry = app(FulfillOrder::class)->handle($order, $key, $staff);
+        $this->assertSame($shipped->id, $retry->id);
+        $this->assertSame(3, $inventory->fresh()->available_quantity);
+        $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 3, 'reserved_quantity' => 0]);
+        $this->assertDatabaseCount('stock_movements', 2);
+        $this->assertSame(1, StockMovement::query()->where('movement_type', StockMovementType::OrderFulfillment)->count());
+        $this->assertDatabaseCount('qc_inspections', 0);
+    }
+
+    public function test_marketplace_held_renewed_sales_still_block_unresolved_source_qc_on_both_shipping_paths(): void
+    {
+        [$inventory, $staff] = $this->marketplaceSalesFixture();
+        $reserved = app(SaveAndReserveOrder::class)->handle($this->marketplaceSalesData(1), $staff);
+        $inspection = app(QcInspectionService::class)->start([
+            'product_id' => $this->product->id, 'warehouse_id' => $this->marketplace->id,
+            'serial' => 'NOON-SOURCE-PENDING', 'features' => [], 'idempotency_key' => (string) Str::uuid(),
+        ], $this->owner);
+        $movementsBefore = StockMovement::query()->count();
+        foreach ([QcInspectionStatus::Pending, QcInspectionStatus::InProgress, QcInspectionStatus::Rework] as $status) {
+            $inspection->forceFill(['status' => $status])->save();
+            $this->reject(fn () => app(SaveAsShippedOrder::class)->handle($this->marketplaceSalesData(1), $staff), 'items');
+            $this->reject(fn () => app(FulfillOrder::class)->handle($reserved, (string) Str::uuid(), $staff), 'items');
+        }
+        $this->assertSame(5, $inventory->fresh()->available_quantity);
+        $this->assertSame(1, $inventory->fresh()->reserved_quantity);
+        $this->assertDatabaseCount('order_fulfillments', 0);
+        $this->assertDatabaseCount('stock_movements', $movementsBefore);
+    }
+
+    public function test_marketplace_held_rule_does_not_exempt_company_web_mismatched_or_inactive_sources(): void
+    {
+        $this->marketplaceSalesFixture();
+        $policy = app(RenewedQcRequirement::class);
+        $platformId = $this->marketplace->marketplace_platform_id;
+        $this->assertTrue($policy->isMarketplaceHeldStock($this->marketplace, $platformId));
+        $this->assertFalse($policy->isMarketplaceHeldStock($this->source, $platformId));
+        $this->assertFalse($policy->isMarketplaceHeldStock($this->marketplace, $platformId + 100));
+        $this->assertFalse($policy->isMarketplaceHeldStock($this->marketplace, null));
+        $this->assertFalse($policy->isMarketplaceHeldStock($this->marketplace, $platformId, true));
+        $this->assertFalse($policy->isMarketplaceHeldStock((clone $this->marketplace)->forceFill(['status' => false]), $platformId));
+        $this->assertFalse($policy->isMarketplaceHeldStock((clone $this->marketplace)->forceFill(['location_type' => InventoryLocationType::Transit]), $platformId));
+        $state = ['items' => [['product_id' => $this->product->id]], 'warehouse_id' => $this->marketplace->id, 'marketplace_platform_id' => $platformId];
+        $this->assertFalse(OrderForm::requiresCompanyQc($state));
+        $this->assertFalse(OrderForm::eligibleQcOverride($state, $this->owner));
+        $this->assertTrue(OrderForm::requiresCompanyQc(array_replace($state, ['warehouse_id' => $this->source->id])));
+        $data = $this->marketplaceSalesData(1, $this->source->id);
+        $this->reject(fn () => app(SaveAsShippedOrder::class)->handle($data, $this->owner), 'items');
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_marketplace_held_sales_cannot_consume_another_employees_allocation(): void
+    {
+        [$inventory, $staff, $holder] = $this->marketplaceSalesFixture();
+        $other = $this->responsibilityUser(EmployeeRole::Staff);
+        $ledger = app(InventoryAllocationService::class);
+        DB::transaction(fn () => $ledger->transferExact($inventory, $holder, $ledger->employeeAccount($other->employee->id), 5, $this->owner, $inventory, reason: 'Disposable allocation owner transfer'));
+        try {
+            app(SaveAsShippedOrder::class)->handle($this->marketplaceSalesData(1), $staff);
+            $this->fail('Another employee cannot consume held marketplace stock.');
+        } catch (ValidationException|InsufficientInventoryException|InventoryInvariantException $exception) {
+            $this->assertNotEmpty($exception->getMessage());
+        }
+        $this->assertSame(5, $inventory->fresh()->available_quantity);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_marketplace_held_sales_form_and_workspace_offer_normal_shipment_and_keep_confirmation_required(): void
+    {
+        [$inventory, $staff] = $this->marketplaceSalesFixture();
+        $this->actingAs($staff);
+        $this->withoutVite();
+        app(NavigationPreferenceService::class)->setWorkspaceMode($staff, true);
+        $data = ['marketplace_platform_id' => $this->marketplace->marketplace_platform_id, 'warehouse_id' => $this->marketplace->id,
+            'external_order_number' => 'NOON-UI-'.Str::uuid(), 'order_date' => today()->toDateString(),
+            'handled_by_employee_id' => $staff->employee->id, 'idempotency_key' => (string) Str::uuid(),
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1, 'selling_price' => '500.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000']]];
+        $form = Livewire::test(CreateOrder::class)->fillForm($data)
+            ->assertFormFieldVisible('confirm_physical_shipment')->assertFormFieldHidden('qc_override_reason');
+        $normal = ['name' => 'saveAsShipped', 'context' => ['schemaComponent' => 'content.form-actions']];
+        $form->assertActionVisible($normal)->assertDontSee('Save as Shipped (QC Override)');
+        $items = $data['items'];
+        unset($data['items']);
+        $popup = Livewire::test(SalesWorkspace::class)->mountAction('createSalesOrder')->fillForm($data)
+            ->set('mountedActions.0.data.items', ['noon-line' => $items[0]])
+            ->set('mountedActions.0.data.confirm_physical_shipment', false)
+            ->callMountedAction(arguments: ['mode' => 'shipped'])
+            ->assertActionMounted('createSalesOrder')->assertHasActionErrors(['confirm_physical_shipment']);
+        $this->assertSame(5, $inventory->fresh()->available_quantity);
+        $popup->set('mountedActions.0.data.confirm_physical_shipment', true)->callMountedAction(arguments: ['mode' => 'shipped'])
+            ->assertHasNoActionErrors()->assertNotified('Sales Order created and shipped');
+        $this->assertSame(4, $inventory->fresh()->available_quantity);
+        $this->assertDatabaseCount('order_fulfillments', 1);
+        $this->assertDatabaseCount('qc_inspections', 0);
+    }
+
+    public function test_marketplace_held_completed_qc_and_unrelated_company_inspection_do_not_require_repeat_qc(): void
+    {
+        [$inventory, $staff] = $this->marketplaceSalesFixture();
+        app(QcInspectionService::class)->start([
+            'product_id' => $this->product->id, 'warehouse_id' => $this->source->id,
+            'serial' => 'UNRELATED-COMPANY-QC', 'features' => [], 'idempotency_key' => (string) Str::uuid(),
+        ], $this->owner);
+        $this->certify('COMPLETED-MARKETPLACE-QC', ['warehouse_id' => $this->marketplace->id]);
+        $order = app(SaveAsShippedOrder::class)->handle($this->marketplaceSalesData(1), $staff);
+        $this->assertSame(OrderStatus::Fulfilled, $order->status);
+        $this->assertSame(4, $inventory->fresh()->available_quantity);
+        $this->assertDatabaseCount('qc_inspections', 2);
+        $this->assertDatabaseCount('qc_order_assignments', 0);
+    }
+
+    public function test_marketplace_held_orders_do_not_block_technician_dispatch_queue_or_expose_exempt_details(): void
+    {
+        [, $staff] = $this->marketplaceSalesFixture();
+        $held = app(SaveAndReserveOrder::class)->handle($this->marketplaceSalesData(1), $staff);
+        $company = $this->orderItem()->order;
+        $technician = $this->responsibilityUser(EmployeeRole::Technician);
+        Sanctum::actingAs($technician);
+        $dispatch = app(RenewedQcDispatchService::class);
+        $this->assertSame([$company->id], $dispatch->queueQuery($technician)->pluck('id')->all());
+        $this->getJson('/api/mobile/v1/workspace/qc/dispatch')->assertOk()->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.order_id', $company->id)->assertJsonMissingPath('data.0.cost_price');
+        $this->getJson('/api/mobile/v1/workspace/qc/orders/'.$held->id)->assertForbidden();
+        $this->getJson('/api/mobile/v1/workspace/qc')->assertOk()->assertJsonPath('data.reserved_orders', 1)
+            ->assertJsonPath('data.qc_reserved_order_demand.units_needed', 1);
+        // The same source is not exempt when no longer active; SQL and policy
+        // must both retain it for QC rather than silently widening the exemption.
+        $this->marketplace->forceFill(['status' => false])->save();
+        $this->assertEqualsCanonicalizing([$company->id, $held->id], $dispatch->queueQuery($technician)->pluck('id')->all());
+        $this->assertTrue(app(RenewedQcRequirement::class)->orderHasRequiredLine($held->fresh()));
+    }
+
+    private function marketplaceSalesFixture(): array
+    {
+        $this->marketplace->marketplacePlatform->forceFill(['name' => 'Noon Renewed'])->save();
+        $inventory = ProductInventory::factory()->create(['product_id' => $this->product->id, 'warehouse_id' => $this->marketplace->id, 'available_quantity' => 5, 'reserved_quantity' => 0, 'average_cost' => '125.0000']);
+        $staff = $this->responsibilityUser(EmployeeRole::Staff);
+        $this->grantInventoryResponsibility($staff->employee, $inventory, $this->owner, $this->marketplace->marketplace_platform_id);
+        $ledger = app(InventoryAllocationService::class);
+        $ledger->ensureShadowCoverage($inventory, $this->owner);
+        $holder = $ledger->employeeAccount($staff->employee->id);
+        $ledger->reconcile($inventory, $holder, 5, $this->owner, 'Disposable marketplace-held Renewed sales fixture');
+        foreach ([OrderPermission::View, OrderPermission::Create, OrderPermission::Reserve, OrderPermission::Fulfill, OrderPermission::EditSellingPrice] as $permission) {
+            app(EmployeePermissionOverrideService::class)->change($staff->employee, $permission->value, EmployeePermissionEffect::Allow, 'Disposable marketplace sales permissions', $this->owner);
+        }
+        foreach ([OrderPermission::RenewedDirectShip->value, QcPermission::ShipDispatch->value] as $permission) {
+            app(EmployeePermissionOverrideService::class)->change($staff->employee, $permission, EmployeePermissionEffect::Deny, 'No repeat marketplace QC override', $this->owner);
+        }
+
+        return [$inventory, $staff->fresh(), $holder];
+    }
+
+    private function marketplaceSalesData(int $quantity, ?int $warehouseId = null): SaveAndReserveOrderData
+    {
+        return new SaveAndReserveOrderData($warehouseId ?? $this->marketplace->id, $this->marketplace->marketplace_platform_id,
+            'NOON-RENEWED-'.Str::uuid(), today()->toDateString(), null, null,
+            [new OrderItemData($this->product->id, $quantity, '500.00')], (string) Str::uuid());
     }
 
     private function employeeSourceFixture(int $allocated = 38): array

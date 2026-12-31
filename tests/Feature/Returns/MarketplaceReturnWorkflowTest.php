@@ -59,6 +59,7 @@ use App\Services\Inventory\InventoryLocationOverviewService;
 use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\ReferenceSequenceService;
 use App\Services\Returns\CustomerReturnEvidenceService;
+use App\Services\Returns\CustomerReturnReadService;
 use App\Services\Returns\CustomerReturnService;
 use App\Services\Returns\CustomerReturnUnifiedWorkflowService;
 use App\Services\Returns\MarketplaceReturnService;
@@ -67,6 +68,7 @@ use App\Services\StockTransfers\StockTransferAdvancedService;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Illuminate\Database\Connectors\MySqlConnector;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -1374,10 +1376,13 @@ class MarketplaceReturnWorkflowTest extends TestCase
         $this->assertDatabaseCount('customer_return_inspections', 0);
         Livewire::actingAs($owner)->test(ViewCustomerReturnPage::class, ['record' => $return->id])
             ->assertActionVisible('reviewIdentityException')
+            ->assertDontSee('Marketplace identity hold')
             ->callAction('reviewIdentityException', ['item_id' => $return->items->sole()->id,
                 'disposition' => 'retain_in_quarantine', 'actual_custody_quantity' => 1,
                 'review_notes' => 'Owner verified the unrelated returned item remains separately held.'])
             ->assertHasNoActionErrors();
+        Livewire::actingAs($owner)->test(ViewCustomerReturnPage::class, ['record' => $return->id])
+            ->assertSee('Identity review completed')->assertDontSee('Marketplace identity hold');
         $this->assertSame(CustomerReturnStatus::Completed, $return->fresh()->status);
         $this->assertSame(0, ProductInventory::query()->where('product_id', $product->id)->where('warehouse_id', $company->id)->sum('available_quantity'));
         $this->assertDatabaseCount('customer_return_inspections', 0);
@@ -1440,6 +1445,94 @@ class MarketplaceReturnWorkflowTest extends TestCase
             $this->assertSame($before, StockMovement::query()->count());
             $this->assertSame(CustomerReturnStatus::Draft, $draft->fresh()->status);
         }
+    }
+
+    public function test_qc_display_combines_partial_removal_inspections_without_counting_marketplace_restock_as_qc(): void
+    {
+        [$owner, , , $company, , $order] = $this->marketplaceOrder();
+        $return = app(CreateCustomerReturn::class)->handle(new CreateCustomerReturnData($order->id, null,
+            [['order_fulfillment_item_id' => $order->fulfillment->items->sole()->id, 'quantity' => 3, 'return_reason' => 'other']], (string) Str::uuid()), $owner);
+        $item = $return->items->sole();
+        $market = app(MarketplaceReturnService::class);
+        $reader = app(CustomerReturnReadService::class);
+        $market->disposition($item, 1, 2, (string) Str::uuid(), $owner);
+        $removal = $market->requestRemoval($item, 2, $company->id, (string) Str::uuid(), $owner);
+        $line = $removal->items->sole();
+        $market->dispatch($removal, (string) Str::uuid(), $owner, [$line->id => 1]);
+        $market->receive($removal->fresh(), (string) Str::uuid(), $owner, [$line->id => 1]);
+        $market->inspectRemovalItem($line->fresh(), new InspectCustomerReturnItemData(1, 0, (string) Str::uuid()), $owner);
+        $partial = $reader->itemQcSummary($item->fresh());
+        $this->assertSame([1, 0, 1, 1, 'Partial QC'], [$partial['passed'], $partial['failed'], $partial['marketplace_sellable'], $partial['pending'], $partial['status']]);
+        $market->dispatch($removal->fresh(), (string) Str::uuid(), $owner, [$line->id => 1]);
+        $market->receive($removal->fresh(), (string) Str::uuid(), $owner, [$line->id => 1]);
+        $market->inspectRemovalItem($line->fresh(), new InspectCustomerReturnItemData(0, 1, (string) Str::uuid(), 'Removal damage recorded', 'damaged'), $owner);
+        $item = $item->fresh(['inspections', 'removalItems.inspections', 'marketplaceDispositions', 'quarantine']);
+        // Older records may expose the same inspection through both links.
+        $item->setRelation('inspections', new Collection([$item->removalItems->sole()->inspections->first()]));
+        $summary = $reader->itemQcSummary($item);
+        $this->assertSame([1, 1, 1, 0, 'Mixed'], [$summary['passed'], $summary['failed'], $summary['marketplace_sellable'], $summary['pending'], $summary['status']]);
+        $this->assertCount(2, $summary['inspections']);
+        $this->assertSame(CustomerReturnStatus::Completed, $return->fresh()->status);
+        Livewire::actingAs($owner)->test(ViewCustomerReturnPage::class, ['record' => $return->id])
+            ->assertSee('Returned 3 · PASS 1 · FAIL 1')
+            ->assertSee('Recorded marketplace disposition: Sellable 1 · Non-Sellable 2')
+            ->assertDontSee('No QC inspection has been recorded yet.');
+    }
+
+    public function test_marketplace_restock_only_display_does_not_fabricate_a_physical_qc_pass(): void
+    {
+        [$owner, , , , , $order] = $this->marketplaceOrder();
+        $return = app(CreateCustomerReturn::class)->handle(new CreateCustomerReturnData($order->id, null,
+            [['order_fulfillment_item_id' => $order->fulfillment->items->sole()->id, 'quantity' => 2, 'return_reason' => 'other']], (string) Str::uuid()), $owner);
+        app(MarketplaceReturnService::class)->disposition($return->items->sole(), 2, 0, (string) Str::uuid(), $owner);
+        $summary = app(CustomerReturnReadService::class)->itemQcSummary($return->items->sole()->fresh());
+        $this->assertSame([0, 0, 2, 0], [$summary['passed'], $summary['failed'], $summary['marketplace_sellable'], $summary['pending']]);
+        Livewire::actingAs($owner)->test(ViewCustomerReturnPage::class, ['record' => $return->id])
+            ->assertSee('Marketplace restocked - no company QC')
+            ->assertSee('Units were restocked at the marketplace; no company QC inspection was required.')
+            ->assertDontSee('Financial-only Return');
+    }
+
+    public function test_saved_return_modes_guide_the_form_without_changing_platform_policy_or_stock(): void
+    {
+        [$owner, , , , $inventory, $order] = $this->marketplaceOrder();
+        foreach (MarketplaceReturnHandlingMode::cases() as $mode) {
+            $order->platform->forceFill(['return_handling_mode' => $mode])->save();
+            $before = StockMovement::query()->count();
+            $page = Livewire::actingAs($owner)->test(CreateCustomerReturnPage::class)->fillForm(['order_id' => $order->id])
+                ->assertSee('Saved handling: '.$mode->getLabel().'.');
+            if ($mode === MarketplaceReturnHandlingMode::ReturnDirectlyToCompany) {
+                $page->assertSchemaComponentVisible('receiving_warehouse_id')->assertSchemaComponentVisible('physical_received');
+            } else {
+                $page->assertSchemaComponentHidden('receiving_warehouse_id')->assertSchemaComponentHidden('physical_received');
+            }
+            $this->assertSame($mode, $order->platform->fresh()->return_handling_mode);
+            $this->assertSame($before, StockMovement::query()->count());
+            $this->assertSame(2, $inventory->fresh()->available_quantity);
+        }
+    }
+
+    public function test_auto_return_non_sellable_keeps_platform_sellable_stock_and_waits_for_actual_company_receipt_and_qc(): void
+    {
+        [$owner, $product, , $company, $inventory, $order] = $this->marketplaceOrder();
+        $order->platform->forceFill(['return_handling_mode' => MarketplaceReturnHandlingMode::AutoReturnNonSellableToCompany])->save();
+        $return = app(CreateCustomerReturn::class)->handle(new CreateCustomerReturnData($order->id, null,
+            [['order_fulfillment_item_id' => $order->fulfillment->items->sole()->id, 'quantity' => 3, 'return_reason' => 'other']], (string) Str::uuid()), $owner);
+        $market = app(MarketplaceReturnService::class);
+        $market->disposition($return->items->sole(), 1, 2, (string) Str::uuid(), $owner);
+        $this->assertSame(3, $inventory->fresh()->available_quantity);
+        $this->assertSame(2, $inventory->fresh()->marketplace_non_sellable_quantity);
+        $removal = $market->requestRemoval($return->items->sole(), 2, $company->id, (string) Str::uuid(), $owner);
+        $market->dispatch($removal, (string) Str::uuid(), $owner);
+        $this->assertSame(0, ProductInventory::query()->where('product_id', $product->id)->where('warehouse_id', $company->id)->sum('available_quantity'));
+        $market->receive($removal->fresh(), (string) Str::uuid(), $owner);
+        $destination = ProductInventory::query()->where('product_id', $product->id)->where('warehouse_id', $company->id)->sole();
+        $this->assertSame(2, $destination->qc_pending_quantity);
+        $this->assertSame(0, $destination->available_quantity);
+        $market->inspectRemovalItem($removal->items->sole(), new InspectCustomerReturnItemData(1, 1, (string) Str::uuid(), 'Auto-return mixed QC', 'damaged'), $owner);
+        $this->assertSame([1, 1, 0], [$destination->fresh()->available_quantity, $destination->fresh()->damaged_quantity, $destination->fresh()->qc_pending_quantity]);
+        $this->assertSame(3, $inventory->fresh()->available_quantity);
+        $this->assertSame(CustomerReturnStatus::Completed, $return->fresh()->status);
     }
 
     private function directReturnInput($order, Warehouse $company): array

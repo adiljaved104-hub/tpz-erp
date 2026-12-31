@@ -1,33 +1,18 @@
 {
   "version": 1,
-  "reason": "Expose Return Date and actual company Received Date in shared customer-return creation/receipt forms and record views, reusing existing reported_at/received_at columns. Preserve actual audit and stock posting timestamps, saved marketplace policy, employee authority and normal stock/QC workflows. Keep QC Pending filter boundaries/presenters and the existing return API date label consistent with the selected local dates; no Mobile app changes.",
-  "validation": "Focused date tests cover timezone boundaries, future/invalid dates, chronological validation, pending receipt, marketplace-held custody, retry immutability and shared UI visibility. Two existing direct-company/removal compatibility regressions passed (55 assertions). Require locked Pint, shared receive-action regression and mandatory current-base CI. Reuse accepted PR392 stock/ownership/QC evidence and completed live single-product test. Review correction passed: local-date filter/presenter/API case and four existing QC queue regressions (5 tests/35 assertions). Six original date/UI cases passed (69 assertions); final-head mandatory CI required.",
-  "recovery": "No migrations, dependencies, frontend assets, platform-policy edits or historical data backfill. New dates are recorded with existing create/receive authorization and activity logs; actual stock movements and audit times remain current. Prepare protected Staging PR only. A later guarded deployment needs separate Owner approval, exact refs, exclusive window and fresh paired backup/private recovery verification. No Main deployment or other-session contact.",
+  "reason": "Show the authorized original fulfillment warehouse and sales platform on every customer-return route, and distinguish marketplace-held non-sellable, removal dispatch/transit, company receipt and actual pending QC. Correct only presentation gaps demonstrated in final Staging policy tests; no stock posting, routing, ownership, permission or financial rule changes. Preserve return-wide marketplace provenance for undispositioned siblings after a partial removal receipt, and exclude quarantined expected SKUs from actual company QC quantities.",
+  "validation": "Reuse accepted PR391-393 implementation and validation. Live Staging four-scenario reconciliation passed: Hold mixed return, Auto partial removal with mixed company QC, Direct company receipt, and company-fulfilled marketplace channel. Verify focused context/stage regressions, locked Pint and mandatory current-base ERP CI. Existing operational rows, movement history, platform settings, original allocations and AED100 fixture costs were preserved. Two targeted review findings corrected: sibling provenance and unresolved/resolved identity quarantine. Four affected regressions passed (48 assertions); no stock service changes.",
+  "recovery": "No migrations, dependencies, assets or data backfill. Prepare one protected Staging correction only; deployment requires separate Owner approval, exact release fences, exclusive window, fresh paired backup and existing private recovery safeguards. Main is unchanged and no other session is contacted.",
   "files": {
-    "app/Http/Controllers/Api/Mobile/V1/ReturnController.php": {
+    "app/Services/Returns/CustomerReturnReadService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "533a5c13527fa5149082271259fe1b983e47cacbd44824a1f654d7ea7f43dad3"
-    },
-    "app/Services/Returns/CustomerReturnService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "da3fb041911e712f79f2129701c2a9a0f0b074050e66aecb8eb581efa3050734"
-    },
-    "app/Services/Returns/CustomerReturnUnifiedWorkflowService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "2e34948ed8da9bde52aac586e9f77654a15ce913ded53789b98cb7b44f03d55e"
-    },
-    "app/Services/Returns/QcPendingQueueService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "95eb9ea5037019a9cacae1276fa3ea88ae4b659f47e41cf4b7cfa7f6602b2098"
+      "sha256": "5a1d7d6001be391f3ae4629f160334dbf16075d104696ff51bd35e0a256a9ec5"
     },
     "tests/Feature/Returns/MarketplaceReturnWorkflowTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "8d2d40f1244e1abdeca1a96a282daa1d290149eb76e06ebb4601ad93be49b43a"
+      "sha256": "799c21844bfe1693f09177231005db2cd8e6a4ae9124f02c3292d763d34304a2"
     }
   }
 }

@@ -52,8 +52,8 @@ class CustomerReturnForm
                             'quantity' => 1,
                         ]]);
                     }),
-                Text::make(fn (Get $get): string => 'Marketplace Return Location: '.(self::fulfillmentLocationName($get('order_id')) ?? 'Select a fulfilled Order'))
-                    ->visible(fn (Get $get): bool => self::requiresMarketplaceDisposition($get('order_id'))),
+                Text::make(fn (Get $get): string => self::orderContext($get('order_id')))
+                    ->visible(fn (Get $get): bool => filled($get('order_id'))),
                 Select::make('receiving_warehouse_id')->label('Returned To')->options(fn () => Warehouse::query()->active()->whereNotIn('location_type', [InventoryLocationType::Transit, InventoryLocationType::MarketplaceFulfilment])->orderByDesc('is_default')->orderBy('name')->pluck('name', 'id')->all())->default(fn () => Warehouse::query()->where('is_default', true)->value('id'))->required(fn (Get $get): bool => ! self::requiresMarketplaceDisposition($get('order_id')))->visible(fn (Get $get): bool => ! self::requiresMarketplaceDisposition($get('order_id')))->searchable(),
                 DatePicker::make('return_date')->label('Return Date')->required()->live()
                     ->default(fn (): string => CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString())
@@ -134,9 +134,16 @@ class CustomerReturnForm
         return $warehouse !== null && app(CustomerReturnReadService::class)->usesMarketplaceDisposition($warehouse);
     }
 
-    private static function fulfillmentLocationName(mixed $orderId): ?string
+    private static function orderContext(mixed $orderId): string
     {
-        return self::fulfillmentWarehouse($orderId)?->name;
+        $order = $orderId === null ? null : self::authorizedOrderQuery()->with('platform')->whereKey($orderId)->first();
+        if ($order === null) {
+            return '';
+        }
+
+        $warehouse = app(OrderShipmentStockCorrectionService::class)->effectiveWarehouse($order);
+
+        return 'Sales platform: '.($order->platform?->name ?? 'None').' · Original fulfillment warehouse: '.($warehouse?->name ?? 'Unavailable');
     }
 
     private static function fulfillmentWarehouse(mixed $orderId): ?Warehouse

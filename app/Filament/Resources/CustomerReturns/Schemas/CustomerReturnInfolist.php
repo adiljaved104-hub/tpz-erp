@@ -47,8 +47,8 @@ class CustomerReturnInfolist
                 TextEntry::make('receivingWarehouse.name')->label('Returned To')->placeholder(fn (CustomerReturn $record): string => app(CustomerReturnReadService::class)->usesMarketplaceDisposition($record->fulfillmentWarehouse) ? 'At marketplace; company destination is selected on return/removal.' : 'Not selected'),
                 TextEntry::make('status')->label('Physical Status')->badge(),
                 TextEntry::make('return_handling_guidance')->label('Saved Return Handling')->state(fn (CustomerReturn $record): string => app(CustomerReturnReadService::class)->returnHandlingGuidance($record->fulfillmentWarehouse))->columnSpanFull(),
-                TextEntry::make('reported_at')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y, h:i A')),
-                TextEntry::make('received_at')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y, h:i A'))->placeholder('—'),
+                TextEntry::make('reported_at')->label('Return Date')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y')),
+                TextEntry::make('received_at')->label('Received Date')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y'))->placeholder('—'),
             ]),
             Section::make('Refund')->columns(3)->schema($refundEntries),
             Section::make('Related Claims')->schema([

@@ -11,8 +11,11 @@ use App\Exceptions\CustomerReturnException;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
 use App\Models\CustomerReturn;
 use App\Models\CustomerReturnItem;
+use App\Services\UserTimezoneResolver;
+use Carbon\CarbonImmutable;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -36,9 +39,13 @@ final class CustomerReturnOperationalActions
 
         return [
             Action::make('receive')->label('Receive Return')->color('warning')->requiresConfirmation()
+                ->schema([DatePicker::make('received_date')->label('Received Date')->required()
+                    ->default(fn (): string => CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString())
+                    ->maxDate(fn (): string => CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString())
+                    ->helperText('Actual date the return arrived at this company warehouse. Stock is posted now; audit timestamps are preserved.')])
                 ->visible($receive)->authorize($receive)
-                ->action(fn (Action $action) => self::run($action, $record($action), 'Cannot receive return',
-                    fn () => app(ReceiveCustomerReturn::class)->handle($record($action), auth()->user()))),
+                ->action(fn (Action $action, array $data) => self::run($action, $record($action), 'Cannot receive return',
+                    fn () => app(ReceiveCustomerReturn::class)->handle($record($action), auth()->user(), $data['received_date'] ?? null))),
             Action::make('inspect')->label('Continue QC')->color('success')->modalWidth('6xl')
                 ->schema([
                     Select::make('item_id')->label('Return Item')->options(fn ($livewire): array => self::remainingItems($record($livewire->getMountedAction())))->required(),

@@ -35,6 +35,8 @@ class CustomerReturnUnifiedWorkflowService
             'order_id' => ['required', 'integer', 'exists:orders,id'],
             'receiving_warehouse_id' => ['nullable', 'integer', 'exists:warehouses,id'],
             'physical_received' => ['sometimes', 'boolean'],
+            'return_date' => ['nullable', 'date_format:Y-m-d'],
+            'received_date' => ['nullable', 'date_format:Y-m-d', 'prohibited_unless:physical_received,true'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.order_fulfillment_item_id' => ['required', 'integer', 'distinct'],
@@ -138,7 +140,7 @@ class CustomerReturnUnifiedWorkflowService
             ], $data['items']);
             $return = $this->returns->create(new CreateCustomerReturnData(
                 (int) $order->id, isset($data['receiving_warehouse_id']) ? (int) $data['receiving_warehouse_id'] : null, $items,
-                $submissionKey, $data['notes'] ?? null,
+                $submissionKey, $data['notes'] ?? null, $data['return_date'] ?? null,
             ), $actor, $reserved['return']);
             $return->forceFill(['workflow_payload_hash' => $payloadHash])->save();
             if (! $data['physical_received']) {
@@ -157,7 +159,7 @@ class CustomerReturnUnifiedWorkflowService
                     'remarks' => $line['qc_remarks'] ?? null,
                 ], $actor, $reserved['quarantine_claim'][(int) $line['order_fulfillment_item_id']] ?? null);
             }
-            $this->returns->receive($return, $actor, $reserved['receipt']);
+            $this->returns->receive($return, $actor, $reserved['receipt'], $data['received_date'] ?? null);
             foreach ($data['items'] as $line) {
                 if (in_array($line['qc_outcome'] ?? 'pending', ['quarantine', 'pending'], true)) {
                     continue;

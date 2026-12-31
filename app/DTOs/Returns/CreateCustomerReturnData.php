@@ -11,5 +11,6 @@ final readonly class CreateCustomerReturnData
         public array $items,
         public string $idempotencyKey,
         public ?string $notes = null,
+        public ?string $returnDate = null,
     ) {}
 }

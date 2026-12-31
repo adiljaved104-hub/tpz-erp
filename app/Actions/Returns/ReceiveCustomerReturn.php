@@ -10,8 +10,8 @@ class ReceiveCustomerReturn
 {
     public function __construct(private readonly CustomerReturnService $service) {}
 
-    public function handle(CustomerReturn $return, User $actor): CustomerReturn
+    public function handle(CustomerReturn $return, User $actor, ?string $receivedDate = null): CustomerReturn
     {
-        return $this->service->receive($return, $actor);
+        return $this->service->receive($return, $actor, receivedDate: $receivedDate);
     }
 }

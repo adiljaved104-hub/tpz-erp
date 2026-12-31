@@ -5,6 +5,7 @@ namespace Tests\Feature\Returns;
 use App\Actions\Orders\SaveAsShippedOrder;
 use App\Actions\Returns\CreateCustomerReturn;
 use App\Actions\Returns\InspectCustomerReturnItem;
+use App\Actions\Returns\ReceiveCustomerReturn;
 use App\Actions\StockTransfers\CreateStockTransfer;
 use App\DTOs\Orders\OrderItemData;
 use App\DTOs\Orders\SaveAndReserveOrderData;
@@ -34,6 +35,7 @@ use App\Filament\Resources\MarketplaceReturnRemovals\Pages\ListMarketplaceReturn
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\ViewMarketplaceReturnRemoval;
 use App\Livewire\Workspaces\Records\EmbeddedViewMarketplaceReturnRemoval;
 use App\Models\ActivityLog;
+use App\Models\CustomerReturn;
 use App\Models\CustomerReturnInspection;
 use App\Models\DamagedStockEvent;
 use App\Models\Employee;
@@ -65,6 +67,8 @@ use App\Services\Returns\CustomerReturnUnifiedWorkflowService;
 use App\Services\Returns\MarketplaceReturnService;
 use App\Services\Returns\QcPendingQueueService;
 use App\Services\StockTransfers\StockTransferAdvancedService;
+use App\Services\UserTimezoneResolver;
+use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Illuminate\Database\Connectors\MySqlConnector;
@@ -75,6 +79,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Ramsey\Uuid\Uuid;
 use Tests\TestCase;
@@ -1533,6 +1538,153 @@ class MarketplaceReturnWorkflowTest extends TestCase
         $this->assertSame([1, 1, 0], [$destination->fresh()->available_quantity, $destination->fresh()->damaged_quantity, $destination->fresh()->qc_pending_quantity]);
         $this->assertSame(3, $inventory->fresh()->available_quantity);
         $this->assertSame(CustomerReturnStatus::Completed, $return->fresh()->status);
+    }
+
+    public function test_return_dates_preserve_business_days_audit_time_and_exact_retry_stock(): void
+    {
+        [$owner, $product, $company, $platform, , , $order] = $this->returnDatesFixture();
+        $input = $this->directReturnInput($order, $company);
+        $input += ['return_date' => '2026-12-28', 'received_date' => '2026-12-29'];
+        $input['items'][0]['qc_outcome'] = 'pass';
+        $key = (string) Str::uuid();
+        $service = app(CustomerReturnUnifiedWorkflowService::class);
+        $return = $service->submit($input, $owner, true, $key);
+        $this->assertSame('2026-12-27 19:00:00', $return->reported_at->utc()->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-28 19:00:00', $return->received_at->utc()->format('Y-m-d H:i:s'));
+        $this->assertTrue($return->created_at->equalTo(now()));
+        $movements = StockMovement::query()->count();
+        $this->assertSame($return->id, $service->submit($input, $owner, true, $key)->id);
+        $this->assertSame($movements, StockMovement::query()->count());
+        $returnMovements = StockMovement::query()->where('product_id', $product->id)
+            ->whereIn('movement_type', [StockMovementType::CustomerReturnCompanyReceipt, StockMovementType::CustomerReturnQcSellable])->get();
+        $this->assertCount(2, $returnMovements);
+        $this->assertTrue($returnMovements->every(fn ($movement): bool => $movement->occurred_at->equalTo(now())));
+        $this->assertDatabaseHas('product_inventories', ['product_id' => $product->id, 'warehouse_id' => $company->id, 'available_quantity' => 1, 'qc_pending_quantity' => 0]);
+        $audit = ActivityLog::query()->where('event', 'customer_return.received')->where('subject_id', $return->id)->sole();
+        $this->assertArrayHasKey('received_date', $audit->properties);
+        $this->assertTrue($audit->created_at->equalTo(now()));
+        $input['return_date'] = '2026-12-27';
+        try {
+            $service->submit($input, $owner, true, $key);
+            $this->fail('Changing dates cannot reuse a completed submission.');
+        } catch (CustomerReturnException) {
+            $this->assertSame($movements, StockMovement::query()->count());
+        }
+    }
+
+    public function test_invalid_return_or_received_dates_post_no_return_or_inventory(): void
+    {
+        [$owner, $product, $company, , , , $order] = $this->returnDatesFixture();
+        $base = $this->directReturnInput($order, $company);
+        $base['return_date'] = '2026-12-28';
+        $base['received_date'] = '2026-12-29';
+        $before = StockMovement::query()->count();
+        foreach ([
+            [['return_date' => '2027-01-01'], 'return_date'],
+            [['received_date' => '2027-01-01'], 'received_date'],
+            [['received_date' => '2026-12-27'], 'received_date'],
+            [['return_date' => '2026-12-25'], 'return_date'],
+            [['return_date' => 'not-a-date'], 'return_date'],
+            [['physical_received' => false], 'received_date'],
+        ] as [$change, $field]) {
+            try {
+                app(CustomerReturnUnifiedWorkflowService::class)->submit(array_replace($base, $change), $owner, false, (string) Str::uuid());
+                $this->fail('Invalid dates must not be accepted.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey($field, $exception->errors());
+            }
+            $this->assertSame(0, CustomerReturn::query()->where('order_id', $order->id)->count());
+            $this->assertSame($before, StockMovement::query()->count());
+        }
+    }
+
+    public function test_marketplace_report_date_never_fabricates_company_receipt(): void
+    {
+        [$owner, $product, , , , , $order] = $this->returnDatesFixture(held: true);
+        $input = ['order_id' => $order->id, 'physical_received' => false, 'return_date' => '2026-12-28',
+            'items' => [['order_fulfillment_item_id' => $order->fulfillment->items->sole()->id, 'quantity' => 1, 'return_reason' => 'other']]];
+        $before = StockMovement::query()->count();
+        $return = app(CustomerReturnUnifiedWorkflowService::class)->submit($input, $owner, false, (string) Str::uuid());
+        $this->assertSame('2026-12-28', app(UserTimezoneResolver::class)->date($return->reported_at, $owner)->toDateString());
+        $this->assertNull($return->received_at);
+        $this->assertNull($return->receiving_warehouse_id);
+        $this->assertSame(CustomerReturnStatus::Draft, $return->status);
+        $this->assertSame($before, StockMovement::query()->count());
+    }
+
+    public function test_pending_return_receiving_accepts_actual_date_without_rewriting_creation_or_repeat_receipt(): void
+    {
+        [$owner, $product, $company, , , , $order] = $this->returnDatesFixture();
+        $line = ['order_fulfillment_item_id' => $order->fulfillment->items->sole()->id, 'quantity' => 1, 'return_reason' => 'other'];
+        $data = new CreateCustomerReturnData($order->id, $company->id, [$line], (string) Str::uuid(), returnDate: '2026-12-28');
+        $return = app(CreateCustomerReturn::class)->handle($data, $owner);
+        $before = StockMovement::query()->count();
+        try {
+            app(ReceiveCustomerReturn::class)->handle($return, $owner, '2026-12-27');
+            $this->fail('Receipt cannot predate the reported return.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('received_date', $exception->errors());
+            $this->assertSame($before, StockMovement::query()->count());
+        }
+        $received = app(ReceiveCustomerReturn::class)->handle($return->fresh(), $owner, '2026-12-29');
+        $this->assertSame('2026-12-29', app(UserTimezoneResolver::class)->date($received->received_at, $owner)->toDateString());
+        $this->assertTrue($received->created_at->equalTo(now()));
+        $this->assertDatabaseHas('product_inventories', ['product_id' => $product->id, 'warehouse_id' => $company->id, 'qc_pending_quantity' => 1, 'available_quantity' => 0]);
+        try {
+            app(ReceiveCustomerReturn::class)->handle($received, $owner, '2026-12-30');
+            $this->fail('An actual receipt date cannot be edited by repeating receipt.');
+        } catch (CustomerReturnException) {
+            $this->assertSame($before + 1, StockMovement::query()->count());
+        }
+        $different = new CreateCustomerReturnData($order->id, $company->id, [$line], $data->idempotencyKey, returnDate: '2026-12-27');
+        try {
+            app(CreateCustomerReturn::class)->handle($different, $owner);
+            $this->fail('A different return date cannot reuse the create key.');
+        } catch (CustomerReturnException) {
+            $this->assertSame(1, CustomerReturn::query()->where('order_id', $order->id)->count());
+        }
+    }
+
+    public function test_return_date_fields_are_shared_and_receipt_date_is_visible_only_for_physical_company_receipt(): void
+    {
+        [$owner, , $company, $platform, , , $order] = $this->returnDatesFixture();
+        $this->withoutVite();
+        $form = Livewire::test(CreateCustomerReturnPage::class)->fillForm(['order_id' => $order->id, 'receiving_warehouse_id' => $company->id, 'physical_received' => false]);
+        $form->assertFormFieldVisible('return_date')->assertFormFieldHidden('received_date');
+        $form->set('data.physical_received', true)->assertFormFieldVisible('received_date')->assertSee('Received Date');
+        $platform->forceFill(['return_handling_mode' => MarketplaceReturnHandlingMode::HoldNonSellableAtMarketplace])->save();
+        Livewire::test(CreateCustomerReturnPage::class)->fillForm(['order_id' => $order->id, 'physical_received' => false])
+            ->assertFormFieldVisible('return_date')->assertFormFieldHidden('received_date')->assertFormFieldHidden('physical_received');
+    }
+
+    public function test_receive_return_action_captures_the_selected_actual_receipt_date(): void
+    {
+        [$owner, $product, $company, , , , $order] = $this->returnDatesFixture();
+        $input = $this->directReturnInput($order, $company);
+        $input['physical_received'] = false;
+        $input['return_date'] = '2026-12-28';
+        $return = app(CustomerReturnUnifiedWorkflowService::class)->submit($input, $owner, false, (string) Str::uuid());
+        $this->withoutVite();
+        Livewire::test(ViewCustomerReturnPage::class, ['record' => $return->id])->mountAction('receive')
+            ->assertActionMounted('receive')->fillForm(['received_date' => '2026-12-29'])
+            ->callMountedAction()->assertHasNoActionErrors();
+        $this->assertSame('2026-12-29', app(UserTimezoneResolver::class)->date($return->fresh()->received_at, $owner)->toDateString());
+        $this->assertDatabaseHas('product_inventories', ['product_id' => $product->id, 'warehouse_id' => $company->id, 'qc_pending_quantity' => 1]);
+    }
+
+    private function returnDatesFixture(bool $held = false): array
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-26 12:00:00', 'Asia/Karachi')->utc());
+        [$owner, $product, $marketplace, $company, $inventory, $order] = $this->marketplaceOrder(employeeAllocated: true);
+        $owner->forceFill(['display_timezone' => 'Asia/Karachi'])->save();
+        $platform = $order->platform;
+        if (! $held) {
+            $platform->forceFill(['return_handling_mode' => MarketplaceReturnHandlingMode::ReturnDirectlyToCompany])->save();
+        }
+        $this->travelTo(CarbonImmutable::parse('2026-12-31 00:30:00', 'Asia/Karachi')->utc());
+        $this->actingAs($owner);
+
+        return [$owner, $product, $company, $platform, $marketplace, $inventory, $order];
     }
 
     private function directReturnInput($order, Warehouse $company): array

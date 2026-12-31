@@ -1,38 +1,18 @@
 {
   "version": 1,
-  "reason": "Allow Sales Order customer returns to use the existing company receipt/QC workflow when the actual fulfillment marketplace is configured Return Directly to Company. Share mode-aware routing with the form, create validation and quarantine, and prevent cross-workflow duplicate inventory credit.",
-  "validation": "Eight distinct focused disposable-fixture cases passed across targeted runs: direct-company form and mixed QC, quarantine without restocking the expected SKU, mode/destination rejection, cross-workflow duplicate-credit prevention, retained marketplace form/disposition-removal flow and ordinary company pending/receipt guards. Require locked Pint and mandatory ERP CI; reuse accepted QC PR387-390 evidence. Focused review regressions additionally prove original employee FBA allocation restoration at the company warehouse and the actual Owner/Admin Livewire identity-review action.",
-  "recovery": "No migrations, dependencies, asset changes, platform-setting changes or historical data corrections. Prepare protected Staging correction for Owner approval and browser acceptance; retain existing exact-ref/exclusive-window/fresh paired backup/private recovery safeguards for any later authorized release. No Main deployment authorized.",
+  "reason": "Correct customer-return QC display by combining direct and marketplace-removal inspections once, keeping marketplace disposition separate from physical QC, and showing mode-aware return-location/identity guidance without changing saved platform policy.",
+  "validation": "Focused tests cover partial/complete removal QC, duplicate inspection links, restock-only marketplace returns, all three saved return-handling modes, auto-return physical receipt gates and reviewed direct-company identity custody. Require locked Pint and mandatory ERP CI; reuse PR391 stock, ownership, authorization and recovery evidence.",
+  "recovery": "Read-only display/guidance correction: no migrations, dependencies, assets, inventory/refund posting or platform-setting changes. Protected Staging preparation only, followed by separately approved guarded release with exact refs, exclusive window, fresh verified paired backup and retained recovery safeguards. No Main deployment or other-session contact.",
   "files": {
-    "app/Services/Returns/CustomerReturnQuarantineService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "8cdd15482d5eef171b1f8a0676cee3040d51f1e96f5871b081f2efe0c7aa8990"
-    },
     "app/Services/Returns/CustomerReturnReadService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "ea77fe5750eb7e1c55bc9ebc2c563ee3bbd73e2a43e344f0b0ef27d62f046330"
-    },
-    "app/Services/Returns/CustomerReturnService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "cdcd25550673280d6aa2e6df955b02d4148a1f554f6ae55edc4ff85db87ccc46"
-    },
-    "app/Services/Returns/CustomerReturnUnifiedWorkflowService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "46708e2be653e7492586f1bb3b0aaddcb586d6ad7290f24c01ce5486d16298eb"
-    },
-    "app/Services/Returns/MarketplaceReturnService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "a39024bd456faadf98d034ca0c9ad8727ebba7adf1a346ce8d82ba0431660821"
+      "sha256": "ea0bd31a38ee7b1e3ab62b3740fb37b4fe68a3d62fd5b0e47982ac0b77c6c147"
     },
     "tests/Feature/Returns/MarketplaceReturnWorkflowTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "4d8ee0abccd3e4a316986553716bac334511b90bc4da304fb8656f7c4be532f7"
+      "sha256": "45f6e55a8b54eb6b1cc5a9ddeca914985b73b783d3ea3f9eb8b1d7670cd739c4"
     }
   }
 }

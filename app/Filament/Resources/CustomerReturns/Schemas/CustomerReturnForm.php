@@ -58,6 +58,8 @@ class CustomerReturnForm
                         ->allows(auth()->user(), CustomerReturnPermission::Receive)),
                 Textarea::make('notes')->maxLength(5000)->columnSpanFull(),
             ]),
+            Text::make(fn (Get $get): string => ($warehouse = self::fulfillmentWarehouse($get('order_id'))) === null ? '' : app(CustomerReturnReadService::class)->returnHandlingGuidance($warehouse))
+                ->visible(fn (Get $get): bool => filled($get('order_id'))),
             Text::make('This order was fulfilled by the marketplace. Save Pending to create its customer return, then record Marketplace Disposition on that return. Request removal only when stock must return from the marketplace to the company.')
                 ->visible(fn (Get $get): bool => self::requiresMarketplaceDisposition($get('order_id'))),
             Section::make('Returned products and QC')->description('Select each product and quantity. Use Save Pending if any inspection is unfinished.')->schema([

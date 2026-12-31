@@ -3,9 +3,9 @@
 namespace App\Filament\Resources\CustomerReturns\Schemas;
 
 use App\Enums\CustomerReturnPermission;
-use App\Enums\InventoryLocationType;
 use App\Models\CustomerReturn;
 use App\Services\Authorization\CustomerReturnAuthorization;
+use App\Services\Returns\CustomerReturnReadService;
 use App\Services\Returns\ReturnFinancialReadService;
 use App\Services\UserTimezoneResolver;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -44,8 +44,9 @@ class CustomerReturnInfolist
                 TextEntry::make('order.reference')->label('Order'),
                 TextEntry::make('platform.name')->label('Platform')->placeholder('—'),
                 TextEntry::make('fulfillmentWarehouse.name')->label('Fulfilled From'),
-                TextEntry::make('receivingWarehouse.name')->label('Returned To')->placeholder('Financial-only Return'),
+                TextEntry::make('receivingWarehouse.name')->label('Returned To')->placeholder(fn (CustomerReturn $record): string => app(CustomerReturnReadService::class)->usesMarketplaceDisposition($record->fulfillmentWarehouse) ? 'At marketplace; company destination is selected on return/removal.' : 'Not selected'),
                 TextEntry::make('status')->label('Physical Status')->badge(),
+                TextEntry::make('return_handling_guidance')->label('Saved Return Handling')->state(fn (CustomerReturn $record): string => app(CustomerReturnReadService::class)->returnHandlingGuidance($record->fulfillmentWarehouse))->columnSpanFull(),
                 TextEntry::make('reported_at')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y, h:i A')),
                 TextEntry::make('received_at')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y, h:i A'))->placeholder('—'),
             ]),
@@ -73,8 +74,8 @@ class CustomerReturnInfolist
                 ViewEntry::make('qc_results')->view('returns.qc-results')->hiddenLabel(),
                 TextEntry::make('marketplace_identity_hold')->label('Marketplace identity hold')
                     ->state('The expected item was not verified. Inventory and financial resolution is on hold until Owner/Admin approves a marketplace ledger rule.')
-                    ->visible(fn (CustomerReturn $record): bool => $record->fulfillmentWarehouse?->location_type === InventoryLocationType::MarketplaceFulfilment
-                        && $record->items()->whereHas('findings', fn ($query) => $query->whereIn('problem_type', ['wrong_item', 'serial_mismatch', 'empty_package']))->exists()),
+                    ->visible(fn (CustomerReturn $record): bool => app(CustomerReturnReadService::class)->usesMarketplaceDisposition($record->fulfillmentWarehouse)
+                        && $record->items()->withUnresolvedIdentityDiscrepancy()->exists()),
             ]),
             Section::make('Evidence Gallery')->columnSpanFull()->schema([
                 ViewEntry::make('return_evidence')->view('returns.evidence-gallery')->hiddenLabel(),

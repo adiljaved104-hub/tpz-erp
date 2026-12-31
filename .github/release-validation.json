@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "reason": "Close a physically confirmed unshipped Stock Transfer remainder using immutable existing status-event context and the normal source reservation release; preserve requested/dispatch history and never credit physical stock for unshipped units. Refresh the locked source after reservation consumption. Return only actual remaining in-transit units after partial receipt. Include small authorized return heading/location and quantity-eligible action refinements in the same release.",
-  "validation": "Both Renewed QC-exempt 10/8/2 cases reproduced and corrected. Complete affected StockTransferWorkflowTest plus runtime partial-transfer regressions PASS: 27 tests/170 assertions; new return UI eligibility case PASS: 1 test/16 assertions. Cover source confirmation, existing employee authority, legacy hold rejection, retries, actual quantities, source/destination costs and original holder. Locked Pint and exact release validation required; mandatory current-base CI runs the existing transfer and return test files. Reuse accepted PR391-394 marketplace assessment, CI and Owner acceptance.",
+  "reason": "Close a physically confirmed unshipped Stock Transfer remainder using immutable existing status-event context and the normal source reservation release; preserve requested/dispatch history and never credit physical stock for unshipped units. Refresh the locked source after reservation consumption. Return only actual remaining in-transit units after partial receipt. Include small authorized return heading/location and quantity-eligible action refinements in the same release. Reject unshipped closure when that item still has active individually identified QC device assignments; never orphan or indiscriminately release claims.",
+  "validation": "Both Renewed QC-exempt 10/8/2 cases reproduced and corrected. Complete affected StockTransferWorkflowTest plus runtime partial-transfer regressions PASS: 27 tests/170 assertions; new return UI eligibility case PASS: 1 test/16 assertions. Cover source confirmation, existing employee authority, legacy hold rejection, retries, actual quantities, source/destination costs and original holder. Locked Pint and exact release validation required; mandatory current-base CI runs the existing transfer and return test files. Reuse accepted PR391-394 marketplace assessment, CI and Owner acceptance. Focused review correction PASS: 10-device claim/hold preservation guard plus QC-exempt10/8/2 positive control, 2 tests/17 assertions; unchanged successful regressions retained.",
   "recovery": "No migrations, dependencies, frontend builds or historical data corrections. Read-only reconciliation found Staging TRF-2026-000014 hold2 with missing allocation evidence; leave untouched and require separate Owner-reviewed reconciliation. No matching partial-transfer holds found on Main. Physically assigned-device partial returns fail closed pending identification instead of releasing unrelated QC claims. Prepare protected Staging correction only; later deployment requires separate Owner approval, exclusive window, fresh paired backup and private recovery verification. No Main deployment or other-session contact.",
   "files": {
     "app/Services/Inventory/InventoryService.php": {
@@ -17,7 +17,7 @@
     "app/Services/StockTransfers/StockTransferService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "31fa17e4ecb632536dc50047e1c730e3510e34ad0840b2751302bc76b85d35f3"
+      "sha256": "3717eb82323506dbac75ed07e976be5d6f92a2df158a6050395eaaf2f07adadf"
     },
     "tests/Feature/Returns/MarketplaceReturnWorkflowTest.php": {
       "kind": "protected",
@@ -28,6 +28,11 @@
       "kind": "protected",
       "status": "M",
       "sha256": "2d60a8e40859cc6d89c369c44341990b5563774fe54442a0809264e8debac2af"
+    },
+    "tests/Feature/Qc/QcMarketplaceTransferTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "c7cbc61da96c56f52662dc8758e225514d9566c0f3ec10fdbd377e9636c10c2b"
     }
   }
 }

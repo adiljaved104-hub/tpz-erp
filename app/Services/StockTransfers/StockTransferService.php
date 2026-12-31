@@ -218,6 +218,9 @@ class StockTransferService
             if ($quantities === []) {
                 throw new InvalidStockTransferTransitionException('There is no unshipped remainder to close.');
             }
+            if ($transfer->qcAssignments()->active()->whereIn('stock_transfer_item_id', array_keys($quantities))->exists()) {
+                throw new InvalidStockTransferTransitionException('The source remainder may contain individually assigned QC devices. Confirm their specific identities and claims before closure; no reservation or device claim was released.');
+            }
             [$source] = $this->lockLocations($transfer);
             if (! $source->status) {
                 throw new InactiveInventorySubjectException('The confirmed source warehouse must be active.');

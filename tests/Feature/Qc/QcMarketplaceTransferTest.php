@@ -71,6 +71,7 @@ use App\Services\Qc\RenewedQcDispatchService;
 use App\Services\Qc\RenewedQcRequirement;
 use App\Services\StockTransfers\StockTransferAdvancedService;
 use App\Services\StockTransfers\StockTransferReservationService;
+use App\Services\StockTransfers\StockTransferService;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
@@ -1069,6 +1070,32 @@ class QcMarketplaceTransferTest extends TestCase
         $this->assertDatabaseCount('qc_stock_transfer_assignments', 0);
         $this->assertSame(2, app(QcTransferDemandService::class)->unitsNeededForTransfer($this->owner, $transfer->fresh()));
         $this->assertSame(2, $firstItem->fresh()->dispatched_quantity);
+    }
+
+    public function test_partial_source_closure_preserves_all_assigned_device_claims_and_source_hold(): void
+    {
+        $transfer = $this->transfer($this->product, 10);
+        $item = $transfer->items->sole();
+        for ($number = 1; $number <= 10; $number++) {
+            $this->assign($transfer, $this->certify('SOURCE-CLOSURE-'.$number));
+        }
+        app(StockTransferReservationService::class)->reserve($transfer, (string) Str::uuid(), $this->owner);
+        $service = app(StockTransferAdvancedService::class);
+        $service->ship($transfer, [$item->id => 8], (string) Str::uuid(), $this->owner);
+        $service->receive($transfer->fresh(), [$item->id => 8], (string) Str::uuid(), $this->owner);
+        $inventory = $this->source->inventories()->where('product_id', $this->product->id)->sole();
+        $before = StockMovement::count();
+        try {
+            app(StockTransferService::class)->closeUnshippedRemainder($transfer->fresh(), 'Two devices physically counted at original source.', (string) Str::uuid(), $this->owner, true);
+            $this->fail('Unidentified physical QC device claims must not be orphaned by closure.');
+        } catch (InvalidStockTransferTransitionException $exception) {
+            $this->assertStringContainsString('specific identities', $exception->getMessage());
+        }
+        $this->assertSame($before, StockMovement::count());
+        $this->assertSame(StockTransferStatus::Dispatched, $transfer->fresh()->status);
+        $this->assertSame(2, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(10, $transfer->qcAssignments()->active()->count());
+        $this->assertSame(10, QcDeviceClaim::active()->whereIn('qc_stock_transfer_assignment_id', $transfer->qcAssignments()->pluck('id'))->count());
     }
 
     private function activateTransferExceptions(): void

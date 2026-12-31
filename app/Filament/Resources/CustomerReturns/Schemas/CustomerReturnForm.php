@@ -13,6 +13,9 @@ use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Orders\AfterSalesOrderReferenceService;
 use App\Services\Orders\OrderShipmentStockCorrectionService;
 use App\Services\Returns\CustomerReturnReadService;
+use App\Services\UserTimezoneResolver;
+use Carbon\CarbonImmutable;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -42,6 +45,7 @@ class CustomerReturnForm
                         $marketplace = self::requiresMarketplaceDisposition($state);
                         $set('receiving_warehouse_id', $marketplace ? null : (self::fulfillmentWarehouse($state)?->marketplacePlatform?->default_return_receiving_warehouse_id ?? Warehouse::query()->where('is_default', true)->value('id')));
                         $set('physical_received', false);
+                        $set('received_date', CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString());
                         $itemId = self::singleFulfillmentItemId($state);
                         $set('items', $itemId === null ? [['quantity' => 1]] : [[
                             'order_fulfillment_item_id' => $itemId,
@@ -51,11 +55,21 @@ class CustomerReturnForm
                 Text::make(fn (Get $get): string => 'Marketplace Return Location: '.(self::fulfillmentLocationName($get('order_id')) ?? 'Select a fulfilled Order'))
                     ->visible(fn (Get $get): bool => self::requiresMarketplaceDisposition($get('order_id'))),
                 Select::make('receiving_warehouse_id')->label('Returned To')->options(fn () => Warehouse::query()->active()->whereNotIn('location_type', [InventoryLocationType::Transit, InventoryLocationType::MarketplaceFulfilment])->orderByDesc('is_default')->orderBy('name')->pluck('name', 'id')->all())->default(fn () => Warehouse::query()->where('is_default', true)->value('id'))->required(fn (Get $get): bool => ! self::requiresMarketplaceDisposition($get('order_id')))->visible(fn (Get $get): bool => ! self::requiresMarketplaceDisposition($get('order_id')))->searchable(),
+                DatePicker::make('return_date')->label('Return Date')->required()->live()
+                    ->default(fn (): string => CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString())
+                    ->maxDate(fn (): string => CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString())
+                    ->helperText('Date the customer/platform return was reported. Physical arrival is recorded separately.'),
                 Toggle::make('physical_received')->label('Package physically received at this warehouse')
                     ->helperText('Leave off to save the return as a draft. Turn on only after the package arrives.')
                     ->default(false)->live()->columnSpanFull()
                     ->visible(fn (Get $get): bool => ! self::requiresMarketplaceDisposition($get('order_id')) && auth()->check() && app(CustomerReturnAuthorization::class)
                         ->allows(auth()->user(), CustomerReturnPermission::Receive)),
+                DatePicker::make('received_date')->label('Received Date')->required()
+                    ->default(fn (): string => CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString())
+                    ->minDate(fn (Get $get): ?string => $get('return_date'))
+                    ->maxDate(fn (): string => CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString())
+                    ->visible(fn (Get $get): bool => (bool) $get('physical_received') && ! self::requiresMarketplaceDisposition($get('order_id')))
+                    ->helperText('Actual date the package arrived at the selected company warehouse. This does not backdate stock postings.'),
                 Textarea::make('notes')->maxLength(5000)->columnSpanFull(),
             ]),
             Text::make(fn (Get $get): string => ($warehouse = self::fulfillmentWarehouse($get('order_id'))) === null ? '' : app(CustomerReturnReadService::class)->returnHandlingGuidance($warehouse))

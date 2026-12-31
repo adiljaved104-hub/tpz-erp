@@ -7,10 +7,12 @@ use App\Enums\MarketplaceReturnPermission;
 use App\Models\MarketplaceReturnRemoval;
 use App\Models\User;
 use App\Services\Authorization\MarketplaceReturnAuthorization;
+use App\Services\UserTimezoneResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class QcPendingQueueService
 {
@@ -24,7 +26,7 @@ class QcPendingQueueService
             ->orderBy('id')
             ->paginate($perPage);
 
-        $paginator->setCollection($paginator->getCollection()->map(fn (object $row): array => $this->present($row)));
+        $paginator->setCollection($paginator->getCollection()->map(fn (object $row): array => $this->present($row, $user)));
 
         return $paginator;
     }
@@ -45,7 +47,7 @@ class QcPendingQueueService
             'units' => (int) $row->unit_count,
             'oldest' => $row->oldest_received_at === null
                 ? null
-                : CarbonImmutable::parse($row->oldest_received_at)->timezone(config('app.timezone'))->diffForHumans(),
+                : app(UserTimezoneResolver::class)->date($row->oldest_received_at, $user)->diffForHumans(),
         ];
     }
 
@@ -134,6 +136,8 @@ class QcPendingQueueService
         }
 
         $search = trim((string) ($filters['search'] ?? ''));
+        Validator::make($filters, ['received_from' => ['nullable', 'date_format:Y-m-d']])->validate();
+        $receivedFrom = app(UserTimezoneResolver::class)->utcDateRange($filters['received_from'] ?? null, null, $user)['from'];
 
         return DB::query()->fromSub($returns->unionAll($removals), 'qc')
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $searchQuery) => $searchQuery
@@ -142,19 +146,20 @@ class QcPendingQueueService
             ->when($filters['warehouse_id'] ?? null, fn (Builder $q, int $id) => $q->where('receiving_warehouse_id', $id))
             ->when($filters['platform_id'] ?? null, fn (Builder $q, int $id) => $q->where('platform_id', $id))
             ->when($filters['return_reason'] ?? null, fn (Builder $q, string $reason) => $q->where('return_reason', $reason))
-            ->when($filters['received_from'] ?? null, fn (Builder $q, string $date) => $q->whereDate('received_at', '>=', $date))
+            ->when($receivedFrom !== null, fn (Builder $q) => $q->where('received_at', '>=', $receivedFrom))
             ->when($filters['min_days_pending'] ?? null, fn (Builder $q, int $days) => $q->where('received_at', '<=', now()->subDays($days)));
     }
 
     /** @return array<string, int|string|null> */
-    private function present(object $row): array
+    private function present(object $row, User $user): array
     {
-        $receivedAt = CarbonImmutable::parse($row->received_at)->timezone(config('app.timezone'));
+        $timezone = app(UserTimezoneResolver::class)->resolve($user);
+        $receivedAt = app(UserTimezoneResolver::class)->date($row->received_at, $user);
 
         return (array) $row + [
             'return_reason_label' => $row->return_reason === null ? 'Marketplace Removal' : CustomerReturnReason::from($row->return_reason)->label(),
             'received_at_display' => $receivedAt->format('d M Y, h:i A'),
-            'days_pending' => $receivedAt->startOfDay()->diffInDays(now(config('app.timezone'))->startOfDay()),
+            'days_pending' => $receivedAt->startOfDay()->diffInDays(CarbonImmutable::now($timezone)->startOfDay()),
         ];
     }
 }

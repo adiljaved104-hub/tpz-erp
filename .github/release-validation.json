@@ -1,28 +1,33 @@
 {
   "version": 1,
-  "reason": "Correct return QC display across direct and marketplace-removal inspections, retain saved platform return modes, and remove repeat sales QC for Renewed sellable stock already held at the matching active marketplace fulfilment source. Company warehouse and Web Sales QC requirements remain unchanged.",
-  "validation": "Focused return tests passed (5 tests/70 assertions); marketplace-held sales tests cover direct/reserved shipment, retry idempotency, ownership, unsafe source QC, matching source and both sales entry forms. Existing company QC/demand regressions passed (3 tests/14 assertions). Require locked Pint and mandatory current-base ERP CI; reuse unaffected PR391 validation. Review correction: technician dispatch pagination excludes matching marketplace-held orders; focused API regression passed (1 test/11 assertions), keeping unrelated company orders accessible and exempt detail unauthorized. Require mandatory CI on the final amended head.",
-  "recovery": "No migrations, dependencies, assets, platform-policy edits or historical data corrections. Existing transactional stock, allocation, permission and failed-QC checks remain enforced. Staging preparation only; release requires separate Owner approval, exact refs, exclusive window, fresh verified paired backup and private recovery verification. No Main deployment or other-session contact.",
+  "reason": "Expose Return Date and actual company Received Date in shared customer-return creation/receipt forms and record views, reusing existing reported_at/received_at columns. Preserve actual audit and stock posting timestamps, saved marketplace policy, employee authority and normal stock/QC workflows. Keep QC Pending filter boundaries/presenters and the existing return API date label consistent with the selected local dates; no Mobile app changes.",
+  "validation": "Focused date tests cover timezone boundaries, future/invalid dates, chronological validation, pending receipt, marketplace-held custody, retry immutability and shared UI visibility. Two existing direct-company/removal compatibility regressions passed (55 assertions). Require locked Pint, shared receive-action regression and mandatory current-base CI. Reuse accepted PR392 stock/ownership/QC evidence and completed live single-product test. Review correction passed: local-date filter/presenter/API case and four existing QC queue regressions (5 tests/35 assertions). Six original date/UI cases passed (69 assertions); final-head mandatory CI required.",
+  "recovery": "No migrations, dependencies, frontend assets, platform-policy edits or historical data backfill. New dates are recorded with existing create/receive authorization and activity logs; actual stock movements and audit times remain current. Prepare protected Staging PR only. A later guarded deployment needs separate Owner approval, exact refs, exclusive window and fresh paired backup/private recovery verification. No Main deployment or other-session contact.",
   "files": {
-    "app/Services/Orders/OrderService.php": {
+    "app/Http/Controllers/Api/Mobile/V1/ReturnController.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "780f29c72d78d37bc41d22f20932efac7a10d4808f3e222c8a04c47c0abb1347"
+      "sha256": "533a5c13527fa5149082271259fe1b983e47cacbd44824a1f654d7ea7f43dad3"
     },
-    "app/Services/Returns/CustomerReturnReadService.php": {
+    "app/Services/Returns/CustomerReturnService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "ea0bd31a38ee7b1e3ab62b3740fb37b4fe68a3d62fd5b0e47982ac0b77c6c147"
+      "sha256": "da3fb041911e712f79f2129701c2a9a0f0b074050e66aecb8eb581efa3050734"
     },
-    "tests/Feature/Qc/QcMarketplaceTransferTest.php": {
+    "app/Services/Returns/CustomerReturnUnifiedWorkflowService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "745a43865406b62dc0f9fdd695f2fa67d625d2a233e556225e9413149c5a80ed"
+      "sha256": "2e34948ed8da9bde52aac586e9f77654a15ce913ded53789b98cb7b44f03d55e"
+    },
+    "app/Services/Returns/QcPendingQueueService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "95eb9ea5037019a9cacae1276fa3ea88ae4b659f47e41cf4b7cfa7f6602b2098"
     },
     "tests/Feature/Returns/MarketplaceReturnWorkflowTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "45f6e55a8b54eb6b1cc5a9ddeca914985b73b783d3ea3f9eb8b1d7670cd739c4"
+      "sha256": "8d2d40f1244e1abdeca1a96a282daa1d290149eb76e06ebb4601ad93be49b43a"
     }
   }
 }

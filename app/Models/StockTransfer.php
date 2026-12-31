@@ -91,4 +91,13 @@ class StockTransfer extends Model
     {
         return $this->hasMany(StockTransferMarketplaceLoss::class);
     }
+
+    /** Quantities explicitly closed at source; requested/shipped history is unchanged. */
+    public function closedUnshippedQuantities(): array
+    {
+        $this->loadMissing('statusEvents');
+        $event = $this->statusEvents->first(fn ($event): bool => ($event->context['operation'] ?? null) === 'close_unshipped');
+
+        return array_map('intval', $event?->context['quantities'] ?? []);
+    }
 }

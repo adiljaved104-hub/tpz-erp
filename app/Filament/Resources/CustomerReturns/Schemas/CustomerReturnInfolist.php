@@ -39,12 +39,12 @@ class CustomerReturnInfolist
         }
 
         return $schema->components([
-            Section::make('Customer Return')->columns(2)->schema([
+            Section::make(fn (CustomerReturn $record): string => app(CustomerReturnReadService::class)->usesMarketplaceDisposition($record->fulfillmentWarehouse) ? 'Marketplace Return' : 'Company Return')->columns(2)->schema([
                 TextEntry::make('reference')->label('Return Reference'),
                 TextEntry::make('order.reference')->label('Order'),
                 TextEntry::make('platform.name')->label('Platform')->placeholder('—'),
                 TextEntry::make('fulfillmentWarehouse.name')->label('Fulfilled From'),
-                TextEntry::make('receivingWarehouse.name')->label('Returned To')->placeholder(fn (CustomerReturn $record): string => app(CustomerReturnReadService::class)->usesMarketplaceDisposition($record->fulfillmentWarehouse) ? 'At marketplace; company destination is selected on return/removal.' : 'Not selected'),
+                TextEntry::make('receivingWarehouse.name')->label('Returned To')->placeholder(fn (CustomerReturn $record): string => app(CustomerReturnReadService::class)->usesMarketplaceDisposition($record->fulfillmentWarehouse) ? ($record->fulfillmentWarehouse?->name ?? 'Marketplace location unconfirmed').'; company destination is selected on return/removal.' : 'Not selected'),
                 TextEntry::make('status')->label('Physical Status')->badge(),
                 TextEntry::make('return_handling_guidance')->label('Saved Return Handling')->state(fn (CustomerReturn $record): string => app(CustomerReturnReadService::class)->returnHandlingGuidance($record->fulfillmentWarehouse))->columnSpanFull(),
                 TextEntry::make('reported_at')->label('Return Date')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y')),
@@ -70,7 +70,7 @@ class CustomerReturnInfolist
                     TableColumn::make('SKU'), TableColumn::make('Product'), TableColumn::make('Return Qty'), TableColumn::make('Reason'),
                 ]),
             ]),
-            Section::make('QC Results & Evidence')->columnSpanFull()->schema([
+            Section::make(fn (CustomerReturn $record): string => app(CustomerReturnReadService::class)->usesMarketplaceDisposition($record->fulfillmentWarehouse) ? 'Marketplace Disposition & Company QC' : 'Company QC Results & Evidence')->columnSpanFull()->schema([
                 ViewEntry::make('qc_results')->view('returns.qc-results')->hiddenLabel(),
                 TextEntry::make('marketplace_identity_hold')->label('Marketplace identity hold')
                     ->state('The expected item was not verified. Inventory and financial resolution is on hold until Owner/Admin approves a marketplace ledger rule.')

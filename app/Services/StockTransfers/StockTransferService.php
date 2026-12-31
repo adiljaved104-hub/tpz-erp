@@ -4,6 +4,7 @@ namespace App\Services\StockTransfers;
 
 use App\DTOs\StockTransfers\CreateStockTransferData;
 use App\Enums\InventoryLocationType;
+use App\Enums\InventoryReservationStatus;
 use App\Enums\ProductStatus;
 use App\Enums\StockTransferPermission;
 use App\Enums\StockTransferStatus;
@@ -28,6 +29,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class StockTransferService
 {
@@ -187,6 +189,70 @@ class StockTransferService
         }, 5);
     }
 
+    public function closeUnshippedRemainder(StockTransfer $transfer, string $reason, string $key, User $actor, bool $confirmedAtSource): StockTransfer
+    {
+        $reason = trim($reason);
+        Validator::make(['reason' => $reason, 'key' => $key, 'confirmed' => $confirmedAtSource], [
+            'reason' => ['required', 'string', 'min:10', 'max:2000'], 'key' => ['required', 'uuid'], 'confirmed' => ['accepted'],
+        ])->validate();
+        $this->authorization->authorize($actor, StockTransferPermission::Cancel, $transfer);
+        $refs = $transfer->reservations()->where('status', 'active')->pluck('id')
+            ->mapWithKeys(fn ($id): array => [$id => $this->references->nextStockMovementReference()])->all();
+
+        return DB::transaction(function () use ($transfer, $reason, $key, $actor, $refs): StockTransfer {
+            $transfer = StockTransfer::query()->lockForUpdate()->findOrFail($transfer->id);
+            $this->authorization->authorize($actor, StockTransferPermission::Cancel, $transfer);
+            $previous = $transfer->statusEvents()->where('context->operation', 'close_unshipped')->first();
+            if ($previous !== null) {
+                if (($previous->context['idempotency_key'] ?? null) !== $key || $previous->reason !== $reason) {
+                    throw new InvalidStockTransferTransitionException('This remainder has already been closed with different confirmation details.');
+                }
+
+                return $transfer->load('items');
+            }
+            $items = $transfer->items()->orderBy('id')->lockForUpdate()->get();
+            if ($transfer->status !== StockTransferStatus::Dispatched || $items->contains(fn ($item): bool => $item->inTransitQuantity() !== 0)) {
+                throw new InvalidStockTransferTransitionException('Receive or physically return every in-transit unit before closing unshipped stock.');
+            }
+            $quantities = $items->mapWithKeys(fn ($item): array => [$item->id => max(0, $item->quantity - $item->dispatched_quantity)])->filter()->all();
+            if ($quantities === []) {
+                throw new InvalidStockTransferTransitionException('There is no unshipped remainder to close.');
+            }
+            if ($transfer->qcAssignments()->active()->whereIn('stock_transfer_item_id', array_keys($quantities))->exists()) {
+                throw new InvalidStockTransferTransitionException('The source remainder may contain individually assigned QC devices. Confirm their specific identities and claims before closure; no reservation or device claim was released.');
+            }
+            [$source] = $this->lockLocations($transfer);
+            if (! $source->status) {
+                throw new InactiveInventorySubjectException('The confirmed source warehouse must be active.');
+            }
+            $holds = $transfer->reservations()->where('status', 'active')->with('reservation')->orderBy('id')->lockForUpdate()->get();
+            foreach ($holds->groupBy('stock_transfer_item_id') as $itemId => $links) {
+                $link = $links->sole();
+                $reservation = $link->reservation()->lockForUpdate()->firstOrFail();
+                $item = $items->firstWhere('id', $itemId);
+                $inventory = $reservation->inventory()->lockForUpdate()->firstOrFail();
+                $lines = $reservation->allocationLines()->where('status', 'reserved')->orderBy('account_id')->lockForUpdate()->get();
+                if ($item === null || $link->quantity !== ($quantities[$itemId] ?? 0)
+                    || $reservation->status !== InventoryReservationStatus::Active || $reservation->quantity !== $link->quantity
+                    || $inventory->product_id !== $item->product_id || $inventory->warehouse_id !== $source->id
+                    || (int) $lines->sum('quantity') !== $link->quantity || $inventory->reserved_quantity < $link->quantity) {
+                    throw ValidationException::withMessages(['reason' => 'The remaining source hold/allocation does not reconcile. Owner review is required; no historical balance was changed.']);
+                }
+            }
+            $this->transferReservations->releaseForCancellation($transfer, $actor, $refs, 'Unshipped stock confirmed at original source: '.Str::limit($reason, 1900, ''));
+            $status = $items->sum('received_quantity') > 0 ? StockTransferStatus::Received : StockTransferStatus::Returned;
+            $transfer->forceFill(['status' => $status])->save();
+            StockTransferStatusEvent::query()->create(['stock_transfer_id' => $transfer->id, 'from_status' => StockTransferStatus::Dispatched,
+                'to_status' => $status, 'actor_user_id' => $actor->id, 'reason' => $reason, 'created_at' => now(),
+                'context' => ['operation' => 'close_unshipped', 'idempotency_key' => $key, 'quantities' => $quantities,
+                    'confirmed_at_source' => true, 'source_warehouse_id' => $source->id]]);
+            $this->activity->log('stock_transfer.unshipped_closed', $actor, $transfer,
+                ['quantities' => $quantities, 'source_warehouse_id' => $source->id, 'physical_stock_credited' => false]);
+
+            return $transfer->refresh()->load('items');
+        }, 5);
+    }
+
     private function completeInbound(StockTransfer $transfer, string $idempotencyKey, User $actor, bool $returned, ?string $reason = null): StockTransfer
     {
         Validator::make(['idempotency_key' => $idempotencyKey], ['idempotency_key' => ['required', 'uuid']])->validate();
@@ -194,7 +260,7 @@ class StockTransferService
         $this->authorization->authorize($actor, $permission, $transfer);
         $keyColumn = $returned ? 'return_idempotency_key' : 'receive_idempotency_key';
         $targetStatus = $returned ? StockTransferStatus::Returned : StockTransferStatus::Received;
-        if ($transfer->status === $targetStatus && $transfer->{$keyColumn} === $idempotencyKey) {
+        if ($transfer->{$keyColumn} === $idempotencyKey) {
             return $transfer;
         }
         $items = $transfer->items()->orderBy('product_id')->get();
@@ -212,16 +278,29 @@ class StockTransferService
                 throw new InactiveInventorySubjectException('The receiving Inventory Location must be active.');
             }
             $items = $transfer->items()->orderBy('product_id')->lockForUpdate()->get();
+            if ($items->sum(fn ($item): int => $item->inTransitQuantity()) < 1) {
+                throw new InvalidStockTransferTransitionException('No units remain in transit. Close any unshipped source remainder instead.');
+            }
+            if ($returned && $items->sum('received_quantity') > 0 && $transfer->qcAssignments()->active()->exists()) {
+                throw new InvalidStockTransferTransitionException('Partial return contains individually assigned QC devices. Confirm the specific returned devices before releasing their claims.');
+            }
             $group = (string) Str::uuid();
             foreach ($items as $index => $item) {
+                $quantity = $item->inTransitQuantity();
+                if ($quantity < 1) {
+                    continue;
+                }
                 [$inventory] = $returned
                     ? $this->inventory->returnTransferItemToSource($item->setRelation('transfer', $transfer), $actor, $movementReferences[$index], $group)
                     : $this->inventory->receiveTransferItem($item, $destination->id, $actor, $movementReferences[$index], $group);
-                $item->forceFill($returned ? ['returned_quantity' => $item->dispatched_quantity] : ['received_quantity' => $item->dispatched_quantity, 'destination_product_inventory_id' => $inventory->id])->save();
+                $item->forceFill($returned ? ['returned_quantity' => $item->returned_quantity + $quantity] : ['received_quantity' => $item->received_quantity + $quantity, 'destination_product_inventory_id' => $inventory->id])->save();
             }
             if ($returned) {
                 app(QcStockTransferAssignmentService::class)->releaseAfterReturnToSource($transfer, $reason ?? 'Stock Transfer returned to source.', $actor);
             }
+            $targetStatus = $items->contains(fn ($item): bool => $item->dispatched_quantity < $item->quantity)
+                ? StockTransferStatus::Dispatched
+                : ($items->sum('received_quantity') > 0 ? StockTransferStatus::Received : StockTransferStatus::Returned);
             $transfer->forceFill(['status' => $targetStatus, $keyColumn => $idempotencyKey, $returned ? 'returned_by_user_id' : 'received_by_user_id' => $actor->id, $returned ? 'returned_at' : 'received_at' => now(), 'return_reason' => $returned ? $reason : null])->save();
             $this->event($transfer, StockTransferStatus::Dispatched, $targetStatus, $actor, $reason);
             $this->activity->log($returned ? 'stock_transfer.returned' : 'stock_transfer.received', $actor, $transfer, $this->safeContext($transfer) + ['reason_recorded' => $returned]);

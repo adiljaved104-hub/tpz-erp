@@ -1253,6 +1253,9 @@ class InventoryService
             throw new InventoryInvariantException('Stock Transfer dispatch requires an active transaction.');
         }
 
+        // The caller holds this row; consuming/resizing a transfer reservation
+        // updates another model instance before physical dispatch is posted.
+        $inventory->refresh();
         $quantity ??= $item->quantity;
         if ($quantity < 1 || $quantity > ($item->quantity - $item->dispatched_quantity) || $inventory->product_id !== $item->product_id || $quantity > $inventory->sellableQuantity()) {
             throw new InsufficientInventoryException("Insufficient Sellable inventory for {$item->sku}.");
@@ -1303,13 +1306,17 @@ class InventoryService
             throw new InventoryInvariantException('Stock Transfer return requires an active transaction.');
         }
 
+        $quantity = $item->inTransitQuantity();
+        if ($quantity < 1) {
+            throw new InventoryInvariantException('No transfer units remain in transit to return.');
+        }
         $inventory = $this->balances->lockOrCreate($item->product_id, $item->transfer->source_warehouse_id);
         $before = $this->snapshot($inventory);
-        $newAverage = $this->costs->weightedAverage($inventory->totalOnHand(), $inventory->average_cost, $item->dispatched_quantity, (string) $item->dispatch_unit_cost);
-        $inventory->forceFill(['available_quantity' => $inventory->available_quantity + $item->dispatched_quantity, 'average_cost' => $newAverage])->save();
-        $movement = $this->createMovement($inventory, $actor, $movementReference, $movementGroup, StockMovementType::TransferReturnedToSource, $item->dispatched_quantity, $item->dispatched_quantity, 0, 0, $before, $item, 'Stock Transfer returned to source', null, (string) $item->dispatch_unit_cost);
-        $this->allocationLedger->completeTransfer($item, $inventory, $actor, true);
-        $this->activity->log('inventory.transfer_in', $actor, $item, ['transfer_id' => $item->stock_transfer_id, 'product_id' => $item->product_id, 'destination_warehouse_id' => $inventory->warehouse_id, 'quantity' => $item->dispatched_quantity, 'returned_to_source' => true]);
+        $newAverage = $this->costs->weightedAverage($inventory->totalOnHand(), $inventory->average_cost, $quantity, (string) $item->dispatch_unit_cost);
+        $inventory->forceFill(['available_quantity' => $inventory->available_quantity + $quantity, 'average_cost' => $newAverage])->save();
+        $movement = $this->createMovement($inventory, $actor, $movementReference, $movementGroup, StockMovementType::TransferReturnedToSource, $quantity, $quantity, 0, 0, $before, $item, 'Stock Transfer returned to source', null, (string) $item->dispatch_unit_cost);
+        $this->allocationLedger->completeTransfer($item, $inventory, $actor, true, $quantity);
+        $this->activity->log('inventory.transfer_in', $actor, $item, ['transfer_id' => $item->stock_transfer_id, 'product_id' => $item->product_id, 'destination_warehouse_id' => $inventory->warehouse_id, 'quantity' => $quantity, 'returned_to_source' => true]);
 
         return [$inventory, $movement];
     }

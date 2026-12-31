@@ -11,13 +11,18 @@ use App\DTOs\StockTransfers\CreateStockTransferData;
 use App\DTOs\StockTransfers\StockTransferItemData;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryLocationType;
+use App\Enums\ProductCondition;
 use App\Enums\StockMovementType;
 use App\Enums\StockTransferPermission;
 use App\Enums\StockTransferStatus;
 use App\Exceptions\InsufficientInventoryException;
 use App\Exceptions\InvalidStockTransferTransitionException;
+use App\Filament\Resources\StockTransfers\Pages\ViewStockTransfer;
 use App\Models\ActivityLog;
 use App\Models\Employee;
+use App\Models\InventoryAllocationBalance;
+use App\Models\InventoryAllocationTransitionLine;
+use App\Models\MarketplacePlatform;
 use App\Models\Product;
 use App\Models\ProductInventory;
 use App\Models\StockMovement;
@@ -27,12 +32,17 @@ use App\Models\Warehouse;
 use App\Services\Authorization\StockTransferAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Inventory\InventoryLocationOverviewService;
+use App\Services\Qc\QcExceptionSettingsService;
+use App\Services\Qc\QcStockTransferAssignmentService;
 use App\Services\StockTransfers\StockTransferAdvancedService;
 use App\Services\StockTransfers\StockTransferReservationService;
+use App\Services\StockTransfers\StockTransferService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class StockTransferWorkflowTest extends TestCase
@@ -307,5 +317,156 @@ class StockTransferWorkflowTest extends TestCase
         Employee::factory()->for($user)->role($role)->create(['email' => $user->email]);
 
         return $user->refresh();
+    }
+
+    public function test_ten_reserved_eight_received_closes_two_at_source_without_physical_credit(): void
+    {
+        [$owner, $source, $destination, $holder, $transfer] = $this->partialClosureFixture();
+        $item = $transfer->items->sole();
+        $advanced = app(StockTransferAdvancedService::class);
+        $advanced->ship($transfer, [$item->id => 8], (string) Str::uuid(), $owner);
+        $advanced->receive($transfer->fresh(), [$item->id => 8], (string) Str::uuid(), $owner);
+        $this->assertSame([2, 2], [$source->refresh()->available_quantity, $source->refresh()->reserved_quantity]);
+        $before = StockMovement::count();
+        $key = (string) Str::uuid();
+        $service = app(StockTransferService::class);
+        $service->closeUnshippedRemainder($transfer->fresh(), 'Two units physically confirmed at original source.', $key, $owner, true);
+        $this->assertSame(StockTransferStatus::Received, $transfer->fresh()->status);
+        $this->assertSame([10, 8, 8, 0], [$item->refresh()->quantity, $item->dispatched_quantity, $item->received_quantity, $item->returned_quantity]);
+        $this->assertSame([2, 0, '100.0000'], [$source->refresh()->available_quantity, $source->reserved_quantity, $source->average_cost]);
+        $this->assertSame(8, ProductInventory::where('warehouse_id', $destination->id)->where('product_id', $source->product_id)->sole()->available_quantity);
+        $this->assertSame([2, 0], array_values(InventoryAllocationBalance::where('product_inventory_id', $source->id)->where('account_id', $holder->id)->sole()->only(['allocated_quantity', 'reserved_quantity'])));
+        $this->assertSame(0, $transfer->reservations()->where('status', 'active')->count());
+        $this->assertSame($before + 1, StockMovement::count());
+        $this->assertSame([0, -2], array_values(StockMovement::latest('id')->firstOrFail()->only(['available_delta', 'reserved_delta'])));
+        $service->closeUnshippedRemainder($transfer->fresh(), 'Two units physically confirmed at original source.', $key, $owner, true);
+        $this->assertSame($before + 1, StockMovement::count());
+        $this->assertSame([$item->id => 2], $transfer->fresh()->closedUnshippedQuantities());
+    }
+
+    public function test_ten_dispatched_eight_received_returns_only_two_not_all_ten(): void
+    {
+        [$owner, $source, $destination, $holder, $transfer] = $this->partialClosureFixture();
+        $item = $transfer->items->sole();
+        $advanced = app(StockTransferAdvancedService::class);
+        $advanced->ship($transfer, [$item->id => 10], (string) Str::uuid(), $owner);
+        $advanced->receive($transfer->fresh(), [$item->id => 8], (string) Str::uuid(), $owner);
+        $key = (string) Str::uuid();
+        app(StockTransferService::class)->returnToSource($transfer->fresh(), 'Remaining two physically returned to original source.', $key, $owner);
+        $this->assertSame([2, 0], [$source->refresh()->available_quantity, $source->reserved_quantity]);
+        $this->assertSame(8, ProductInventory::where('warehouse_id', $destination->id)->where('product_id', $source->product_id)->sole()->available_quantity);
+        $this->assertSame(2, InventoryAllocationBalance::where('product_inventory_id', $source->id)->where('account_id', $holder->id)->sole()->allocated_quantity);
+        $this->assertSame(0, InventoryAllocationTransitionLine::where('context_type', 'transfer')->where('context_id', $item->id)->sum('remaining_quantity'));
+        $this->assertSame([8, 2, 0], [$item->refresh()->received_quantity, $item->returned_quantity, $item->inTransitQuantity()]);
+        $before = StockMovement::count();
+        app(StockTransferService::class)->returnToSource($transfer->fresh(), 'Remaining two physically returned to original source.', $key, $owner);
+        $this->assertSame($before, StockMovement::count());
+    }
+
+    public function test_partial_closure_requires_source_confirmation_settled_transit_and_existing_authority(): void
+    {
+        [$owner, $source, , , $transfer] = $this->partialClosureFixture();
+        $item = $transfer->items->sole();
+        $advanced = app(StockTransferAdvancedService::class);
+        $advanced->ship($transfer, [$item->id => 8], (string) Str::uuid(), $owner);
+        $advanced->receive($transfer->fresh(), [$item->id => 7], (string) Str::uuid(), $owner);
+        $before = StockMovement::count();
+        try {
+            app(StockTransferService::class)->closeUnshippedRemainder($transfer->fresh(), 'Two source units confirmed.', (string) Str::uuid(), $owner, true);
+            $this->fail('In-transit stock must not be cancelled as unshipped.');
+        } catch (InvalidStockTransferTransitionException) {
+            $this->assertSame($before, StockMovement::count());
+        }
+        $advanced->receive($transfer->fresh(), [$item->id => 1], (string) Str::uuid(), $owner);
+        $before = StockMovement::count();
+        try {
+            app(StockTransferService::class)->closeUnshippedRemainder($transfer->fresh(), 'Two source units confirmed.', (string) Str::uuid(), $owner, false);
+            $this->fail('Physical source confirmation is required.');
+        } catch (ValidationException) {
+            $this->assertSame($before, StockMovement::count());
+        }
+        $staff = $this->user(EmployeeRole::Staff);
+        try {
+            app(StockTransferService::class)->closeUnshippedRemainder($transfer->fresh(), 'Two source units confirmed.', (string) Str::uuid(), $staff, true);
+            $this->fail('Existing cancel permission and transfer scope remain required.');
+        } catch (AuthorizationException) {
+            $this->assertSame($before, StockMovement::count());
+        }
+        $this->assertSame([2, 2], [$source->refresh()->available_quantity, $source->reserved_quantity]);
+    }
+
+    public function test_legacy_hold_without_allocation_proof_is_not_silently_repaired_by_closure(): void
+    {
+        [$owner, $source, , , $transfer] = $this->partialClosureFixture();
+        $item = $transfer->items->sole();
+        $advanced = app(StockTransferAdvancedService::class);
+        $advanced->ship($transfer, [$item->id => 8], (string) Str::uuid(), $owner);
+        $advanced->receive($transfer->fresh(), [$item->id => 8], (string) Str::uuid(), $owner);
+        $hold = $transfer->reservations()->where('status', 'active')->sole();
+        // Reproduce legacy missing provenance only inside this disposable test.
+        DB::table('inventory_allocation_reservation_lines')->where('inventory_reservation_id', $hold->inventory_reservation_id)->delete();
+        $before = StockMovement::count();
+        try {
+            app(StockTransferService::class)->closeUnshippedRemainder($transfer->fresh(), 'Two source units confirmed.', (string) Str::uuid(), $owner, true);
+            $this->fail('Legacy ownership gaps require a separate reviewed correction.');
+        } catch (ValidationException) {
+            $this->assertSame($before, StockMovement::count());
+        }
+        $this->assertSame([2, 2], [$source->refresh()->available_quantity, $source->reserved_quantity]);
+        $this->assertSame('active', $hold->refresh()->status);
+    }
+
+    public function test_partial_close_ui_only_offers_actual_eligible_operations_and_preserves_history(): void
+    {
+        [$owner, , , , $transfer] = $this->partialClosureFixture();
+        $item = $transfer->items->sole();
+        $advanced = app(StockTransferAdvancedService::class);
+        $advanced->ship($transfer, [$item->id => 8], (string) Str::uuid(), $owner);
+        $advanced->receive($transfer->fresh(), [$item->id => 8], (string) Str::uuid(), $owner);
+        Livewire::actingAs($owner)->test(ViewStockTransfer::class, ['record' => $transfer->id])
+            ->assertActionVisible('closeUnshippedRemainder')->assertActionHidden('receive')->assertActionHidden('partialReceive')->assertActionHidden('return')
+            ->callAction('closeUnshippedRemainder', ['confirmed_at_source' => true, 'reason' => 'Two unshipped units physically counted at source.', 'idempotency_key' => (string) Str::uuid()])
+            ->assertHasNoActionErrors()->assertActionHidden('closeUnshippedRemainder')->assertSee('Closed at Source');
+        $this->assertSame(StockTransferStatus::Received, $transfer->refresh()->status);
+        $this->assertSame(10, $item->refresh()->quantity);
+    }
+
+    public function test_full_dispatch_refreshes_exact_reserved_source_balance_and_late_replays_cannot_move_stock(): void
+    {
+        [$owner, $source, , , $transfer] = $this->partialClosureFixture();
+        $service = app(StockTransferService::class);
+        $key = (string) Str::uuid();
+        $service->dispatch($transfer, $key, $owner);
+        $this->assertSame([0, 0], [$source->refresh()->available_quantity, $source->reserved_quantity]);
+        $service->receive($transfer->fresh(), (string) Str::uuid(), $owner);
+        $before = StockMovement::count();
+        try {
+            $service->closeUnshippedRemainder($transfer->fresh(), 'No source remainder exists.', (string) Str::uuid(), $owner, true);
+            $this->fail('A complete transfer has no source remainder.');
+        } catch (InvalidStockTransferTransitionException) {
+            $this->assertSame($before, StockMovement::count());
+        }
+    }
+
+    private function partialClosureFixture(): array
+    {
+        $owner = User::factory()->create();
+        Employee::factory()->for($owner)->role(EmployeeRole::Owner)->create(['email' => $owner->email]);
+        $owner->refresh();
+        $sourceWarehouse = Warehouse::where('code', 'MAIN')->sole();
+        $platform = MarketplacePlatform::factory()->create();
+        $destination = Warehouse::factory()->create(['location_type' => InventoryLocationType::MarketplaceFulfilment, 'marketplace_platform_id' => $platform->id]);
+        $product = Product::factory()->create(['condition' => ProductCondition::Renewed]);
+        $source = ProductInventory::factory()->create(['product_id' => $product->id, 'warehouse_id' => $sourceWarehouse->id, 'available_quantity' => 10, 'reserved_quantity' => 0, 'average_cost' => '100.0000']);
+        $ledger = app(InventoryAllocationService::class);
+        $ledger->ensureShadowCoverage($source, $owner);
+        $holder = $ledger->employeeAccount($owner->employee->id);
+        $ledger->reconcile($source, $holder, 10, $owner, 'Disposable partial-transfer test ownership');
+        $transfer = app(CreateStockTransfer::class)->handle(new CreateStockTransferData($sourceWarehouse->id, $destination->id, today()->toDateString(), [new StockTransferItemData($product->id, 10)], (string) Str::uuid()), $owner);
+        app(QcExceptionSettingsService::class)->save(['enabled' => true, 'duration_mode' => 'one_day'], $owner);
+        app(QcStockTransferAssignmentService::class)->approveException($transfer, $transfer->items->sole()->id, 10, 'Owner approved disposable repeat QC exception.', (string) Str::uuid(), $owner);
+        app(StockTransferReservationService::class)->reserve($transfer, (string) Str::uuid(), $owner, [$transfer->items->sole()->id => [$holder->id => 10]]);
+
+        return [$owner, $source, $destination, $holder, $transfer];
     }
 }

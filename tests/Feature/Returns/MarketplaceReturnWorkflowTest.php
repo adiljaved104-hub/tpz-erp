@@ -1519,6 +1519,25 @@ class MarketplaceReturnWorkflowTest extends TestCase
             ->assertDontSee('Financial-only Return');
     }
 
+    public function test_return_heading_location_and_removal_actions_match_actual_eligible_quantities(): void
+    {
+        [$owner, , $marketplace, $company, , $order] = $this->marketplaceOrder();
+        $return = app(CreateCustomerReturn::class)->handle(new CreateCustomerReturnData($order->id, null,
+            [['order_fulfillment_item_id' => $order->fulfillment->items->sole()->id, 'quantity' => 2, 'return_reason' => 'other']], (string) Str::uuid()), $owner);
+        $page = Livewire::actingAs($owner)->test(ViewCustomerReturnPage::class, ['record' => $return->id])
+            ->assertSee('Marketplace return')->assertSee('white-space:nowrap', false)
+            ->assertSee($marketplace->name.'; company destination is selected on return/removal.')
+            ->assertSee('Marketplace Disposition &amp; Company QC', false)
+            ->assertActionVisible('marketplaceDisposition')->assertActionHidden('requestRemoval');
+        $service = app(MarketplaceReturnService::class);
+        $service->disposition($return->items->sole(), 1, 1, (string) Str::uuid(), $owner);
+        Livewire::actingAs($owner)->test(ViewCustomerReturnPage::class, ['record' => $return->id])
+            ->assertActionHidden('marketplaceDisposition')->assertActionVisible('requestRemoval');
+        $service->requestRemoval($return->items->sole(), 1, $company->id, (string) Str::uuid(), $owner);
+        Livewire::actingAs($owner)->test(ViewCustomerReturnPage::class, ['record' => $return->id])
+            ->assertActionHidden('marketplaceDisposition')->assertActionHidden('requestRemoval');
+    }
+
     public function test_saved_return_modes_guide_the_form_without_changing_platform_policy_or_stock(): void
     {
         [$owner, , , , $inventory, $order] = $this->marketplaceOrder();

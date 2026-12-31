@@ -28,12 +28,14 @@ use App\Services\Qc\QcStockTransferAssignmentService;
 use App\Services\Qc\QcStockTransferReadinessService;
 use App\Services\StockTransfers\StockTransferAdvancedService;
 use App\Services\StockTransfers\StockTransferReservationService;
+use App\Services\StockTransfers\StockTransferService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Section;
@@ -108,7 +110,7 @@ class ViewStockTransfer extends ViewRecord
                 ->color('success')
                 ->requiresConfirmation()
                 ->modalDescription('Confirm all In Transit lines physically arrived at the destination.')
-                ->visible(fn (): bool => $this->record->status === StockTransferStatus::Dispatched && auth()->user()->can('receive', $this->record))
+                ->visible(fn (): bool => $this->hasInTransitUnits() && auth()->user()->can('receive', $this->record))
                 ->action(fn () => $this->runTransferAction(
                     'Cannot receive transfer',
                     fn () => app(ReceiveStockTransfer::class)->handle($this->record, (string) str()->uuid(), auth()->user()),
@@ -117,7 +119,7 @@ class ViewStockTransfer extends ViewRecord
                 ->label('Receive Selected Quantities')
                 ->color('success')
                 ->schema(fn (): array => $this->quantityFields('receive'))
-                ->visible(fn (): bool => $this->record->status === StockTransferStatus::Dispatched && auth()->user()->can('receive', $this->record))
+                ->visible(fn (): bool => $this->hasInTransitUnits() && auth()->user()->can('receive', $this->record))
                 ->action(fn (array $data) => $this->runTransferAction('Cannot receive transfer quantities', fn () => app(StockTransferAdvancedService::class)->receive($this->record, $this->lineQuantities($data, 'receive'), (string) str()->uuid(), auth()->user()))),
             Action::make('reportMarketplaceLoss')
                 ->label('Report Marketplace Loss')->color('danger')
@@ -232,17 +234,38 @@ class ViewStockTransfer extends ViewRecord
                     $this->record->refresh();
                     Notification::make()->success()->title('QC device released from this Draft transfer.')->send();
                 }),
+            Action::make('closeUnshippedRemainder')
+                ->label('Close Unshipped Remainder')->color('primary')
+                ->modalHeading('Confirm remaining units stayed at the original source')
+                ->modalDescription('Use only after all shipped units are received or returned. This releases the remaining source reservation; it does not receive or credit stock at either warehouse. Requested and shipped history is retained.')
+                ->schema([
+                    Toggle::make('confirmed_at_source')->label('I physically confirmed the unshipped units at the original source warehouse')->required()->rules(['accepted']),
+                    Textarea::make('reason')->required()->minLength(10)->maxLength(2000),
+                    Hidden::make('idempotency_key')->default(fn (): string => (string) str()->uuid())->required(),
+                ])
+                ->visible(fn (): bool => $this->record->status === StockTransferStatus::Dispatched && ! $this->hasInTransitUnits()
+                    && $this->record->items->contains(fn ($item): bool => $item->dispatched_quantity < $item->quantity)
+                    && auth()->user()->can('cancel', $this->record))
+                ->action(fn (array $data) => $this->runTransferAction('Cannot close source remainder', fn () => app(StockTransferService::class)
+                    ->closeUnshippedRemainder($this->record, $data['reason'], $data['idempotency_key'], auth()->user(), (bool) ($data['confirmed_at_source'] ?? false)))),
             Action::make('return')
                 ->label('Confirm Returned to Source')
                 ->color('danger')
                 ->requiresConfirmation()
                 ->schema([Textarea::make('reason')->required()->maxLength(2000)])
-                ->visible(fn (): bool => $this->record->status === StockTransferStatus::Dispatched && auth()->user()->can('cancel', $this->record))
+                ->modalDescription('Confirm only the outstanding in-transit units physically returned to the original source. Previously received destination stock is not returned again.')
+                ->visible(fn (): bool => $this->hasInTransitUnits() && auth()->user()->can('cancel', $this->record))
                 ->action(fn (array $data) => $this->runTransferAction(
                     'Cannot return transfer to source',
                     fn () => app(ReturnStockTransferToSource::class)->handle($this->record, $data['reason'], (string) str()->uuid(), auth()->user()),
                 )),
         ];
+    }
+
+    private function hasInTransitUnits(): bool
+    {
+        return $this->record->status === StockTransferStatus::Dispatched
+            && $this->record->items->contains(fn ($item): bool => $item->inTransitQuantity() > 0);
     }
 
     private function lossSelector(string $status): Select

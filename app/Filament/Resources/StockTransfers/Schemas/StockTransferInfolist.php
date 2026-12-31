@@ -32,7 +32,8 @@ class StockTransferInfolist
             && app(StockTransferAuthorization::class)->allows($user, StockTransferPermission::View, $record)
             && app(QcAuthorization::class)->allows($user, QcPermission::View);
         $relation = $cost ? 'costedDisplayItems' : 'displayItems';
-        $entries = [TextEntry::make('sku')->label('SKU'), TextEntry::make('product_name')->label('Product'), TextEntry::make('quantity')->label('Requested'), TextEntry::make('dispatched_quantity')->label('Shipped'), TextEntry::make('received_quantity')->label('Previously Received'), TextEntry::make('inTransitQuantity')->label('Remaining')->state(fn ($record): int => max(0, (int) $record->inTransitQuantity())), TextEntry::make('shortage_quantity')->label('Shortage')->state(fn ($record): int => max(0, (int) $record->quantity - (int) $record->received_quantity - (int) $record->returned_quantity - (int) $record->lost_quantity))];
+        $closed = $record instanceof StockTransfer ? $record->closedUnshippedQuantities() : [];
+        $entries = [TextEntry::make('sku')->label('SKU'), TextEntry::make('product_name')->label('Product'), TextEntry::make('quantity')->label('Requested'), TextEntry::make('dispatched_quantity')->label('Shipped'), TextEntry::make('received_quantity')->label('Previously Received'), TextEntry::make('inTransitQuantity')->label('Remaining')->state(fn ($record): int => max(0, (int) $record->inTransitQuantity())), TextEntry::make('shortage_quantity')->label('Shortage')->state(fn ($record): int => max(0, (int) $record->quantity - (int) $record->received_quantity - (int) $record->returned_quantity - (int) $record->lost_quantity - ($closed[$record->id] ?? 0)))];
         $columns = collect(['SKU', 'Product', 'Requested', 'Shipped', 'Previously Received', 'Remaining', 'Shortage'])->map(fn (string $label) => TableColumn::make($label))->all();
         $entries[] = TextEntry::make('unshipped_quantity')->label('Not Shipped')->state(fn ($record): int => max(0, (int) $record->quantity - (int) $record->dispatched_quantity));
         $entries[] = TextEntry::make('returned_quantity')->label('Returned');
@@ -40,6 +41,8 @@ class StockTransferInfolist
         $columns[] = TableColumn::make('Not Shipped');
         $columns[] = TableColumn::make('Returned');
         $columns[] = TableColumn::make('Confirmed Lost');
+        $entries[] = TextEntry::make('closed_at_source')->label('Closed at Source')->state(fn ($record): int => $closed[$record->id] ?? 0);
+        $columns[] = TableColumn::make('Closed at Source');
         if ($cost) {
             $entries[] = TextEntry::make('dispatch_unit_cost')->label('Dispatch Cost')->money('AED', decimalPlaces: 2);
             $columns[] = TableColumn::make('Dispatch Cost');

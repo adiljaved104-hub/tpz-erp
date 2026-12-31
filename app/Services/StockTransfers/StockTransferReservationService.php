@@ -145,11 +145,11 @@ class StockTransferReservationService
         }, 5);
     }
 
-    public function releaseForCancellation(StockTransfer $transfer, User $actor, array $movementReferences = []): void
+    public function releaseForCancellation(StockTransfer $transfer, User $actor, array $movementReferences = [], string $reason = 'Stock Transfer cancelled.'): void
     {
         foreach ($transfer->reservations()->where('status', 'active')->with('reservation')->lockForUpdate()->get() as $link) {
             $this->inventory->release($link->reservation, new ReleaseReservationData(
-                'Stock Transfer cancelled.', (string) Str::uuid(), $movementReferences[$link->id] ?? null,
+                $reason, (string) Str::uuid(), $movementReferences[$link->id] ?? null,
             ), $actor);
             $link->forceFill(['status' => 'released', 'released_at' => now()])->save();
         }

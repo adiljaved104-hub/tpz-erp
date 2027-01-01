@@ -6,15 +6,15 @@ use App\Actions\Returns\CreateMarketplaceReturnRemoval as CreateMarketplaceRemov
 use App\DTOs\Returns\CreateMarketplaceReturnRemovalData;
 use App\DTOs\Returns\InspectCustomerReturnItemData;
 use App\DTOs\Returns\MarketplaceRemovalItemData;
-use App\Enums\CustomerReturnPermission;
 use App\Enums\CustomerReturnStatus;
 use App\Enums\MarketplaceRemovalSourceStockType;
 use App\Enums\MarketplaceReturnPermission;
 use App\Exceptions\CustomerReturnException;
+use App\Filament\Pages\Inventory\RenewedQcWorkQueue;
+use App\Filament\Pages\Qc\RecordedRenewedStockQueue;
 use App\Filament\Pages\Service\RepairManagement;
 use App\Filament\Resources\Complaints\ComplaintResource;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
-use App\Filament\Resources\CustomerReturns\Schemas\CustomerReturnForm;
 use App\Filament\Resources\InternalRepairs\InternalRepairResource;
 use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalResource;
 use App\Filament\Resources\QcInspections\QcInspectionResource;
@@ -23,11 +23,9 @@ use App\Filament\Resources\WarrantyRepairs\WarrantyRepairResource;
 use App\Models\CustomerReturn;
 use App\Models\MarketplaceReturnRemoval;
 use App\Models\User;
-use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Authorization\MarketplaceReturnAuthorization;
 use App\Services\Dashboard\DashboardTrendSeries;
 use App\Services\Dashboard\ReturnQuantityMetrics;
-use App\Services\Returns\CustomerReturnUnifiedWorkflowService;
 use App\Services\Returns\MarketplaceReturnService;
 use App\Services\UserTimezoneResolver;
 use Carbon\CarbonImmutable;
@@ -49,6 +47,8 @@ use Livewire\Attributes\Url;
 
 class ReturnsQcWorkspace extends BaseOperationalWorkspace
 {
+    use HandlesReturnIntake;
+
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowUturnLeft;
 
     protected static string|\UnitEnum|null $navigationGroup = 'Returns & Service';
@@ -156,7 +156,7 @@ class ReturnsQcWorkspace extends BaseOperationalWorkspace
             $this->workspaceRecordDialogAction(),
             Action::make('quickViewReturn')
                 ->label('Quick View')
-                ->modalHeading('Return / Removal Details')
+                ->modalHeading('Return / Removal Details')->slideOver()
                 ->modalWidth('5xl')
                 ->modalContent(fn (): View => $this->quickViewContent())
                 ->modalSubmitAction(false)
@@ -166,49 +166,7 @@ class ReturnsQcWorkspace extends BaseOperationalWorkspace
             $this->removalProcessAction('receive'),
             $this->removalProcessAction('cancel'),
             $this->removalProcessAction('inspect'),
-            Action::make('createCustomerReturn')
-                ->label('Create Customer Return')
-                ->modalHeading('Create Customer Return')
-                ->modalWidth('6xl')
-                ->extraModalWindowAttributes(['class' => 'tpz-return-workspace-modal'])
-                ->modalSubmitAction(false)
-                ->extraModalFooterActions(fn (Action $action): array => [
-                    $action->makeModalSubmitAction('savePending', arguments: ['complete' => false])
-                        ->label('Save Pending'),
-                    $action->makeModalSubmitAction('receiveAndQc', arguments: ['complete' => true])
-                        ->label('Receive & Complete QC')
-                        ->color('success')
-                        ->visible(fn (): bool => ! CustomerReturnForm::requiresMarketplaceDisposition($this->mountedActions[0]['data']['order_id'] ?? null) && app(CustomerReturnAuthorization::class)->allows(auth()->user(), CustomerReturnPermission::Receive)
-                            && app(CustomerReturnAuthorization::class)->allows(auth()->user(), CustomerReturnPermission::Inspect)),
-                ])
-                ->model(CustomerReturn::class)
-                ->visible(fn (): bool => static::canAccess() && CustomerReturnResource::canCreate())
-                ->schema(fn (Schema $schema): Schema => CustomerReturnResource::form($schema))
-                ->action(function (array $data, array $arguments): void {
-                    abort_unless(static::canAccess() && CustomerReturnResource::canCreate(), 403);
-                    $complete = (bool) ($arguments['complete'] ?? false);
-                    if ($complete) {
-                        abort_unless(app(CustomerReturnAuthorization::class)->allows(auth()->user(), CustomerReturnPermission::Receive)
-                            && app(CustomerReturnAuthorization::class)->allows(auth()->user(), CustomerReturnPermission::Inspect), 403);
-                    }
-
-                    try {
-                        $record = app(CustomerReturnUnifiedWorkflowService::class)->submit(
-                            $data, auth()->user(), $complete, $this->returnSubmissionKey ?? (string) Str::uuid(),
-                        );
-                    } catch (CustomerReturnException $exception) {
-                        Notification::make()->danger()->title('Cannot process return')
-                            ->body($exception->getMessage())->send();
-
-                        throw new Halt;
-                    }
-
-                    $this->returnSubmissionKey = (string) Str::uuid();
-                    Notification::make()->success()
-                        ->title($complete ? 'Return received and QC recorded' : 'Return saved pending')
-                        ->body('Return '.($record->reference ?? '#'.$record->id).' created.')->send();
-                    $this->dispatch('workspace-records-updated');
-                }),
+            ...$this->intakeActions(),
             Action::make('createMarketplaceRemoval')
                 ->label('Create Marketplace Removal')
                 ->modalHeading('Create Marketplace Return Removal')
@@ -519,6 +477,8 @@ class ReturnsQcWorkspace extends BaseOperationalWorkspace
                     'description' => 'Existing inspection and service modules',
                     'links' => [
                         ['label' => 'QC Inspections', 'class' => QcInspectionResource::class, 'icon' => 'heroicon-o-clipboard-document-check'],
+                        ['label' => 'Renewed Inventory', 'class' => RecordedRenewedStockQueue::class, 'icon' => 'heroicon-o-computer-desktop'],
+                        ['label' => 'Dispatch QC', 'class' => RenewedQcWorkQueue::class, 'icon' => 'heroicon-o-truck'],
                         ['label' => 'Internal Repairs', 'class' => InternalRepairResource::class, 'icon' => 'heroicon-o-wrench-screwdriver'],
                         ['label' => 'Warranty Repairs', 'class' => WarrantyRepairResource::class, 'icon' => 'heroicon-o-cog-6-tooth'],
                         ['label' => 'Repair Management', 'class' => RepairManagement::class, 'icon' => 'heroicon-o-wrench-screwdriver'],

@@ -6,6 +6,7 @@ use App\Enums\CustomerReturnPermission;
 use App\Enums\CustomerReturnStatus;
 use App\Enums\InventoryLocationType;
 use App\Enums\MarketplaceReturnRemovalStatus;
+use App\Enums\ReturnRefundStatus;
 use App\Models\CustomerReturn;
 use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Returns\ReturnFinancialReadService;
@@ -30,7 +31,7 @@ class CustomerReturnsTable
             TextColumn::make('displayItems.sku_snapshot')->label('SKU')->limitList(1)->toggleable(),
             TextColumn::make('displayItems.return_quantity')->label('Qty')->listWithLineBreaks(),
             TextColumn::make('refund.return_type')->label('Return Type')->placeholder('Customer Return')->badge()->toggleable(),
-            TextColumn::make('refund.status')->label('Refund Status')->placeholder('Not Refunded')->badge(),
+            TextColumn::make('refund.status')->formatStateUsing(fn ($state, $record) => $record->refund?->partial_recording ? 'Partially Refunded' : ($state instanceof ReturnRefundStatus ? $state->getLabel() : $state))->label('Refund Status')->placeholder('Not Refunded')->badge(),
             TextColumn::make('refund.refund_date')->label('Refund Date')->date('d M Y')->placeholder('—')->toggleable(),
             TextColumn::make('refund.warrantyRepair.reference')->label('Warranty Ref')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('claims.status')->label('Claim Status')->badge()->placeholder('—')->toggleable(),
@@ -60,6 +61,8 @@ class CustomerReturnsTable
 
         return $table->columns($columns)->filters([
             SelectFilter::make('operational_stage')->label('Queue')->options([
+                'company_pending' => 'Company receipt pending',
+                'marketplace' => 'Marketplace Returns',
                 'needs_disposition' => 'Needs Disposition',
                 'awaiting_removal' => 'Awaiting Removal',
                 'in_transit' => 'In Transit',
@@ -69,7 +72,9 @@ class CustomerReturnsTable
                 'completed' => 'Completed',
             ])->query(function (Builder $query, array $data): Builder {
                 return match ($data['value'] ?? null) {
-                    'needs_disposition' => $query->where('status', CustomerReturnStatus::Draft->value)
+                    'company_pending' => $query->where('status', CustomerReturnStatus::Draft->value)->whereNotNull('receiving_warehouse_id')->whereNull('received_at'),
+                    'marketplace' => $query->where(fn ($q) => $q->whereNull('receiving_warehouse_id')->orWhereHas('items.marketplaceDispositions')),
+                    'needs_disposition' => $query->whereNull('receiving_warehouse_id')->where('status', CustomerReturnStatus::Draft->value)
                         ->whereHas('fulfillmentWarehouse', fn (Builder $warehouse) => $warehouse->where('location_type', InventoryLocationType::MarketplaceFulfilment->value))
                         ->whereHas('items', fn (Builder $items) => $items->whereRaw('customer_return_items.return_quantity > (SELECT COALESCE(SUM(disposition.quantity), 0) FROM customer_return_marketplace_dispositions AS disposition WHERE disposition.customer_return_item_id = customer_return_items.id)')),
                     'awaiting_removal' => $query->whereHas('items', fn (Builder $items) => $items->whereRaw("(SELECT COALESCE(SUM(disposition.quantity), 0) FROM customer_return_marketplace_dispositions AS disposition WHERE disposition.customer_return_item_id = customer_return_items.id AND disposition.result = 'non_sellable') > (SELECT COALESCE(SUM(removal_item.quantity), 0) FROM marketplace_return_removal_items AS removal_item INNER JOIN marketplace_return_removals AS removal ON removal.id = removal_item.marketplace_return_removal_id WHERE removal_item.customer_return_item_id = customer_return_items.id AND removal.status <> 'cancelled')")),

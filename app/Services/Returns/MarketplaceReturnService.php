@@ -40,6 +40,8 @@ use App\Services\Inventory\InventoryBalanceService;
 use App\Services\Inventory\WeightedAverageCostCalculator;
 use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\ReferenceSequenceService;
+use App\Services\UserTimezoneResolver;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -49,7 +51,7 @@ class MarketplaceReturnService
 {
     public function __construct(private readonly CustomerReturnAuthorization $returns, private readonly MarketplaceReturnAuthorization $authorization, private readonly InventoryBalanceService $balances, private readonly InventoryAllocationService $allocations, private readonly WeightedAverageCostCalculator $costs, private readonly ReferenceSequenceService $references, private readonly ActivityLogger $activity, private readonly OrderResponsibilityScopeService $responsibilities, private readonly DamagedStockEventService $damagedStock, private readonly SafetClaimService $claims) {}
 
-    public function disposition(CustomerReturnItem $item, int $sellable, int $nonSellable, string $postingKey, User $actor, ?string $notes = null): CustomerReturn
+    public function disposition(CustomerReturnItem $item, int $sellable, int $nonSellable, string $postingKey, User $actor, ?string $notes = null, ?array $reservedReferences = null, ?string $dispositionDate = null): CustomerReturn
     {
         $return = $item->customerReturn()->with(['order', 'fulfillmentWarehouse.marketplacePlatform'])->firstOrFail();
         $this->returns->authorize($actor, CustomerReturnPermission::RecordMarketplaceDisposition, $return);
@@ -66,13 +68,13 @@ class MarketplaceReturnService
 
         $movementReferences = [];
         if ($sellable > 0) {
-            $movementReferences['sellable'] = $this->references->nextStockMovementReference();
+            $movementReferences['sellable'] = $reservedReferences['sellable'] ?? $this->references->nextStockMovementReference();
         }
         if ($nonSellable > 0) {
-            $movementReferences['non_sellable'] = $this->references->nextStockMovementReference();
+            $movementReferences['non_sellable'] = $reservedReferences['non_sellable'] ?? $this->references->nextStockMovementReference();
         }
 
-        return DB::transaction(function () use ($item, $sellable, $nonSellable, $postingKey, $postingKeys, $actor, $notes, $movementReferences) {
+        return DB::transaction(function () use ($item, $sellable, $nonSellable, $postingKey, $postingKeys, $actor, $notes, $movementReferences, $dispositionDate) {
             $locked = CustomerReturnItem::query()->lockForUpdate()->findOrFail($item->id);
             $return = CustomerReturn::query()->with(['order', 'fulfillmentWarehouse.marketplacePlatform', 'items'])->lockForUpdate()->findOrFail($locked->customer_return_id);
             $this->returns->authorize($actor, CustomerReturnPermission::RecordMarketplaceDisposition, $return);
@@ -96,6 +98,12 @@ class MarketplaceReturnService
             if ($return->receiving_warehouse_id !== null) {
                 throw new CustomerReturnException('This Return is assigned to company receipt. Use its company receipt and QC workflow, not marketplace disposition.');
             }
+            $disposedAt = now();
+            if ($dispositionDate !== null) {
+                $tz = app(UserTimezoneResolver::class);
+                validator(['date' => $dispositionDate], ['date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$tz->date($return->reported_at, $actor)->toDateString(), 'before_or_equal:'.now($tz->resolve($actor))->toDateString()]])->validate();
+                $disposedAt = CarbonImmutable::parse($dispositionDate, $tz->resolve($actor))->startOfDay()->utc();
+            }
             $disposed = (int) $locked->marketplaceDispositions()->sum('quantity');
             if ($disposed + $sellable + $nonSellable > $locked->return_quantity) {
                 throw new CustomerReturnException('Marketplace disposition exceeds the remaining returned quantity.');
@@ -107,7 +115,7 @@ class MarketplaceReturnService
                 }$before = $this->snapshot($inventory);
                 $qBefore = $inventory->marketplace_non_sellable_quantity;
                 $vBefore = (string) $inventory->marketplace_non_sellable_value;
-                $record = CustomerReturnMarketplaceDisposition::query()->create(['customer_return_item_id' => $locked->id, 'result' => $result, 'quantity' => $qty, 'recorded_by_user_id' => $actor->id, 'disposed_at' => now(), 'posting_key' => $postingKeys[$result->value], 'notes' => $notes]);
+                $record = CustomerReturnMarketplaceDisposition::query()->create(['customer_return_item_id' => $locked->id, 'result' => $result, 'quantity' => $qty, 'recorded_by_user_id' => $actor->id, 'disposed_at' => $disposedAt, 'posting_key' => $postingKeys[$result->value], 'notes' => $notes]);
                 $cost = (string) $locked->inventory_unit_cost;
                 if ($result === MarketplaceDispositionResult::Sellable) {
                     $pooled = $inventory->available_quantity + $inventory->damaged_quantity;

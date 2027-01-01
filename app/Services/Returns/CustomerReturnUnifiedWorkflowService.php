@@ -38,6 +38,9 @@ class CustomerReturnUnifiedWorkflowService
             'return_date' => ['nullable', 'date_format:Y-m-d'],
             'received_date' => ['nullable', 'date_format:Y-m-d', 'prohibited_unless:physical_received,true'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'disposition_date' => ['nullable', 'date_format:Y-m-d'],
+            'items.*.condition' => ['nullable', 'in:sellable,non_sellable,mixed'],
+            'items.*.initial_sellable' => ['nullable', 'integer', 'min:1'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.order_fulfillment_item_id' => ['required', 'integer', 'distinct'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
@@ -88,6 +91,25 @@ class CustomerReturnUnifiedWorkflowService
                 }
             }
         }
+        $groups = [];
+        foreach ($data['items'] as $line) {
+            $n = (int) $line['quantity'];
+            $s = match ($line['condition'] ?? null) {
+                'sellable' => $n,'non_sellable' => 0,'mixed' => (int) ($line['initial_sellable'] ?? 0),default => null
+            };
+            if (($line['condition'] ?? null) === 'mixed' && ($s < 1 || $s >= $n)) {
+                throw new CustomerReturnException('Mixed condition requires at least one unit in each group.');
+            }
+            if ($s !== null) {
+                $groups[$line['order_fulfillment_item_id']] = ['sellable' => $s, 'non_sellable' => $n - $s];
+            }
+        }
+        if (! empty($data['disposition_date'])) {
+            $this->authorization->authorize($actor, CustomerReturnPermission::RecordMarketplaceDisposition);
+            if (count($groups) !== count($data['items']) || $data['physical_received'] || $complete) {
+                throw new CustomerReturnException('Confirm marketplace quantities separately from company receipt.');
+            }
+        }
         $payloadHash = hash('sha256', json_encode([$data, $complete], JSON_THROW_ON_ERROR));
         $authorizedOrder = app(AfterSalesOrderReferenceService::class)->findAuthorized($actor, (int) $data['order_id']);
         if ($authorizedOrder === null) {
@@ -113,8 +135,17 @@ class CustomerReturnUnifiedWorkflowService
         // The create/receive/inspect services must not allocate one after the
         // atomic business transaction begins, even if a later step rolls back.
         $reserved = $this->reserveReferences($data, $authorizedOrder);
+        if (! empty($data['disposition_date'])) {
+            foreach ($groups as $id => $group) {
+                foreach ($group as $kind => $quantity) {
+                    if ($quantity > 0) {
+                        $reserved['marketplace'][$id][$kind] = $this->references->nextStockMovementReference();
+                    }
+                }
+            }
+        }
 
-        return DB::transaction(function () use ($data, $actor, $complete, $submissionKey, $payloadHash, $reserved): CustomerReturn {
+        return DB::transaction(function () use ($data, $actor, $complete, $submissionKey, $payloadHash, $reserved, $groups): CustomerReturn {
             $order = Order::query()->with('warehouse')->lockForUpdate()->findOrFail($data['order_id']);
             if (app(AfterSalesOrderReferenceService::class)->findAuthorized($actor, $order->id) === null) {
                 throw new AuthorizationException;
@@ -143,6 +174,20 @@ class CustomerReturnUnifiedWorkflowService
                 $submissionKey, $data['notes'] ?? null, $data['return_date'] ?? null,
             ), $actor, $reserved['return']);
             $return->forceFill(['workflow_payload_hash' => $payloadHash])->save();
+            if ($groups) {
+                DB::table('return_refund_assessments')->where('customer_return_id', $return->id)->update(['intake' => json_encode($groups, JSON_THROW_ON_ERROR)]);
+            }
+            if (! empty($data['disposition_date'])) {
+                if (! app(CustomerReturnReadService::class)->usesMarketplaceDisposition(app(OrderShipmentStockCorrectionService::class)->effectiveWarehouse($order))) {
+                    throw new CustomerReturnException('This order requires company receipt.');
+                }
+                foreach ($return->items as $item) {
+                    $id = $item->order_fulfillment_item_id;
+                    app(MarketplaceReturnService::class)->disposition($item, $groups[$id]['sellable'], $groups[$id]['non_sellable'], (string) Str::uuid(), $actor, null, $reserved['marketplace'][$id], $data['disposition_date']);
+                }
+
+                return $return->refresh();
+            }
             if (! $data['physical_received']) {
                 return $return;
             }

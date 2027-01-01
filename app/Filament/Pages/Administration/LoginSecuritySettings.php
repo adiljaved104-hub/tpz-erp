@@ -32,7 +32,7 @@ class LoginSecuritySettings extends Page
 
     protected static ?string $title = 'Login & Security Settings';
 
-    public string $loginTitle = 'Tech Point Zone ERP';
+    public string $loginTitle = 'TPZ ONE';
 
     public string $loginSubtitle = 'Internal Business Management System';
 

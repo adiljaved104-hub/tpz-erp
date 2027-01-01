@@ -34,7 +34,7 @@
                 <div class="tpz-home-welcome tpz-home-welcome--greeting">
                     <div>
                         <h1>{{ $greeting }}, {{ auth()->user()->name }} <span aria-hidden="true">👋</span></h1>
-                        <p>Here's what's happening in TPZ ERP today.</p>
+                        <p>Here's what's happening in TPZ ONE today.</p>
                     </div>
                     <div class="tpz-dashboard-date-filters">
                         <time datetime="{{ $localNow->toDateString() }}">{{ $localNow->format('D, d M Y') }}</time>

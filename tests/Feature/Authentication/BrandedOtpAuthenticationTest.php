@@ -43,7 +43,7 @@ class BrandedOtpAuthenticationTest extends TestCase
         CompanyProfile::query()->create(['id' => 1, 'company_name_en' => 'Fallback Company', 'logo_path' => 'company/logo.png']);
 
         $fallback = app(LoginBrandingService::class)->presentation();
-        $this->assertSame('Tech Point Zone ERP', $fallback['title']);
+        $this->assertSame('TPZ ONE', $fallback['title']);
         $this->assertSame('company_profile', $fallback['logo_source']);
 
         Storage::disk('public')->put('login-branding/login.png', 'login-logo');
@@ -80,7 +80,7 @@ class BrandedOtpAuthenticationTest extends TestCase
 
         $response = $this->get(route('auth.otp.request'))
             ->assertOk()
-            ->assertSee('Tech Point Zone ERP')
+            ->assertSee('TPZ ONE')
             ->assertSee('Internal Business Management System')
             ->assertSee('Login with Email OTP')
             ->assertSee('Enter your company email and we’ll send you a verification code.')
@@ -110,7 +110,7 @@ class BrandedOtpAuthenticationTest extends TestCase
 
         $this->get(route('auth.otp.request'))
             ->assertOk()
-            ->assertSee('Tech Point Zone ERP')
+            ->assertSee('TPZ ONE')
             ->assertDontSee('<img', false)
             ->assertDontSee('Legal Company Name');
     }
@@ -136,7 +136,7 @@ class BrandedOtpAuthenticationTest extends TestCase
 
         $this->withSession(['url.intended' => '/'])
             ->post(route('auth.otp.verify.submit'), ['code' => $notification->code])
-            ->assertRedirect('/admin');
+            ->assertRedirect(route('portal.employee'));
         $this->assertAuthenticatedAs($user);
         $this->assertNotNull($challenge->refresh()->consumed_at);
 
@@ -210,7 +210,7 @@ class BrandedOtpAuthenticationTest extends TestCase
         foreach ([route('filament.admin.auth.login'), route('auth.otp.request'), route('auth.password.request')] as $url) {
             $this->get($url)
                 ->assertOk()
-                ->assertSee('Tech Point Zone ERP')
+                ->assertSee('TPZ ONE')
                 ->assertSee('Internal Business Management System')
                 ->assertDontSee('Laravel');
         }
@@ -218,7 +218,7 @@ class BrandedOtpAuthenticationTest extends TestCase
         $this->withSession(['auth_otp.password_reset_user' => $user->id])
             ->get(route('auth.password.reset'))
             ->assertOk()
-            ->assertSee('Tech Point Zone ERP')
+            ->assertSee('TPZ ONE')
             ->assertDontSee('Laravel');
     }
 

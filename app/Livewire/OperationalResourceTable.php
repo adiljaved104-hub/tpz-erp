@@ -214,7 +214,7 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
             ->label(match ($operation) {
                 'create' => 'Create', 'edit' => 'Edit', 'receive' => 'Receive Stock', default => $this->module === 'tax-invoices' ? 'Details & Actions' : 'Process'
             })
-            ->slideOver($this->module === 'tax-invoices' && $operation === 'process')
+            ->slideOver(in_array($this->module, ['customer-returns', 'marketplace-removals', 'qc-inspections'], true) || ($this->module === 'tax-invoices' && $operation === 'process'))
             ->modalWidth('6xl')->extraModalWindowAttributes(['class' => 'tpz-operational-form-dialog'])
             ->modalSubmitAction(false)
             ->modalCancelAction(fn (Action $action): Action|bool => $operation === 'process'
@@ -237,7 +237,11 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
         return match ($this->module) {
             'customer-returns' => [
                 'all' => ['Customer Returns / History', null, null],
-                'receiving' => ['Pending Receiving', 'status', 'draft'],
+                'receiving' => ['Pending Receiving', 'operational_stage', 'company_pending'],
+                'marketplace' => ['Marketplace Returns', 'operational_stage', 'marketplace'],
+                'disposition' => ['Needs Disposition', 'operational_stage', 'needs_disposition'],
+                'removals' => ['Awaiting Removal', 'operational_stage', 'awaiting_removal'],
+                'transit' => ['In Transit', 'operational_stage', 'in_transit'],
                 'qc' => ['QC Pending', 'operational_stage', 'awaiting_qc'],
                 'review' => ['QC Exceptions', 'operational_stage', 'qc_exception'],
                 'completed' => ['Completed', 'operational_stage', 'completed'],
@@ -247,8 +251,8 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
                 'pending' => ['Pending QC', 'status', 'pending'],
                 'mine' => ['Assigned to Me', 'technician_user_id', (string) auth()->id()],
                 'progress' => ['In Progress', 'status', 'in_progress'],
-                'rework' => ['Rework Required', 'status', 'rework_required'],
-                'completed' => ['Completed', 'status', 'completed'],
+                'rework' => ['Failed · Rework Required', 'status', 'rework_required'],
+                'completed' => ['Passed · Completed', 'status', 'completed'],
             ],
             default => [],
         };

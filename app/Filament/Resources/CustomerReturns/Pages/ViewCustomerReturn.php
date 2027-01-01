@@ -9,11 +9,11 @@ use App\Enums\MarketplaceRemovalSourceStockType;
 use App\Enums\MarketplaceReturnPermission;
 use App\Enums\TaskLinkedType;
 use App\Exceptions\CustomerReturnException;
-use App\Exceptions\ReturnRefundException;
 use App\Filament\Actions\CreateTaskFromSourceAction;
 use App\Filament\Actions\CustomerReturnOperationalActions;
 use App\Filament\Actions\OpenChatDiscussionAction;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
+use App\Filament\Resources\CustomerReturns\RefundAction;
 use App\Models\CustomerReturn;
 use App\Models\CustomerReturnExceptionCase;
 use App\Models\CustomerReturnItem;
@@ -23,9 +23,7 @@ use App\Services\Returns\CustomerReturnExceptionResolutionService;
 use App\Services\Returns\CustomerReturnQuarantineService;
 use App\Services\Returns\CustomerReturnReadService;
 use App\Services\Returns\MarketplaceReturnService;
-use App\Services\Returns\ReturnRefundService;
 use Filament\Actions\Action;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -33,10 +31,8 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Exceptions\Halt;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\HtmlString;
-use Illuminate\Validation\ValidationException;
 
 class ViewCustomerReturn extends ViewRecord
 {
@@ -127,35 +123,7 @@ class ViewCustomerReturn extends ViewRecord
                     app(CustomerReturnExceptionResolutionService::class)->resolve($case,
                         [...$data, 'resolution_key' => (string) str()->uuid()], auth()->user());
                 })),
-            Action::make('recordRefund')->label('Record Customer Refund')->color('warning')
-                ->visible(fn (): bool => $this->record->refund === null && auth()->user()->can('return.record_refund', $this->record))
-                ->schema([
-                    TextInput::make('refund_amount')->label('Refund Amount')->prefix('AED')->numeric()->required()->minValue(0.01)
-                        ->default(fn (): ?string => app(ReturnRefundService::class)->suggestedAmountForReturn($this->record)),
-                    DatePicker::make('refund_date')->label('Refund Date')->default(today())->maxDate(today())->required(),
-                    TextInput::make('external_refund_reference')->label('External Refund Reference')->maxLength(255),
-                    Textarea::make('note')->label('Note')->maxLength(5000),
-                ])->action(function (array $data): void {
-                    try {
-                        app(ReturnRefundService::class)->recordForReturn(
-                            $this->record,
-                            (string) $data['refund_amount'],
-                            $data['refund_date'],
-                            $data['external_refund_reference'] ?? null,
-                            $data['note'] ?? null,
-                            (string) str()->uuid(),
-                            auth()->user(),
-                        );
-                        $this->record->refresh()->load(['refund', 'claims']);
-                        Notification::make()->success()->title('Customer refund recorded')->send();
-                    } catch (ReturnRefundException|ValidationException|AuthorizationException $exception) {
-                        $message = $exception instanceof ValidationException
-                            ? collect($exception->errors())->flatten()->first()
-                            : ($exception->getMessage() ?: 'You are not authorized to record this refund.');
-                        Notification::make()->danger()->title('Cannot record customer refund')->body($message)->send();
-                        throw new Halt;
-                    }
-                }),
+            RefundAction::make('recordRefund', fn (array $arguments) => $this->record),
             Action::make('marketplaceDisposition')->label('Record Marketplace Disposition')->schema([
                 Select::make('item_id')->label('Return Item')->options(fn (): array => $this->eligibleDispositionItems())->required(),
                 TextInput::make('sellable_quantity')->label('Sellable Qty')->integer()->minValue(0)->default(0)->required(),

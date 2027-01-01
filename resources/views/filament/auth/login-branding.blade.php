@@ -9,5 +9,5 @@
 </div>
 <div class="tpz-auth-form-heading">
     <h2>{{ $isChallenge ? 'Enter Verification Code' : 'Welcome Back' }}</h2>
-    <p>{{ $isChallenge ? 'Enter the secure 6-digit code sent to your company email.' : 'Sign in to your TPZ ERP account' }}</p>
+    <p>{{ $isChallenge ? 'Enter the secure 6-digit code sent to your company email.' : 'Sign in to your TPZ ONE account' }}</p>
 </div>

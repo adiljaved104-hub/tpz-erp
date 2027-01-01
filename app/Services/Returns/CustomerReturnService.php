@@ -115,6 +115,8 @@ class CustomerReturnService
             $this->event($return, null, CustomerReturnStatus::Draft, $actor);
             $this->activity->log('customer_return.created', $actor, $return, ['return_reference' => $return->reference, 'order_id' => $order->id, 'item_count' => count($validated['items']), 'return_date' => $reportedAt->toIso8601String()]);
 
+            DB::table('return_refund_assessments')->insert(['customer_return_id' => $return->id, 'created_at' => now(), 'updated_at' => now()]);
+
             return $return->load('items');
         }, 5);
     }

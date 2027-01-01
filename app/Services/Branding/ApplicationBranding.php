@@ -8,12 +8,12 @@ final class ApplicationBranding
 {
     public function fullName(): string
     {
-        return (string) config('branding.full_name', 'Tech Point Zone ERP');
+        return (string) config('branding.full_name', 'TPZ ONE');
     }
 
     public function shortName(): string
     {
-        return (string) config('branding.short_name', 'TPZ ERP');
+        return (string) config('branding.short_name', 'TPZ ONE');
     }
 
     public function tagline(): string
@@ -33,7 +33,7 @@ final class ApplicationBranding
     public function emailSubject(string $purpose): string
     {
         $purpose = trim((string) preg_replace(
-            '/^(?:\[ERP\]|TPZ\s+ERP\s+UAT|ERP\s+UAT|TPZ\s+ERP|Tech\s+Point\s+Zone\s+ERP)\s*(?:[-–—:]\s*)?/iu',
+            '/^(?:\[ERP\]|TPZ\s+ONE|TPZ\s+ERP\s+UAT|ERP\s+UAT|TPZ\s+ERP|Tech\s+Point\s+Zone\s+ERP)\s*(?:[-–—:]\s*)?/iu',
             '',
             trim($purpose),
         ));
@@ -75,6 +75,7 @@ final class ApplicationBranding
         return in_array(mb_strtolower(trim($name)), [
             'erp',
             'erp uat',
+            'tech point zone erp',
             'tpz erp',
             'tpz erp uat',
             'laravel',

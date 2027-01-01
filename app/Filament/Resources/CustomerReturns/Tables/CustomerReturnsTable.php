@@ -44,7 +44,8 @@ class CustomerReturnsTable
                 ->state(fn (CustomerReturn $record): string => $record->qc_exception_needed ? 'Owner/Admin review pending' : '—')
                 ->badge(fn (CustomerReturn $record): bool => (bool) $record->qc_exception_needed)
                 ->color(fn (CustomerReturn $record): string => $record->qc_exception_needed ? 'danger' : 'gray'),
-            TextColumn::make('reported_at')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y, h:i A'))->toggleable(isToggledHiddenByDefault: true),
+            TextColumn::make('reported_at')->label('Return Date')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y'))->toggleable(),
+            TextColumn::make('received_at')->label('Received Date')->formatStateUsing(fn ($state): ?string => app(UserTimezoneResolver::class)->format($state, 'd M Y'))->placeholder('Not received')->toggleable(),
         ];
 
         if (self::canViewFinancials()) {

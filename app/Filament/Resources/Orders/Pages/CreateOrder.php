@@ -69,7 +69,7 @@ class CreateOrder extends CreateRecord
             }
 
             if ($this->shipDirectly) {
-                if (OrderForm::containsRenewed($data['items'])) {
+                if (OrderForm::requiresCompanyQc($data)) {
                     throw ValidationException::withMessages(['items' => 'Use Stock Reservations and QC Pending Dispatch for renewed products.']);
                 }
                 if (! ($data['confirm_physical_shipment'] ?? false)) {
@@ -106,12 +106,12 @@ class CreateOrder extends CreateRecord
                 ->color('success')
                 ->requiresConfirmation()
                 ->modalDescription('Use this only when all Products have already physically left the Warehouse.')
-                ->visible(fn (): bool => $this->canFulfill() && ! OrderForm::containsRenewed($this->form->getRawState()['items'] ?? []))
+                ->visible(fn (): bool => $this->canFulfill() && ! OrderForm::requiresCompanyQc((array) $this->form->getRawState()))
                 ->action(fn () => $this->createShipped()),
             Action::make('stockReservations')->label('Stock Reservations')->url(InventoryReservationResource::getUrl())
                 ->visible(fn (): bool => OrderForm::containsRenewed($this->form->getRawState()['items'] ?? []) && InventoryReservationResource::canViewAny()),
             Action::make('qcDispatch')->label('QC Pending Dispatch')->url(RenewedQcWorkQueue::getUrl())
-                ->visible(fn (): bool => OrderForm::containsRenewed($this->form->getRawState()['items'] ?? []) && RenewedQcWorkQueue::canAccess()),
+                ->visible(fn (): bool => OrderForm::requiresCompanyQc((array) $this->form->getRawState()) && RenewedQcWorkQueue::canAccess()),
             $this->getCancelFormAction(),
         ];
     }

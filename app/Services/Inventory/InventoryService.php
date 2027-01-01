@@ -188,16 +188,17 @@ class InventoryService
         }, 5);
     }
 
-    public function reserve(ReserveInventoryData $data, User $actor, bool $manual = false): InventoryMutationResult
+    public function reserve(ReserveInventoryData $data, User $actor, bool $manual = false, bool $company = false): InventoryMutationResult
     {
         $validated = $this->validateQuantityRequest($data->productInventoryId, $data->quantity, $data->reason, $data->idempotencyKey);
         $inventoryForAuthorization = ProductInventory::query()->findOrFail($validated['product_inventory_id']);
         $this->authorization->authorize($actor, InventoryPermission::Reserve, $inventoryForAuthorization);
         $metadata = $manual ? app(ManualReservationMetadata::class)->validate($data, $actor, $inventoryForAuthorization) : [];
-        abort_unless($data->allocationSources === null || ($manual && $this->allocationLedger->canSelectOrderSources($actor)), 403);
+        abort_unless($data->allocationSources === null || (($manual || $company) && $this->allocationLedger->canSelectOrderSources($actor)), 403);
 
         if ($existing = InventoryReservation::query()->where('idempotency_key', $validated['idempotency_key'])->first()) {
-            if ($existing->product_inventory_id !== $validated['product_inventory_id']
+            if ((int) $existing->reserved_by_user_id !== (int) $actor->id
+                || $existing->product_inventory_id !== $validated['product_inventory_id']
                 || $existing->quantity !== $validated['quantity']
                 || $existing->reason !== $validated['reason']
                 || ($manual && ((int) $existing->marketplace_platform_id !== (int) $data->platformId
@@ -215,22 +216,22 @@ class InventoryService
         $reservationReference = $data->reservationReference ?? $this->references->nextInventoryReservationReference();
         $movementReference = $data->movementReference ?? $this->references->nextStockMovementReference();
 
-        return DB::transaction(function () use ($data, $validated, $actor, $reservationReference, $movementReference, $manual): InventoryMutationResult {
+        return DB::transaction(function () use ($data, $validated, $actor, $reservationReference, $movementReference, $manual, $company): InventoryMutationResult {
             $inventory = $this->balances->lock($validated['product_inventory_id']);
             $inventory->load(['product', 'warehouse']);
             $this->authorization->authorize($actor, InventoryPermission::Reserve, $inventory);
             $this->assertActive($inventory->product, $inventory->warehouse);
             $metadata = $manual ? app(ManualReservationMetadata::class)->validate($data, $actor, $inventory) : [];
-            if ($manual && ($existing = InventoryReservation::query()->where('idempotency_key', $validated['idempotency_key'])->first())) {
+            if ($existing = InventoryReservation::query()->where('idempotency_key', $validated['idempotency_key'])->lockForUpdate()->first()) {
                 if ((int) $existing->reserved_by_user_id !== (int) $actor->id
                     || (int) $existing->product_inventory_id !== (int) $inventory->id
                     || $existing->quantity !== $validated['quantity'] || $existing->reason !== $validated['reason']
-                    || (int) $existing->marketplace_platform_id !== (int) $data->platformId
+                    || ($manual && ((int) $existing->marketplace_platform_id !== (int) $data->platformId
                     || ($data->reservationDate !== null && $existing->reservation_date?->toDateString() !== $data->reservationDate)
                     || $existing->selling_price !== ($metadata['selling_price'] ?? null)
                     || $existing->external_order_number !== ($metadata['external_order_number'] ?? null)
-                    || ! $this->matchesReservationSources($existing, $data->allocationSources)
-                    || ! str_starts_with((string) $existing->reservation_key, ManualStockReservationService::KEY_PREFIX)) {
+                    || ! str_starts_with((string) $existing->reservation_key, ManualStockReservationService::KEY_PREFIX)))
+                    || ! $this->matchesReservationSources($existing, $data->allocationSources)) {
                     throw new DuplicateInventoryPostingException('The Reservation idempotency key belongs to a different request.');
                 }
 
@@ -256,11 +257,14 @@ class InventoryService
                 'reserved_by_user_id' => $actor->id,
                 'reserved_at' => now(),
             ]);
+            if (! $manual && ! $inventory->allocationBalances()->exists() && ! $inventory->movements()->exists()) {
+                $this->allocationLedger->ensureShadowCoverage($inventory, $actor);
+            }
             if ($data->allocationSources !== null) {
                 abort_unless($this->allocationLedger->canSelectOrderSources($actor), 403);
                 $this->allocationLedger->reserveExact($reservation, $data->allocationSources, $actor, manualOrderSelection: true);
-            } elseif ($manual) {
-                $this->allocationLedger->reserveManual($reservation, $actor);
+            } else {
+                $this->allocationLedger->reserveManual($reservation, $actor, $company);
             }
             if ($allocation !== null) {
                 $this->allocations->recordReservation($allocation['assignment_id'], $reservation);
@@ -363,7 +367,7 @@ class InventoryService
                 throw new InventoryInvariantException('Reserved inventory is lower than the reservation being released.');
             }
 
-            if ($manual) {
+            if ($manual || $reservation->allocationLines()->exists()) {
                 $lines = $reservation->allocationLines()->lockForUpdate()->get();
                 $reserved = (int) $lines->where('status', 'reserved')->sum('quantity');
                 // New holds require full allocation attribution; legacy audited
@@ -1243,12 +1247,15 @@ class InventoryService
         }, 5);
     }
 
-    public function dispatchTransferItem(StockTransferItem $item, ProductInventory $inventory, User $actor, string $movementReference, string $movementGroup, ?int $quantity = null, ?string $postingKey = null): StockMovement
+    public function dispatchTransferItem(StockTransferItem $item, ProductInventory $inventory, User $actor, string $movementReference, string $movementGroup, ?int $quantity = null, ?string $postingKey = null, ?array $sources = null): StockMovement
     {
         if (DB::transactionLevel() === 0) {
             throw new InventoryInvariantException('Stock Transfer dispatch requires an active transaction.');
         }
 
+        // The caller holds this row; consuming/resizing a transfer reservation
+        // updates another model instance before physical dispatch is posted.
+        $inventory->refresh();
         $quantity ??= $item->quantity;
         if ($quantity < 1 || $quantity > ($item->quantity - $item->dispatched_quantity) || $inventory->product_id !== $item->product_id || $quantity > $inventory->sellableQuantity()) {
             throw new InsufficientInventoryException("Insufficient Sellable inventory for {$item->sku}.");
@@ -1258,17 +1265,21 @@ class InventoryService
             throw new InventoryInvariantException("Positive transferable inventory for {$item->sku} requires an average cost.");
         }
 
-        $this->allocationLedger->ensureShadowCoverage($inventory, $actor);
+        if (! $inventory->allocationBalances()->exists()) {
+            $this->allocationLedger->ensureShadowCoverage($inventory, $actor);
+        }
         $before = $this->snapshot($inventory);
         $inventory->forceFill(['available_quantity' => $inventory->available_quantity - $quantity])->save();
         $movement = $this->createMovement($inventory, $actor, $movementReference, $movementGroup, StockMovementType::TransferDispatch, $quantity, -$quantity, 0, 0, $before, $item, 'Stock Transfer dispatch', $postingKey ?? $item->posting_key, $inventory->average_cost);
-        $this->allocationLedger->dispatchTransfer($item, $inventory, $quantity, $actor);
+        // Unreserved company transfers may only use unallocated stock.
+        $sources ??= [$this->allocationLedger->systemAccount()->id => $quantity];
+        $this->allocationLedger->dispatchTransfer($item, $inventory, $quantity, $actor, $sources);
         $this->activity->log('inventory.transfer_out', $actor, $item, ['transfer_id' => $item->stock_transfer_id, 'product_id' => $item->product_id, 'source_warehouse_id' => $inventory->warehouse_id, 'quantity' => $quantity]);
 
         return $movement;
     }
 
-    public function receiveTransferItem(StockTransferItem $item, int $destinationWarehouseId, User $actor, string $movementReference, string $movementGroup, ?int $quantity = null): array
+    public function receiveTransferItem(StockTransferItem $item, int $destinationWarehouseId, User $actor, string $movementReference, string $movementGroup, ?int $quantity = null, ?string $postingKey = null): array
     {
         if (DB::transactionLevel() === 0) {
             throw new InventoryInvariantException('Stock Transfer receipt requires an active transaction.');
@@ -1282,7 +1293,7 @@ class InventoryService
         $before = $this->snapshot($inventory);
         $newAverage = $this->costs->weightedAverage($inventory->totalOnHand(), $inventory->average_cost, $quantity, (string) $item->dispatch_unit_cost);
         $inventory->forceFill(['available_quantity' => $inventory->available_quantity + $quantity, 'average_cost' => $newAverage])->save();
-        $movement = $this->createMovement($inventory, $actor, $movementReference, $movementGroup, StockMovementType::TransferReceipt, $quantity, $quantity, 0, 0, $before, $item, 'Stock Transfer receipt', null, (string) $item->dispatch_unit_cost);
+        $movement = $this->createMovement($inventory, $actor, $movementReference, $movementGroup, StockMovementType::TransferReceipt, $quantity, $quantity, 0, 0, $before, $item, 'Stock Transfer receipt', $postingKey, (string) $item->dispatch_unit_cost);
         $this->allocationLedger->completeTransfer($item, $inventory, $actor, false, $quantity);
         $this->activity->log('inventory.transfer_in', $actor, $item, ['transfer_id' => $item->stock_transfer_id, 'product_id' => $item->product_id, 'destination_warehouse_id' => $destinationWarehouseId, 'quantity' => $quantity]);
 
@@ -1295,13 +1306,17 @@ class InventoryService
             throw new InventoryInvariantException('Stock Transfer return requires an active transaction.');
         }
 
+        $quantity = $item->inTransitQuantity();
+        if ($quantity < 1) {
+            throw new InventoryInvariantException('No transfer units remain in transit to return.');
+        }
         $inventory = $this->balances->lockOrCreate($item->product_id, $item->transfer->source_warehouse_id);
         $before = $this->snapshot($inventory);
-        $newAverage = $this->costs->weightedAverage($inventory->totalOnHand(), $inventory->average_cost, $item->dispatched_quantity, (string) $item->dispatch_unit_cost);
-        $inventory->forceFill(['available_quantity' => $inventory->available_quantity + $item->dispatched_quantity, 'average_cost' => $newAverage])->save();
-        $movement = $this->createMovement($inventory, $actor, $movementReference, $movementGroup, StockMovementType::TransferReturnedToSource, $item->dispatched_quantity, $item->dispatched_quantity, 0, 0, $before, $item, 'Stock Transfer returned to source', null, (string) $item->dispatch_unit_cost);
-        $this->allocationLedger->completeTransfer($item, $inventory, $actor, true);
-        $this->activity->log('inventory.transfer_in', $actor, $item, ['transfer_id' => $item->stock_transfer_id, 'product_id' => $item->product_id, 'destination_warehouse_id' => $inventory->warehouse_id, 'quantity' => $item->dispatched_quantity, 'returned_to_source' => true]);
+        $newAverage = $this->costs->weightedAverage($inventory->totalOnHand(), $inventory->average_cost, $quantity, (string) $item->dispatch_unit_cost);
+        $inventory->forceFill(['available_quantity' => $inventory->available_quantity + $quantity, 'average_cost' => $newAverage])->save();
+        $movement = $this->createMovement($inventory, $actor, $movementReference, $movementGroup, StockMovementType::TransferReturnedToSource, $quantity, $quantity, 0, 0, $before, $item, 'Stock Transfer returned to source', null, (string) $item->dispatch_unit_cost);
+        $this->allocationLedger->completeTransfer($item, $inventory, $actor, true, $quantity);
+        $this->activity->log('inventory.transfer_in', $actor, $item, ['transfer_id' => $item->stock_transfer_id, 'product_id' => $item->product_id, 'destination_warehouse_id' => $inventory->warehouse_id, 'quantity' => $quantity, 'returned_to_source' => true]);
 
         return [$inventory, $movement];
     }

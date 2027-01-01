@@ -36,6 +36,8 @@ use App\Services\Inventory\WeightedAverageCostCalculator;
 use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Orders\OrderShipmentStockCorrectionService;
 use App\Services\ReferenceSequenceService;
+use App\Services\UserTimezoneResolver;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -61,7 +63,7 @@ class CustomerReturnService
             'orderId' => ['required', 'integer', 'exists:orders,id'], 'receivingWarehouseId' => ['nullable', 'integer', 'exists:warehouses,id'],
             'items' => ['required', 'array', 'min:1'], 'items.*.order_fulfillment_item_id' => ['required', 'integer', 'distinct', 'exists:order_fulfillment_items,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'], 'items.*.return_reason' => ['required', 'string', 'in:'.implode(',', array_column(CustomerReturnReason::cases(), 'value'))],
-            'items.*.reason_notes' => ['nullable', 'string', 'max:2000'], 'idempotencyKey' => ['required', 'uuid'], 'notes' => ['nullable', 'string', 'max:5000'],
+            'items.*.reason_notes' => ['nullable', 'string', 'max:2000'], 'idempotencyKey' => ['required', 'uuid'], 'notes' => ['nullable', 'string', 'max:5000'], 'returnDate' => ['nullable', 'date_format:Y-m-d'],
         ])->validate();
         if ($existing = CustomerReturn::query()->where('idempotency_key', $data->idempotencyKey)->first()) {
             return $this->replay($existing, $data, $actor);
@@ -80,7 +82,8 @@ class CustomerReturnService
             }
             $correctedWarehouseId = app(OrderShipmentStockCorrectionService::class)->correctedWarehouseId($order);
             $fulfillmentWarehouse = Warehouse::query()->lockForUpdate()->findOrFail($correctedWarehouseId ?? $order->warehouse_id);
-            $marketplaceReturn = $fulfillmentWarehouse->location_type === InventoryLocationType::MarketplaceFulfilment;
+            $fulfillmentWarehouse->setRelation('marketplacePlatform', $fulfillmentWarehouse->marketplacePlatform()->lockForUpdate()->first());
+            $marketplaceReturn = app(CustomerReturnReadService::class)->usesMarketplaceDisposition($fulfillmentWarehouse);
             $warehouse = $data->receivingWarehouseId === null ? null : Warehouse::query()->lockForUpdate()->findOrFail($data->receivingWarehouseId);
             if ($marketplaceReturn && $warehouse !== null) {
                 throw new CustomerReturnException('Marketplace Returns do not select a company receiving location until Removal is requested.');
@@ -88,9 +91,10 @@ class CustomerReturnService
             if (! $marketplaceReturn && ($warehouse === null || ! $warehouse->status || in_array($warehouse->location_type, [InventoryLocationType::Transit, InventoryLocationType::MarketplaceFulfilment], true))) {
                 throw new CustomerReturnException('Select an active company receiving location.');
             }
+            $reportedAt = $this->businessDate($data->returnDate, $actor, 'return_date', CarbonImmutable::parse($order->order_date->toDateString(), app(UserTimezoneResolver::class)->resolve($actor)));
             $return = CustomerReturn::query()->create(['reference' => $reference, 'order_id' => $order->id, 'marketplace_platform_id' => $order->marketplace_platform_id,
                 'fulfillment_warehouse_id' => $fulfillmentWarehouse->id, 'status' => CustomerReturnStatus::Draft, 'return_source' => CustomerReturnSource::Manual,
-                'receiving_warehouse_id' => $warehouse?->id, 'reported_at' => now(), 'created_by_user_id' => $actor->id, 'notes' => $data->notes, 'idempotency_key' => $data->idempotencyKey]);
+                'receiving_warehouse_id' => $warehouse?->id, 'reported_at' => $reportedAt, 'created_by_user_id' => $actor->id, 'notes' => $data->notes, 'idempotency_key' => $data->idempotencyKey]);
             foreach ($validated['items'] as $input) {
                 $fulfillmentItem = OrderFulfillmentItem::query()->with(['orderItem.product'])->lockForUpdate()->findOrFail($input['order_fulfillment_item_id']);
                 if ($fulfillmentItem->fulfillment->order_id !== $order->id) {
@@ -109,7 +113,7 @@ class CustomerReturnService
                     'return_reason' => $input['return_reason'], 'reason_notes' => $input['reason_notes'] ?? null]);
             }
             $this->event($return, null, CustomerReturnStatus::Draft, $actor);
-            $this->activity->log('customer_return.created', $actor, $return, ['return_reference' => $return->reference, 'order_id' => $order->id, 'item_count' => count($validated['items'])]);
+            $this->activity->log('customer_return.created', $actor, $return, ['return_reference' => $return->reference, 'order_id' => $order->id, 'item_count' => count($validated['items']), 'return_date' => $reportedAt->toIso8601String()]);
 
             return $return->load('items');
         }, 5);
@@ -128,15 +132,29 @@ class CustomerReturnService
             $line->return_reason->value, $line->reason_notes,
         ])->all();
         if ($return->order_id !== $data->orderId || $return->receiving_warehouse_id !== $data->receivingWarehouseId
-            || $return->notes !== $data->notes || $expected !== $actual) {
+            || $return->notes !== $data->notes || $expected !== $actual
+            || ($data->returnDate !== null && app(UserTimezoneResolver::class)->date($return->reported_at, $actor)->toDateString() !== $data->returnDate)) {
             throw new CustomerReturnException('This submission ID was already used for a different Return.');
         }
 
         return $return->load('items');
     }
 
+    /** Business dates are distinct from immutable creation/activity and stock-posting times. */
+    private function businessDate(?string $value, User $actor, string $field, ?CarbonImmutable $earliest = null): CarbonImmutable
+    {
+        $timezone = app(UserTimezoneResolver::class)->resolve($actor);
+        $rules = ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.CarbonImmutable::now($timezone)->toDateString()];
+        if ($earliest !== null) {
+            $rules[] = 'after_or_equal:'.$earliest->setTimezone($timezone)->toDateString();
+        }
+        Validator::make([$field => $value], [$field => $rules])->validate();
+
+        return $value === null ? CarbonImmutable::now('UTC') : app(UserTimezoneResolver::class)->utcDateRange($value, null, $actor)['from'];
+    }
+
     /** @param array<int, string>|null $reservedMovementRefs References keyed by fulfilment item ID. */
-    public function receive(CustomerReturn $return, User $actor, ?array $reservedMovementRefs = null): CustomerReturn
+    public function receive(CustomerReturn $return, User $actor, ?array $reservedMovementRefs = null, ?string $receivedDate = null): CustomerReturn
     {
         $this->authorization->authorize($actor, CustomerReturnPermission::Receive, $return);
         $return->loadMissing(['items', 'fulfillmentWarehouse.marketplacePlatform']);
@@ -158,7 +176,7 @@ class CustomerReturnService
                     ?? throw new CustomerReturnException('A receipt reference was not reserved for this return item.'));
         }
 
-        return DB::transaction(function () use ($return, $actor, $movementRefs): CustomerReturn {
+        return DB::transaction(function () use ($return, $actor, $movementRefs, $receivedDate): CustomerReturn {
             $locked = CustomerReturn::query()->with(['items' => fn ($query) => $query->orderBy('id'), 'fulfillmentWarehouse.marketplacePlatform'])->lockForUpdate()->findOrFail($return->id);
             $this->authorization->authorize($actor, CustomerReturnPermission::Receive, $locked);
             if ($locked->status !== CustomerReturnStatus::Draft) {
@@ -168,6 +186,10 @@ class CustomerReturnService
                 && $locked->fulfillmentWarehouse->marketplacePlatform?->return_handling_mode !== MarketplaceReturnHandlingMode::ReturnDirectlyToCompany) {
                 throw new CustomerReturnException('Use Marketplace Disposition for this Platform Return.');
             }
+            if ($locked->items->contains(fn ($item): bool => $item->marketplaceDispositions()->exists())) {
+                throw new CustomerReturnException('Marketplace disposition is already recorded. Receive stock through its removal workflow to prevent duplicate inventory.');
+            }
+            $receivedAt = $this->businessDate($receivedDate, $actor, 'received_date', $locked->reported_at);
             $group = (string) Str::uuid();
             foreach ($locked->items as $item) {
                 // A declared identity discrepancy is physical custody, not a receipt
@@ -184,9 +206,9 @@ class CustomerReturnService
                 $movement = $this->movement($inventory, $item, $actor, $movementRefs[$item->id], $group, StockMovementType::CustomerReturnCompanyReceipt, $item->return_quantity, 0, 0, $before, (string) $item->inventory_unit_cost, 'Customer Return received into QC Pending');
                 $this->bucket($movement, $item->return_quantity, $qBefore, $qBefore + $item->return_quantity, $value, $vBefore, (string) $inventory->qc_pending_value);
             }
-            $locked->forceFill(['status' => CustomerReturnStatus::QcPending, 'received_at' => now(), 'received_by_user_id' => $actor->id])->save();
+            $locked->forceFill(['status' => CustomerReturnStatus::QcPending, 'received_at' => $receivedAt, 'received_by_user_id' => $actor->id])->save();
             $this->event($locked, CustomerReturnStatus::Draft, CustomerReturnStatus::QcPending, $actor);
-            $this->activity->log('customer_return.received', $actor, $locked, ['return_reference' => $locked->reference, 'item_count' => $locked->items->count()]);
+            $this->activity->log('customer_return.received', $actor, $locked, ['return_reference' => $locked->reference, 'item_count' => $locked->items->count(), 'received_date' => $receivedAt->toIso8601String()]);
 
             return $locked->refresh();
         }, 5);
@@ -231,7 +253,7 @@ class CustomerReturnService
 
         return DB::transaction(function () use ($item, $data, $actor, $total, $movementRefs, $damageReference, $claimReference): CustomerReturn {
             $locked = CustomerReturnItem::query()->lockForUpdate()->findOrFail($item->id);
-            $return = CustomerReturn::query()->with('items')->lockForUpdate()->findOrFail($locked->customer_return_id);
+            $return = CustomerReturn::query()->with(['items', 'fulfillmentWarehouse'])->lockForUpdate()->findOrFail($locked->customer_return_id);
             $this->authorization->authorize($actor, CustomerReturnPermission::Inspect, $return);
             if ($return->status !== CustomerReturnStatus::QcPending) {
                 throw new CustomerReturnException('Only QC Pending Returns can be inspected.');
@@ -274,7 +296,7 @@ class CustomerReturnService
                 $type = $enum === CustomerReturnInspectionResult::Sellable ? StockMovementType::CustomerReturnQcSellable : StockMovementType::CustomerReturnQcDamaged;
                 $movement = $this->movement($inventory, $inspection, $actor, $movementRefs[$enum->value], $group, $type, $quantity, $enum === CustomerReturnInspectionResult::Sellable ? $quantity : 0, $enum === CustomerReturnInspectionResult::Damaged ? $quantity : 0, $before, (string) $locked->inventory_unit_cost, 'Customer Return QC classification');
                 if ($enum === CustomerReturnInspectionResult::Sellable) {
-                    $this->allocation->restoreCustomerReturn($locked, $inventory, $quantity, $inspection, $actor);
+                    $this->allocation->restoreCustomerReturn($locked, $inventory, $quantity, $inspection, $actor, marketplace: $return->fulfillmentWarehouse->location_type === InventoryLocationType::MarketplaceFulfilment);
                 }
                 $portion = bcmul((string) $locked->inventory_unit_cost, (string) $quantity, 4);
                 $this->bucket($movement, -$quantity, $qBefore, $qBefore - $quantity, bcsub('0', $portion, 4), $vBefore, bcsub($vBefore, $portion, 4));

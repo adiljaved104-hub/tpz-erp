@@ -317,7 +317,7 @@ class SalesWorkspace extends Page
                 ->extraModalFooterActions(fn (Action $action): array => [
                     ...(auth()->user() instanceof User
                         && app(OrderAuthorization::class)->allows(auth()->user(), OrderPermission::Fulfill)
-                        && ! OrderForm::containsRenewed($this->getMountedActionSchema()?->getRawState()['items'] ?? [])
+                        && ! OrderForm::requiresCompanyQc((array) ($this->getMountedActionSchema()?->getRawState() ?? []))
                             ? [$action->makeModalSubmitAction('saveAsShipped', arguments: ['mode' => 'shipped'])
                                 ->label('Save as Shipped')->color('success')]
                             : []),
@@ -326,7 +326,7 @@ class SalesWorkspace extends Page
                             ->label('Save as Shipped (QC Override)')->color('warning')] : []),
                     ...(OrderForm::containsRenewed($this->getMountedActionSchema()?->getRawState()['items'] ?? []) && InventoryReservationResource::canViewAny()
                         ? [Action::make('stockReservations')->label('Stock Reservations')->url(InventoryReservationResource::getUrl())] : []),
-                    ...(OrderForm::containsRenewed($this->getMountedActionSchema()?->getRawState()['items'] ?? []) && RenewedQcWorkQueue::canAccess()
+                    ...(OrderForm::requiresCompanyQc((array) ($this->getMountedActionSchema()?->getRawState() ?? [])) && RenewedQcWorkQueue::canAccess()
                         ? [Action::make('qcDispatch')->label('QC Pending Dispatch')->url(RenewedQcWorkQueue::getUrl())] : []),
                 ])
                 ->action(function (array $data, array $arguments, Schema $schema): void {
@@ -337,7 +337,7 @@ class SalesWorkspace extends Page
                         $mode = $arguments['mode'] ?? 'shipped';
                         abort_unless(in_array($mode, ['shipped', 'qc_override'], true), 403);
                         abort_unless(app(OrderAuthorization::class)->allows($user, OrderPermission::Fulfill), 403);
-                        if ($mode === 'shipped' && OrderForm::containsRenewed($data['items'] ?? [])) {
+                        if ($mode === 'shipped' && OrderForm::requiresCompanyQc($data)) {
                             throw ValidationException::withMessages(['items' => 'Use Stock Reservations and QC Pending Dispatch for renewed products.']);
                         }
                         if ($mode === 'shipped' && ! ($data['confirm_physical_shipment'] ?? false)) {

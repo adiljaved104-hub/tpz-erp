@@ -150,7 +150,7 @@ class QcOrderDemandService
         $orders = $this->openRenewedDemandOrders($actor)
             ->when($reservedOnly, fn (Builder $query) => $query->where('status', OrderStatus::Reserved->value))
             ->with([
-                'warehouse:id,name',
+                'warehouse:id,name,status,location_type,marketplace_platform_id',
                 'items.product',
                 'items.qcBypassReservationAllocations',
                 'items.upgradeSelection',

@@ -14,6 +14,7 @@ use App\Models\ProductInventory;
 use App\Models\SalesConfiguration;
 use App\Models\UpgradeRecipe;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Services\Authorization\OrderAuthorization;
 use App\Services\Inventory\InventoryAllocationService;
 use App\Services\Invoices\MarketplaceInvoiceMetadata;
@@ -255,9 +256,9 @@ class OrderForm
                         Checkbox::make('confirm_qc_override')->label('I confirm QC assignment / QR requirements are waived and physical stock will be deducted'),
                     ]),
                 Checkbox::make('confirm_physical_shipment')->label('I confirm the products physically left the selected Fulfilled From warehouse')
-                    ->visible(fn (Get $get): bool => ! self::containsRenewed($get('items') ?? [])),
+                    ->visible(fn (Get $get): bool => ! self::requiresCompanyQc(self::creationState($get))),
                 Placeholder::make('normal_qc_route')->hiddenLabel()->content('Renewed stock: use Stock Reservations, then QC Pending Dispatch.')
-                    ->visible(fn (Get $get): bool => self::containsRenewed($get('items') ?? []) && ! self::eligibleQcOverride(self::creationState($get), auth()->user())),
+                    ->visible(fn (Get $get): bool => self::requiresCompanyQc(self::creationState($get)) && ! self::eligibleQcOverride(self::creationState($get), auth()->user())),
             ]),
         ];
     }
@@ -278,9 +279,19 @@ class OrderForm
             ->contains(fn (Product $product): bool => app(RenewedQcRequirement::class)->conditionRequires($product->condition));
     }
 
+    public static function requiresCompanyQc(array $state): bool
+    {
+        return self::containsRenewed($state['items'] ?? [])
+            && ! app(RenewedQcRequirement::class)->isMarketplaceHeldStock(
+                Warehouse::query()->find((int) ($state['warehouse_id'] ?? 0)),
+                filled($state['marketplace_platform_id'] ?? null) ? (int) $state['marketplace_platform_id'] : null,
+                filled($state['web_sales_channel'] ?? null),
+            );
+    }
+
     public static function eligibleQcOverride(array $state, ?User $user): bool
     {
-        if ($user === null || ! self::canCreateQcOverride($user) || ! self::containsRenewed($state['items'] ?? [])
+        if ($user === null || ! self::canCreateQcOverride($user) || ! self::requiresCompanyQc($state)
             || ! MarketplacePlatform::query()->active()->whereKey((int) ($state['marketplace_platform_id'] ?? 0))->exists()) {
             return false;
         }

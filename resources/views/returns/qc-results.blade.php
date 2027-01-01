@@ -2,9 +2,10 @@
     $return = $getRecord();
     $allowed = $return && auth()->user() && app(\App\Services\Authorization\CustomerReturnAuthorization::class)
         ->allows(auth()->user(), \App\Enums\CustomerReturnPermission::View, $return);
-    $items = $allowed ? $return->items()->with(['inspections.inspectedBy', 'inspections.damagedStockEvent', 'findings.evidence', 'claim', 'quarantine', 'exceptionCases.events.actor', 'exceptionCases.finding.recordedBy'])->get() : collect();
+    $items = $allowed ? $return->items()->with(['inspections.inspectedBy', 'inspections.damagedStockEvent', 'removalItems.inspections.inspectedBy', 'removalItems.inspections.damagedStockEvent', 'removalItems.quantityEvents', 'removalItems.removal.destinationWarehouse', 'marketplaceDispositions', 'findings.evidence', 'claim', 'quarantine', 'exceptionCases.events.actor', 'exceptionCases.finding.recordedBy'])->get() : collect();
     if ($allowed) {
         $return->loadMissing('platform');
+        $return->setRelation('items', $items);
     }
 @endphp
 
@@ -12,12 +13,15 @@
     <div class="space-y-4">
         @forelse ($items as $item)
             @php
-                $passed = (int) $item->inspections->where('result', \App\Enums\CustomerReturnInspectionResult::Sellable)->sum('quantity');
-                $failed = (int) $item->inspections->where('result', \App\Enums\CustomerReturnInspectionResult::Damaged)->sum('quantity');
-                $result = $passed > 0 && $failed > 0 ? 'Mixed' : ($failed > 0 ? 'FAIL' : ($passed > 0 ? 'PASS' : ($item->quarantine ? 'Wrong / Different Item' : 'Pending QC')));
+                $item->setRelation('customerReturn', $return);
+                $qc = app(\App\Services\Returns\CustomerReturnReadService::class)->itemQcSummary($item);
+                $inspections = $qc['inspections'];
+                $passed = $qc['passed'];
+                $failed = $qc['failed'];
+                $result = $qc['status'];
                 $evidenceReady = $item->findings->contains(fn ($finding) => $finding->evidence->isNotEmpty());
                 $reviewReason = $item->qcEvidenceReviewReason();
-                $damagedProblem = $item->inspections->first(fn ($inspection) => $inspection->result === \App\Enums\CustomerReturnInspectionResult::Damaged)?->problem_type;
+                $damagedProblem = $inspections->first(fn ($inspection) => $inspection->result === \App\Enums\CustomerReturnInspectionResult::Damaged)?->problem_type;
                 $claim = $item->claim;
                 $case = $item->quarantine?->claim_case_reference;
                 $claimReason = match (true) {
@@ -36,6 +40,20 @@
                     <div>
                         <p class="font-semibold text-gray-950 dark:text-white">{{ $item->sku_snapshot }} — {{ $item->product_name_snapshot }}</p>
                         <p class="text-sm text-gray-600 dark:text-gray-300">Returned {{ $item->return_quantity }} · PASS {{ $passed }} · FAIL {{ $failed }}</p>
+                        @if ($qc['marketplace_sellable'] + $qc['marketplace_non_sellable'] > 0)
+                            <p class="text-sm text-gray-600 dark:text-gray-300">Recorded marketplace disposition: Sellable {{ $qc['marketplace_sellable'] }} · Non-Sellable {{ $qc['marketplace_non_sellable'] }}. Marketplace restocking is not a physical QC pass.</p>
+                        @endif
+                        @if ($qc['pending'] > 0)
+                            <p class="text-sm text-gray-600 dark:text-gray-300">Awaiting return processing / QC: {{ $qc['pending'] }} {{ $qc['pending'] === 1 ? 'unit' : 'units' }}.</p>
+                        @endif
+                        @foreach (['pending_disposition' => 'Pending marketplace receipt / disposition', 'marketplace_held' => 'Non-sellable held at marketplace', 'removal_pending_dispatch' => 'Of held stock, removal pending dispatch', 'in_transit' => 'Removal in transit', 'pending_receipt' => 'Pending company receipt', 'pending_qc' => 'Received at company, pending QC'] as $key => $label)
+                            @if ($qc[$key] > 0)
+                                <p class="text-sm text-gray-600 dark:text-gray-300">{{ $label }}: {{ $qc[$key] }}.</p>
+                            @endif
+                        @endforeach
+                        @foreach ($item->removalItems->map->removal->unique('id') as $removal)
+                            <p class="text-sm text-gray-600 dark:text-gray-300">{{ $removal->reference }} · Company destination: {{ $removal->destinationWarehouse?->name ?? 'Unavailable' }}.</p>
+                        @endforeach
                     </div>
                     <div class="flex flex-wrap gap-2 text-xs font-medium">
                         <span class="rounded-full bg-gray-100 px-3 py-1 text-gray-800 dark:bg-gray-800 dark:text-gray-100">{{ $result }}</span>
@@ -66,7 +84,7 @@
                 @endforeach
 
                 <div class="mt-3 space-y-2 text-sm text-gray-700 dark:text-gray-200">
-                    @forelse ($item->inspections as $inspection)
+                    @forelse ($inspections as $inspection)
                         <div class="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
                             <p class="font-medium">{{ $inspection->result === \App\Enums\CustomerReturnInspectionResult::Sellable ? 'PASS' : 'FAIL' }} · {{ $inspection->quantity }} {{ $inspection->quantity === 1 ? 'unit' : 'units' }}</p>
                             <p>Recorded problem: {{ $inspection->problem_type ? str($inspection->problem_type)->replace('_', ' ')->headline() : 'Not separately recorded' }}</p>
@@ -75,7 +93,7 @@
                             <p>Inventory disposition: {{ $inspection->result === \App\Enums\CustomerReturnInspectionResult::Sellable ? 'Available Inventory' : 'Damaged Inventory' }}@if ($inspection->damagedStockEvent) · {{ $inspection->damagedStockEvent->reference }}@endif</p>
                         </div>
                     @empty
-                        <p>{{ $item->quarantine ? 'Wrong / Different Item is held for verification. No original-product stock was added.' : 'No QC inspection has been recorded yet.' }}</p>
+                        <p>{{ $item->quarantine ? ($item->quarantine->status === 'resolved' ? 'Identity review completed. Follow the recorded custody decision; no original-product stock was added.' : 'Wrong / Different Item is held for verification. No original-product stock was added.') : ($qc['pending'] === 0 && $qc['marketplace_sellable'] > 0 ? 'Units were restocked at the marketplace; no company QC inspection was required.' : 'No QC inspection has been recorded yet.') }}</p>
                     @endforelse
                     <p><span class="font-medium">Related claim or case:</span> {{ $claimReason }}</p>
                 </div>

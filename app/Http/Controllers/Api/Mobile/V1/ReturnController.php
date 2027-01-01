@@ -20,6 +20,7 @@ use App\Services\Orders\OrderResponsibilityScopeService;
 use App\Services\Orders\OrderShipmentStockCorrectionService;
 use App\Services\Returns\CustomerReturnReadService;
 use App\Services\Returns\CustomerReturnService;
+use App\Services\UserTimezoneResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -49,7 +50,7 @@ class ReturnController extends MobileController
 
     private function present(Request $request, CustomerReturn $r, bool $detail = false): array
     {
-        $data = ['id' => $r->id, 'title' => $r->reference, 'subtitle' => 'Order #'.$r->order_id, 'meta' => $r->reported_at?->format('Y-m-d'), 'status' => $r->status->value];
+        $data = ['id' => $r->id, 'title' => $r->reference, 'subtitle' => 'Order #'.$r->order_id, 'meta' => app(UserTimezoneResolver::class)->format($r->reported_at, 'Y-m-d', $request->user(), $request), 'status' => $r->status->value];
         if (! $detail) {
             return $data;
         }

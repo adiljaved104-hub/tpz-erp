@@ -1,23 +1,115 @@
 {
   "version": 1,
-  "reason": "Owner-approved Chat UI and scrolling corrections only: independently scrollable history, stable composer, clear message alignment and metadata, compact existing actions and preserved selection while filtering. No messaging service, authorization, notification, schema or dependency changes.",
-  "validation": "Focused Chat PHP regressions cover both portals, current membership reauthorization, escaped messages, unread and notification records, existing interactions and draft preservation. Ten client lifecycle/scrolling cases pass; local responsive fixtures cover 320, 390, 768, 1366 and 1680 widths. Required ERP and Pint CI must pass on the submitted head. Short mobile thread layout also passes at 390x500; hidden main-history position has a dedicated regression test. Preserve visible message identity and offset when the existing latest-100 history window advances; targeted regression passes.",
-  "recovery": "No database migrations or data corrections. Keep all live messages, attachments, permissions and notifications. No merge or deployment authorized by this PR. A later guarded release must retain current recovery receipts, fresh paired backup and exclusive locks, deploy matching assets, and stop on failed checks; any source reversal requires separate review.",
+  "reason": "Consolidated Owner-accepted PR387-395 Main promotion: FBA Renewed QC exceptions and safe allocation ownership; marketplace-held sales QC rules; saved-policy customer return routing and display; return/receipt business dates; partial-transfer source-hold closure and bounded physical return. Apply only accepted application delta on verified Main, preserving Main duplicate-order safeguards, Sales/Chat/Dashboard/Weather UI, permissions and all unrelated Main functionality. Resolve Main review finding: later partial receipt counts earlier returned-to-source units toward terminal transfer completion.",
+  "validation": "Reuse successful PR387-395 ERP/Pint and Owner Staging acceptance at3400079faac54385ad605147df4b1d4fea57618e. Actual Staging TRF-2026-000023/SKU TPZ-000067 completed10/8/8/2 with source2/reserved0/destination8 and original holder; prior marketplace returns accepted. Forty-five application/test/migration blobs identical accepted Staging; two minimal Main integrations retain duplicate identity and internal draft contracts. Locked Pint and three integration-sensitive existing cases required locally; mandatory current Main-base CI with retained Main gates plus accepted FBA/R02 steps. No unchanged operational scenario retest or local frontend build. New review boundary regression PASS: returned first shipment2 plus later received8 completes requested10 with unchanged physical stock and original holder (1 test/9 assertions). Matching protected Staging reconciliation required before Main release; no accepted live scenarios repeated.",
+  "recovery": "Preparation only: no Main merge/deployment authorization. One unchanged additive QC exception history migration, no backfill, dependency/assets/automation change or historical reconciliation. Later guarded release must bind actual protected merge parents/tree, verify current Main/Staging and private completion receipts, hold both locks in a genuine exclusive window, drain only Main scheduler/workers, create/verify fresh paired database/private-storage backup and four private recovery files, apply only the declared additive migration and preserve Main assets/settings. Stop on failure without automatic retry/restore; never drop populated exception audit history. TRF-2026-000014 and unidentified QC claims remain protected.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
       "kind": "protected",
       "status": "M",
-      "sha256": "60e823d5cd0a03f408253859aade63cea97815fee16dc5cc4da3f8557e80b4e3"
+      "sha256": "847137ad0f8843f36d0a3d7b4aff8e8e40688b49a63bcd4b5f3dff8eab4dc1d7"
     },
-    "tests/Feature/Chat/InternalChatModuleTest.php": {
+    "app/Http/Controllers/Api/Mobile/V1/ReturnController.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "ba3fdc4945f9b17dbda61736d5dda750666afce313cdcaaa514e701b282c2482"
+      "sha256": "533a5c13527fa5149082271259fe1b983e47cacbd44824a1f654d7ea7f43dad3"
     },
-    "tests/Frontend/chat-workspace.test.mjs": {
+    "app/Services/Inventory/InventoryAllocationService.php": {
       "kind": "protected",
+      "status": "M",
+      "sha256": "0f3dcd07b95797ef714335784428a61a3c1a3fca076b0c0f8f93fe1eaec37153"
+    },
+    "app/Services/Inventory/InventoryService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2a627a1051957267d7c49e55f26f2fd93cb1704614219ec917543a8adcf7cc99"
+    },
+    "app/Services/Orders/OrderService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "26cfc9f08e06d1f2071f21a6c792da21b02ef1203336cc4ef74fecdade49402a"
+    },
+    "app/Services/Returns/CustomerReturnQuarantineService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "8cdd15482d5eef171b1f8a0676cee3040d51f1e96f5871b081f2efe0c7aa8990"
+    },
+    "app/Services/Returns/CustomerReturnReadService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "5a1d7d6001be391f3ae4629f160334dbf16075d104696ff51bd35e0a256a9ec5"
+    },
+    "app/Services/Returns/CustomerReturnService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "da3fb041911e712f79f2129701c2a9a0f0b074050e66aecb8eb581efa3050734"
+    },
+    "app/Services/Returns/CustomerReturnUnifiedWorkflowService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2e34948ed8da9bde52aac586e9f77654a15ce913ded53789b98cb7b44f03d55e"
+    },
+    "app/Services/Returns/MarketplaceReturnService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "a39024bd456faadf98d034ca0c9ad8727ebba7adf1a346ce8d82ba0431660821"
+    },
+    "app/Services/Returns/QcPendingQueueService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "95eb9ea5037019a9cacae1276fa3ea88ae4b659f47e41cf4b7cfa7f6602b2098"
+    },
+    "app/Services/StockTransfers/StockTransferAdvancedService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "3077d2f503c667540ae807bd737a592566738693d5eea4756ddb56b588d4f5bd"
+    },
+    "app/Services/StockTransfers/StockTransferReservationService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "afbf797d27927d68e6df3e08482c783e752efa2d78b34ea4e401d84447a20865"
+    },
+    "app/Services/StockTransfers/StockTransferService.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "3717eb82323506dbac75ed07e976be5d6f92a2df158a6050395eaaf2f07adadf"
+    },
+    "database/migrations/2026_12_29_170000_create_qc_stock_transfer_exceptions.php": {
+      "kind": "migration",
       "status": "A",
-      "sha256": "36093df23d80bd155fba04be371288d89beaf3e12656963e31d9fc424ec274cb"
+      "sha256": "10404cef8756784640621f07c63ea7cc3a9fc819499b7cd68667f9d1cdacbe6e"
+    },
+    "tests/Feature/Inventory/ReservationOrderConversionTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "b1716a620881d9352b0c4fdf697841977e21f5d46ac170ec3281782807c22f0a"
+    },
+    "tests/Feature/Qc/QcMarketplaceTransferTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "c7cbc61da96c56f52662dc8758e225514d9566c0f3ec10fdbd377e9636c10c2b"
+    },
+    "tests/Feature/Qc/RecordedRenewedStockQcIntakeTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "3d47be4b3002618d03d62504ecfebc7668b8273feaecdad81464af09f0779e97"
+    },
+    "tests/Feature/Returns/MarketplaceReturnWorkflowTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "2c9c0d756b7eb73bf437189ff4fb3c8d4d0a2914ead6dce4647c89c5c4bdee65"
+    },
+    "tests/Feature/StockTransfers/StockTransferWorkflowTest.php": {
+      "kind": "protected",
+      "status": "M",
+      "sha256": "696cf63bdc46e666ff21b5294b50c38cb4acbc2654ffcfd004339e0f1571a00e"
+    }
+  },
+  "migrations": {
+    "database/migrations/2026_12_29_170000_create_qc_stock_transfer_exceptions.php": {
+      "upgrade": "Create only the new qc_stock_transfer_exceptions table and restrictive provenance foreign keys/indexes after verified Main backup. Main read-only check confirms table/migration absent; source blob is identical to the accepted Staging edition.",
+      "compatibility": "Existing Purchasing QC settings, default FBA QC, stock balances, permissions and historical records remain unchanged. Old application code ignores the additive table; no migration edits, renames or backfill.",
+      "recovery": "Retain fresh paired backup and reviewed private recovery material. Do not automatically drop this table or restore data; down refuses non-empty audit history. Any failed release or reversal requires explicit reviewed recovery preserving new approvals."
     }
   }
 }

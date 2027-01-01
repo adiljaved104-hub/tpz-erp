@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "reason": "Consolidated Owner-accepted PR387-395 Main promotion: FBA Renewed QC exceptions and safe allocation ownership; marketplace-held sales QC rules; saved-policy customer return routing and display; return/receipt business dates; partial-transfer source-hold closure and bounded physical return. Apply only accepted application delta on verified Main, preserving Main duplicate-order safeguards, Sales/Chat/Dashboard/Weather UI, permissions and all unrelated Main functionality.",
-  "validation": "Reuse successful PR387-395 ERP/Pint and Owner Staging acceptance at3400079faac54385ad605147df4b1d4fea57618e. Actual Staging TRF-2026-000023/SKU TPZ-000067 completed10/8/8/2 with source2/reserved0/destination8 and original holder; prior marketplace returns accepted. Forty-five application/test/migration blobs identical accepted Staging; two minimal Main integrations retain duplicate identity and internal draft contracts. Locked Pint and three integration-sensitive existing cases required locally; mandatory current Main-base CI with retained Main gates plus accepted FBA/R02 steps. No unchanged operational scenario retest or local frontend build.",
+  "reason": "Consolidated Owner-accepted PR387-395 Main promotion: FBA Renewed QC exceptions and safe allocation ownership; marketplace-held sales QC rules; saved-policy customer return routing and display; return/receipt business dates; partial-transfer source-hold closure and bounded physical return. Apply only accepted application delta on verified Main, preserving Main duplicate-order safeguards, Sales/Chat/Dashboard/Weather UI, permissions and all unrelated Main functionality. Resolve Main review finding: later partial receipt counts earlier returned-to-source units toward terminal transfer completion.",
+  "validation": "Reuse successful PR387-395 ERP/Pint and Owner Staging acceptance at3400079faac54385ad605147df4b1d4fea57618e. Actual Staging TRF-2026-000023/SKU TPZ-000067 completed10/8/8/2 with source2/reserved0/destination8 and original holder; prior marketplace returns accepted. Forty-five application/test/migration blobs identical accepted Staging; two minimal Main integrations retain duplicate identity and internal draft contracts. Locked Pint and three integration-sensitive existing cases required locally; mandatory current Main-base CI with retained Main gates plus accepted FBA/R02 steps. No unchanged operational scenario retest or local frontend build. New review boundary regression PASS: returned first shipment2 plus later received8 completes requested10 with unchanged physical stock and original holder (1 test/9 assertions). Matching protected Staging reconciliation required before Main release; no accepted live scenarios repeated.",
   "recovery": "Preparation only: no Main merge/deployment authorization. One unchanged additive QC exception history migration, no backfill, dependency/assets/automation change or historical reconciliation. Later guarded release must bind actual protected merge parents/tree, verify current Main/Staging and private completion receipts, hold both locks in a genuine exclusive window, drain only Main scheduler/workers, create/verify fresh paired database/private-storage backup and four private recovery files, apply only the declared additive migration and preserve Main assets/settings. Stop on failure without automatic retry/restore; never drop populated exception audit history. TRF-2026-000014 and unidentified QC claims remain protected.",
   "files": {
     ".github/workflows/b77-workspaces-qa.yml": {
@@ -62,7 +62,7 @@
     "app/Services/StockTransfers/StockTransferAdvancedService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "03736e75cc604671422c074444452d80cd960c1481949353ac48df78151662bb"
+      "sha256": "3077d2f503c667540ae807bd737a592566738693d5eea4756ddb56b588d4f5bd"
     },
     "app/Services/StockTransfers/StockTransferReservationService.php": {
       "kind": "protected",
@@ -102,7 +102,7 @@
     "tests/Feature/StockTransfers/StockTransferWorkflowTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "2d60a8e40859cc6d89c369c44341990b5563774fe54442a0809264e8debac2af"
+      "sha256": "696cf63bdc46e666ff21b5294b50c38cb4acbc2654ffcfd004339e0f1571a00e"
     }
   },
   "migrations": {

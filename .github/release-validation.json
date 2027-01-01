@@ -1,38 +1,18 @@
 {
   "version": 1,
-  "reason": "Close a physically confirmed unshipped Stock Transfer remainder using immutable existing status-event context and the normal source reservation release; preserve requested/dispatch history and never credit physical stock for unshipped units. Refresh the locked source after reservation consumption. Return only actual remaining in-transit units after partial receipt. Include small authorized return heading/location and quantity-eligible action refinements in the same release. Reject unshipped closure when that item still has active individually identified QC device assignments; never orphan or indiscriminately release claims.",
-  "validation": "Both Renewed QC-exempt 10/8/2 cases reproduced and corrected. Complete affected StockTransferWorkflowTest plus runtime partial-transfer regressions PASS: 27 tests/170 assertions; new return UI eligibility case PASS: 1 test/16 assertions. Cover source confirmation, existing employee authority, legacy hold rejection, retries, actual quantities, source/destination costs and original holder. Locked Pint and exact release validation required; mandatory current-base CI runs the existing transfer and return test files. Reuse accepted PR391-394 marketplace assessment, CI and Owner acceptance. Focused review correction PASS: 10-device claim/hold preservation guard plus QC-exempt10/8/2 positive control, 2 tests/17 assertions; unchanged successful regressions retained.",
-  "recovery": "No migrations, dependencies, frontend builds or historical data corrections. Read-only reconciliation found Staging TRF-2026-000014 hold2 with missing allocation evidence; leave untouched and require separate Owner-reviewed reconciliation. No matching partial-transfer holds found on Main. Physically assigned-device partial returns fail closed pending identification instead of releasing unrelated QC claims. Prepare protected Staging correction only; later deployment requires separate Owner approval, exclusive window, fresh paired backup and private recovery verification. No Main deployment or other-session contact.",
+  "reason": "Reconcile the one-line Main review correction with accepted Staging: complete later partial receipts using received plus earlier returned-to-source quantities, preserving requested history and physical movement/ownership controls.",
+  "validation": "Reuse accepted PR391-395 evidence and the identical two corrected application/test blobs in Main PR396. Focused returned-first2 then later received8 regression PASS (1 test/9 assertions), preserving source2/destination8, original holder and duplicate receipt protection. Require locked Pint/staged hook, exact release declaration and current-base mandatory CI. No unchanged marketplace or transfer scenarios repeated locally.",
+  "recovery": "Code-only targeted Staging reconciliation; no migrations, dependencies, assets, settings changes or historical repair. TRF-2026-000014 and unidentified QC claims untouched. No merge/deployment authorized by preparation; a guarded Staging release requires exact Owner authorization, current Main/Staging fences, both existing locks, exclusive window and fresh paired backup/private recovery. Main remains untouched; no automatic retry/restore.",
   "files": {
-    "app/Services/Inventory/InventoryService.php": {
+    "app/Services/StockTransfers/StockTransferAdvancedService.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "2a627a1051957267d7c49e55f26f2fd93cb1704614219ec917543a8adcf7cc99"
-    },
-    "app/Services/StockTransfers/StockTransferReservationService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "afbf797d27927d68e6df3e08482c783e752efa2d78b34ea4e401d84447a20865"
-    },
-    "app/Services/StockTransfers/StockTransferService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "3717eb82323506dbac75ed07e976be5d6f92a2df158a6050395eaaf2f07adadf"
-    },
-    "tests/Feature/Returns/MarketplaceReturnWorkflowTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "2c9c0d756b7eb73bf437189ff4fb3c8d4d0a2914ead6dce4647c89c5c4bdee65"
+      "sha256": "3077d2f503c667540ae807bd737a592566738693d5eea4756ddb56b588d4f5bd"
     },
     "tests/Feature/StockTransfers/StockTransferWorkflowTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "2d60a8e40859cc6d89c369c44341990b5563774fe54442a0809264e8debac2af"
-    },
-    "tests/Feature/Qc/QcMarketplaceTransferTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "c7cbc61da96c56f52662dc8758e225514d9566c0f3ec10fdbd377e9636c10c2b"
+      "sha256": "696cf63bdc46e666ff21b5294b50c38cb4acbc2654ffcfd004339e0f1571a00e"
     }
   }
 }

@@ -137,7 +137,7 @@ class StockTransferAdvancedService
                 [$inventory] = $this->inventory->receiveTransferItem($item, $transfer->destination_warehouse_id, $actor, $movementReferences[$item->id], (string) Str::uuid(), $quantity, $this->postingKey($idempotencyKey, $item->id, 'receipt'));
                 $item->forceFill(['destination_product_inventory_id' => $inventory->id, 'received_quantity' => $item->received_quantity + $quantity])->save();
             }
-            $complete = ! $transfer->items()->whereColumn('received_quantity', '<', 'quantity')->exists();
+            $complete = ! $transfer->items()->whereRaw('received_quantity + returned_quantity < quantity')->exists();
             $transfer->forceFill(['status' => $complete ? StockTransferStatus::Received : StockTransferStatus::Dispatched, 'receive_idempotency_key' => $complete ? $idempotencyKey : $transfer->receive_idempotency_key, 'received_by_user_id' => $actor->id, 'received_at' => $complete ? now() : $transfer->received_at])->save();
 
             return $transfer->refresh()->load('items');

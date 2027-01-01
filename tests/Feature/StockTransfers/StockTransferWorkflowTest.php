@@ -448,6 +448,29 @@ class StockTransferWorkflowTest extends TestCase
         }
     }
 
+    public function test_returned_first_shipment_and_later_partial_receipt_complete_without_extra_stock(): void
+    {
+        [$owner, $source, $destination, $holder, $transfer] = $this->partialClosureFixture();
+        $item = $transfer->items->sole();
+        $advanced = app(StockTransferAdvancedService::class);
+        $advanced->ship($transfer, [$item->id => 2], (string) Str::uuid(), $owner);
+        app(StockTransferService::class)->returnToSource($transfer->fresh(), 'First two units physically returned to source.', (string) Str::uuid(), $owner);
+        $this->assertSame(StockTransferStatus::Dispatched, $transfer->fresh()->status);
+        $this->assertSame([10, 8], [$source->refresh()->available_quantity, $source->reserved_quantity]);
+        $advanced->ship($transfer->fresh(), [$item->id => 8], (string) Str::uuid(), $owner);
+        $key = (string) Str::uuid();
+        $advanced->receive($transfer->fresh(), [$item->id => 8], $key, $owner);
+        $this->assertSame(StockTransferStatus::Received, $transfer->fresh()->status);
+        $this->assertSame([10, 10, 8, 2, 0], [$item->refresh()->quantity, $item->dispatched_quantity, $item->received_quantity, $item->returned_quantity, $item->inTransitQuantity()]);
+        $this->assertSame([2, 0], [$source->refresh()->available_quantity, $source->reserved_quantity]);
+        $this->assertSame(8, ProductInventory::where('warehouse_id', $destination->id)->where('product_id', $source->product_id)->sole()->available_quantity);
+        $this->assertSame(2, InventoryAllocationBalance::where('product_inventory_id', $source->id)->where('account_id', $holder->id)->sole()->allocated_quantity);
+        $this->assertSame(0, $transfer->reservations()->where('status', 'active')->count());
+        $count = StockMovement::count();
+        $advanced->receive($transfer->fresh(), [$item->id => 8], $key, $owner);
+        $this->assertSame($count, StockMovement::count());
+    }
+
     private function partialClosureFixture(): array
     {
         $owner = User::factory()->create();

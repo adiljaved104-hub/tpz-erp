@@ -47,53 +47,55 @@ class StockTransferForm
                 Select::make('handled_by_employee_id')->label('Handled By')->options(fn (): array => Employee::query()->where('status', true)->orderBy('name')->get(['id', 'employee_id', 'name'])->mapWithKeys(fn (Employee $employee): array => [$employee->id => "{$employee->employee_id} · {$employee->name}"])->all())->searchable()
                     ->default(fn (): ?int => auth()->user()?->employee?->id),
             ]),
-            Section::make('Products')->columnSpanFull()->schema([
-                Repeater::make('items')->minItems(1)->defaultItems(1)->addActionLabel('Add Product')->columns(['default' => 1, 'md' => 12])->schema([
-                    Select::make('product_id')->label('Product')->options(function (Get $get): array {
-                        $sourceId = (int) $get('../../source_warehouse_id');
+            Section::make('Products')->columnSpanFull()
+                ->description(fn (Get $get): ?string => Warehouse::query()->find((int) $get('destination_warehouse_id'))?->location_type === InventoryLocationType::MarketplaceFulfilment ? 'For employee-owned FBA stock, create a Draft then use Reserve Stock Sources before shipping. Handled By does not select the stock owner.' : null)
+                ->schema([
+                    Repeater::make('items')->minItems(1)->defaultItems(1)->addActionLabel('Add Product')->columns(['default' => 1, 'md' => 12])->schema([
+                        Select::make('product_id')->label('Product')->options(function (Get $get): array {
+                            $sourceId = (int) $get('../../source_warehouse_id');
 
-                        if ($sourceId < 1) {
-                            return [];
-                        }
+                            if ($sourceId < 1) {
+                                return [];
+                            }
 
-                        $source = Warehouse::query()->find($sourceId);
-                        $destination = Warehouse::query()->find((int) $get('../../destination_warehouse_id'));
-                        $user = auth()->user();
-                        if (! $source || ! $destination || ! $user) {
-                            return [];
-                        }
+                            $source = Warehouse::query()->find($sourceId);
+                            $destination = Warehouse::query()->find((int) $get('../../destination_warehouse_id'));
+                            $user = auth()->user();
+                            if (! $source || ! $destination || ! $user) {
+                                return [];
+                            }
 
-                        $platformId = $destination->location_type === InventoryLocationType::MarketplaceFulfilment
-                            ? $destination->marketplace_platform_id
-                            : ($source->location_type === InventoryLocationType::MarketplaceFulfilment ? $source->marketplace_platform_id : null);
+                            $platformId = $destination->location_type === InventoryLocationType::MarketplaceFulfilment
+                                ? $destination->marketplace_platform_id
+                                : ($source->location_type === InventoryLocationType::MarketplaceFulfilment ? $source->marketplace_platform_id : null);
 
-                        return app(OrderResponsibilityScopeService::class)->applyProducts(Product::query(), $user, $platformId, $source->id)->where('status', ProductStatus::Active)
-                            ->whereHas('inventories', fn ($inventories) => $inventories->where('warehouse_id', $sourceId)->whereRaw('available_quantity - reserved_quantity > 0'))
-                            ->orderBy('name')->get(['id', 'sku', 'name'])
-                            ->mapWithKeys(fn (Product $product): array => [$product->id => "{$product->sku} · {$product->name}"])->all();
-                    })->validationMessages(['in' => function (Get $get, Select $component): string {
-                        $source = Warehouse::query()->find((int) $get('../../source_warehouse_id'));
-                        $destination = Warehouse::query()->find((int) $get('../../destination_warehouse_id'));
-                        $user = auth()->user();
-                        if ($source && $destination && $user && ! app(StockTransferResponsibilityScopeService::class)->canAccessProducts($user, [(int) $component->getState()], $source, $destination)) {
-                            return 'This product is outside your current responsibility for the selected transfer locations.';
-                        }
+                            return app(OrderResponsibilityScopeService::class)->applyProducts(Product::query(), $user, $platformId, $source->id)->where('status', ProductStatus::Active)
+                                ->whereHas('inventories', fn ($inventories) => $inventories->where('warehouse_id', $sourceId)->whereRaw('available_quantity - reserved_quantity > 0'))
+                                ->orderBy('name')->get(['id', 'sku', 'name'])
+                                ->mapWithKeys(fn (Product $product): array => [$product->id => "{$product->sku} · {$product->name}"])->all();
+                        })->validationMessages(['in' => function (Get $get, Select $component): string {
+                            $source = Warehouse::query()->find((int) $get('../../source_warehouse_id'));
+                            $destination = Warehouse::query()->find((int) $get('../../destination_warehouse_id'));
+                            $user = auth()->user();
+                            if ($source && $destination && $user && ! app(StockTransferResponsibilityScopeService::class)->canAccessProducts($user, [(int) $component->getState()], $source, $destination)) {
+                                return 'This product is outside your current responsibility for the selected transfer locations.';
+                            }
 
-                        return 'This product is no longer available at the selected source. Select an available product.';
-                    }])->searchable()->wrapOptionLabels()->required()->distinct()->live()->columnSpan(['default' => 1, 'md' => 8]),
-                    TextInput::make('quantity')->numeric()->integer()->minValue(1)->default(1)->required()->columnSpan(['default' => 1, 'md' => 4]),
-                    Placeholder::make('stock_context')->label('Source Stock Context')->content(function ($get): string {
-                        $productId = $get('product_id');
-                        $sourceId = $get('../../source_warehouse_id');
-                        if (! $productId || ! $sourceId) {
-                            return 'Select From location and Product.';
-                        }
-                        $inventory = ProductInventory::query()->select(['available_quantity', 'reserved_quantity'])->where('product_id', $productId)->where('warehouse_id', $sourceId)->first();
+                            return 'This product is no longer available at the selected source. Select an available product.';
+                        }])->searchable()->wrapOptionLabels()->required()->distinct()->live()->columnSpan(['default' => 1, 'md' => 8]),
+                        TextInput::make('quantity')->numeric()->integer()->minValue(1)->default(1)->required()->columnSpan(['default' => 1, 'md' => 4]),
+                        Placeholder::make('stock_context')->label('Source Stock Context')->content(function ($get): string {
+                            $productId = $get('product_id');
+                            $sourceId = $get('../../source_warehouse_id');
+                            if (! $productId || ! $sourceId) {
+                                return 'Select From location and Product.';
+                            }
+                            $inventory = ProductInventory::query()->select(['available_quantity', 'reserved_quantity'])->where('product_id', $productId)->where('warehouse_id', $sourceId)->first();
 
-                        return $inventory ? "Available {$inventory->available_quantity} · Reserved {$inventory->reserved_quantity} · Sellable {$inventory->sellableQuantity()}" : 'No stock at source.';
-                    })->columnSpanFull(),
+                            return $inventory ? "Physical available {$inventory->available_quantity} · Reserved {$inventory->reserved_quantity} · Sellable {$inventory->sellableQuantity()}." : 'No stock at source.';
+                        })->columnSpanFull(),
+                    ]),
                 ]),
-            ]),
             Textarea::make('notes')->maxLength(5000)->columnSpanFull(),
         ]);
     }

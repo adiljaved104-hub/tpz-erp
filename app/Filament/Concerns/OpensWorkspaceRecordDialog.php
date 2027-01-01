@@ -82,6 +82,9 @@ trait OpensWorkspaceRecordDialog
     {
         return Action::make('workspaceRecordDialog')->label('Record Details')
             ->extraAttributes(['class' => 'hidden'])
+            // The embedded transfer page owns its action forms. A second form
+            // here also handles their bubbling submit events.
+            ->formWrapper(fn (): bool => ! ($this->recordDialogModule === 'stock-transfers' && $this->recordDialogOperation === 'process'))
             ->modalWidth(fn (): string => $this->recordDialogModule === 'sales-reservations' ? '7xl' : '6xl')
             ->slideOver(fn (): bool => $this->recordDialogOperation === 'process' && in_array($this->recordDialogModule, ['orders', 'web-sales-orders', 'sales-reservations', 'tax-invoices', 'quotations'], true))
             ->extraModalWindowAttributes(fn (): array => [

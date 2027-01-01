@@ -5,6 +5,7 @@ namespace App\Filament\Resources\CustomerReturns\Pages;
 use App\Enums\CustomerReturnPermission;
 use App\Exceptions\CustomerReturnException;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
+use App\Filament\Resources\CustomerReturns\Schemas\CustomerReturnForm;
 use App\Models\CustomerReturn;
 use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Returns\CustomerReturnUnifiedWorkflowService;
@@ -32,7 +33,7 @@ class CreateCustomerReturn extends CreateRecord
     protected function getCreateFormAction(): Action
     {
         return parent::getCreateFormAction()->label('Create + Receive + Complete QC')
-            ->visible(fn (): bool => app(CustomerReturnAuthorization::class)->allows(auth()->user(), CustomerReturnPermission::Receive)
+            ->visible(fn (): bool => ! CustomerReturnForm::requiresMarketplaceDisposition($this->data['order_id'] ?? null) && app(CustomerReturnAuthorization::class)->allows(auth()->user(), CustomerReturnPermission::Receive)
                 && app(CustomerReturnAuthorization::class)->allows(auth()->user(), CustomerReturnPermission::Inspect));
     }
 

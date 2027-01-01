@@ -4,6 +4,7 @@ namespace App\Services\Qc;
 
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryLocationType;
+use App\Enums\ProductCondition;
 use App\Enums\QcPermission;
 use App\Enums\StockTransferPermission;
 use App\Enums\StockTransferStatus;
@@ -11,6 +12,7 @@ use App\Models\QcCertificate;
 use App\Models\QcDevice;
 use App\Models\QcDeviceClaim;
 use App\Models\QcStockTransferAssignment;
+use App\Models\QcStockTransferException;
 use App\Models\StockTransfer;
 use App\Models\StockTransferItem;
 use App\Models\User;
@@ -26,6 +28,102 @@ use Illuminate\Validation\ValidationException;
 
 class QcStockTransferAssignmentService
 {
+    public function canApproveException(User $actor, StockTransfer $transfer): bool
+    {
+        return in_array($transfer->status, [StockTransferStatus::Draft, StockTransferStatus::Dispatched], true)
+            && app(StockTransferAuthorization::class)->allows($actor, StockTransferPermission::Dispatch, $transfer)
+            && app(RenewedStockQcExceptionService::class)->canRelease($actor)
+            && app(QcStockTransferReadinessService::class)->isRequired($transfer);
+    }
+
+    public function canRevokeException(User $actor, StockTransfer $transfer): bool
+    {
+        return $transfer->status === StockTransferStatus::Draft
+            && app(StockTransferAuthorization::class)->allows($actor, StockTransferPermission::Dispatch, $transfer)
+            && app(QcAuthorization::class)->allows($actor, QcPermission::ReleaseWithoutQc);
+    }
+
+    public function approveException(StockTransfer $transfer, int $itemId, int $quantity, string $reason, string $idempotencyKey, User $actor): QcStockTransferException
+    {
+        $data = Validator::make(['quantity' => $quantity, 'reason' => trim($reason), 'idempotency_key' => $idempotencyKey], [
+            'quantity' => ['required', 'integer', 'min:1', 'max:2147483647'],
+            'reason' => ['required', 'string', 'min:10', 'max:2000'],
+            'idempotency_key' => ['required', 'uuid'],
+        ])->validate();
+
+        return DB::transaction(function () use ($transfer, $itemId, $data, $actor): QcStockTransferException {
+            $transfer = StockTransfer::query()->lockForUpdate()->findOrFail($transfer->id);
+            throw_unless($this->canApproveException($actor, $transfer), AuthorizationException::class);
+            $existing = QcStockTransferException::query()->where('idempotency_key', $data['idempotency_key'])->first();
+            if ($existing) {
+                if ($existing->stock_transfer_id !== (int) $transfer->id || $existing->stock_transfer_item_id !== $itemId
+                    || $existing->quantity !== $data['quantity'] || $existing->reason !== $data['reason'] || $existing->approved_by_user_id !== (int) $actor->id) {
+                    throw ValidationException::withMessages(['idempotency_key' => 'This approval reference belongs to a different request.']);
+                }
+
+                return $existing;
+            }
+
+            $locations = Warehouse::query()->whereIn('id', [$transfer->source_warehouse_id, $transfer->destination_warehouse_id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $source = $locations->get($transfer->source_warehouse_id);
+            $destination = $locations->get($transfer->destination_warehouse_id);
+            if (! $source?->status || ! $destination?->status || $source->id === $destination->id
+                || $source->location_type === InventoryLocationType::Transit || $destination->location_type !== InventoryLocationType::MarketplaceFulfilment) {
+                throw ValidationException::withMessages(['stock_transfer_item_id' => 'Select an active source and Marketplace Fulfilment destination.']);
+            }
+            $items = StockTransferItem::query()->where('stock_transfer_id', $transfer->id)->with('product')->orderBy('id')->lockForUpdate()->get();
+            $item = $items->firstWhere('id', $itemId);
+            if (! $item || $item->product?->condition !== ProductCondition::Renewed) {
+                throw ValidationException::withMessages(['stock_transfer_item_id' => 'Select a Renewed item on this transfer.']);
+            }
+            $line = collect(app(QcStockTransferReadinessService::class)->forExceptionApproval($transfer)['lines'])->firstWhere('stock_transfer_item_id', $itemId);
+            if ($line['exception_blocked'] || $line['status'] === 'attention_required') {
+                throw ValidationException::withMessages(['stock_transfer_item_id' => 'Resolve current pending, failed or rework QC and invalid assignments before approving an exception for this source SKU.']);
+            }
+            if ($data['quantity'] > $line['remaining']) {
+                throw ValidationException::withMessages(['quantity' => 'The exception exceeds the remaining quantity without QC coverage.']);
+            }
+            throw_unless($this->canApproveException($actor, $transfer), AuthorizationException::class);
+
+            $exception = QcStockTransferException::query()->create([
+                'stock_transfer_id' => $transfer->id, 'stock_transfer_item_id' => $item->id, 'product_id' => $item->product_id,
+                'source_warehouse_id' => $transfer->source_warehouse_id, 'destination_warehouse_id' => $transfer->destination_warehouse_id,
+                'requested_quantity' => $item->quantity, 'quantity' => $data['quantity'], 'reason' => $data['reason'],
+                'approved_by_user_id' => $actor->id, 'approved_at' => now(), 'idempotency_key' => $data['idempotency_key'],
+            ]);
+            app(ActivityLogger::class)->log('qc.stock_transfer_exception_approved', $actor, $item, [
+                'exception_id' => $exception->id, 'transfer_reference' => $transfer->reference,
+                'quantity' => $exception->quantity, 'reason_recorded' => true,
+            ], 'QC-exempt quantity approved; no physical inspection or stock posting.');
+
+            return $exception;
+        }, 5);
+    }
+
+    public function revokeException(StockTransfer $transfer, QcStockTransferException $exception, string $reason, User $actor): QcStockTransferException
+    {
+        $reason = Validator::make(['reason' => trim($reason)], ['reason' => ['required', 'string', 'min:10', 'max:2000']])->validate()['reason'];
+
+        return DB::transaction(function () use ($transfer, $exception, $reason, $actor): QcStockTransferException {
+            $transfer = StockTransfer::query()->lockForUpdate()->findOrFail($transfer->id);
+            throw_unless($this->canRevokeException($actor, $transfer), AuthorizationException::class);
+            $item = $transfer->items()->orderBy('id')->lockForUpdate()->findOrFail($exception->stock_transfer_item_id);
+            $exception = QcStockTransferException::query()->where('stock_transfer_id', $transfer->id)->lockForUpdate()->findOrFail($exception->id);
+            $this->revokeExceptionLocked($exception, $item, $reason, $actor);
+
+            return $exception;
+        }, 5);
+    }
+
+    private function revokeExceptionLocked(QcStockTransferException $exception, StockTransferItem $item, string $reason, User $actor): void
+    {
+        if ($exception->revoked_at !== null) {
+            return;
+        }
+        $exception->fill(['revoked_at' => now(), 'revoked_by_user_id' => $actor->id, 'revocation_reason' => trim($reason)])->save();
+        app(ActivityLogger::class)->log('qc.stock_transfer_exception_revoked', $actor, $item, ['exception_id' => $exception->id, 'quantity' => $exception->quantity, 'reason_recorded' => true]);
+    }
+
     public function assignScan(
         StockTransfer $transfer,
         string $code,
@@ -49,8 +147,8 @@ class QcStockTransferAssignmentService
         return DB::transaction(function () use ($transfer, $scanned, $physicalSerial, $stockTransferItemId, $actor): QcStockTransferAssignment {
             $transfer = StockTransfer::query()->lockForUpdate()->findOrFail($transfer->id);
             $this->authorizeAssignment($actor, $transfer);
-            if ($transfer->status !== StockTransferStatus::Draft) {
-                throw ValidationException::withMessages(['stock_transfer_id' => 'QC units may only be assigned while the Stock Transfer is Draft.']);
+            if (! in_array($transfer->status, [StockTransferStatus::Draft, StockTransferStatus::Dispatched], true)) {
+                throw ValidationException::withMessages(['stock_transfer_id' => 'QC units may only be assigned to Draft transfers or outstanding items of an In Transit transfer.']);
             }
 
             $locations = Warehouse::query()->whereIn('id', [$transfer->source_warehouse_id, $transfer->destination_warehouse_id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -73,6 +171,7 @@ class QcStockTransferAssignmentService
             app(QcCertificateEligibilityService::class)->assertValidForTransfer($certificate, $device->product_id, $source->id, locked: true);
 
             $activeAssignments = QcStockTransferAssignment::query()->active()->where('stock_transfer_id', $transfer->id)->get()->groupBy('stock_transfer_item_id');
+            $exemptByItem = QcStockTransferException::query()->active()->where('stock_transfer_id', $transfer->id)->get()->groupBy('stock_transfer_item_id')->map->sum('quantity');
             $existing = QcStockTransferAssignment::query()->where('active_device_id', $device->id)->lockForUpdate()->first();
             if ($existing) {
                 if ($existing->stock_transfer_id === (int) $transfer->id
@@ -91,10 +190,10 @@ class QcStockTransferAssignmentService
                 throw ValidationException::withMessages(['code' => 'This QC device is already assigned to another Stock Transfer or Transfer Item. Release the Draft assignment before reusing it.']);
             }
 
-            $item = $this->matchItem($items, $activeAssignments, (int) $device->product_id, $stockTransferItemId);
+            $item = $this->matchItem($items, $activeAssignments, (int) $device->product_id, $stockTransferItemId, $exemptByItem);
             app(QcDeviceClaimService::class)->assertAvailable($device->id);
             $lineAssignments = $activeAssignments->get($item->id, collect());
-            if ($lineAssignments->count() >= (int) $item->quantity) {
+            if ($lineAssignments->count() + (int) $exemptByItem->get($item->id, 0) >= (int) $item->quantity) {
                 throw ValidationException::withMessages(['stock_transfer_item_id' => 'All required QC units are already assigned to this Transfer Item.']);
             }
 
@@ -148,7 +247,10 @@ class QcStockTransferAssignmentService
     /** Called inside StockTransferService::cancel's already-open transaction. */
     public function releaseForDraftCancellation(StockTransfer $transfer, string $reason, User $actor): void
     {
-        StockTransferItem::query()->where('stock_transfer_id', $transfer->id)->orderBy('id')->lockForUpdate()->get();
+        $items = StockTransferItem::query()->where('stock_transfer_id', $transfer->id)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        foreach (QcStockTransferException::query()->active()->where('stock_transfer_id', $transfer->id)->orderBy('id')->lockForUpdate()->get() as $exception) {
+            $this->revokeExceptionLocked($exception, $items->get($exception->stock_transfer_item_id), $reason, $actor);
+        }
         $assignments = QcStockTransferAssignment::query()->active()->where('stock_transfer_id', $transfer->id)->orderBy('qc_device_id')->get();
         $this->lockDevices($assignments);
         $assignments = QcStockTransferAssignment::query()->active()->where('stock_transfer_id', $transfer->id)->orderBy('qc_device_id')->lockForUpdate()->get();
@@ -170,11 +272,12 @@ class QcStockTransferAssignmentService
         }
     }
 
-    private function matchItem(Collection $items, Collection $activeAssignments, int $productId, ?int $selectedId): StockTransferItem
+    private function matchItem(Collection $items, Collection $activeAssignments, int $productId, ?int $selectedId, Collection $exemptByItem): StockTransferItem
     {
         $eligible = $items->filter(fn (StockTransferItem $item): bool => (int) $item->product_id === $productId
             && app(RenewedQcRequirement::class)->conditionRequires($item->product?->condition)
-            && ($activeAssignments->get((int) $item->id, collect())->count() < (int) $item->quantity));
+            && (int) $item->dispatched_quantity < (int) $item->quantity
+            && ($activeAssignments->get((int) $item->id, collect())->count() + (int) $exemptByItem->get($item->id, 0) < (int) $item->quantity));
 
         if ($selectedId !== null) {
             $item = $items->firstWhere('id', $selectedId);

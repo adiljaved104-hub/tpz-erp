@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Qc;
 
+use App\Actions\Orders\FulfillOrder;
 use App\Actions\Orders\SaveAndReserveOrder;
+use App\Actions\Orders\SaveAsShippedOrder;
 use App\Actions\StockTransfers\CancelStockTransfer;
 use App\Actions\StockTransfers\CreateStockTransfer;
 use App\Actions\StockTransfers\DispatchStockTransfer;
@@ -15,13 +17,26 @@ use App\DTOs\StockTransfers\StockTransferItemData;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
 use App\Enums\InventoryLocationType;
+use App\Enums\InventoryPermission;
+use App\Enums\OrderPermission;
+use App\Enums\OrderStatus;
 use App\Enums\ProductCondition;
+use App\Enums\QcInspectionStatus;
 use App\Enums\QcPermission;
 use App\Enums\StockMovementType;
 use App\Enums\StockTransferPermission;
 use App\Enums\StockTransferStatus;
+use App\Exceptions\InsufficientInventoryException;
 use App\Exceptions\InvalidStockTransferTransitionException;
+use App\Exceptions\InventoryInvariantException;
+use App\Filament\Pages\InventoryWorkspace;
+use App\Filament\Pages\SalesWorkspace;
+use App\Filament\Resources\Orders\Pages\CreateOrder;
+use App\Filament\Resources\Orders\Schemas\OrderForm;
 use App\Filament\Resources\QcInspections\Widgets\QcProgress;
+use App\Filament\Resources\StockTransfers\Pages\ViewStockTransfer;
+use App\Livewire\Workspaces\Records\EmbeddedViewStockTransfer;
+use App\Models\ActivityLog;
 use App\Models\Employee;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -30,16 +45,21 @@ use App\Models\QcCertificate;
 use App\Models\QcDeviceClaim;
 use App\Models\QcInspection;
 use App\Models\QcStockTransferAssignment;
+use App\Models\QcStockTransferException;
 use App\Models\StockMovement;
 use App\Models\StockTransfer;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Authorization\EmployeePermissionOverrideService;
+use App\Services\Authorization\OrderAuthorization;
 use App\Services\Authorization\QcAuthorization;
 use App\Services\Authorization\StockTransferAuthorization;
+use App\Services\Inventory\InventoryAllocationService;
+use App\Services\Navigation\NavigationPreferenceService;
 use App\Services\Qc\QcAvailableCertificateService;
 use App\Services\Qc\QcDocumentService;
 use App\Services\Qc\QcEvidenceService;
+use App\Services\Qc\QcExceptionSettingsService;
 use App\Services\Qc\QcInspectionReadService;
 use App\Services\Qc\QcInspectionService;
 use App\Services\Qc\QcOrderAssignmentService;
@@ -47,6 +67,11 @@ use App\Services\Qc\QcOrderDemandService;
 use App\Services\Qc\QcStockTransferAssignmentService;
 use App\Services\Qc\QcStockTransferReadinessService;
 use App\Services\Qc\QcTransferDemandService;
+use App\Services\Qc\RenewedQcDispatchService;
+use App\Services\Qc\RenewedQcRequirement;
+use App\Services\StockTransfers\StockTransferAdvancedService;
+use App\Services\StockTransfers\StockTransferReservationService;
+use App\Services\StockTransfers\StockTransferService;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
@@ -59,6 +84,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
+use LogicException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Process\Process;
 use Tests\Support\ResponsibilityTestFoundation;
 use Tests\TestCase;
@@ -106,7 +133,7 @@ class QcMarketplaceTransferTest extends TestCase
             app(DispatchStockTransfer::class)->handle($transfer, (string) Str::uuid(), $this->owner);
             $this->fail('Renewed FBA transfer must require all QC units.');
         } catch (InvalidStockTransferTransitionException $exception) {
-            $this->assertStringContainsString('0 / 2 valid QC units assigned', $exception->getMessage());
+            $this->assertStringContainsString('0 physically inspected units and 0 QC-exempt units / 2 required', $exception->getMessage());
         }
 
         $this->assertSame($before, $this->source->inventories()->first()->fresh()->available_quantity);
@@ -623,6 +650,803 @@ class QcMarketplaceTransferTest extends TestCase
 
         $this->expectException(AuthorizationException::class);
         $this->assign($transfer, $certificate, actor: $staff);
+    }
+
+    public function test_exception_defaults_off_and_requires_current_activation_and_scoped_permissions(): void
+    {
+        $transfer = $this->transfer($this->product, 2);
+        $service = app(QcStockTransferAssignmentService::class);
+        $this->assertFalse($service->canApproveException($this->owner, $transfer));
+        $this->assertApprovalDenied($transfer, $this->owner);
+        $this->activateTransferExceptions();
+        $staff = $this->responsibilityUser(EmployeeRole::Staff);
+        $this->assertApprovalDenied($transfer, $staff);
+        foreach ([QcPermission::View->value, QcPermission::ReleaseWithoutQc->value, StockTransferPermission::View->value, StockTransferPermission::Dispatch->value] as $permission) {
+            app(EmployeePermissionOverrideService::class)->change($staff->employee, $permission, EmployeePermissionEffect::Allow, 'Synthetic transfer exception permission check', $this->owner);
+        }
+        $staff = $staff->fresh();
+        $this->assertApprovalDenied($transfer, $staff); // Explicit actions never broaden responsibility scope.
+        $this->grantInventoryResponsibility($staff->employee, $this->source->inventories()->sole(), $this->owner, $this->marketplace->marketplace_platform_id);
+        $this->assertTrue($service->canApproveException($staff->fresh(), $transfer));
+        $approval = $this->approveTransferException($transfer, 1, actor: $staff->fresh());
+        $this->assertSame($staff->id, $approval->approved_by_user_id);
+        $this->travel(2)->days();
+        $this->assertApprovalDenied($transfer, $this->owner);
+        $this->assertSame(1, app(QcStockTransferReadinessService::class)->forTransfer($transfer)['exempt']);
+        app(StockTransferAdvancedService::class)->ship($transfer, [$approval->stock_transfer_item_id => 1], (string) Str::uuid(), $this->owner);
+        $this->assertDatabaseHas('activity_logs', ['event' => 'qc.stock_transfer_exception_dispatched', 'subject_type' => 'stock_transfer', 'subject_id' => $transfer->id]);
+    }
+
+    public function test_exception_is_item_quantity_scoped_idempotent_and_posts_no_stock_or_fake_qc(): void
+    {
+        $this->activateTransferExceptions();
+        $other = Product::factory()->create(['condition' => ProductCondition::Renewed]);
+        ProductInventory::factory()->create(['product_id' => $other->id, 'warehouse_id' => $this->source->id, 'available_quantity' => 5, 'reserved_quantity' => 0]);
+        $transfer = $this->transfer($this->product, 3, products: [$this->product, $other]);
+        $before = $this->source->inventories()->orderBy('id')->get()->toArray();
+        $key = (string) Str::uuid();
+        $approval = $this->approveTransferException($transfer, 2, key: $key);
+        $this->assertSame($approval->id, $this->approveTransferException($transfer, 2, key: $key)->id);
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 1);
+        $this->assertDatabaseCount('qc_inspections', 0);
+        $this->assertDatabaseCount('qc_certificates', 0);
+        $this->assertDatabaseCount('qc_device_claims', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertDatabaseCount('inventory_reservations', 0);
+        $this->assertSame($before, $this->source->inventories()->orderBy('id')->get()->toArray());
+        $readiness = app(QcStockTransferReadinessService::class)->forTransfer($transfer);
+        $this->assertSame(0, $readiness['valid']);
+        $this->assertSame(2, $readiness['exempt']);
+        $this->assertSame(4, $readiness['remaining']);
+        $this->assertDatabaseHas('activity_logs', ['event' => 'qc.stock_transfer_exception_approved', 'subject_type' => 'stock_transfer_item', 'subject_id' => $approval->stock_transfer_item_id]);
+        $this->reject(fn () => $this->approveTransferException($transfer, 1, key: $key), 'idempotency_key');
+        $this->reject(fn () => $this->approveTransferException($transfer, 2), 'quantity');
+        $otherTransfer = $this->transfer($this->product, 1);
+        $this->reject(fn () => $this->approveTransferException($otherTransfer, 2, key: $key), 'idempotency_key');
+        $this->reject(fn () => app(QcStockTransferAssignmentService::class)->approveException($otherTransfer, $approval->stock_transfer_item_id, 1, 'Owner reviewed repeat QC exception', (string) Str::uuid(), $this->owner), 'stock_transfer_item_id');
+        $this->reject(fn () => app(QcStockTransferAssignmentService::class)->approveException($transfer, $approval->stock_transfer_item_id, 1, '          ', (string) Str::uuid(), $this->owner), 'reason');
+    }
+
+    public function test_exception_and_physical_qc_share_capacity_and_normal_dispatch_receipt_preserves_cost(): void
+    {
+        $this->activateTransferExceptions();
+        $transfer = $this->transfer($this->product, 2);
+        $this->approveTransferException($transfer, 1);
+        $this->assign($transfer, $this->certify('EXEMPT-MIXED-ONE'));
+        $readiness = app(QcStockTransferReadinessService::class)->forTransfer($transfer);
+        $this->assertSame('ready', $readiness['status']);
+        $this->assertSame(1, $readiness['valid']);
+        $this->assertSame(1, $readiness['exempt']);
+        $this->reject(fn () => $this->approveTransferException($transfer, 1), 'quantity');
+        $this->reject(fn () => $this->assign($transfer, $this->certify('EXEMPT-MIXED-TWO')), 'code');
+        $shipped = app(DispatchStockTransfer::class)->handle($transfer, (string) Str::uuid(), $this->owner);
+        $this->assertSame(28, (int) $this->source->inventories()->sole()->available_quantity);
+        $this->assertSame('125.0000', $shipped->items()->sole()->dispatch_unit_cost);
+        app(ReceiveStockTransfer::class)->handle($shipped, (string) Str::uuid(), $this->owner);
+        $this->assertSame(2, (int) $this->marketplace->inventories()->sole()->available_quantity);
+        $this->assertSame('125.0000', $this->marketplace->inventories()->sole()->average_cost);
+        $this->assertDatabaseCount('qc_stock_transfer_assignments', 1);
+    }
+
+    public function test_exception_partial_shipments_gate_cumulative_quantities_including_later_approval(): void
+    {
+        $this->activateTransferExceptions();
+        $transfer = $this->transfer($this->product, 4);
+        $this->approveTransferException($transfer, 2);
+        $itemId = $transfer->items()->sole()->id;
+        $shipping = app(StockTransferAdvancedService::class);
+        $shipping->ship($transfer, [$itemId => 1], (string) Str::uuid(), $this->owner);
+        $shipping->ship($transfer->fresh(), [$itemId => 1], (string) Str::uuid(), $this->owner);
+        $before = StockMovement::query()->count();
+        try {
+            $shipping->ship($transfer->fresh(), [$itemId => 1], (string) Str::uuid(), $this->owner);
+            $this->fail('A partial exception cannot unlock the remaining units.');
+        } catch (InvalidStockTransferTransitionException) {
+            $this->assertSame($before, StockMovement::query()->count());
+            $this->assertSame(2, (int) $transfer->items()->sole()->dispatched_quantity);
+        }
+        $this->approveTransferException($transfer->fresh(), 2);
+        $shipping->ship($transfer->fresh(), [$itemId => 2], (string) Str::uuid(), $this->owner);
+        $this->assertSame(4, (int) $transfer->items()->sole()->dispatched_quantity);
+        $this->assertSame(26, (int) $this->source->inventories()->sole()->available_quantity);
+    }
+
+    public function test_exception_revocation_and_cancel_keep_immutable_approval_history_and_restore_qc_gate(): void
+    {
+        $this->activateTransferExceptions();
+        $transfer = $this->transfer($this->product, 2);
+        $approval = $this->approveTransferException($transfer, 1);
+        $this->travel(2)->days();
+        $service = app(QcStockTransferAssignmentService::class);
+        $service->revokeException($transfer, $approval, 'Owner withdrew the exception', $this->owner);
+        $service->revokeException($transfer, $approval, 'Owner withdrew the exception', $this->owner);
+        $this->assertSame(0, app(QcStockTransferReadinessService::class)->forTransfer($transfer)['exempt']);
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 1);
+        $this->activateTransferExceptions();
+        $this->approveTransferException($transfer, 1);
+        app(CancelStockTransfer::class)->handle($transfer, 'Cancelled before warehouse dispatch', (string) Str::uuid(), $this->owner);
+        $this->assertSame(0, $transfer->qcExceptions()->active()->count());
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 2);
+        $this->assertDatabaseCount('stock_movements', 0);
+        try {
+            $approval->fresh()->fill(['quantity' => 5])->save();
+            $this->fail('Approval history must be immutable.');
+        } catch (LogicException) {
+            $this->assertSame(1, $approval->fresh()->quantity);
+        }
+    }
+
+    public function test_exception_blocks_pending_failed_rework_and_reopened_qc_until_resolved(): void
+    {
+        $this->activateTransferExceptions();
+        $transfer = $this->transfer($this->product, 2);
+        $approval = $this->approveTransferException($transfer, 1);
+        $inspection = app(QcInspectionService::class)->start(['product_id' => $this->product->id, 'warehouse_id' => $this->source->id, 'serial' => 'EXEMPT-REWORK', 'features' => [], 'idempotency_key' => (string) Str::uuid()], $this->owner);
+        $this->reject(fn () => $this->approveTransferException($transfer, 1), 'stock_transfer_item_id');
+        $this->assertSame('attention_required', app(QcStockTransferReadinessService::class)->forTransfer($transfer)['status']);
+        $check = $inspection->checks()->where('applicable', true)->first();
+        app(QcInspectionService::class)->update($inspection, ['checks' => [$check->check_key => ['result' => 'fail', 'notes' => 'Synthetic unresolved failure']]], $this->owner);
+        $this->reject(fn () => $this->approveTransferException($transfer, 1), 'stock_transfer_item_id');
+        try {
+            app(StockTransferAdvancedService::class)->ship($transfer, [$approval->stock_transfer_item_id => 1], (string) Str::uuid(), $this->owner);
+            $this->fail('Known failed QC cannot be bypassed by an earlier exception.');
+        } catch (InvalidStockTransferTransitionException) {
+            $this->assertDatabaseCount('stock_movements', 0);
+            $this->assertDatabaseMissing('activity_logs', ['event' => 'qc.stock_transfer_exception_dispatched']);
+        }
+        $certificate = $this->finish($inspection->fresh());
+        $this->assertSame('partially_assigned', app(QcStockTransferReadinessService::class)->forTransfer($transfer)['status']);
+        app(QcInspectionService::class)->reopen($certificate->inspection, 'Repeat inspection required after repair', $this->owner);
+        $this->assertSame('attention_required', app(QcStockTransferReadinessService::class)->forTransfer($transfer)['status']);
+        $this->assertSame($approval->quantity, 1);
+    }
+
+    public function test_exception_cannot_cover_stale_transfer_or_bypass_available_and_damaged_stock(): void
+    {
+        $this->activateTransferExceptions();
+        $transfer = $this->transfer($this->product, 2);
+        $this->approveTransferException($transfer, 2);
+        DB::table('stock_transfer_items')->where('stock_transfer_id', $transfer->id)->update(['quantity' => 3]);
+        $this->assertSame('attention_required', app(QcStockTransferReadinessService::class)->forTransfer($transfer)['status']);
+        DB::table('stock_transfer_items')->where('stock_transfer_id', $transfer->id)->update(['quantity' => 2]);
+        $inventory = $this->source->inventories()->sole();
+        $inventory->forceFill(['available_quantity' => 0, 'damaged_quantity' => 30])->save();
+        try {
+            app(DispatchStockTransfer::class)->handle($transfer, (string) Str::uuid(), $this->owner);
+            $this->fail('A QC exception cannot ship damaged or unavailable stock.');
+        } catch (InsufficientInventoryException) {
+            $this->assertDatabaseCount('stock_movements', 0);
+            $this->assertSame(StockTransferStatus::Draft, $transfer->fresh()->status);
+        }
+    }
+
+    public function test_exception_ui_separates_inspected_and_exempt_units_and_enforces_reason(): void
+    {
+        $this->activateTransferExceptions();
+        $transfer = $this->transfer($this->product, 3);
+        $page = Livewire::actingAs($this->owner)->test(ViewStockTransfer::class, ['record' => $transfer->getRouteKey()]);
+        $page->assertActionVisible('approveQcException')->assertActionDisabled('partialShip')
+            ->mountAction('approveQcException')
+            ->setActionData(['stock_transfer_item_id' => $transfer->items()->sole()->id, 'quantity' => 1, 'reason' => 'short', 'idempotency_key' => (string) Str::uuid()])
+            ->callMountedAction()->assertHasActionErrors(['reason']);
+        $page->setActionData(['stock_transfer_item_id' => $transfer->items()->sole()->id, 'quantity' => 1, 'reason' => 'Owner reviewed repeat QC exception', 'idempotency_key' => (string) Str::uuid()])
+            ->callMountedAction()->assertHasNoActionErrors()->assertActionEnabled('partialShip')->assertActionDisabled('dispatch')
+            ->assertSee('QC-exempt')->assertSee('Physically inspected')->assertSee('Owner reviewed repeat QC exception');
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 1);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_transfer_workspace_shell_has_no_parent_submit_form_and_switches_exact_records(): void
+    {
+        $first = $this->transfer($this->product, 5);
+        $second = $this->transfer($this->product, 5);
+        $workspace = Livewire::actingAs($this->owner)->test(InventoryWorkspace::class);
+
+        foreach ([$first, $second, $first] as $transfer) {
+            $workspace->call('openWorkspaceRecordDialog', 'stock-transfers', 'process', $transfer->id)
+                ->assertOk()->assertSet('recordDialogId', $transfer->id);
+            $action = $workspace->instance()->getAction('workspaceRecordDialog');
+            $this->assertFalse($action->hasFormWrapper());
+            $this->assertSame($transfer->id, $action->getModalContent()->getData()['parameters']['record']);
+            $workspace->call('unmountAction');
+        }
+
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_embedded_exception_confirmation_binds_reference_and_approval_to_selected_transfer(): void
+    {
+        $this->activateTransferExceptions();
+        $other = $this->transfer($this->product, 5);
+        $selected = $this->transfer($this->product, 5);
+        $page = Livewire::actingAs($this->owner)->test(EmbeddedViewStockTransfer::class, ['record' => $selected->id]);
+        $action = $page->instance()->getAction('approveQcException');
+        $this->assertStringContainsString($selected->reference, $action->getModalHeading());
+        $this->assertStringNotContainsString($other->reference, $action->getModalHeading());
+        $this->assertTrue($action->hasFormWrapper());
+        foreach (['approveQcException', 'partialShip', 'dispatch'] as $name) {
+            $this->assertSame('primary', $page->instance()->getAction($name)->getColor());
+        }
+        $page->mountAction('approveQcException')
+            ->setActionData(['stock_transfer_item_id' => $selected->items()->sole()->id, 'quantity' => 5,
+                'reason' => 'Owner approved disposable fixture exception', 'idempotency_key' => (string) Str::uuid()])
+            ->callMountedAction()->assertHasNoActionErrors()->assertActionEnabled('dispatch');
+        $this->assertDatabaseHas('qc_stock_transfer_exceptions', ['stock_transfer_id' => $selected->id, 'quantity' => 5]);
+        $this->assertDatabaseMissing('qc_stock_transfer_exceptions', ['stock_transfer_id' => $other->id]);
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 1);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_embedded_exception_quantity_rejection_is_visible_and_can_be_corrected(): void
+    {
+        $this->activateTransferExceptions();
+        $transfer = $this->transfer($this->product, 5);
+        $page = Livewire::actingAs($this->owner)->test(EmbeddedViewStockTransfer::class, ['record' => $transfer->id])
+            ->mountAction('approveQcException')
+            ->set('mountedActions.0.data.stock_transfer_item_id', $transfer->items()->sole()->id)
+            ->set('mountedActions.0.data.quantity', 6)
+            ->set('mountedActions.0.data.reason', 'Owner reviewed disposable quantity rejection')
+            ->callMountedAction()->assertHasActionErrors(['quantity'])->assertNotified('QC exception not approved');
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+
+        $page->set('mountedActions.0.data.quantity', 5)->callMountedAction()
+            ->assertHasNoActionErrors()->assertActionEnabled('dispatch');
+        $this->assertDatabaseHas('qc_stock_transfer_exceptions', ['stock_transfer_id' => $transfer->id, 'quantity' => 5]);
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 1);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_embedded_exception_unresolved_qc_rejection_is_visible_and_preserves_gate(): void
+    {
+        $this->activateTransferExceptions();
+        $transfer = $this->transfer($this->product, 5);
+        app(QcInspectionService::class)->start([
+            'product_id' => $this->product->id, 'warehouse_id' => $this->source->id,
+            'serial' => 'VISIBLE-EXCEPTION-SAFETY-REJECTION', 'features' => [], 'idempotency_key' => (string) Str::uuid(),
+        ], $this->owner);
+        Livewire::actingAs($this->owner)->test(EmbeddedViewStockTransfer::class, ['record' => $transfer->id])
+            ->mountAction('approveQcException')
+            ->set('mountedActions.0.data.stock_transfer_item_id', $transfer->items()->sole()->id)
+            ->set('mountedActions.0.data.quantity', 5)
+            ->set('mountedActions.0.data.reason', 'Owner reviewed disposable QC safety rejection')
+            ->callMountedAction()->assertHasActionErrors(['stock_transfer_item_id'])
+            ->assertNotified('QC exception not approved')->call('unmountAction')->assertActionDisabled('dispatch');
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 0);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_exception_schema_is_additive_and_populated_history_cannot_be_rolled_back_or_deleted(): void
+    {
+        $this->activateTransferExceptions();
+        $transfer = $this->transfer($this->product, 1);
+        $approval = $this->approveTransferException($transfer, 1);
+        $migration = require database_path('migrations/2026_12_29_170000_create_qc_stock_transfer_exceptions.php');
+        try {
+            $migration->down();
+            $this->fail('Populated exception history must not be rolled back.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('history must be retained', $exception->getMessage());
+        }
+        $this->assertTrue(Schema::hasTable('qc_stock_transfer_exceptions'));
+        try {
+            $approval->delete();
+            $this->fail('Exception history cannot be deleted.');
+        } catch (LogicException) {
+            $this->assertDatabaseCount('qc_stock_transfer_exceptions', 1);
+        }
+    }
+
+    public function test_exception_r02_selected_holder_partial_shipments_receipts_and_cancel_conserve_stock(): void
+    {
+        $this->activateTransferExceptions();
+        $inventory = $this->source->inventories()->sole();
+        $ledger = app(InventoryAllocationService::class);
+        $ledger->ensureShadowCoverage($inventory, $this->owner);
+        $holder = $ledger->employeeAccount($this->responsibilityUser(EmployeeRole::Staff)->employee->id);
+        $ledger->reconcile($inventory, $holder, 6, $this->owner, 'Synthetic selected holder FBA transfer');
+        $transfer = $this->transfer($this->product, 4);
+        $item = $transfer->items()->sole();
+        $holds = app(StockTransferReservationService::class);
+        $holds->reserve($transfer, (string) Str::uuid(), $this->owner, [$item->id => [$holder->id => 4]]);
+        $this->approveTransferException($transfer, 2);
+        $shipping = app(StockTransferAdvancedService::class);
+        $key = (string) Str::uuid();
+        $shipping->ship($transfer, [$item->id => 1], $key, $this->owner);
+        $before = StockMovement::query()->count();
+        $shipping->ship($transfer->fresh(), [$item->id => 1], $key, $this->owner);
+        $this->assertSame($before, StockMovement::query()->count());
+        $this->assertSame(29, $inventory->fresh()->available_quantity);
+        $this->assertSame(3, $inventory->fresh()->reserved_quantity);
+        $shipping->ship($transfer->fresh(), [$item->id => 1], (string) Str::uuid(), $this->owner);
+        $before = StockMovement::query()->count();
+        try {
+            $shipping->ship($transfer->fresh(), [$item->id => 1], (string) Str::uuid(), $this->owner);
+            $this->fail('Unapproved remainder must not consume its selected allocation hold.');
+        } catch (InvalidStockTransferTransitionException) {
+            $this->assertSame($before, StockMovement::query()->count());
+            $this->assertSame(2, $inventory->fresh()->reserved_quantity);
+        }
+        $this->approveTransferException($transfer->fresh(), 2);
+        $shipping->ship($transfer->fresh(), [$item->id => 2], (string) Str::uuid(), $this->owner);
+        $key = (string) Str::uuid();
+        $shipping->receive($transfer->fresh(), [$item->id => 1], $key, $this->owner);
+        $before = StockMovement::query()->count();
+        $shipping->receive($transfer->fresh(), [$item->id => 1], $key, $this->owner);
+        $this->assertSame($before, StockMovement::query()->count());
+        $shipping->receive($transfer->fresh(), [$item->id => 3], (string) Str::uuid(), $this->owner);
+        $destination = $this->marketplace->inventories()->sole();
+        $this->assertSame(4, $destination->available_quantity);
+        $this->assertSame('125.0000', $destination->average_cost);
+        $this->assertSame(26, $inventory->fresh()->available_quantity);
+        $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 2, 'reserved_quantity' => 0]);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $destination->id, 'account_id' => $holder->id, 'allocated_quantity' => 4, 'reserved_quantity' => 0]);
+        $this->assertSame(3, ActivityLog::query()->where('event', 'qc.stock_transfer_exception_dispatched')->count());
+        $cancelled = $this->transfer($this->product, 1);
+        $cancelItem = $cancelled->items()->sole();
+        $holds->reserve($cancelled, (string) Str::uuid(), $this->owner, [$cancelItem->id => [$holder->id => 1]]);
+        $this->approveTransferException($cancelled, 1);
+        app(CancelStockTransfer::class)->handle($cancelled, 'Synthetic combined allocation cancellation', (string) Str::uuid(), $this->owner);
+        $this->assertSame(0, $cancelled->qcExceptions()->active()->count());
+        $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(26, $inventory->fresh()->available_quantity);
+    }
+
+    public function test_exception_r02_posting_retry_cannot_replace_the_original_item_set(): void
+    {
+        $this->activateTransferExceptions();
+        $other = Product::factory()->create(['condition' => ProductCondition::OpenBox]);
+        ProductInventory::factory()->create(['product_id' => $other->id, 'warehouse_id' => $this->source->id, 'available_quantity' => 2, 'reserved_quantity' => 0, 'average_cost' => '125.0000']);
+        $transfer = $this->transfer($this->product, 2, products: [$this->product, $other]);
+        $items = $transfer->items()->orderBy('id')->get();
+        $this->approveTransferException($transfer, 2);
+        $shipping = app(StockTransferAdvancedService::class);
+        $key = (string) Str::uuid();
+        $shipping->ship($transfer, [$items[0]->id => 1], $key, $this->owner);
+        $before = StockMovement::query()->count();
+        $this->reject(fn () => $shipping->ship($transfer->fresh(), [$items[1]->id => 1], $key, $this->owner), 'items');
+        $this->assertSame($before, StockMovement::query()->count());
+        $shipping->ship($transfer->fresh(), [$items[1]->id => 1], (string) Str::uuid(), $this->owner);
+        $key = (string) Str::uuid();
+        $shipping->receive($transfer->fresh(), [$items[0]->id => 1], $key, $this->owner);
+        $before = StockMovement::query()->count();
+        $this->reject(fn () => $shipping->receive($transfer->fresh(), [$items[1]->id => 1], $key, $this->owner), 'items');
+        $this->assertSame($before, StockMovement::query()->count());
+    }
+
+    public function test_exception_partial_dispatch_can_finish_with_physical_qc_without_releasing_shipped_assignments(): void
+    {
+        $this->activateTransferExceptions();
+        $transfer = $this->transfer($this->product, 3);
+        $item = $transfer->items()->sole();
+        $this->approveTransferException($transfer, 1);
+        $shipping = app(StockTransferAdvancedService::class);
+        $shipping->ship($transfer, [$item->id => 1], (string) Str::uuid(), $this->owner);
+        $technician = $this->responsibilityUser(EmployeeRole::Technician);
+        $demand = app(QcTransferDemandService::class);
+        $this->assertTrue($demand->canViewTransfer($technician, $transfer->fresh()));
+        $this->assertSame(2, $demand->queue($technician)->firstWhere('id', $transfer->id)['readiness']['remaining']);
+        $this->assertSame(2, $demand->unitsNeededForTransfer($technician, $transfer->fresh()));
+        $staff = $this->responsibilityUser(EmployeeRole::Staff);
+        $firstCertificate = $this->certify('PARTIAL-PHYSICAL-FIRST');
+        try {
+            $this->assign($transfer->fresh(), $firstCertificate, $item->id, $staff);
+            $this->fail('Partial dispatch must not broaden assignment permissions.');
+        } catch (AuthorizationException) {
+            $this->assertDatabaseCount('qc_stock_transfer_assignments', 0);
+        }
+        $first = $this->assign($transfer->fresh(), $firstCertificate, $item->id, $technician);
+        $shipping->ship($transfer->fresh(), [$item->id => 1], (string) Str::uuid(), $this->owner);
+        $this->reject(fn () => app(QcStockTransferAssignmentService::class)->release($transfer->fresh(), $first, 'Cannot release a shipped device', $this->owner), 'assignment_id');
+        $second = $this->assign($transfer->fresh(), $this->certify('PARTIAL-PHYSICAL-SECOND'), $item->id, $technician);
+        $this->assertNotSame($first->id, $second->id);
+        $this->assertSame($first->qc_certificate_id, $first->fresh()->qc_certificate_id);
+        $this->assertNull($first->fresh()->released_at);
+        $this->assertSame(2, $transfer->qcAssignments()->active()->count());
+        $this->assertSame('ready', app(QcStockTransferReadinessService::class)->forTransfer($transfer)['status']);
+        $shipping->ship($transfer->fresh(), [$item->id => 1], (string) Str::uuid(), $this->owner);
+        $this->assertFalse($demand->canViewTransfer($technician, $transfer->fresh()));
+        $this->assertFalse($demand->queue($technician)->contains('id', $transfer->id));
+        app(ReceiveStockTransfer::class)->handle($transfer->fresh(), (string) Str::uuid(), $this->owner);
+        $this->assertSame(3, $this->marketplace->inventories()->sole()->available_quantity);
+        $this->assertDatabaseCount('qc_stock_transfer_assignments', 2);
+        $this->assertDatabaseCount('qc_device_claims', 2);
+        $this->assertSame(1, (int) ActivityLog::query()->where('event', 'qc.stock_transfer_exception_dispatched')->get()->sum(fn (ActivityLog $log): int => (int) $log->properties['quantity']));
+    }
+
+    public function test_exception_partial_dispatch_never_adds_qc_to_an_already_shipped_line(): void
+    {
+        $this->activateTransferExceptions();
+        $other = Product::factory()->create(['condition' => ProductCondition::Renewed]);
+        ProductInventory::factory()->create(['product_id' => $other->id, 'warehouse_id' => $this->source->id, 'available_quantity' => 2, 'reserved_quantity' => 0, 'average_cost' => '125.0000']);
+        $transfer = $this->transfer($this->product, 2, products: [$this->product, $other]);
+        $firstItem = $transfer->items()->orderBy('id')->firstOrFail();
+        $this->approveTransferException($transfer, 2);
+        app(StockTransferAdvancedService::class)->ship($transfer, [$firstItem->id => 2], (string) Str::uuid(), $this->owner);
+        $certificate = $this->certify('FULLY-SHIPPED-LINE');
+        $this->reject(fn () => $this->assign($transfer->fresh(), $certificate, $firstItem->id), 'stock_transfer_item_id');
+        $this->assertDatabaseCount('qc_stock_transfer_assignments', 0);
+        $this->assertSame(2, app(QcTransferDemandService::class)->unitsNeededForTransfer($this->owner, $transfer->fresh()));
+        $this->assertSame(2, $firstItem->fresh()->dispatched_quantity);
+    }
+
+    public function test_partial_source_closure_preserves_all_assigned_device_claims_and_source_hold(): void
+    {
+        $transfer = $this->transfer($this->product, 10);
+        $item = $transfer->items->sole();
+        for ($number = 1; $number <= 10; $number++) {
+            $this->assign($transfer, $this->certify('SOURCE-CLOSURE-'.$number));
+        }
+        app(StockTransferReservationService::class)->reserve($transfer, (string) Str::uuid(), $this->owner);
+        $service = app(StockTransferAdvancedService::class);
+        $service->ship($transfer, [$item->id => 8], (string) Str::uuid(), $this->owner);
+        $service->receive($transfer->fresh(), [$item->id => 8], (string) Str::uuid(), $this->owner);
+        $inventory = $this->source->inventories()->where('product_id', $this->product->id)->sole();
+        $before = StockMovement::count();
+        try {
+            app(StockTransferService::class)->closeUnshippedRemainder($transfer->fresh(), 'Two devices physically counted at original source.', (string) Str::uuid(), $this->owner, true);
+            $this->fail('Unidentified physical QC device claims must not be orphaned by closure.');
+        } catch (InvalidStockTransferTransitionException $exception) {
+            $this->assertStringContainsString('specific identities', $exception->getMessage());
+        }
+        $this->assertSame($before, StockMovement::count());
+        $this->assertSame(StockTransferStatus::Dispatched, $transfer->fresh()->status);
+        $this->assertSame(2, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(10, $transfer->qcAssignments()->active()->count());
+        $this->assertSame(10, QcDeviceClaim::active()->whereIn('qc_stock_transfer_assignment_id', $transfer->qcAssignments()->pluck('id'))->count());
+    }
+
+    private function activateTransferExceptions(): void
+    {
+        app(QcExceptionSettingsService::class)->save(['enabled' => true, 'duration_mode' => 'one_day'], $this->owner);
+    }
+
+    private function approveTransferException(StockTransfer $transfer, int $quantity, ?string $key = null, ?User $actor = null): QcStockTransferException
+    {
+        return app(QcStockTransferAssignmentService::class)->approveException($transfer, $transfer->items()->orderBy('id')->firstOrFail()->id, $quantity, 'Owner reviewed repeat QC exception', $key ?? (string) Str::uuid(), $actor ?? $this->owner);
+    }
+
+    private function assertApprovalDenied(StockTransfer $transfer, User $actor): void
+    {
+        $before = QcStockTransferException::query()->count();
+        try {
+            $this->approveTransferException($transfer, 1, actor: $actor);
+            $this->fail('An inactive or unauthorized approval must be rejected.');
+        } catch (AuthorizationException) {
+            $this->assertDatabaseCount('qc_stock_transfer_exceptions', $before);
+        }
+    }
+
+    public function test_fba_stock_source_ui_reproduces_38_employee_units_and_10_exempt_units_without_double_posting(): void
+    {
+        $this->activateTransferExceptions();
+        [$inventory, $holder] = $this->employeeSourceFixture();
+        $transfer = $this->transfer($this->product, 10);
+        $item = $transfer->items()->sole();
+        $this->approveTransferException($transfer, 10);
+        try {
+            app(DispatchStockTransfer::class)->handle($transfer, (string) Str::uuid(), $this->owner);
+            $this->fail('An unreserved transfer must not silently consume employee stock.');
+        } catch (InventoryInvariantException) {
+            $this->assertSame(38, $inventory->fresh()->available_quantity);
+            $this->assertDatabaseCount('stock_movements', 0);
+        }
+
+        $page = Livewire::actingAs($this->owner)->test(EmbeddedViewStockTransfer::class, ['record' => $transfer->id])
+            ->assertActionVisible('reserveStockSources')->mountAction('reserveStockSources')
+            ->set('mountedActions.0.data.sources_'.$item->id, [['account_id' => $holder->id, 'quantity' => 10]])
+            ->callMountedAction()->assertHasNoActionErrors()->assertActionHidden('reserveStockSources');
+        $this->assertSame(38, $inventory->fresh()->available_quantity);
+        $this->assertSame(10, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(0, StockMovement::query()->where('movement_type', StockMovementType::TransferDispatch)->count());
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 38, 'reserved_quantity' => 10]);
+        $link = $transfer->reservations()->sole();
+        $before = StockMovement::query()->count();
+        app(StockTransferReservationService::class)->reserve($transfer, $link->idempotency_key, $this->owner, [$item->id => [$holder->id => 10]]);
+        $this->assertSame($before, StockMovement::query()->count());
+        $this->assertSame(1, $transfer->reservations()->count());
+        app(DispatchStockTransfer::class)->handle($transfer->fresh(), (string) Str::uuid(), $this->owner);
+        $this->assertSame(28, $inventory->fresh()->available_quantity);
+        $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+        app(ReceiveStockTransfer::class)->handle($transfer->fresh(), (string) Str::uuid(), $this->owner);
+        $destination = $this->marketplace->inventories()->sole();
+        $this->assertSame(10, $destination->available_quantity);
+        $this->assertSame('125.0000', $destination->average_cost);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 28, 'reserved_quantity' => 0]);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $destination->id, 'account_id' => $holder->id, 'allocated_quantity' => 10, 'reserved_quantity' => 0]);
+        $this->assertDatabaseCount('qc_stock_transfer_exceptions', 1);
+        $this->assertDatabaseCount('qc_inspections', 0);
+    }
+
+    public function test_fba_stock_source_split_multiple_products_and_cancellation_preserve_holders(): void
+    {
+        [$inventory, $holder, $ledger] = $this->employeeSourceFixture(35);
+        $secondHolder = $ledger->employeeAccount($this->responsibilityUser(EmployeeRole::Staff)->employee->id);
+        $ledger->reconcile($inventory, $secondHolder, 3, $this->owner, 'Disposable second holder source split');
+        $other = Product::factory()->create(['condition' => ProductCondition::Renewed]);
+        $otherInventory = ProductInventory::factory()->create(['product_id' => $other->id, 'warehouse_id' => $this->source->id, 'available_quantity' => 6, 'reserved_quantity' => 0, 'average_cost' => '125.0000']);
+        $ledger->ensureShadowCoverage($otherInventory, $this->owner);
+        $transfer = $this->transfer($this->product, 2, products: [$this->product, $other]);
+        $items = $transfer->items()->get()->keyBy('product_id');
+        app(StockTransferReservationService::class)->reserve($transfer, (string) Str::uuid(), $this->owner, [
+            $items[$this->product->id]->id => [$holder->id => 1, $secondHolder->id => 1],
+            $items[$other->id]->id => [$ledger->systemAccount()->id => 2],
+        ]);
+        $this->assertSame(2, $transfer->reservations()->count());
+        $this->assertSame(2, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(2, $otherInventory->fresh()->reserved_quantity);
+        app(CancelStockTransfer::class)->handle($transfer, 'Disposable selected-source cancellation', (string) Str::uuid(), $this->owner);
+        $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+        $this->assertSame(0, $otherInventory->fresh()->reserved_quantity);
+        $this->assertSame(38, $inventory->fresh()->available_quantity);
+        $this->assertSame(6, $otherInventory->fresh()->available_quantity);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 35, 'reserved_quantity' => 0]);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $secondHolder->id, 'allocated_quantity' => 3, 'reserved_quantity' => 0]);
+    }
+
+    public function test_fba_stock_source_validation_and_multi_product_failure_are_atomic(): void
+    {
+        [$inventory, $holder] = $this->employeeSourceFixture();
+        $transfer = $this->transfer($this->product, 10);
+        $item = $transfer->items()->sole();
+        $holds = app(StockTransferReservationService::class);
+        foreach ([[$item->id => []], [$item->id => [$holder->id => 9]], [$item->id => [$holder->id => 10.5]], [999999 => [$holder->id => 10]], [$item->id => [999999 => 10]]] as $sources) {
+            try {
+                $holds->reserve($transfer, (string) Str::uuid(), $this->owner, $sources);
+                $this->fail('Invalid source selection was accepted.');
+            } catch (ValidationException) {
+                $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+                $this->assertSame(0, $transfer->reservations()->count());
+            }
+        }
+        $other = Product::factory()->create(['condition' => ProductCondition::Renewed]);
+        $otherInventory = ProductInventory::factory()->create(['product_id' => $other->id, 'warehouse_id' => $this->source->id, 'available_quantity' => 6, 'reserved_quantity' => 0, 'average_cost' => '125.0000']);
+        $multiple = $this->transfer($this->product, 2, products: [$this->product, $other]);
+        $sources = $multiple->items()->get()->mapWithKeys(fn ($line): array => [$line->id => [$holder->id => 2]])->all();
+        try {
+            $holds->reserve($multiple, (string) Str::uuid(), $this->owner, $sources);
+            $this->fail('A holder without the second SKU must be rejected atomically.');
+        } catch (ValidationException) {
+            $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+            $this->assertSame(0, $otherInventory->fresh()->reserved_quantity);
+            $this->assertDatabaseCount('stock_transfer_reservations', 0);
+            $this->assertDatabaseCount('stock_movements', 0);
+        }
+    }
+
+    public function test_fba_stock_source_ui_and_service_keep_existing_source_permission_required(): void
+    {
+        [$inventory, $holder, $ledger] = $this->employeeSourceFixture(28);
+        $transfer = $this->transfer($this->product, 10);
+        $staff = $this->responsibilityUser(EmployeeRole::Staff);
+        foreach ([StockTransferPermission::View->value, StockTransferPermission::Dispatch->value, InventoryPermission::Reserve->value] as $permission) {
+            app(EmployeePermissionOverrideService::class)->change($staff->employee, $permission, EmployeePermissionEffect::Allow, 'Disposable transfer source permission check', $this->owner);
+        }
+        $this->grantInventoryResponsibility($staff->employee, $inventory, $this->owner, $this->marketplace->marketplace_platform_id);
+        Livewire::actingAs($staff->fresh())->test(EmbeddedViewStockTransfer::class, ['record' => $transfer->id])->assertActionHidden('reserveStockSources');
+        try {
+            app(StockTransferReservationService::class)->reserve($transfer, (string) Str::uuid(), $staff->fresh(), [$transfer->items()->sole()->id => [$holder->id => 10]]);
+            $this->fail('A forged source-selection request must not bypass existing permission.');
+        } catch (HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+            $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+            $this->assertDatabaseCount('stock_transfer_reservations', 0);
+        }
+        app(EmployeePermissionOverrideService::class)->change($staff->employee, InventoryPermission::ConsumeFromAllAllocations->value, EmployeePermissionEffect::Allow, 'Disposable authorized source-selection check', $this->owner);
+        $this->assertArrayNotHasKey($holder->id, $ledger->orderSourceOptions($this->product->id, $this->source->id, $staff->fresh()));
+        $staffHolder = $ledger->employeeAccount($staff->employee->id);
+        $ledger->reconcile($inventory, $staffHolder, 10, $this->owner, 'Disposable own employee stock');
+        Livewire::actingAs($staff->fresh())->test(EmbeddedViewStockTransfer::class, ['record' => $transfer->id])
+            ->assertActionVisible('reserveStockSources')->mountAction('reserveStockSources')
+            ->set('mountedActions.0.data.sources_'.$transfer->items()->sole()->id, [['account_id' => $staffHolder->id, 'quantity' => 10]])
+            ->callMountedAction()->assertHasNoActionErrors();
+        $this->assertSame(10, $inventory->fresh()->reserved_quantity);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $staffHolder->id, 'allocated_quantity' => 10, 'reserved_quantity' => 10]);
+    }
+
+    public function test_marketplace_held_renewed_sales_ship_without_repeat_qc_and_preserve_employee_ownership(): void
+    {
+        [$inventory, $staff, $holder] = $this->marketplaceSalesFixture();
+        $data = $this->marketplaceSalesData(2);
+        $auth = app(OrderAuthorization::class);
+        $this->assertFalse($auth->allows($staff, OrderPermission::RenewedDirectShip));
+        $this->assertFalse(app(QcAuthorization::class)->allows($staff, QcPermission::ShipDispatch));
+        $shipped = app(SaveAsShippedOrder::class)->handle($data, $staff);
+        $retry = app(SaveAsShippedOrder::class)->handle($data, $staff);
+        $this->assertSame($shipped->id, $retry->id);
+        $this->assertSame(OrderStatus::Fulfilled, $shipped->status);
+        $this->assertSame(3, $inventory->fresh()->available_quantity);
+        $this->assertSame('125.0000', $inventory->fresh()->average_cost);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 3, 'reserved_quantity' => 0]);
+        $this->assertDatabaseCount('order_fulfillments', 1);
+        $this->assertDatabaseCount('stock_movements', 1);
+        $this->assertDatabaseCount('qc_inspections', 0);
+        $this->assertDatabaseCount('qc_order_assignments', 0);
+        $this->assertDatabaseCount('qc_bypass_release_reservation_allocations', 0);
+        $this->assertFalse(ActivityLog::query()->where('event', 'order.platform_renewed_direct_shipped_qc_override')->exists());
+        $this->assertSame('not_required', app(RenewedQcDispatchService::class)->presentation($shipped, $staff)['status']);
+    }
+
+    public function test_marketplace_held_renewed_reservations_use_normal_fulfillment_without_qc_permissions(): void
+    {
+        [$inventory, $staff, $holder] = $this->marketplaceSalesFixture();
+        $order = app(SaveAndReserveOrder::class)->handle($this->marketplaceSalesData(2), $staff);
+        $this->assertSame(2, $inventory->fresh()->reserved_quantity);
+        $dispatch = app(RenewedQcDispatchService::class);
+        $this->assertSame(0, $dispatch->readiness($order)['required']);
+        $key = (string) Str::uuid();
+        $shipped = app(FulfillOrder::class)->handle($order, $key, $staff);
+        $retry = app(FulfillOrder::class)->handle($order, $key, $staff);
+        $this->assertSame($shipped->id, $retry->id);
+        $this->assertSame(3, $inventory->fresh()->available_quantity);
+        $this->assertSame(0, $inventory->fresh()->reserved_quantity);
+        $this->assertDatabaseHas('inventory_allocation_balances', ['product_inventory_id' => $inventory->id, 'account_id' => $holder->id, 'allocated_quantity' => 3, 'reserved_quantity' => 0]);
+        $this->assertDatabaseCount('stock_movements', 2);
+        $this->assertSame(1, StockMovement::query()->where('movement_type', StockMovementType::OrderFulfillment)->count());
+        $this->assertDatabaseCount('qc_inspections', 0);
+    }
+
+    public function test_marketplace_held_renewed_sales_still_block_unresolved_source_qc_on_both_shipping_paths(): void
+    {
+        [$inventory, $staff] = $this->marketplaceSalesFixture();
+        $reserved = app(SaveAndReserveOrder::class)->handle($this->marketplaceSalesData(1), $staff);
+        $inspection = app(QcInspectionService::class)->start([
+            'product_id' => $this->product->id, 'warehouse_id' => $this->marketplace->id,
+            'serial' => 'NOON-SOURCE-PENDING', 'features' => [], 'idempotency_key' => (string) Str::uuid(),
+        ], $this->owner);
+        $movementsBefore = StockMovement::query()->count();
+        foreach ([QcInspectionStatus::Pending, QcInspectionStatus::InProgress, QcInspectionStatus::Rework] as $status) {
+            $inspection->forceFill(['status' => $status])->save();
+            $this->reject(fn () => app(SaveAsShippedOrder::class)->handle($this->marketplaceSalesData(1), $staff), 'items');
+            $this->reject(fn () => app(FulfillOrder::class)->handle($reserved, (string) Str::uuid(), $staff), 'items');
+        }
+        $this->assertSame(5, $inventory->fresh()->available_quantity);
+        $this->assertSame(1, $inventory->fresh()->reserved_quantity);
+        $this->assertDatabaseCount('order_fulfillments', 0);
+        $this->assertDatabaseCount('stock_movements', $movementsBefore);
+    }
+
+    public function test_marketplace_held_rule_does_not_exempt_company_web_mismatched_or_inactive_sources(): void
+    {
+        $this->marketplaceSalesFixture();
+        $policy = app(RenewedQcRequirement::class);
+        $platformId = $this->marketplace->marketplace_platform_id;
+        $this->assertTrue($policy->isMarketplaceHeldStock($this->marketplace, $platformId));
+        $this->assertFalse($policy->isMarketplaceHeldStock($this->source, $platformId));
+        $this->assertFalse($policy->isMarketplaceHeldStock($this->marketplace, $platformId + 100));
+        $this->assertFalse($policy->isMarketplaceHeldStock($this->marketplace, null));
+        $this->assertFalse($policy->isMarketplaceHeldStock($this->marketplace, $platformId, true));
+        $this->assertFalse($policy->isMarketplaceHeldStock((clone $this->marketplace)->forceFill(['status' => false]), $platformId));
+        $this->assertFalse($policy->isMarketplaceHeldStock((clone $this->marketplace)->forceFill(['location_type' => InventoryLocationType::Transit]), $platformId));
+        $state = ['items' => [['product_id' => $this->product->id]], 'warehouse_id' => $this->marketplace->id, 'marketplace_platform_id' => $platformId];
+        $this->assertFalse(OrderForm::requiresCompanyQc($state));
+        $this->assertFalse(OrderForm::eligibleQcOverride($state, $this->owner));
+        $this->assertTrue(OrderForm::requiresCompanyQc(array_replace($state, ['warehouse_id' => $this->source->id])));
+        $data = $this->marketplaceSalesData(1, $this->source->id);
+        $this->reject(fn () => app(SaveAsShippedOrder::class)->handle($data, $this->owner), 'items');
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_marketplace_held_sales_cannot_consume_another_employees_allocation(): void
+    {
+        [$inventory, $staff, $holder] = $this->marketplaceSalesFixture();
+        $other = $this->responsibilityUser(EmployeeRole::Staff);
+        $ledger = app(InventoryAllocationService::class);
+        DB::transaction(fn () => $ledger->transferExact($inventory, $holder, $ledger->employeeAccount($other->employee->id), 5, $this->owner, $inventory, reason: 'Disposable allocation owner transfer'));
+        try {
+            app(SaveAsShippedOrder::class)->handle($this->marketplaceSalesData(1), $staff);
+            $this->fail('Another employee cannot consume held marketplace stock.');
+        } catch (ValidationException|InsufficientInventoryException|InventoryInvariantException $exception) {
+            $this->assertNotEmpty($exception->getMessage());
+        }
+        $this->assertSame(5, $inventory->fresh()->available_quantity);
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_marketplace_held_sales_form_and_workspace_offer_normal_shipment_and_keep_confirmation_required(): void
+    {
+        [$inventory, $staff] = $this->marketplaceSalesFixture();
+        $this->actingAs($staff);
+        $this->withoutVite();
+        app(NavigationPreferenceService::class)->setWorkspaceMode($staff, true);
+        $data = ['marketplace_platform_id' => $this->marketplace->marketplace_platform_id, 'warehouse_id' => $this->marketplace->id,
+            'external_order_number' => 'NOON-UI-'.Str::uuid(), 'order_date' => today()->toDateString(),
+            'handled_by_employee_id' => $staff->employee->id, 'idempotency_key' => (string) Str::uuid(),
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1, 'selling_price' => '500.00', 'discount_total' => '0.00', 'vat_rate' => '0.0000']]];
+        $form = Livewire::test(CreateOrder::class)->fillForm($data)
+            ->assertFormFieldVisible('confirm_physical_shipment')->assertFormFieldHidden('qc_override_reason');
+        $normal = ['name' => 'saveAsShipped', 'context' => ['schemaComponent' => 'content.form-actions']];
+        $form->assertActionVisible($normal)->assertDontSee('Save as Shipped (QC Override)');
+        $items = $data['items'];
+        unset($data['items']);
+        $popup = Livewire::test(SalesWorkspace::class)->mountAction('createSalesOrder')->fillForm($data)
+            ->set('mountedActions.0.data.items', ['noon-line' => $items[0]])
+            ->set('mountedActions.0.data.confirm_physical_shipment', false)
+            ->callMountedAction(arguments: ['mode' => 'shipped'])
+            ->assertActionMounted('createSalesOrder')->assertHasActionErrors(['confirm_physical_shipment']);
+        $this->assertSame(5, $inventory->fresh()->available_quantity);
+        $popup->set('mountedActions.0.data.confirm_physical_shipment', true)->callMountedAction(arguments: ['mode' => 'shipped'])
+            ->assertHasNoActionErrors()->assertNotified('Sales Order created and shipped');
+        $this->assertSame(4, $inventory->fresh()->available_quantity);
+        $this->assertDatabaseCount('order_fulfillments', 1);
+        $this->assertDatabaseCount('qc_inspections', 0);
+    }
+
+    public function test_marketplace_held_completed_qc_and_unrelated_company_inspection_do_not_require_repeat_qc(): void
+    {
+        [$inventory, $staff] = $this->marketplaceSalesFixture();
+        app(QcInspectionService::class)->start([
+            'product_id' => $this->product->id, 'warehouse_id' => $this->source->id,
+            'serial' => 'UNRELATED-COMPANY-QC', 'features' => [], 'idempotency_key' => (string) Str::uuid(),
+        ], $this->owner);
+        $this->certify('COMPLETED-MARKETPLACE-QC', ['warehouse_id' => $this->marketplace->id]);
+        $order = app(SaveAsShippedOrder::class)->handle($this->marketplaceSalesData(1), $staff);
+        $this->assertSame(OrderStatus::Fulfilled, $order->status);
+        $this->assertSame(4, $inventory->fresh()->available_quantity);
+        $this->assertDatabaseCount('qc_inspections', 2);
+        $this->assertDatabaseCount('qc_order_assignments', 0);
+    }
+
+    public function test_marketplace_held_orders_do_not_block_technician_dispatch_queue_or_expose_exempt_details(): void
+    {
+        [, $staff] = $this->marketplaceSalesFixture();
+        $held = app(SaveAndReserveOrder::class)->handle($this->marketplaceSalesData(1), $staff);
+        $company = $this->orderItem()->order;
+        $technician = $this->responsibilityUser(EmployeeRole::Technician);
+        Sanctum::actingAs($technician);
+        $dispatch = app(RenewedQcDispatchService::class);
+        $this->assertSame([$company->id], $dispatch->queueQuery($technician)->pluck('id')->all());
+        $this->getJson('/api/mobile/v1/workspace/qc/dispatch')->assertOk()->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.order_id', $company->id)->assertJsonMissingPath('data.0.cost_price');
+        $this->getJson('/api/mobile/v1/workspace/qc/orders/'.$held->id)->assertForbidden();
+        $this->getJson('/api/mobile/v1/workspace/qc')->assertOk()->assertJsonPath('data.reserved_orders', 1)
+            ->assertJsonPath('data.qc_reserved_order_demand.units_needed', 1);
+        // The same source is not exempt when no longer active; SQL and policy
+        // must both retain it for QC rather than silently widening the exemption.
+        $this->marketplace->forceFill(['status' => false])->save();
+        $this->assertEqualsCanonicalizing([$company->id, $held->id], $dispatch->queueQuery($technician)->pluck('id')->all());
+        $this->assertTrue(app(RenewedQcRequirement::class)->orderHasRequiredLine($held->fresh()));
+    }
+
+    private function marketplaceSalesFixture(): array
+    {
+        $this->marketplace->marketplacePlatform->forceFill(['name' => 'Noon Renewed'])->save();
+        $inventory = ProductInventory::factory()->create(['product_id' => $this->product->id, 'warehouse_id' => $this->marketplace->id, 'available_quantity' => 5, 'reserved_quantity' => 0, 'average_cost' => '125.0000']);
+        $staff = $this->responsibilityUser(EmployeeRole::Staff);
+        $this->grantInventoryResponsibility($staff->employee, $inventory, $this->owner, $this->marketplace->marketplace_platform_id);
+        $ledger = app(InventoryAllocationService::class);
+        $ledger->ensureShadowCoverage($inventory, $this->owner);
+        $holder = $ledger->employeeAccount($staff->employee->id);
+        $ledger->reconcile($inventory, $holder, 5, $this->owner, 'Disposable marketplace-held Renewed sales fixture');
+        foreach ([OrderPermission::View, OrderPermission::Create, OrderPermission::Reserve, OrderPermission::Fulfill, OrderPermission::EditSellingPrice] as $permission) {
+            app(EmployeePermissionOverrideService::class)->change($staff->employee, $permission->value, EmployeePermissionEffect::Allow, 'Disposable marketplace sales permissions', $this->owner);
+        }
+        foreach ([OrderPermission::RenewedDirectShip->value, QcPermission::ShipDispatch->value] as $permission) {
+            app(EmployeePermissionOverrideService::class)->change($staff->employee, $permission, EmployeePermissionEffect::Deny, 'No repeat marketplace QC override', $this->owner);
+        }
+
+        return [$inventory, $staff->fresh(), $holder];
+    }
+
+    private function marketplaceSalesData(int $quantity, ?int $warehouseId = null): SaveAndReserveOrderData
+    {
+        return new SaveAndReserveOrderData($warehouseId ?? $this->marketplace->id, $this->marketplace->marketplace_platform_id,
+            'NOON-RENEWED-'.Str::uuid(), today()->toDateString(), null, null,
+            [new OrderItemData($this->product->id, $quantity, '500.00')], (string) Str::uuid());
+    }
+
+    private function employeeSourceFixture(int $allocated = 38): array
+    {
+        $inventory = $this->source->inventories()->sole();
+        $inventory->forceFill(['available_quantity' => 38])->save();
+        $ledger = app(InventoryAllocationService::class);
+        $ledger->ensureShadowCoverage($inventory, $this->owner);
+        $holder = $ledger->employeeAccount($this->owner->employee->id);
+        $ledger->reconcile($inventory, $holder, $allocated, $this->owner, 'Disposable TRF22 scenario: all 38 units employee-owned');
+
+        return [$inventory, $holder, $ledger];
     }
 
     private function transfer(Product $product, int $quantity, ?Warehouse $destination = null, ?array $products = null): StockTransfer

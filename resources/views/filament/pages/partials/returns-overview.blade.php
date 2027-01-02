@@ -1,7 +1,9 @@
 
 @php
-$returnMetrics=$metrics->take(8);
+$returnMetrics=$metrics->where('class',\App\Filament\Resources\CustomerReturns\CustomerReturnResource::class)->values();
+$otherMetrics=$metrics->reject(fn($metric)=>($metric['class']??null)===\App\Filament\Resources\CustomerReturns\CustomerReturnResource::class);
 @endphp
+@if($returnMetrics->isNotEmpty())
 <p class="return-muted mb-3">Return metrics use the selected reporting period. Operational queues below show current work across all dates.</p>
 <div class="return-grid" aria-label="Return period summary">
 @foreach($returnMetrics->take(4) as $metric)
@@ -32,10 +34,13 @@ foreach($values as $i=>$value)$points[]=round(45+$i*540/max(1,count($values)-1),
 @foreach($returnMetrics->skip(4) as $metric)<div class="return-kv"><a href="{{ $metric['url'] }}">{{ $metric['label'] }}</a><strong>{{ number_format($metric['records']??$metric['value']??0) }} <small class="return-muted">/ {{ number_format($metric['units']??0) }} units</small></strong></div>@endforeach
 </section>
 </div>
-<section class="tpz-sales-chart-card mb-4"><h2>QC, claims &amp; repairs</h2><p class="return-muted mb-3">Records created in the selected period · QC inspections count records, not stock units.</p><div class="return-secondary">
-@foreach($metrics->skip(8) as $metric)<a href="{{ $metric['url'] }}" class="tpz-sales-kpi tpz-sales-kpi--{{ $metric['tone']??'blue' }}"><div class="tpz-sales-kpi-body"><span>{{ $metric['label'] }}</span><strong>{{ number_format($metric['value']??0) }}</strong></div></a>@endforeach
+@endif
+<section class="tpz-sales-chart-card mb-4"><h2>QC, claims &amp; repairs</h2><p class="return-muted mb-3">Records created in the selected period · QC inspections count records; stock queues count units. These datasets can differ.</p><div class="return-secondary">
+@foreach($otherMetrics as $metric)<a href="{{ $metric['url'] }}" class="tpz-sales-kpi tpz-sales-kpi--{{ $metric['tone']??'blue' }}"><div class="tpz-sales-kpi-body"><span>{{ $metric['label'] }}</span><strong>{{ number_format($metric['value']??0) }}</strong></div></a>@endforeach
 </div></section>
+@if(\App\Filament\Resources\CustomerReturns\CustomerReturnResource::canViewAny())
 @include('filament.pages.partials.recent-return-orders')
+@endif
 <details class="tpz-sales-chart-card mt-4"><summary>Operational queues · all dates <span class="return-muted">{{ $workspaceAttention->count() }} attention categories</span></summary>
 @forelse($workspaceAttention as $alert)<a class="return-kv" href="{{ app(\App\Services\Navigation\WorkspaceDestination::class)->forUrl($alert['url']) }}"><span>{{ $alert['label'] }}</span><strong>{{ number_format($alert['count']??$alert['value']??0) }}</strong></a>@empty<p class="return-muted">No current attention items in your authorized scope.</p>@endforelse
 </details>

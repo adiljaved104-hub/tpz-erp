@@ -435,7 +435,7 @@ class ReturnsQcWorkspace extends BaseOperationalWorkspace
             ['sellable', 'Sellable Returns', 'green'], ['damaged', 'Damaged Returns', 'rose'],
             ['completed', 'Completed Returns', 'green'],
         ])->map(fn (array $definition): array => [
-            'label' => $definition[1], ...$summary[$definition[0]],
+            'label' => $definition[1], 'class' => CustomerReturnResource::class, ...$summary[$definition[0]],
             'tone' => $definition[2], 'icon' => 'heroicon-o-arrow-uturn-left', 'url' => $url,
         ]);
 

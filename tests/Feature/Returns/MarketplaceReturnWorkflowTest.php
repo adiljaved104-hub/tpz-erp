@@ -15,6 +15,7 @@ use App\DTOs\Returns\InspectCustomerReturnItemData;
 use App\DTOs\Returns\MarketplaceRemovalItemData;
 use App\DTOs\StockTransfers\CreateStockTransferData;
 use App\DTOs\StockTransfers\StockTransferItemData;
+use App\Enums\CustomerReturnPermission;
 use App\Enums\CustomerReturnStatus;
 use App\Enums\EmployeePermissionEffect;
 use App\Enums\EmployeeRole;
@@ -27,6 +28,7 @@ use App\Enums\StockMovementType;
 use App\Exceptions\CustomerReturnException;
 use App\Exceptions\InventoryInvariantException;
 use App\Filament\Pages\ReturnsQcWorkspace;
+use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
 use App\Filament\Resources\CustomerReturns\Pages\CreateCustomerReturn as CreateCustomerReturnPage;
 use App\Filament\Resources\CustomerReturns\Pages\ViewCustomerReturn as ViewCustomerReturnPage;
 use App\Filament\Resources\CustomerReturns\Schemas\CustomerReturnForm;
@@ -34,6 +36,7 @@ use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalRes
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\CreateMarketplaceReturnRemoval as CreateMarketplaceReturnRemovalPage;
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\ListMarketplaceReturnRemovals;
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\ViewMarketplaceReturnRemoval;
+use App\Filament\Resources\QcInspections\QcInspectionResource;
 use App\Livewire\OperationalResourceTable;
 use App\Livewire\Workspaces\Records\EmbeddedCreateQcInspection;
 use App\Livewire\Workspaces\Records\EmbeddedViewCustomerReturn;
@@ -1920,6 +1923,27 @@ class MarketplaceReturnWorkflowTest extends TestCase
         Livewire::test(ReturnsQcWorkspace::class)->assertSee('Returns Trend')->assertSee('Quality & outcomes')->assertDontSee('Recent Returns & QC Records');
         Livewire::test(OperationalResourceTable::class, ['module' => 'customer-returns'])
             ->assertSee('Fulfillment warehouse')->assertSee('Return date from');
+    }
+
+    public function test_qc_only_overview_does_not_label_inspection_metrics_as_returns(): void
+    {
+        $owner = Employee::factory()->role(EmployeeRole::Owner)->create()->user;
+        $reviewer = Employee::factory()->role(EmployeeRole::Admin)->create()->user;
+        EmployeePermissionOverride::query()->create([
+            'employee_id' => $reviewer->employee->id,
+            'permission_key' => CustomerReturnPermission::View->value,
+            'effect' => EmployeePermissionEffect::Deny,
+            'granted_by_user_id' => $owner->id, 'reason' => 'QC review without return access',
+        ]);
+        $this->actingAs($reviewer);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        app(NavigationPreferenceService::class)->setWorkspaceMode($reviewer, true);
+        $this->assertFalse(CustomerReturnResource::canViewAny());
+        $this->assertTrue(QcInspectionResource::canViewAny());
+        Livewire::test(ReturnsQcWorkspace::class)->assertOk()
+            ->assertSee('QC Inspection Records')->assertSee('QC, claims & repairs')
+            ->assertDontSee('Returns Trend')->assertDontSee('Quality & outcomes')
+            ->assertDontSee('Return period summary')->assertDontSee('Recent Customer Returns');
     }
 
     private function returnDatesFixture(bool $held = false): array

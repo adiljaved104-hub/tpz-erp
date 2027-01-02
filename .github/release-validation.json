@@ -7,7 +7,7 @@
     "tests/Feature/Returns/MarketplaceReturnWorkflowTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "2dba8b7aca5cd761e3ca278edd9a6415f1f14ffbbbec17fc3767f08c4b7ef03a"
+      "sha256": "bc1108145314d654438cd52c6503baaadd51db825c2d3a630d4f0b8cb5febbdc"
     }
   },
   "migrations": {}

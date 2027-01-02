@@ -210,7 +210,7 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
             // Printing certified QC labels is an existing permission-checked
             // operation, not a generic bulk mutation. Preserve its safeguards.
             ->toolbarActions(in_array($this->module, ['qc-inspections', 'tax-invoices'], true) ? $table->getToolbarActions() : [])
-            ->headerActions($this->module === 'customer-returns' ? [] : [...WorkspaceModules::headerActions($this->module), ...$this->createPageActions()])
+            ->headerActions(in_array($this->module, ['customer-returns', 'qc-inspections'], true) ? [] : [...WorkspaceModules::headerActions($this->module), ...$this->createPageActions()])
             ->defaultSort($this->module === 'customer-returns' ? fn (Builder $query) => $query->orderByDesc('reported_at')->orderByDesc('id') : ($table->getDefaultSortColumn() ?? 'created_at'), $table->getDefaultSortDirection() ?? 'desc')
             ->filtersLayout(in_array($this->module, ['customer-returns', 'qc-inspections'], true) ? FiltersLayout::AboveContentCollapsible : FiltersLayout::AboveContent)
             ->paginationPageOptions([10, 25, 50])
@@ -227,6 +227,9 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
                 'create' => 'Create', 'edit' => 'Edit', 'receive' => 'Receive Stock', default => $this->module === 'tax-invoices' ? 'Details & Actions' : 'Process'
             })
             ->slideOver(in_array($this->module, ['customer-returns', 'marketplace-removals', 'qc-inspections'], true) || ($this->module === 'tax-invoices' && $operation === 'process'))
+            ->modalHeading(fn () => match ($this->module) {
+                'customer-returns' => 'Return Details','qc-inspections' => 'QC Inspection',default => ucfirst($operation)
+            })
             ->modalWidth('6xl')->extraModalWindowAttributes(['class' => 'tpz-operational-form-dialog'])
             ->modalSubmitAction(false)
             ->modalCancelAction(fn (Action $action): Action|bool => $operation === 'process'

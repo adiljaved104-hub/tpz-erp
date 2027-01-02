@@ -22,7 +22,7 @@
         </style>
     @endonce
     @if($this instanceof \App\Filament\Pages\ReturnsQcWorkspace) @include('filament.pages.partials.returns-styles') @endif
-    <div class="tpz-workspace tpz-unified-workspace tpz-reference-workspace {{ $this instanceof \App\Filament\Pages\ReturnsQcWorkspace ? 'tpz-return-ui tpz-sales-overview-final' : '' }} {{ $b77Presentation && !($this instanceof \App\Filament\Pages\ReturnsQcWorkspace) ? 'tpz-b77-workspace' : '' }}">
+    <div class="tpz-workspace {{ $this instanceof \App\Filament\Pages\ReturnsQcWorkspace ? 'tpz-reference-sales tpz-return-ui tpz-sales-overview-final' : ('tpz-unified-workspace tpz-reference-workspace '.($b77Presentation ? 'tpz-b77-workspace' : '')) }}">
         <header class="tpz-workspace-header tpz-workspace-header--plain flex flex-wrap items-center justify-between gap-4">
             <div class="tpz-native-workspace-heading">
                 <nav class="tpz-native-breadcrumb" aria-label="Breadcrumb">

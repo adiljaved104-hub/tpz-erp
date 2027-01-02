@@ -6,7 +6,7 @@
 .tpz-return-ui .return-ref{white-space:nowrap}
 .tpz-return-ui summary{cursor:pointer;font-weight:650;padding:12px 0}
 html.tpz-native-workspace .tpz-return-ui .tpz-workspace-tabs{flex-wrap:nowrap;overflow-x:auto}
-.tpz-return-ui .tpz-workspace-tab{flex-shrink:0}
+html.tpz-native-workspace .tpz-return-ui .tpz-workspace-tabs>.tpz-workspace-tab{flex:0 0 auto;white-space:nowrap;max-width:none}
 .tpz-return-record-dialog{width:min(100%,80rem);max-width:80rem}
 .tpz-return-workspace-modal .fi-modal-footer{position:sticky;bottom:0;background:var(--color-white);z-index:2}
 .dark .tpz-return-workspace-modal .fi-modal-footer{background:#13243a}

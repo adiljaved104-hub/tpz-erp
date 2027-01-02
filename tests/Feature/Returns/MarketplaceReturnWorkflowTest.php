@@ -35,6 +35,7 @@ use App\Filament\Resources\MarketplaceReturnRemovals\Pages\CreateMarketplaceRetu
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\ListMarketplaceReturnRemovals;
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\ViewMarketplaceReturnRemoval;
 use App\Livewire\OperationalResourceTable;
+use App\Livewire\Workspaces\Records\EmbeddedCreateQcInspection;
 use App\Livewire\Workspaces\Records\EmbeddedViewCustomerReturn;
 use App\Livewire\Workspaces\Records\EmbeddedViewMarketplaceReturnRemoval;
 use App\Models\ActivityLog;
@@ -1915,6 +1916,7 @@ class MarketplaceReturnWorkflowTest extends TestCase
         $r = app(CustomerReturnUnifiedWorkflowService::class)->submit($this->directReturnInput($order, $company) + ['return_date' => '2026-12-27', 'received_date' => '2026-12-29'], $owner, false, (string) Str::uuid());
         Livewire::test(EmbeddedViewCustomerReturn::class, ['record' => $r->id])
             ->assertSee('Return summary')->assertSee('Custody & receipt')->assertSee('Refund journal')->assertSee($order->reference);
+        Livewire::test(EmbeddedCreateQcInspection::class)->assertSee('Create QC Inspection')->assertSee('Start QC');
         Livewire::test(ReturnsQcWorkspace::class)->assertSee('Returns Trend')->assertSee('Quality & outcomes')->assertDontSee('Recent Returns & QC Records');
         Livewire::test(OperationalResourceTable::class, ['module' => 'customer-returns'])
             ->assertSee('Fulfillment warehouse')->assertSee('Return date from');

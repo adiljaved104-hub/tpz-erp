@@ -117,7 +117,7 @@ class QcInspectionResource extends Resource
                 Section::make($recordedIntake ? 'Recorded Renewed Stock QC' : 'Manual / Unlinked QC')
                     ->description($recordedIntake
                         ? 'Product and location are locked to the recorded GRN line. Starting QC assigns one unit from this recorded intake for inspection. QC Pending stock is released only after successful QC completion.'
-                        : 'Use for a physical unit not yet recorded in ERP stock. Manual / Unlinked QC never changes inventory.')
+                        : 'Use for a physical unit not yet recorded in TPZ ONE stock. Manual / Unlinked QC never changes inventory.')
                     ->schema([
                         Select::make('product_id')->label('Product / SKU')->required()->searchable()
                             ->getSearchResultsUsing(fn (string $search): array => Product::query()->active()->products()->where(fn ($query) => $query->where('name', 'like', '%'.$search.'%')->orWhere('sku', 'like', '%'.$search.'%'))->limit(20)->get()->filter(fn (Product $product) => app(QcTemplateResolver::class)->supports($product))->mapWithKeys(fn (Product $product) => [$product->id => $product->sku.' · '.$product->name])->all())

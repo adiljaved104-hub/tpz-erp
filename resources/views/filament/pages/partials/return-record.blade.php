@@ -2,7 +2,7 @@
 <x-filament-panels::page>
 @php
 $r=$this->getRecord();
-$r->loadMissing(['items.marketplaceDispositions','items.removalItems.removal.destinationWarehouse','statusEvents.actor','platform','fulfillmentWarehouse','receivingWarehouse','order']);
+$r->loadMissing(['items.marketplaceDispositions','items.removalItems.removal.destinationWarehouse','items.removalItems.quantityEvents','statusEvents.actor','platform','fulfillmentWarehouse','receivingWarehouse','order']);
 $financial=app(\App\Services\Authorization\CustomerReturnAuthorization::class)->allows(auth()->user(),\App\Enums\CustomerReturnPermission::ViewRefundAmount,$r);
 $entries=$financial?\Illuminate\Support\Facades\DB::table('return_refund_entries as e')->join('users as u','u.id','=','e.actor_id')->where('e.customer_return_id',$r->id)->orderByDesc('e.id')->get(['e.kind','e.amount','e.effective_date','e.reference','e.note','e.reverses','u.name']):collect();
 $intake=\Illuminate\Support\Facades\DB::table('return_refund_assessments')->where('customer_return_id',$r->id)->value('intake');
@@ -30,7 +30,7 @@ $groups=$intake?json_decode($intake,true):[];
 @foreach($r->items as $item)
 <h3 class="font-semibold mt-4">{{ $item->sku_snapshot }} · {{ $item->product_name_snapshot }}</h3>
 @foreach($item->marketplaceDispositions as $d)<div class="return-kv"><span>{{ str($d->result instanceof \BackedEnum?$d->result->value:$d->result)->replace('_',' ')->headline() }} at {{ $r->fulfillmentWarehouse?->name }}</span><strong>{{ $d->quantity }} units · {{ app(\App\Services\UserTimezoneResolver::class)->format($d->disposed_at,'d M Y') }}</strong></div>@endforeach
-@forelse($item->removalItems as $line)<div class="return-kv"><span>{{ $line->removal->reference }} → {{ $line->removal->destinationWarehouse?->name }}<br>{{ $line->removal->status->label() }}</span><span>Requested {{ $line->quantity }} · dispatched {{ $line->dispatched_quantity }} · received {{ $line->received_quantity }}</span></div>
+@forelse($item->removalItems as $line)<div class="return-kv"><span>{{ $line->removal->reference }} → {{ $line->removal->destinationWarehouse?->name }}<br>{{ $line->removal->status->label() }}</span><span>Requested {{ $line->quantity }} · dispatched {{ $line->dispatched_quantity }} · received {{ $line->received_quantity }} · cancelled {{ $line->quantityEvents->where('event_type','cancel')->sum('quantity') }}</span></div>
 @empty<p class="return-muted">No removal for this line. Company stock is credited only through actual receipt and required QC.</p>@endforelse
 @endforeach
 </section>

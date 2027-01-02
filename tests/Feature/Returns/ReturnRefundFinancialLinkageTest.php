@@ -277,7 +277,10 @@ class ReturnRefundFinancialLinkageTest extends TestCase
         $service->post($r, $actor, ['kind' => 'approve', 'ceiling' => '100', 'basis' => 'Paid by card', 'date' => today()->toDateString(), 'key' => (string) Str::uuid()]);
         $read = app(RefundWorkspace::class);
         $this->assertSame(1, $read->read($actor, '', 'Pending', 0, 1)['rows']->count());
-        $service->post($r, $actor, ['kind' => 'external', 'reference' => 'TXN-481', 'verified' => true, 'amount' => '100', 'date' => today()->toDateString(), 'key' => (string) Str::uuid()]);
+        $service->post($r, $actor, ['kind' => 'external', 'reference' => 'TXN-480', 'verified' => true, 'amount' => '50', 'date' => today()->toDateString(), 'key' => (string) Str::uuid()]);
+        $this->travel(10)->days();
+        $service->post($r, $actor, ['kind' => 'external', 'reference' => 'TXN-481', 'verified' => true, 'amount' => '50', 'date' => today()->toDateString(), 'key' => (string) Str::uuid()]);
+        $this->assertCount(1, $read->read($actor, '', 'Awaiting receipt', 7, 1)['rows']);
         $this->assertSame(1, $read->read($actor, '', 'Awaiting receipt', 0, 1)['rows']->count());
         Livewire::test(ReturnsQcWorkspace::class)->set('showAccounts', true)->assertSee('TXN-481')->call('openRefund', $r->id)->assertActionMounted('workspaceRefund')->assertFormFieldExists('kind');
     }

@@ -1871,6 +1871,16 @@ class MarketplaceReturnWorkflowTest extends TestCase
         $refund->post($r, $owner, ['kind' => 'approve', 'ceiling' => '1', 'basis' => 'Paid by card', 'date' => today()->toDateString(), 'key' => (string) Str::uuid()]);
         $refund->post($r, $owner, ['kind' => 'external', 'verified' => true, 'amount' => '1', 'reference' => 'TEST-888', 'date' => today()->toDateString(), 'key' => (string) Str::uuid()]);
         $this->assertCount($auto ? 1 : 0, app(RefundWorkspace::class)->read($owner, '', 'Awaiting receipt', 0, 1)['rows']);
+        if (! $auto) {
+            $market = app(MarketplaceReturnService::class);
+            $removal = $market->requestRemoval($r->items->sole(), 2, $company->id, (string) Str::uuid(), $owner);
+            $line = $removal->items()->sole()->id;
+            $market->cancelOutstanding($removal, (string) Str::uuid(), $owner, 'Retain one unit', [$line => 1]);
+            $this->assertCount(1, app(RefundWorkspace::class)->read($owner, '', 'Awaiting receipt', 0, 1)['rows']);
+            $market->dispatch($removal->refresh(), (string) Str::uuid(), $owner, [$line => 1]);
+            $market->receive($removal->refresh(), (string) Str::uuid(), $owner, [$line => 1]);
+            $this->assertCount(0, app(RefundWorkspace::class)->read($owner, '', 'Awaiting receipt', 0, 1)['rows']);
+        }
     }
 
     public function test_workspace_pending_and_direct_receipt_are_distinct(): void

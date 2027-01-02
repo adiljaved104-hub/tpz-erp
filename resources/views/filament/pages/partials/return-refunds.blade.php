@@ -26,7 +26,7 @@ $ledger=app(\App\Services\Returns\RefundWorkspace::class)->read(auth()->user(),$
 <td>{{ \App\Enums\CustomerReturnStatus::from($row->status)->label() }}<br>{{ $row->received_at ? app(\App\Services\UserTimezoneResolver::class)->date($row->received_at,auth()->user())->toDateString() : '—' }}</td>
 <td>{{ $row->transit>0?'In transit':($row->owed?($row->disposition?$row->source:'Awaiting company receipt'):($row->disposition?$row->source:'—')) }}
 @if($row->owed && $row->refund_date)
-<br>{{ (int)\Carbon\CarbonImmutable::parse(max($row->refund_date,substr($row->requested??$row->first_bad??$row->reported_at,0,10)))->diffInDays(today(),true) }} days outstanding
+<br>{{ (int)\Carbon\CarbonImmutable::parse(max($row->aging_date,substr($row->requested??$row->first_bad??$row->reported_at,0,10)))->diffInDays(today(),true) }} days outstanding
 @endif</td>
 <td><x-filament::badge>{{ $row->paid>0?($row->balance>0?'Partial':'Refunded'):($row->balance>0?'Pending':($row->ceiling===null?'Unassessed':'No balance')) }}</x-filament::badge>@if($row->review) Unverified report @endif @if($row->historical) Read only @endif</td>
 <td>{{ number_format($row->paid,2) }} / {{ $row->ceiling===null?'—':number_format($row->balance,2) }}</td>

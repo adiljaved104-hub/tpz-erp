@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\CustomerReturns\Schemas;
 
 use App\Enums\CustomerReturnPermission;
+use App\Enums\CustomerReturnReason;
 use App\Enums\ReturnRefundStatus;
 use App\Models\CustomerReturn;
 use App\Services\Authorization\CustomerReturnAuthorization;
@@ -66,7 +67,7 @@ class CustomerReturnInfolist
                     TextEntry::make('sku_snapshot')->label('SKU'),
                     TextEntry::make('product_name_snapshot')->label('Product'),
                     TextEntry::make('return_quantity')->label('Return Qty'),
-                    TextEntry::make('return_reason')->label('Reason'),
+                    TextEntry::make('return_reason')->formatStateUsing(fn ($state) => $state instanceof CustomerReturnReason ? $state->label() : $state)->label('Reason'),
                 ])->table([
                     TableColumn::make('SKU'), TableColumn::make('Product'), TableColumn::make('Return Qty'), TableColumn::make('Reason'),
                 ]),

@@ -21,7 +21,8 @@
             .dark .tpz-return-workspace-modal .fi-sc-section-header-heading { color: #dbeafe; }
         </style>
     @endonce
-    <div class="tpz-workspace tpz-unified-workspace tpz-reference-workspace {{ $b77Presentation ? 'tpz-b77-workspace' : '' }}">
+    @if($this instanceof \App\Filament\Pages\ReturnsQcWorkspace) @include('filament.pages.partials.returns-styles') @endif
+    <div class="tpz-workspace tpz-unified-workspace tpz-reference-workspace {{ $this instanceof \App\Filament\Pages\ReturnsQcWorkspace ? 'tpz-return-ui tpz-sales-overview-final' : '' }} {{ $b77Presentation && !($this instanceof \App\Filament\Pages\ReturnsQcWorkspace) ? 'tpz-b77-workspace' : '' }}">
         <header class="tpz-workspace-header tpz-workspace-header--plain flex flex-wrap items-center justify-between gap-4">
             <div class="tpz-native-workspace-heading">
                 <nav class="tpz-native-breadcrumb" aria-label="Breadcrumb">
@@ -87,7 +88,9 @@
             @endif
         </header>
 
-        @if($b77Presentation)
+        @if($this instanceof \App\Filament\Pages\ReturnsQcWorkspace)
+            @include('filament.pages.partials.returns-navigation')
+        @elseif($b77Presentation)
             @include('filament.pages.partials.b77-workspace-navigation')
         @else
         <nav class="tpz-workspace-tabs" aria-label="{{ $workspace['title'] }} sections" >
@@ -122,7 +125,7 @@
         @endif
 
         @if($this instanceof \App\Filament\Pages\ReturnsQcWorkspace && $this->canReadRefunds())
-<div class="flex gap-2"><x-filament::button icon="heroicon-o-banknotes" wire:click="$toggle('showAccounts')">{{ $this->showAccounts?'Back to Workspace':'Refunds' }}</x-filament::button></div>
+
         @endif
         @if($this instanceof \App\Filament\Pages\ReturnsQcWorkspace && $this->showAccounts && $this->canReadRefunds())
             @include('filament.pages.partials.return-refunds')
@@ -131,6 +134,9 @@
             @include('filament.pages.partials.workspace-products')
         @endif
         @if($activeModule === 'overview')
+            @if($this instanceof \App\Filament\Pages\ReturnsQcWorkspace)
+                @include('filament.pages.partials.returns-overview')
+            @else
             @if($this instanceof \App\Filament\Pages\FinanceWorkspace)
                 <p class="tpz-b77-data-note">AED accounting and PKR office finance remain separate. Financial balances and trends are available only in their authorized books and reports; record counts below are not balances. Existing posting controls remain in force.</p>
             @elseif($this instanceof \App\Filament\Pages\ReturnsQcWorkspace)
@@ -233,6 +239,7 @@
                     </div>
                 </section>
             @endif
+        @endif
         @elseif($selectedModuleData && isset($selectedModuleData['embeddedPage']))
             <section class="tpz-unified-overview-panel" aria-label="{{ $selectedModuleData['label'] }} operations">
                 @if($b77Presentation)
@@ -350,6 +357,6 @@
         @endif
 
         @endif
-        <p class="text-xs text-gray-500 dark:text-gray-400">All records, approvals, financial controls, and inventory responsibility restrictions continue through the existing ERP workflows.</p>
+        <p class="text-xs text-gray-500 dark:text-gray-400">All records, approvals, financial controls, and inventory responsibility restrictions continue through the existing TPZ ONE workflows.</p>
     </div>
 </x-filament-panels::page>

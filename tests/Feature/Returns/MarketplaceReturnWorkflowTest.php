@@ -34,6 +34,8 @@ use App\Filament\Resources\MarketplaceReturnRemovals\MarketplaceReturnRemovalRes
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\CreateMarketplaceReturnRemoval as CreateMarketplaceReturnRemovalPage;
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\ListMarketplaceReturnRemovals;
 use App\Filament\Resources\MarketplaceReturnRemovals\Pages\ViewMarketplaceReturnRemoval;
+use App\Livewire\OperationalResourceTable;
+use App\Livewire\Workspaces\Records\EmbeddedViewCustomerReturn;
 use App\Livewire\Workspaces\Records\EmbeddedViewMarketplaceReturnRemoval;
 use App\Models\ActivityLog;
 use App\Models\CustomerReturn;
@@ -1899,6 +1901,23 @@ class MarketplaceReturnWorkflowTest extends TestCase
             $this->assertSame($intent === 'pending' ? 'draft' : 'qc_pending', $r->status->value);
             $this->assertSame($intent === 'pending', $r->received_at === null);
         }
+    }
+
+    public function test_returns_visual_correction_preserves_product_labels_and_drawer_scope(): void
+    {
+        [$owner,,$company,,,,$order] = $this->returnDatesFixture();
+        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, true);
+        $options = CustomerReturnForm::eligibleProductOptions($order->id);
+        $label = collect($options)->sole();
+        $this->assertStringContainsString($order->items->sole()->product_name, $label);
+        $this->assertStringContainsString($order->items->sole()->sku, $label);
+        $this->assertStringContainsString('returnable 3', $label);
+        $r = app(CustomerReturnUnifiedWorkflowService::class)->submit($this->directReturnInput($order, $company) + ['return_date' => '2026-12-27', 'received_date' => '2026-12-29'], $owner, false, (string) Str::uuid());
+        Livewire::test(EmbeddedViewCustomerReturn::class, ['record' => $r->id])
+            ->assertSee('Return summary')->assertSee('Custody & receipt')->assertSee('Refund journal')->assertSee($order->reference);
+        Livewire::test(ReturnsQcWorkspace::class)->assertSee('Returns Trend')->assertSee('Quality & outcomes')->assertDontSee('Recent Returns & QC Records');
+        Livewire::test(OperationalResourceTable::class, ['module' => 'customer-returns'])
+            ->assertSee('Fulfillment warehouse')->assertSee('Return date from');
     }
 
     private function returnDatesFixture(bool $held = false): array

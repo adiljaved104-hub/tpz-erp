@@ -50,7 +50,7 @@ class SendMobilePush implements ShouldQueue
         }
 
         $title = trim((string) ($n->data['title'] ?? ''));
-        $title = $title !== '' ? Str::limit($title, 120) : 'Tech Point Zone ERP';
+        $title = $title !== '' ? Str::limit($title, 120) : 'TPZ ONE';
         $messages = app(NotificationInboxService::class)->displayMessages(collect([$n]), $user);
         $body = trim((string) ($messages[(string) $n->id] ?? ''));
         $body = $body !== '' ? Str::limit($body, 240) : 'You have a new ERP notification.';

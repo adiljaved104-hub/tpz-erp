@@ -32,7 +32,7 @@
             <button type="button" x-on:click="dismiss()" class="tpz-native-invitation-close" aria-label="Dismiss New Dashboard invitation">×</button>
             <div class="tpz-native-invitation-icon" aria-hidden="true">✦</div>
             <strong>New Dashboard Design Available</strong>
-            <p>Try the new TPZ ERP Dashboard with unified workspaces. Your existing records and permissions stay the same.</p>
+            <p>Try the new TPZ ONE Dashboard with unified workspaces. Your existing records and permissions stay the same.</p>
             <form method="POST" action="{{ route('erp.interface-mode') }}">
                 @csrf
                 <input type="hidden" name="mode" value="new">

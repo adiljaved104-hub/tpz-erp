@@ -67,6 +67,8 @@ use App\Services\Returns\CustomerReturnService;
 use App\Services\Returns\CustomerReturnUnifiedWorkflowService;
 use App\Services\Returns\MarketplaceReturnService;
 use App\Services\Returns\QcPendingQueueService;
+use App\Services\Returns\RefundWorkspace;
+use App\Services\Returns\ReturnRefundService;
 use App\Services\StockTransfers\StockTransferAdvancedService;
 use App\Services\UserTimezoneResolver;
 use Carbon\CarbonImmutable;
@@ -1832,6 +1834,71 @@ class MarketplaceReturnWorkflowTest extends TestCase
         }
         Sanctum::actingAs($owner);
         $this->getJson('/api/mobile/v1/workspace/returns/'.$return->id)->assertOk()->assertJsonPath('data.meta', '2026-12-28');
+    }
+
+    public function test_workspace_mixed_disposition_is_atomic_and_replay_safe(): void
+    {
+        $this->checkMixedDisposition(false);
+    }
+
+    public function test_auto_removal_has_an_outstanding_receipt(): void
+    {
+        $this->checkMixedDisposition(true);
+    }
+
+    private function checkMixedDisposition(bool $auto): void
+    {
+        [$owner,,$company,,,$inventory,$order] = $this->returnDatesFixture(true);
+        if ($auto) {
+            $order->platform->forceFill(['return_handling_mode' => MarketplaceReturnHandlingMode::AutoReturnNonSellableToCompany, 'default_return_receiving_warehouse_id' => $company->id])->save();
+        }
+        $d = $this->directReturnInput($order, $company);
+        unset($d['receiving_warehouse_id']);
+        $d['physical_received'] = false;
+        $d['return_date'] = '2026-12-27';
+        $d['disposition_date'] = '2026-12-29';
+        $d['items'][0] = array_merge($d['items'][0], ['quantity' => 3, 'condition' => 'mixed', 'initial_sellable' => 1]);
+        $service = app(CustomerReturnUnifiedWorkflowService::class);
+        $key = (string) Str::uuid();
+        $before = $inventory->fresh()->available_quantity;
+        $r = $service->submit($d, $owner, false, $key);
+        $this->assertSame($r->id, $service->submit($d, $owner, false, $key)->id);
+        $this->assertSame(2, $r->items->sole()->marketplaceDispositions()->count());
+        $this->assertSame($before + 1, $inventory->fresh()->available_quantity);
+        $this->assertSame(2, $inventory->fresh()->marketplace_non_sellable_quantity);
+        $this->assertNull($r->received_at);
+        $refund = app(ReturnRefundService::class);
+        $refund->post($r, $owner, ['kind' => 'approve', 'ceiling' => '1', 'basis' => 'Paid by card', 'date' => today()->toDateString(), 'key' => (string) Str::uuid()]);
+        $refund->post($r, $owner, ['kind' => 'external', 'verified' => true, 'amount' => '1', 'reference' => 'TEST-888', 'date' => today()->toDateString(), 'key' => (string) Str::uuid()]);
+        $this->assertCount($auto ? 1 : 0, app(RefundWorkspace::class)->read($owner, '', 'Awaiting receipt', 0, 1)['rows']);
+        if (! $auto) {
+            $market = app(MarketplaceReturnService::class);
+            $removal = $market->requestRemoval($r->items->sole(), 2, $company->id, (string) Str::uuid(), $owner);
+            $line = $removal->items()->sole()->id;
+            $market->cancelOutstanding($removal, (string) Str::uuid(), $owner, 'Retain one unit', [$line => 1]);
+            $this->assertCount(1, app(RefundWorkspace::class)->read($owner, '', 'Awaiting receipt', 0, 1)['rows']);
+            $market->dispatch($removal->refresh(), (string) Str::uuid(), $owner, [$line => 1]);
+            $market->receive($removal->refresh(), (string) Str::uuid(), $owner, [$line => 1]);
+            $this->assertCount(0, app(RefundWorkspace::class)->read($owner, '', 'Awaiting receipt', 0, 1)['rows']);
+        }
+    }
+
+    public function test_workspace_pending_and_direct_receipt_are_distinct(): void
+    {
+        [$owner,,$company,,,,$order] = $this->returnDatesFixture();
+        app(NavigationPreferenceService::class)->setWorkspaceMode($owner, true);
+        $input = $this->directReturnInput($order, $company);
+        $input['items'][0]['condition'] = 'sellable';
+        $input['items'][0]['qc_outcome'] = 'pending';
+        $input['return_date'] = '2026-12-27';
+        $input['received_date'] = '2026-12-29';
+        foreach (['pending', 'post'] as $intent) {
+            $workspace = Livewire::test(ReturnsQcWorkspace::class)->mountAction('createCustomerReturn')->setActionData($input)->callMountedAction(['intent' => $intent])->assertHasNoErrors()->assertActionMounted('confirmIntake');
+            $workspace->callMountedAction()->assertHasNoErrors()->assertActionMounted('returnSaved');
+            $r = CustomerReturn::query()->where('order_id', $order->id)->latest('id')->firstOrFail();
+            $this->assertSame($intent === 'pending' ? 'draft' : 'qc_pending', $r->status->value);
+            $this->assertSame($intent === 'pending', $r->received_at === null);
+        }
     }
 
     private function returnDatesFixture(bool $held = false): array

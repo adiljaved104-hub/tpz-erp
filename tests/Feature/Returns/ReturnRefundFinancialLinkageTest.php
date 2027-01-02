@@ -21,6 +21,7 @@ use App\Enums\WarrantyRepairSource;
 use App\Enums\WarrantyRepairStatus;
 use App\Exceptions\ReturnRefundException;
 use App\Exceptions\SafetClaimException;
+use App\Filament\Pages\ReturnsQcWorkspace;
 use App\Filament\Resources\CustomerReturns\CustomerReturnResource;
 use App\Filament\Resources\CustomerReturns\Pages\ViewCustomerReturn;
 use App\Filament\Resources\SafetClaims\SafetClaimResource;
@@ -39,6 +40,7 @@ use App\Models\WarrantyRepair;
 use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Authorization\SafetClaimAuthorization;
 use App\Services\Claims\SafetClaimService;
+use App\Services\Returns\RefundWorkspace;
 use App\Services\Returns\ReturnFinancialReadService;
 use App\Services\Returns\ReturnRefundService;
 use App\Services\ServiceCases\WarrantyRepairService;
@@ -125,6 +127,10 @@ class ReturnRefundFinancialLinkageTest extends TestCase
 
         $return = CustomerReturn::query()->findOrFail($refund->customer_return_id);
         $this->assertSame($return->id, $warranty->refresh()->customer_return_id);
+        $this->actingAs($f['owner']);
+        $legacy = app(RefundWorkspace::class)->read($f['owner'], '', 'Refunded', 0, 1)['rows']->sole();
+        $this->assertEquals(1, $legacy->historical);
+        $this->assertEquals(200, $legacy->paid);
         $this->assertSame($f['order']->id, $return->order_id);
         $this->assertNotNull($return->completed_at);
         $this->assertNull($return->received_at);
@@ -228,6 +234,66 @@ class ReturnRefundFinancialLinkageTest extends TestCase
 
         $this->expectException(AuthorizationException::class);
         app(ReturnRefundService::class)->recordForReturn($return, '200.00', today(), null, null, (string) Str::uuid(), $staffUser);
+    }
+
+    public function test_refund_journal_requires_verified_references_and_preserves_reversals(): void
+    {
+        $f = $this->foundation();
+        $r = $this->createReturn($f, 1);
+        $post = function (string $kind, array $values = []) use ($r, $f) {
+            app(ReturnRefundService::class)->post($r, $f['owner'], [...['kind' => $kind, 'date' => today()->toDateString(), 'key' => (string) Str::uuid()], ...$values]);
+        };
+        $post('report', ['amount' => '60', 'note' => 'Missing reference']);
+        $this->assertNull($r->fresh()->refund);
+        $post('approve', ['ceiling' => '150', 'basis' => 'Confirmed paid']);
+        $input = ['amount' => '60', 'verified' => true, 'reference' => 'AMZ-123', 'key' => (string) Str::uuid(), 'resolves' => DB::table('return_refund_entries')->where('kind', 'report')->value('id')];
+        $post('external', $input);
+        $post('external', $input);
+        $post('payment', ['amount' => '50', 'method' => 'Card', 'reference' => 'C-02']);
+        $this->assertSame('110.00', $r->fresh()->refund->refund_amount);
+        foreach ([['amount' => '41', 'reference' => 'C-03'], ['amount' => '10', 'reference' => 'amz-123']] as $values) {
+            try {
+                $post('payment', $values + ['method' => 'Card']);
+                $this->fail('Invalid payment accepted');
+            } catch (ReturnRefundException) {
+            }
+        }
+        $id = DB::table('return_refund_entries')->where('kind', 'payment')->value('id');
+        $post('reverse', ['reverses' => $id, 'note' => 'Wrong payment']);
+        $this->assertSame('60.00', $r->fresh()->refund->refund_amount);
+        $this->assertDatabaseCount('return_refund_entries', 5);
+        $this->assertNull($r->fresh()->received_at);
+        $this->expectException(ReturnRefundException::class);
+        $post('reverse', ['reverses' => $id, 'note' => 'Duplicate']);
+    }
+
+    public function test_workspace_accounts_query_scopes_pending_and_refunded_before_arrival(): void
+    {
+        $f = $this->foundation();
+        $r = $this->createReturn($f, 1);
+        $actor = $f['owner'];
+        $this->actingAs($actor);
+        $service = app(ReturnRefundService::class);
+        $service->post($r, $actor, ['kind' => 'approve', 'ceiling' => '100', 'basis' => 'Paid by card', 'date' => today()->toDateString(), 'key' => (string) Str::uuid()]);
+        $read = app(RefundWorkspace::class);
+        $this->assertSame(1, $read->read($actor, '', 'Pending', 0, 1)['rows']->count());
+        $service->post($r, $actor, ['kind' => 'external', 'reference' => 'TXN-480', 'verified' => true, 'amount' => '50', 'date' => today()->toDateString(), 'key' => (string) Str::uuid()]);
+        $this->travel(10)->days();
+        $service->post($r, $actor, ['kind' => 'external', 'reference' => 'TXN-481', 'verified' => true, 'amount' => '50', 'date' => today()->toDateString(), 'key' => (string) Str::uuid()]);
+        $this->assertCount(1, $read->read($actor, '', 'Awaiting receipt', 7, 1)['rows']);
+        $this->assertSame(1, $read->read($actor, '', 'Awaiting receipt', 0, 1)['rows']->count());
+        Livewire::test(ReturnsQcWorkspace::class)->set('showAccounts', true)->assertSee('TXN-481')->call('openRefund', $r->id)->assertActionMounted('workspaceRefund')->assertFormFieldExists('kind');
+    }
+
+    public function test_historical_refund_is_visible_once_and_locked(): void
+    {
+        $f = $this->foundation();
+        $r = $this->createReturn($f, 1);
+        DB::table('return_refund_assessments')->where('customer_return_id', $r->id)->delete();
+        $this->actingAs($f['owner']);
+        $this->assertEquals(1, app(RefundWorkspace::class)->read($f['owner'], '', '', 0, 1)['rows']->sole()->historical);
+        $this->expectException(ReturnRefundException::class);
+        app(ReturnRefundService::class)->post($r, $f['owner'], ['kind' => 'approve', 'ceiling' => '10', 'basis' => 'Paid by card', 'date' => today()->toDateString(), 'key' => (string) Str::uuid()]);
     }
 
     private function foundation(int $quantity = 1): array

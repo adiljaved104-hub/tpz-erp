@@ -22,7 +22,7 @@
 @endphp
 <div class="tpz-accounting-workspace {{ $current === 'payables' ? 'is-payables' : '' }}" data-accounting-page="{{ $current }}" data-accounting-url="{{ $currentUrl }}" data-accounting-title="{{ $title }}">
     <aside class="tpz-accounting-sidebar">
-        <a class="tpz-accounting-brand" href="{{ \Filament\Facades\Filament::getUrl() }}" aria-label="Return to TPZ ERP"><span class="tpz-accounting-mark">TP</span><span><strong>TPZ ERP</strong><small>Accounting workspace</small></span></a>
+        <a class="tpz-accounting-brand" href="{{ \Filament\Facades\Filament::getUrl() }}" aria-label="Return to TPZ ONE"><span class="tpz-accounting-mark">TP</span><span><strong>TPZ ONE</strong><small>Accounting workspace</small></span></a>
         <div class="tpz-accounting-nav-label">Accounting</div>
         <nav class="tpz-accounting-nav" aria-label="Accounting navigation">
             @foreach ($items as $item)
@@ -33,7 +33,7 @@
                 @endif
             @endforeach
         </nav>
-        <a class="tpz-accounting-back" href="{{ \Filament\Facades\Filament::getUrl() }}">↩ <span>Back to TPZ ERP</span></a>
+        <a class="tpz-accounting-back" href="{{ \Filament\Facades\Filament::getUrl() }}">↩ <span>Back to TPZ ONE</span></a>
     </aside>
     <main class="tpz-accounting-main">
         <header class="tpz-accounting-topbar">

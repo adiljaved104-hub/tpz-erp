@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\CustomerReturns\Schemas;
 
 use App\Enums\CustomerReturnPermission;
+use App\Enums\ReturnRefundStatus;
 use App\Models\CustomerReturn;
 use App\Services\Authorization\CustomerReturnAuthorization;
 use App\Services\Returns\CustomerReturnReadService;
@@ -24,7 +25,7 @@ class CustomerReturnInfolist
 
         $refundEntries = [
             TextEntry::make('refund.return_type')->label('Return Type')->placeholder('Customer Return')->badge(),
-            TextEntry::make('refund.status')->label('Refund Status')->placeholder('Not Refunded')->badge(),
+            TextEntry::make('refund.status')->formatStateUsing(fn ($state, $record) => $record->refund?->partial_recording ? 'Partially Refunded' : ($state instanceof ReturnRefundStatus ? $state->getLabel() : $state))->label('Refund Status')->placeholder('Not Refunded')->badge(),
             TextEntry::make('refund.refund_date')->label('Refund Date')->date('d M Y')->placeholder('—'),
             TextEntry::make('refund.warrantyRepair.reference')->label('Warranty Ref')->placeholder('—'),
         ];

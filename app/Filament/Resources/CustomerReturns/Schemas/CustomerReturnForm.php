@@ -6,6 +6,7 @@ use App\Enums\CustomerReturnPermission;
 use App\Enums\CustomerReturnReason;
 use App\Enums\InventoryLocationType;
 use App\Enums\OrderStatus;
+use App\Models\CustomerReturnItem;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -21,6 +22,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
@@ -30,7 +32,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 class CustomerReturnForm
 {
-    public static function configure(Schema $schema): Schema
+    public static function configure(Schema $schema, bool $workspace = false): Schema
     {
         return $schema->components([
             Section::make('Find the Order and confirm receipt')->columns(2)->schema([
@@ -54,29 +56,8 @@ class CustomerReturnForm
                     }),
                 Text::make(fn (Get $get): string => self::orderContext($get('order_id')))
                     ->visible(fn (Get $get): bool => filled($get('order_id'))),
-                Select::make('receiving_warehouse_id')->label('Returned To')->options(fn () => Warehouse::query()->active()->whereNotIn('location_type', [InventoryLocationType::Transit, InventoryLocationType::MarketplaceFulfilment])->orderByDesc('is_default')->orderBy('name')->pluck('name', 'id')->all())->default(fn () => Warehouse::query()->where('is_default', true)->value('id'))->required(fn (Get $get): bool => ! self::requiresMarketplaceDisposition($get('order_id')))->visible(fn (Get $get): bool => ! self::requiresMarketplaceDisposition($get('order_id')))->searchable(),
-                DatePicker::make('return_date')->label('Return Date')->required()->live()
-                    ->default(fn (): string => CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString())
-                    ->maxDate(fn (): string => CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString())
-                    ->helperText('Date the customer/platform return was reported. Physical arrival is recorded separately.'),
-                Toggle::make('physical_received')->label('Package physically received at this warehouse')
-                    ->helperText('Leave off to save the return as a draft. Turn on only after the package arrives.')
-                    ->default(false)->live()->columnSpanFull()
-                    ->visible(fn (Get $get): bool => ! self::requiresMarketplaceDisposition($get('order_id')) && auth()->check() && app(CustomerReturnAuthorization::class)
-                        ->allows(auth()->user(), CustomerReturnPermission::Receive)),
-                DatePicker::make('received_date')->label('Received Date')->required()
-                    ->default(fn (): string => CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString())
-                    ->minDate(fn (Get $get): ?string => $get('return_date'))
-                    ->maxDate(fn (): string => CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString())
-                    ->visible(fn (Get $get): bool => (bool) $get('physical_received') && ! self::requiresMarketplaceDisposition($get('order_id')))
-                    ->helperText('Actual date the package arrived at the selected company warehouse. This does not backdate stock postings.'),
-                Textarea::make('notes')->maxLength(5000)->columnSpanFull(),
             ]),
-            Text::make(fn (Get $get): string => ($warehouse = self::fulfillmentWarehouse($get('order_id'))) === null ? '' : app(CustomerReturnReadService::class)->returnHandlingGuidance($warehouse))
-                ->visible(fn (Get $get): bool => filled($get('order_id'))),
-            Text::make('This order was fulfilled by the marketplace. Save Pending to create its customer return, then record Marketplace Disposition on that return. Request removal only when stock must return from the marketplace to the company.')
-                ->visible(fn (Get $get): bool => self::requiresMarketplaceDisposition($get('order_id'))),
-            Section::make('Returned products and QC')->description('Select each product and quantity. Use Save Pending if any inspection is unfinished.')->schema([
+            Section::make('Returned products and QC')->description($workspace ? 'Select eligible quantities. Initial condition does not replace company QC.' : 'Select each product and quantity. Use Save Pending if any inspection is unfinished.')->schema([
                 Repeater::make('items')->minItems(1)->defaultItems(1)->schema([
                     Select::make('order_fulfillment_item_id')->label('Product')->options(function ($get): array {
                         $orderId = $get('../../order_id');
@@ -88,9 +69,11 @@ class CustomerReturnForm
                             return [];
                         }
 
-                        return app(AfterSalesOrderReferenceService::class)->fulfillmentItems(self::authorizedOrderQuery()->findOrFail($orderId), auth()->user())->with('orderItem:id,sku,product_name')->get()->mapWithKeys(fn ($i) => [$i->id => "{$i->orderItem->sku} — {$i->orderItem->product_name} (fulfilled {$i->quantity})"])->all();
+                        return app(AfterSalesOrderReferenceService::class)->fulfillmentItems(self::authorizedOrderQuery()->findOrFail($orderId), auth()->user())->select('order_fulfillment_items.*')->with('orderItem:id,sku,product_name')->addSelect(['already_returned' => CustomerReturnItem::query()->selectRaw('coalesce(sum(return_quantity),0)')->whereColumn('order_fulfillment_item_id', 'order_fulfillment_items.id')->whereHas('customerReturn', fn ($q) => $q->where('status', '!=', 'cancelled'))])->get()->filter(fn ($i) => $i->quantity > $i->already_returned)->mapWithKeys(fn ($i) => [$i->id => "{$i->orderItem->sku} — {$i->orderItem->product_name} (fulfilled {$i->quantity})".' · eligible '.($i->quantity - $i->already_returned)])->all();
                     })->required()->distinct()->searchable(),
-                    TextInput::make('quantity')->label('Return Qty')->integer()->minValue(1)->default(1)->required(),
+                    TextInput::make('quantity')->live(onBlur: true)->label('Return Qty')->integer()->minValue(1)->default(1)->required(),
+                    ToggleButtons::make('condition')->label('Reported condition · company QC still required')->inline()->live()->options(['sellable' => 'Sellable', 'non_sellable' => 'Non-Sellable', 'mixed' => 'Mixed'])->visible($workspace)->required($workspace),
+                    TextInput::make('initial_sellable')->label('Sellable units · remaining units non-sellable')->integer()->minValue(1)->maxValue(fn (Get $get) => max(0, (int) $get('quantity') - 1))->required()->visible(fn (Get $get) => $workspace && $get('condition') === 'mixed'),
                     Select::make('return_reason')->options(collect(CustomerReturnReason::cases())->mapWithKeys(fn ($r) => [$r->value => $r->label()])->all())->required(),
                     Textarea::make('reason_notes')->maxLength(2000),
                     Select::make('qc_outcome')->label('QC result')->options([
@@ -99,7 +82,7 @@ class CustomerReturnForm
                         'mixed' => 'Mixed — split PASS and FAIL quantities',
                         'quarantine' => 'Wrong / Different Item, serial mismatch or empty package — hold for review',
                     ])->default('pending')->required()->live()
-                        ->visible(fn (Get $get): bool => (bool) $get('../../physical_received')),
+                        ->visible(fn (Get $get): bool => ! $workspace && (bool) $get('../../physical_received') && app(CustomerReturnAuthorization::class)->allows(auth()->user(), CustomerReturnPermission::Inspect)),
                     Select::make('problem_type')->label('Actual problem')->options(fn (Get $get): array => match ($get('qc_outcome')) {
                         'fail', 'mixed' => ['damaged' => 'Damaged', 'defective' => 'Defective', 'missing_accessories' => 'Missing accessories', 'other' => 'Other problem'],
                         'quarantine' => ['wrong_item' => 'Different product', 'serial_mismatch' => 'Serial number does not match', 'empty_package' => 'Empty package'],
@@ -124,6 +107,30 @@ class CustomerReturnForm
                         ->visible(fn (Get $get): bool => in_array($get('qc_outcome'), ['fail', 'mixed', 'quarantine'], true)),
                 ])->columns(2),
             ]),
+            Text::make(fn (Get $get): string => ($warehouse = self::fulfillmentWarehouse($get('order_id'))) === null ? '' : app(CustomerReturnReadService::class)->returnHandlingGuidance($warehouse))
+                ->visible(fn (Get $get): bool => filled($get('order_id'))),
+            Text::make($workspace ? 'Save Pending posts no stock. Confirm only the marketplace’s actual disposition.' : 'This order was fulfilled by the marketplace. Save Pending to create its customer return, then record Marketplace Disposition on that return. Request removal only when stock must return from the marketplace to the company.')
+                ->visible(fn (Get $get): bool => self::requiresMarketplaceDisposition($get('order_id'))),
+            Section::make('Destination and dates')->columns(2)->schema([
+                Select::make('receiving_warehouse_id')->label('Returned To')->options(fn () => Warehouse::query()->active()->whereNotIn('location_type', [InventoryLocationType::Transit, InventoryLocationType::MarketplaceFulfilment])->orderByDesc('is_default')->orderBy('name')->pluck('name', 'id')->all())->default(fn () => Warehouse::query()->where('is_default', true)->value('id'))->required(fn (Get $get): bool => ! self::requiresMarketplaceDisposition($get('order_id')))->visible(fn (Get $get): bool => ! self::requiresMarketplaceDisposition($get('order_id')))->searchable(),
+                DatePicker::make('return_date')->label('Return Date')->required()->live()
+                    ->default(fn (): string => CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString())
+                    ->maxDate(fn (): string => CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString())
+                    ->helperText('Date the customer/platform return was reported. Physical arrival is recorded separately.'),
+                Toggle::make('physical_received')->label('Package physically received at this warehouse')
+                    ->helperText('Leave off to save the return as a draft. Turn on only after the package arrives.')
+                    ->default(false)->live()->columnSpanFull()
+                    ->visible(fn (Get $get): bool => ! self::requiresMarketplaceDisposition($get('order_id')) && auth()->check() && app(CustomerReturnAuthorization::class)
+                        ->allows(auth()->user(), CustomerReturnPermission::Receive)),
+                DatePicker::make('received_date')->label('Received Date')->required()
+                    ->default(fn (): string => CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString())
+                    ->minDate(fn (Get $get): ?string => $get('return_date'))
+                    ->maxDate(fn (): string => CarbonImmutable::now(app(UserTimezoneResolver::class)->resolve())->toDateString())
+                    ->visible(fn (Get $get): bool => (bool) $get('physical_received') && ! self::requiresMarketplaceDisposition($get('order_id')))
+                    ->helperText('Actual date the package arrived at the selected company warehouse. This does not backdate stock postings.'),
+                Textarea::make('notes')->maxLength(5000)->columnSpanFull(),
+                DatePicker::make('disposition_date')->label('Marketplace disposition date')->helperText('Only for Confirm Marketplace Return. No company receipt.')->minDate(fn (Get $get) => $get('return_date'))->maxDate(fn () => now(app(UserTimezoneResolver::class)->resolve())->toDateString())->visible(fn (Get $get) => $workspace && self::requiresMarketplaceDisposition($get('order_id'))),
+            ]),
         ]);
     }
 
@@ -134,7 +141,7 @@ class CustomerReturnForm
         return $warehouse !== null && app(CustomerReturnReadService::class)->usesMarketplaceDisposition($warehouse);
     }
 
-    private static function orderContext(mixed $orderId): string
+    public static function orderContext(mixed $orderId): string
     {
         $order = $orderId === null ? null : self::authorizedOrderQuery()->with('platform')->whereKey($orderId)->first();
         if ($order === null) {
@@ -143,10 +150,10 @@ class CustomerReturnForm
 
         $warehouse = app(OrderShipmentStockCorrectionService::class)->effectiveWarehouse($order);
 
-        return 'Sales platform: '.($order->platform?->name ?? 'None').' · Original fulfillment warehouse: '.($warehouse?->name ?? 'Unavailable');
+        return 'Customer · '.($order->customer_name ?: 'Not recorded').' · Sales platform: '.($order->platform?->name ?? 'None').' · Original fulfillment warehouse: '.($warehouse?->name ?? 'Unavailable');
     }
 
-    private static function fulfillmentWarehouse(mixed $orderId): ?Warehouse
+    public static function fulfillmentWarehouse(mixed $orderId): ?Warehouse
     {
         $order = $orderId === null ? null : self::authorizedOrderQuery()->whereKey($orderId)->first();
 

@@ -1,4 +1,4 @@
-<x-accounting.workspace current="home" title="Accounting Home" description="Your accounting workspace · verified TPZ ERP records only" :books="$books" :book="$book">
+<x-accounting.workspace current="home" title="Accounting Home" description="Your accounting workspace · verified TPZ ONE records only" :books="$books" :book="$book">
     @if (! $book)
         <div class="tpz-accounting-disabled">No Accounting Book is configured. Contact an administrator to complete the B1 setup.</div>
     @else

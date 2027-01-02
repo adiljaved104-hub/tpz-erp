@@ -1,18 +1,18 @@
 @props(['verification' => false])
-<aside class="tpz-auth-hero" aria-label="Tech Point Zone ERP">
+<aside class="tpz-auth-hero" aria-label="TPZ ONE">
     @if(app()->environment('staging'))
         <span class="tpz-auth-test-label">STAGING</span>
     @endif
     <div class="tpz-auth-hero-brand">
         <strong class="tpz-auth-monogram" aria-hidden="true">TPZ</strong>
         <span class="tpz-auth-hero-line" aria-hidden="true"></span>
-        <div class="tpz-auth-hero-company">TECH POINT ZONE <span>ERP</span></div>
+        <div class="tpz-auth-hero-company">TPZ <span>ONE</span></div>
     </div>
     <p class="tpz-auth-hero-eyebrow">ENTERPRISE RESOURCE PLANNING</p>
     <div class="tpz-auth-hero-message">
         @if($verification)
             <h2>Secure<br><span>Verification.</span></h2>
-            <p>We’re verifying your identity to keep your TPZ ERP account secure.</p>
+            <p>We’re verifying your identity to keep your TPZ ONE account secure.</p>
         @else
             <h2>One Platform.<br><span>Complete Business Control.</span></h2>
             <p>One secure workspace for your daily business operations.</p>

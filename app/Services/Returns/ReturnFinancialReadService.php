@@ -40,7 +40,7 @@ class ReturnFinancialReadService
             ? $return->refund
             : $return->refund()->select(['id', 'customer_return_id', 'refund_amount'])->first();
 
-        return $refund === null ? null : bcsub((string) $refund->refund_amount, $this->paidRecovery($return, $user), 2);
+        return $refund?->refund_amount === null ? null : bcsub((string) $refund->refund_amount, $this->paidRecovery($return, $user), 2);
     }
 
     /** @return array{returned_orders:int,refunded_orders:int,refund_amount:string,paid_claim_recovery:string,net_refund_exposure:string,warranty_refunds:int} */

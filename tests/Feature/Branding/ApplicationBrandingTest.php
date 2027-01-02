@@ -21,11 +21,11 @@ class ApplicationBrandingTest extends TestCase
         $branding = app(ApplicationBranding::class);
         $environment = config('app.env');
 
-        $this->assertSame('Tech Point Zone ERP', $branding->fullName());
-        $this->assertSame('TPZ ERP', $branding->shortName());
-        $this->assertSame('Tech Point Zone ERP – Task Assigned — TSK-TEST', $branding->emailSubject('[ERP] Task Assigned — TSK-TEST'));
-        $this->assertSame('Tech Point Zone ERP – Warranty SLA Alert', $branding->emailSubject('TPZ ERP UAT – Warranty SLA Alert'));
-        $this->assertSame('Tech Point Zone ERP', $branding->emailSenderName('ERP UAT'));
+        $this->assertSame('TPZ ONE', $branding->fullName());
+        $this->assertSame('TPZ ONE', $branding->shortName());
+        $this->assertSame('TPZ ONE – Task Assigned — TSK-TEST', $branding->emailSubject('[ERP] Task Assigned — TSK-TEST'));
+        $this->assertSame('TPZ ONE – Warranty SLA Alert', $branding->emailSubject('TPZ ERP UAT – Warranty SLA Alert'));
+        $this->assertSame('TPZ ONE', $branding->emailSenderName('ERP UAT'));
         $this->assertSame('Operations Mailer', $branding->emailSenderName('Operations Mailer'));
         $this->assertSame($environment, config('app.env'));
     }
@@ -33,23 +33,23 @@ class ApplicationBrandingTest extends TestCase
     public function test_external_notification_subjects_use_the_full_brand(): void
     {
         $this->assertSame(
-            'Tech Point Zone ERP – Verification Code',
+            'TPZ ONE – Verification Code',
             (new AuthenticationOtpNotification('123456', AuthenticationOtpPurpose::Login))->toMail(new \stdClass)->subject,
         );
         $this->assertSame(
-            'Tech Point Zone ERP – Password Reset',
+            'TPZ ONE – Password Reset',
             (new AuthenticationOtpNotification('123456', AuthenticationOtpPurpose::PasswordReset))->toMail(new \stdClass)->subject,
         );
         $this->assertSame(
-            'Tech Point Zone ERP – Email Delivery Test',
+            'TPZ ONE – Email Delivery Test',
             (new SmtpTestNotification)->toMail(new \stdClass)->subject,
         );
         $this->assertSame(
-            'Tech Point Zone ERP – Login Email Changed',
+            'TPZ ONE – Login Email Changed',
             (new LoginEmailChangedNotification(false))->toMail(new \stdClass)->subject,
         );
         $this->assertSame(
-            'Tech Point Zone ERP – Warranty SLA Alert — WR-TEST',
+            'TPZ ONE – Warranty SLA Alert — WR-TEST',
             (new CriticalAlertMailNotification('[ERP] Warranty SLA Alert — WR-TEST', 'Warranty SLA Alert', 'WR-TEST', 'Due soon'))->toMail(new \stdClass)->subject,
         );
 
@@ -61,7 +61,7 @@ class ApplicationBrandingTest extends TestCase
             'valid_until' => '2031-04-30',
         ]);
         $this->assertSame(
-            'Tech Point Zone ERP – Quotation QUO-TEST',
+            'TPZ ONE – Quotation QUO-TEST',
             (new QuotationEmailNotification($quotation, '%PDF-test'))->toMail(new \stdClass)->subject,
         );
     }
@@ -73,9 +73,9 @@ class ApplicationBrandingTest extends TestCase
 
         $html = (string) (new SmtpTestNotification)->toMail(new \stdClass)->render();
 
-        $this->assertStringContainsString('Tech Point Zone ERP', $html);
+        $this->assertStringContainsString('TPZ ONE', $html);
         $this->assertStringContainsString('Regards,', $html);
-        $this->assertStringContainsString('© 2031 Tech Point Zone ERP. All rights reserved.', html_entity_decode($html));
+        $this->assertStringContainsString('© 2031 TPZ ONE. All rights reserved.', html_entity_decode($html));
         $this->assertStringNotContainsString('Laravel Logo', $html);
 
         CarbonImmutable::setTestNow();
@@ -89,7 +89,7 @@ class ApplicationBrandingTest extends TestCase
 
         $html = (string) (new SmtpTestNotification)->toMail(new \stdClass)->render();
         $this->assertStringContainsString('src="'.$branding->emailLogoUrl().'"', $html);
-        $this->assertStringContainsString('alt="Tech Point Zone ERP"', $html);
+        $this->assertStringContainsString('alt="TPZ ONE"', $html);
         $this->assertStringContainsString('width="180"', $html);
         $this->assertStringContainsString('width: 180px', $html);
         $this->assertStringContainsString('height: auto', $html);
@@ -98,12 +98,12 @@ class ApplicationBrandingTest extends TestCase
         config(['branding.email.logo_path' => 'branding/missing-logo.png']);
         $this->assertNull($branding->emailLogoUrl());
         $fallback = (string) (new SmtpTestNotification)->toMail(new \stdClass)->render();
-        $this->assertStringContainsString('Tech Point Zone ERP', $fallback);
+        $this->assertStringContainsString('TPZ ONE', $fallback);
         $this->assertStringNotContainsString('<img', $fallback);
     }
 
     public function test_filament_panel_uses_the_full_application_brand(): void
     {
-        $this->assertSame('Tech Point Zone ERP', filament()->getPanel('admin')->getBrandName());
+        $this->assertSame('TPZ ONE', filament()->getPanel('admin')->getBrandName());
     }
 }

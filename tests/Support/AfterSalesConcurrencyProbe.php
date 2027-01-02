@@ -6,6 +6,7 @@ use App\DTOs\Orders\SaveAndReserveOrderData;
 use App\DTOs\Returns\CreateCustomerReturnData;
 use App\Enums\EmployeeRole;
 use App\Exceptions\CustomerReturnException;
+use App\Exceptions\ReturnRefundException;
 use App\Models\CustomerReturn;
 use App\Models\Employee;
 use App\Models\Product;
@@ -13,6 +14,7 @@ use App\Models\ProductInventory;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Returns\CustomerReturnService;
+use App\Services\Returns\ReturnRefundService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -27,7 +29,7 @@ if (! $app->environment('testing') || DB::getDriverName() !== 'mysql'
 }
 
 // Runs after rollback-only PHPUnit suites, in an ephemeral CI database only.
-foreach ([true, false] as $sameKey) {
+foreach ([[true, false], [false, false], [true, true], [false, true]] as [$sameKey,$financial]) {
     $owner = User::factory()->create(['email' => 'race-'.Str::uuid().'@techpointzone.com']);
     Employee::factory()->for($owner)->role(EmployeeRole::Owner)->create(['email' => $owner->email]);
     $product = Product::factory()->create();
@@ -41,6 +43,10 @@ foreach ([true, false] as $sameKey) {
     $orderId = $order->id;
     $ownerId = $owner->id;
     $key = (string) Str::uuid();
+    if ($financial) {
+        $target = app(CustomerReturnService::class)->create(new CreateCustomerReturnData($orderId, $warehouse->id, [['order_fulfillment_item_id' => $itemId, 'quantity' => 1, 'return_reason' => 'other']], (string) Str::uuid()), $owner);
+        app(ReturnRefundService::class)->post($target, $owner, ['kind' => 'approve', 'ceiling' => '400', 'basis' => 'Disposable paid return', 'date' => today()->toDateString(), 'key' => (string) Str::uuid()]);
+    }
     $directory = sys_get_temp_dir().'/tpz-after-sales-'.Str::uuid();
     mkdir($directory, 0700);
     // Do not let children share a MySQL socket inherited from the parent.
@@ -66,9 +72,14 @@ foreach ([true, false] as $sameKey) {
                     }
                     usleep(10000);
                 }
-                $return = app(CustomerReturnService::class)->create($data, $actor);
+                if ($financial) {
+                    $return = CustomerReturn::findOrFail($target->id);
+                    app(ReturnRefundService::class)->post($return, $actor, ['kind' => 'external', 'verified' => true, 'amount' => '300', 'reference' => 'TX-'.$key.($sameKey ? '' : $index), 'date' => today()->toDateString(), 'key' => $sameKey ? $key : (string) Str::uuid()]);
+                } else {
+                    $return = app(CustomerReturnService::class)->create($data, $actor);
+                }
                 file_put_contents($directory.'/result-'.$index, json_encode(['id' => $return->id], JSON_THROW_ON_ERROR));
-            } catch (CustomerReturnException $exception) {
+            } catch (CustomerReturnException|ReturnRefundException $exception) {
                 file_put_contents($directory.'/result-'.$index, json_encode(['blocked' => $exception->getMessage()], JSON_THROW_ON_ERROR));
             } catch (Throwable $exception) {
                 fwrite(STDERR, $exception->getMessage().PHP_EOL);
@@ -100,9 +111,15 @@ foreach ([true, false] as $sameKey) {
         || (! $sameKey && count($ids) !== 1)) {
         throw new RuntimeException('Concurrent returns violated idempotency or the fulfilled quantity ceiling.');
     }
+    if ($financial && (DB::table('return_refund_entries')->where('customer_return_id', $target->id)->where('kind', 'external')->count() !== 1 || $target->fresh()->refund?->refund_amount !== '300.00')) {
+        throw new RuntimeException('Incorrect refund journal or balance.');
+    }
     foreach (glob($directory.'/*') as $path) {
         unlink($path);
     }
     rmdir($directory);
+    if ($financial) {
+        echo 'Partial refund · ';
+    }
     echo $sameKey ? "Concurrent identical key: PASS\n" : "Concurrent different keys / quantity ceiling: PASS\n";
 }

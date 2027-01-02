@@ -3,6 +3,7 @@
 namespace App\Filament\Concerns;
 
 use App\Enums\OrderStatus;
+use App\Filament\Pages\ReturnsQcWorkspace;
 use App\Filament\Widgets\ErpDashboardOverview;
 use App\Services\Orders\OrderReferenceSearchService;
 use App\Support\WorkspaceModules;
@@ -86,7 +87,7 @@ trait OpensWorkspaceRecordDialog
             // here also handles their bubbling submit events.
             ->formWrapper(fn (): bool => ! ($this->recordDialogModule === 'stock-transfers' && $this->recordDialogOperation === 'process'))
             ->modalWidth(fn (): string => $this->recordDialogModule === 'sales-reservations' ? '7xl' : '6xl')
-            ->slideOver(fn (): bool => $this->recordDialogOperation === 'process' && in_array($this->recordDialogModule, ['orders', 'web-sales-orders', 'sales-reservations', 'tax-invoices', 'quotations'], true))
+            ->slideOver(fn (): bool => $this instanceof ReturnsQcWorkspace || $this->recordDialogOperation === 'process' && in_array($this->recordDialogModule, ['orders', 'web-sales-orders', 'sales-reservations', 'tax-invoices', 'quotations'], true))
             ->extraModalWindowAttributes(fn (): array => [
                 'data-workspace-module' => $this->recordDialogModule,
                 'class' => 'tpz-operational-form-dialog'.($this instanceof ErpDashboardOverview ? ' tpz-b74-dialog' : '')

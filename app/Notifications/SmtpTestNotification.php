@@ -28,7 +28,7 @@ class SmtpTestNotification extends Notification implements ShouldQueue
     {
         return app(ApplicationBranding::class)->mail(new MailMessage, 'Email Delivery Test')
             ->greeting('Email delivery is configured')
-            ->line('This is a test message from Tech Point Zone ERP.')
+            ->line('This is a test message from TPZ ONE.')
             ->line('No business record was created or changed.');
     }
 

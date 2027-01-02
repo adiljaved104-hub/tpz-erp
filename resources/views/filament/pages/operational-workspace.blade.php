@@ -49,10 +49,10 @@
                             @if(! $from || ! $to || $from > $to)<small role="status">Choose a valid date range to show historical counts.</small>@endif
                         @endif
                     @endif
-                    @if(($activeModule === 'overview') && \App\Filament\Resources\CustomerReturns\CustomerReturnResource::canCreate())
+                    @if(($activeModule === 'overview' || ($selectedModuleData['label']??null)==='Customer Returns') && \App\Filament\Resources\CustomerReturns\CustomerReturnResource::canCreate())
                         <x-filament::button type="button" wire:click="mountAction('createCustomerReturn')" :icon="\App\Support\SafeWorkspaceIcon::resolve('heroicon-o-plus')">Create Customer Return</x-filament::button>
                     @endif
-                    @if($activeModule === 'overview' && \App\Filament\Resources\QcInspections\QcInspectionResource::canCreate())
+                    @if(($activeModule === 'overview'||($selectedModuleData['label']??null)==='QC Inspections') && \App\Filament\Resources\QcInspections\QcInspectionResource::canCreate())
                         <x-filament::button type="button" color="gray" wire:click="openWorkspaceRecordDialog('qc-inspections', 'create')" icon="heroicon-o-plus">Create QC Inspection</x-filament::button>
                     @endif
                     @if($activeModule === 'overview' && \App\Filament\Resources\Complaints\ComplaintResource::canCreate())
@@ -121,6 +121,12 @@
         </nav>
         @endif
 
+        @if($this instanceof \App\Filament\Pages\ReturnsQcWorkspace && $this->canReadRefunds())
+<div class="flex gap-2"><x-filament::button icon="heroicon-o-banknotes" wire:click="$toggle('showAccounts')">{{ $this->showAccounts?'Back to Workspace':'Refunds' }}</x-filament::button></div>
+        @endif
+        @if($this instanceof \App\Filament\Pages\ReturnsQcWorkspace && $this->showAccounts && $this->canReadRefunds())
+            @include('filament.pages.partials.return-refunds')
+        @else
         @if($this instanceof \App\Filament\Pages\PurchasingWorkspace && $activeModule === 'products')
             @include('filament.pages.partials.workspace-products')
         @endif
@@ -156,6 +162,9 @@
                 </section>
             @endif
 
+            @if($this instanceof \App\Filament\Pages\ReturnsQcWorkspace && \App\Filament\Resources\CustomerReturns\CustomerReturnResource::canViewAny())
+                @include('filament.pages.partials.recent-return-orders')
+            @endif
             <div class="tpz-native-overview-columns">
                         <section class="tpz-native-list-panel" aria-label="Needs Attention" x-data="{ expanded: true }">
                             <div class="tpz-native-panel-title">
@@ -340,6 +349,7 @@
             </section>
         @endif
 
+        @endif
         <p class="text-xs text-gray-500 dark:text-gray-400">All records, approvals, financial controls, and inventory responsibility restrictions continue through the existing ERP workflows.</p>
     </div>
 </x-filament-panels::page>

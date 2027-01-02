@@ -58,7 +58,7 @@
         <h3>Inspected &amp; Certified by: {{ $snapshot['technician'] }}</h3>
         <footer class="authenticity">
             <img class="verification-qr" src="{{ $qr }}" alt="Verification QR">
-            <p>Electronically verified by TPZ ERP. This certificate is electronically issued by Tech Point Zone. Alterations invalidate this document. Scan the QR code or verify the QC ID online to confirm authenticity.</p>
+            <p>Electronically verified by TPZ ONE. This certificate is electronically issued by Tech Point Zone. Alterations invalidate this document. Scan the QR code or verify the QC ID online to confirm authenticity.</p>
             <p>Valid only when the QR code resolves to the matching TPZ QC ID and certificate version.</p>
             <p>Certificate Fingerprint: <strong>{{ $fingerprint }}</strong><small>A visible identity reference, not a digital signature.</small></p>
         </footer>

@@ -23,7 +23,7 @@
             <x-heroicon-o-shield-check />
         </div>
     @else
-        <div class="tpz-auth-modules" aria-label="ERP modules">
+        <div class="tpz-auth-modules" aria-label="TPZ ONE modules">
             @foreach([
                 ['heroicon-o-cube', 'Inventory & Warehouse'],
                 ['heroicon-o-shopping-cart', 'Purchasing & Suppliers'],

@@ -1,90 +1,14 @@
 {
   "version": 1,
-  "reason": "Integrate return intake, QC queues, Accounts partial refund journal and TPZ ONE branding.",
-  "validation": "Check routing, receipt independence, financial scopes, reversal and duplicate protection with focused tests and MySQL concurrency CI.",
-  "recovery": "Stop writes, retain journal and audit data, reconcile any postings before guarded recovery from verified paired backup.",
+  "reason": "Align Returns, QC and Accounts interfaces with the approved Sales Workspace and correct eligible product labels.",
+  "validation": "Focused Livewire rendering, scoped filters, drawer and receipt/refund dialog tests passed. Local real-application browser checks use synthetic data. Mandatory CI and Pint required.",
+  "recovery": "UI-only release with zero migrations. Preserve PR398 journal and history. Stop on permission or inventory discrepancy, restore only approved code and assets through guarded recovery.",
   "files": {
-    "app/Services/Returns/CustomerReturnService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "f14eda746cecc565ca1a3e4aa2183c37054a93b47cf298ab3a814521d4bc820b"
-    },
-    "app/Services/Returns/CustomerReturnUnifiedWorkflowService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "d9efe7f5705763e2936ba46617e9290abaebd00d3b8da1c98f09c84ec3bbe923"
-    },
-    "app/Services/Returns/MarketplaceReturnService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "9adbe8771495d598f317f8954649e7772ae98ae7924b936facbcaaeed178f2b1"
-    },
-    "app/Services/Returns/RefundWorkspace.php": {
-      "kind": "protected",
-      "status": "A",
-      "sha256": "2ba9dcc4655464070930dbae0fb06f6f73c288e911a394f28671885a89542885"
-    },
-    "app/Services/Returns/ReturnFinancialReadService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "c17dbb200e8a78cd28c048e96403aecef2f8b9b879fb80f772af29b3b80996ac"
-    },
-    "app/Services/Returns/ReturnRefundService.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "5ede890d4a19b7b86873dbd5beed331ffdca91734ecd6ec904172013161e6ff2"
-    },
-    "config/branding.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "16b272573c14a3f39226870465993062305461fcde35c14480ff384338d393f2"
-    },
-    "config/mail.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "fc27689290b5629cd1898552e030b8b152fbe1a2c993829c1f6355484e7606b8"
-    },
-    "database/migrations/2027_01_01_180000_create_return_refund_journal.php": {
-      "kind": "migration",
-      "status": "A",
-      "sha256": "8d904a43e006bfa28c362a7d58a6130a2d3f9929be9578a0086a22ce080829e6"
-    },
-    "tests/Feature/Authentication/BrandedOtpAuthenticationTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "99921759c1ffe12b8f5368fdb45a842d50956f5f83e976167ad85657cd1f976d"
-    },
-    "tests/Feature/Branding/ApplicationBrandingTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "3aa1f04e6a7813e6970c6a3cfa0d3e4214b9f398e7f22155c8be6a28f4ea3d27"
-    },
-    "tests/Feature/Notifications/EmailSettingsTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "9ce8bed93a430e61ab9ab3ed686c35e3b760754f733d7007f3b6a4f57f2e0070"
-    },
     "tests/Feature/Returns/MarketplaceReturnWorkflowTest.php": {
       "kind": "protected",
       "status": "M",
-      "sha256": "6f0d3130a7a4bc05f31ad63462890cc5fb70f187330928cda491e7bab41b572b"
-    },
-    "tests/Feature/Returns/ReturnRefundFinancialLinkageTest.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "35c3a787c815bdd8768e1861ef10d53c01d93c50a6027dcc312433ca4a3361bb"
-    },
-    "tests/Support/AfterSalesConcurrencyProbe.php": {
-      "kind": "protected",
-      "status": "M",
-      "sha256": "d2a57854f37e7aa4065917ed320b4b127b84b6adeb24b78a9173cfea80c952b1"
+      "sha256": "eec279690f2d7475ddc246944e75a88b7fd90c45ac2c158e1ab9d23cb7e00e31"
     }
   },
-  "migrations": {
-    "database/migrations/2027_01_01_180000_create_return_refund_journal.php": {
-      "upgrade": "Apply additive assessments and journal tables before workspace code accepts writes.",
-      "compatibility": "Existing one-to-one refund summaries remain intact. No historical backfill or constraint removal.",
-      "recovery": "Stop writes, retain journal and audit data, reconcile any postings before guarded recovery from verified paired backup."
-    }
-  }
+  "migrations": {}
 }

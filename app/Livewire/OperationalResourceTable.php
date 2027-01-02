@@ -27,6 +27,7 @@ use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Locked;
@@ -148,6 +149,17 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
                     $column->wrap();
                 }
             }
+            if ($this->module === 'customer-returns') {
+                if (in_array($column->getName(), ['displayItems.sku_snapshot', 'claims.status', 'received_at', 'identity_review_needed', 'qc_exception_needed', 'refund.warrantyRepair.reference'], true)) {
+                    $column->toggleable(isToggledHiddenByDefault: true);
+                }
+                if ($column instanceof TextColumn && in_array($column->getName(), ['reference', 'order.reference'], true)) {
+                    $column->wrap(false);
+                }
+                if ($column instanceof TextColumn && $column->getName() === 'platform.name') {
+                    $column->wrap()->limit(24)->tooltip(fn ($record) => $record->platform?->name);
+                }
+            }
             $columns[] = $column;
         }
         $table->columns($columns);
@@ -177,9 +189,9 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
             ->queryStringIdentifier($this->module)
             ->recordUrl(null)
             ->recordClasses(fn (Model $record): string => $this->createdRecordId === (int) $record->getKey() ? 'tpz-created-record' : '')
-            ->recordAction($this->module === 'tax-invoices' ? 'workspace_process' : 'view')
+            ->recordAction(in_array($this->module, ['tax-invoices', 'customer-returns', 'qc-inspections'], true) ? 'workspace_process' : 'view')
             ->recordActions([
-                ViewAction::make()->label('Quick View')->modalWidth('6xl')->visible(! in_array($this->module, ['expenses', 'tax-invoices'], true))
+                ViewAction::make()->label('Quick View')->modalWidth('6xl')->visible(! in_array($this->module, ['expenses', 'tax-invoices', 'customer-returns', 'qc-inspections'], true))
                     // Infolists read the scoped record directly. Never serialize its
                     // raw attributes into browser-editable action form state.
                     ->fillForm(fn (): array => [])
@@ -190,7 +202,7 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
                     ...WorkspaceModules::recordActions($this->module),
                     ...$this->recordPageActions(),
                     Action::make('openOperationalRecord')->label('Open to Process')->icon('heroicon-o-arrow-top-right-on-square')
-                        ->visible(! in_array($this->module, ['expenses', 'tax-invoices'], true))
+                        ->visible(! in_array($this->module, ['expenses', 'tax-invoices', 'customer-returns', 'qc-inspections'], true))
                         ->authorize(fn (Model $record): bool => ($this->resource())::canView($record))
                         ->url(fn (Model $record): string => ($this->resource())::getUrl(isset(($this->resource())::getPages()['view']) ? 'view' : 'index', ['record' => $record])),
                 ])->label('Actions')->button(),
@@ -198,9 +210,9 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
             // Printing certified QC labels is an existing permission-checked
             // operation, not a generic bulk mutation. Preserve its safeguards.
             ->toolbarActions(in_array($this->module, ['qc-inspections', 'tax-invoices'], true) ? $table->getToolbarActions() : [])
-            ->headerActions([...WorkspaceModules::headerActions($this->module), ...$this->createPageActions()])
-            ->defaultSort($table->getDefaultSortColumn() ?? 'created_at', $table->getDefaultSortDirection() ?? 'desc')
-            ->filtersLayout(FiltersLayout::AboveContent)
+            ->headerActions(in_array($this->module, ['customer-returns', 'qc-inspections'], true) ? [] : [...WorkspaceModules::headerActions($this->module), ...$this->createPageActions()])
+            ->defaultSort($this->module === 'customer-returns' ? fn (Builder $query) => $query->orderByDesc('reported_at')->orderByDesc('id') : ($table->getDefaultSortColumn() ?? 'created_at'), $table->getDefaultSortDirection() ?? 'desc')
+            ->filtersLayout(in_array($this->module, ['customer-returns', 'qc-inspections'], true) ? FiltersLayout::AboveContentCollapsible : FiltersLayout::AboveContent)
             ->paginationPageOptions([10, 25, 50])
             ->persistSearchInSession()
             ->persistFiltersInSession()
@@ -215,6 +227,9 @@ class OperationalResourceTable extends Component implements HasActions, HasSchem
                 'create' => 'Create', 'edit' => 'Edit', 'receive' => 'Receive Stock', default => $this->module === 'tax-invoices' ? 'Details & Actions' : 'Process'
             })
             ->slideOver(in_array($this->module, ['customer-returns', 'marketplace-removals', 'qc-inspections'], true) || ($this->module === 'tax-invoices' && $operation === 'process'))
+            ->modalHeading(fn () => match ($this->module) {
+                'customer-returns' => 'Return Details','qc-inspections' => 'QC Inspection',default => ucfirst($operation)
+            })
             ->modalWidth('6xl')->extraModalWindowAttributes(['class' => 'tpz-operational-form-dialog'])
             ->modalSubmitAction(false)
             ->modalCancelAction(fn (Action $action): Action|bool => $operation === 'process'

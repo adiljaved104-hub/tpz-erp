@@ -90,18 +90,18 @@ trait OpensWorkspaceRecordDialog
             ->slideOver(fn (): bool => $this instanceof ReturnsQcWorkspace || $this->recordDialogOperation === 'process' && in_array($this->recordDialogModule, ['orders', 'web-sales-orders', 'sales-reservations', 'tax-invoices', 'quotations'], true))
             ->extraModalWindowAttributes(fn (): array => [
                 'data-workspace-module' => $this->recordDialogModule,
-                'class' => 'tpz-operational-form-dialog'.($this instanceof ErpDashboardOverview ? ' tpz-b74-dialog' : '')
+                'class' => 'tpz-operational-form-dialog'.(in_array($this->recordDialogModule, ['customer-returns', 'qc-inspections'], true) ? ' tpz-return-record-dialog tpz-sales-record-dialog' : '').($this instanceof ErpDashboardOverview ? ' tpz-b74-dialog' : '')
                     .(in_array($this->recordDialogModule, ['orders', 'web-sales-orders', 'sales-reservations', 'tax-invoices', 'quotations'], true) && $this->recordDialogOperation === 'process' ? ' tpz-sales-record-dialog' : '')
                     .($this instanceof ErpDashboardOverview && $this->recordDialogModule === 'orders' && $this->recordDialogOperation === 'create' ? ' tpz-b74-sales-order-modal' : '')
                     .($this->recordDialogModule === 'stock-transfers' && $this->recordDialogOperation === 'create' ? ' tpz-b74-transfer-modal' : ''),
             ])
-            ->modalHeading(fn (): string => $this instanceof ErpDashboardOverview || ($this->recordDialogModule === 'stock-transfers' && $this->recordDialogOperation === 'create') ? match ($this->recordDialogModule) {
+            ->modalHeading(fn (): string => $this->recordDialogModule === 'qc-inspections' ? ($this->recordDialogOperation === 'create' ? 'Create QC Inspection' : 'QC Inspection') : ($this instanceof ErpDashboardOverview || ($this->recordDialogModule === 'stock-transfers' && $this->recordDialogOperation === 'create') ? match ($this->recordDialogModule) {
                 'orders' => 'Create Sales Order', 'purchases' => 'Create Purchase',
                 'stock-requests' => 'Create Stock Request', 'stock-transfers' => 'Create Stock Transfer',
                 'customer-returns' => 'Record Customer Return', default => 'Record Details',
             } : ($this->recordDialogOperation === 'process' ? match ($this->recordDialogModule) {
                 'orders' => 'View Sales Order', 'web-sales-orders' => 'View Web Sale', default => 'Record Details'
-            } : 'Record Details'))
+            } : 'Record Details')))
             ->modalSubmitAction(false)
             ->modalCancelAction(fn (Action $action): Action|bool => $this->recordDialogOperation === 'process'
                 ? $action->label('Back to Workspace') : false)

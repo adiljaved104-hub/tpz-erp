@@ -1,8 +1,8 @@
 @php
 $ledger=app(\App\Services\Returns\RefundWorkspace::class)->read(auth()->user(),$this->refundSearch,$this->refundFilter,$this->refundAge,$this->refundPage);
 @endphp
-<section class="tpz-native-list-panel">
-<h2 class="text-lg font-bold">Accounts · Refunds</h2>
+<section class="tpz-native-list-panel tpz-return-ui">
+<header class="tpz-native-panel-title"><h2>Accounts · Refunds</h2><small>Authorized finance scope · independent of physical receipt</small></header>
 <p>Payment and receipt are independent. Aging starts when both a payment and a company receipt obligation exist.</p>
 <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 my-4">
 @foreach($ledger['labels'] as $i=>$label)
@@ -31,7 +31,7 @@ $ledger=app(\App\Services\Returns\RefundWorkspace::class)->read(auth()->user(),$
 <td><x-filament::badge>{{ $row->paid>0?($row->balance>0?'Partial':'Refunded'):($row->balance>0?'Pending':($row->ceiling===null?'Unassessed':'No balance')) }}</x-filament::badge>@if($row->review) Unverified report @endif @if($row->historical) Read only @endif</td>
 <td>{{ number_format($row->paid,2) }} / {{ $row->ceiling===null?'—':number_format($row->balance,2) }}</td>
 <td>{{ $row->refund_date }}<br>{{ $row->external_refund_reference }}
-@if(isset($ledger['history'][$row->id]))<details><summary>History</summary>@foreach($ledger['history'][$row->id] as $entry)<p>#{{ $entry->id }} {{ $entry->kind }} {{ $entry->amount }} · {{ $entry->effective_date }} · {{ $entry->method }} {{ $entry->reference }} · {{ $entry->name }} {{ $entry->note }}</p>@endforeach</details>@endif</td>
+@if(isset($ledger['history'][$row->id]))<details><summary>History</summary>@foreach($ledger['history'][$row->id] as $entry)<p>#{{ $entry->id }} {{ str($entry->kind)->replace('_',' ')->headline() }} {{ $entry->amount }} · {{ $entry->effective_date }} · {{ $entry->method }} {{ $entry->reference }} · {{ $entry->name }} {{ $entry->note }}</p>@endforeach</details>@endif</td>
 <td>@if(!$row->historical && $ledger['canPost'])<x-filament::button size="sm" wire:click="openRefund({{ $row->id }})">Manage</x-filament::button>@endif</td>
 </tr>
 @empty<tr><td colspan="9" class="p-4">No matching returns.</td></tr>@endforelse

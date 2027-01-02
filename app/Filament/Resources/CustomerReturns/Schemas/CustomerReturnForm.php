@@ -5,6 +5,7 @@ namespace App\Filament\Resources\CustomerReturns\Schemas;
 use App\Enums\CustomerReturnPermission;
 use App\Enums\CustomerReturnReason;
 use App\Enums\InventoryLocationType;
+use App\Enums\MarketplaceReturnHandlingMode;
 use App\Enums\OrderStatus;
 use App\Models\CustomerReturnItem;
 use App\Models\Order;
@@ -35,12 +36,12 @@ class CustomerReturnForm
     public static function configure(Schema $schema, bool $workspace = false): Schema
     {
         return $schema->components([
-            Section::make('Find the Order and confirm receipt')->columns(2)->schema([
+            Section::make('Sales Order')->columns(2)->schema([
                 Select::make('order_id')->label('Order ID / Marketplace Order ID')
                     ->default(fn (): ?int => request()->integer('order_id') ?: null)
                     ->getSearchResultsUsing(fn (string $search): array => self::fulfilledOrderSearch($search))
                     ->getOptionLabelUsing(fn ($value): ?string => self::fulfilledOrderLabel($value))
-                    ->searchPrompt('Search by ERP Order Number or External Order ID.')
+                    ->searchPrompt('Search by TPZ ONE Order Number or Marketplace Order ID.')
                     ->noSearchResultsMessage('No eligible fulfilled Orders found.')
                     ->searchable()->required()->live()
                     ->afterStateUpdated(function ($state, Set $set): void {
@@ -57,23 +58,15 @@ class CustomerReturnForm
                 Text::make(fn (Get $get): string => self::orderContext($get('order_id')))
                     ->visible(fn (Get $get): bool => filled($get('order_id'))),
             ]),
-            Section::make('Returned products and QC')->description($workspace ? 'Select eligible quantities. Initial condition does not replace company QC.' : 'Select each product and quantity. Use Save Pending if any inspection is unfinished.')->schema([
-                Repeater::make('items')->minItems(1)->defaultItems(1)->schema([
-                    Select::make('order_fulfillment_item_id')->label('Product')->options(function ($get): array {
-                        $orderId = $get('../../order_id');
-                        if (! $orderId) {
-                            return [];
-                        }
-
-                        if (! self::authorizedOrderQuery()->whereKey((int) $orderId)->exists()) {
-                            return [];
-                        }
-
-                        return app(AfterSalesOrderReferenceService::class)->fulfillmentItems(self::authorizedOrderQuery()->findOrFail($orderId), auth()->user())->select('order_fulfillment_items.*')->with('orderItem:id,sku,product_name')->addSelect(['already_returned' => CustomerReturnItem::query()->selectRaw('coalesce(sum(return_quantity),0)')->whereColumn('order_fulfillment_item_id', 'order_fulfillment_items.id')->whereHas('customerReturn', fn ($q) => $q->where('status', '!=', 'cancelled'))])->get()->filter(fn ($i) => $i->quantity > $i->already_returned)->mapWithKeys(fn ($i) => [$i->id => "{$i->orderItem->sku} — {$i->orderItem->product_name} (fulfilled {$i->quantity})".' · eligible '.($i->quantity - $i->already_returned)])->all();
-                    })->required()->distinct()->searchable(),
+            Section::make('Return items')->description($workspace ? 'Select eligible quantities. Initial condition does not replace company QC.' : 'Select each product and quantity. Use Save Pending if any inspection is unfinished.')->schema([
+                Repeater::make('items')->minItems(1)->defaultItems(1)->reorderable(false)->schema([
+                    Select::make('order_fulfillment_item_id')->label('Product · SKU and returnable units')->options(function ($get): array {
+                        return self::eligibleProductOptions($get('../../order_id'));
+                    })->getOptionLabelUsing(fn ($value, Get $get) => self::eligibleProductOptions($get('../../order_id'))[(int) $value] ?? null)->required()->distinct()->searchable()->live(),
                     TextInput::make('quantity')->live(onBlur: true)->label('Return Qty')->integer()->minValue(1)->default(1)->required(),
                     ToggleButtons::make('condition')->label('Reported condition · company QC still required')->inline()->live()->options(['sellable' => 'Sellable', 'non_sellable' => 'Non-Sellable', 'mixed' => 'Mixed'])->visible($workspace)->required($workspace),
-                    TextInput::make('initial_sellable')->label('Sellable units · remaining units non-sellable')->integer()->minValue(1)->maxValue(fn (Get $get) => max(0, (int) $get('quantity') - 1))->required()->visible(fn (Get $get) => $workspace && $get('condition') === 'mixed'),
+                    Text::make(fn (Get $get): string => self::destinationSummary($get('../../order_id'), $get('condition'), $get('../../receiving_warehouse_id')))->visible($workspace)->columnSpanFull(),
+                    TextInput::make('initial_sellable')->live(onBlur: true)->label('Sellable units · remaining units non-sellable')->integer()->minValue(1)->maxValue(fn (Get $get) => max(0, (int) $get('quantity') - 1))->required()->visible(fn (Get $get) => $workspace && $get('condition') === 'mixed'),
                     Select::make('return_reason')->options(collect(CustomerReturnReason::cases())->mapWithKeys(fn ($r) => [$r->value => $r->label()])->all())->required(),
                     Textarea::make('reason_notes')->maxLength(2000),
                     Select::make('qc_outcome')->label('QC result')->options([
@@ -188,9 +181,38 @@ class CustomerReturnForm
         if (! filled($orderId) || ! self::authorizedOrderQuery()->whereKey((int) $orderId)->exists()) {
             return null;
         }
-        $ids = app(AfterSalesOrderReferenceService::class)->fulfillmentItems(self::authorizedOrderQuery()->findOrFail($orderId), auth()->user())->limit(2)->pluck('id');
+        $ids = collect(array_keys(self::eligibleProductOptions($orderId)));
 
         return $ids->count() === 1 ? (int) $ids->first() : null;
+    }
+
+    public static function eligibleProductOptions(mixed $orderId): array
+    {
+        $order = filled($orderId) ? self::authorizedOrderQuery()->find($orderId) : null;
+        if (! $order) {
+            return [];
+        }
+
+        return app(AfterSalesOrderReferenceService::class)->fulfillmentItems($order, auth()->user())->select('order_fulfillment_items.*')->with('orderItem:id,sku,product_name')
+            ->addSelect(['already_returned' => CustomerReturnItem::query()->selectRaw('coalesce(sum(return_quantity),0)')->whereColumn('order_fulfillment_item_id', 'order_fulfillment_items.id')->whereHas('customerReturn', fn ($q) => $q->where('status', '!=', 'cancelled'))])
+            ->get()->filter(fn ($i) => $i->quantity > $i->already_returned)->mapWithKeys(fn ($i) => [$i->id => ($i->orderItem->product_name ?: 'Product').' · '.$i->orderItem->sku.' · sold '.$i->quantity.' · returnable '.($i->quantity - $i->already_returned)])->all();
+    }
+
+    public static function destinationSummary(mixed $orderId, ?string $condition, mixed $companyId): string
+    {
+        $w = self::fulfillmentWarehouse($orderId);
+        if (! $w) {
+            return 'Select an order to see its saved return route.';
+        }
+        if (! self::requiresMarketplaceDisposition($orderId)) {
+            return 'Company receipt → '.(Warehouse::active()->whereKey($companyId)->value('name') ?? 'Select company warehouse').' · required QC before availability';
+        }
+        $mode = $w->marketplacePlatform?->return_handling_mode;
+        $dest = $w->marketplacePlatform?->default_return_receiving_warehouse_id;
+        $company = Warehouse::active()->whereKey($dest)->value('name') ?? 'Configured company destination on removal';
+
+        return ($condition !== 'non_sellable' ? 'Sellable → '.$w->name.' · after confirmed disposition. ' : '')
+            .($condition !== 'sellable' ? 'Non-Sellable → '.($mode === MarketplaceReturnHandlingMode::AutoReturnNonSellableToCompany ? $company.' via removal, actual receipt and QC' : $w->name.' · held until removal and actual receipt') : '');
     }
 
     private static function authorizedOrderQuery(): Builder
